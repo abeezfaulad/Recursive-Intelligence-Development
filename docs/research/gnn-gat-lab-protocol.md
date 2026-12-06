@@ -161,7 +161,7 @@ Official source: https://ogb.stanford.edu/docs/graphprop/
 
 ## OGB MolHIV implementation and execution
 
-Install and run locally (the dataset is downloaded by OGB on first use):
+Install and run locally (the dataset is downloaded by OGB on first use). The `ogb` extra currently constrains PyTorch to below 2.6 because OGB 1.3.6's cached PyG dataset loader calls `torch.load` without explicitly setting `weights_only`; PyTorch 2.6 changed that default. The project avoids unsafe global deserialization overrides and pins a compatible version instead:
 
 ~~~bash
 python -m pip install -e ".[ogb]"
