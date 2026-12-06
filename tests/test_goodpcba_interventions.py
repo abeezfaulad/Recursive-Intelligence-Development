@@ -65,7 +65,8 @@ def test_goodpcba_adapter_rejects_attribute_width_mismatch():
     data = sample_data()
     relation = edge_relation(torch.tensor([1, 0, 1]))
     intervention = StructuralIntervention("bad-width", (
-        RelationshipOperation("add", "add", Relationship("1", "2", relation)),
+        RelationshipOperation("add-forward", "add", Relationship("1", "2", relation)),
+        RelationshipOperation("add-reverse", "add", Relationship("2", "1", relation)),
     ))
     with pytest.raises(ValueError, match="width"):
         apply_goodpcba_intervention(data, intervention)
@@ -110,3 +111,16 @@ def test_candidate_payload_rejects_unknown_fields():
     )
     with pytest.raises(ValueError, match="only an operations array"):
         apply_goodpcba_candidate(data, candidate)
+
+
+def test_goodpcba_adapter_rejects_asymmetric_bond_intervention():
+    data = sample_data()
+    relation = edge_relation(torch.tensor([1, 0]))
+    intervention = StructuralIntervention("one-sided-edit", (
+        RelationshipOperation(
+            "remove-forward", "remove", Relationship("0", "1", relation)
+        ),
+    ))
+    with pytest.raises(ValueError, match="reverse edge"):
+        apply_goodpcba_intervention(data, intervention)
+    assert data.edge_index.shape == (2, 2)
