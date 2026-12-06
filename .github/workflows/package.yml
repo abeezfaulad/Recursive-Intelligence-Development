@@ -40,6 +40,29 @@ jobs:
           PY
       - name: Build source and wheel distributions
         run: python -m build
+      - name: Verify optional extra and CLI metadata in wheel
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+
+          wheel = next(Path("dist").glob("*.whl"))
+          with ZipFile(wheel) as archive:
+              metadata_path = next(name for name in archive.namelist() if name.endswith(".dist-info/METADATA"))
+              metadata = archive.read(metadata_path).decode("utf-8")
+              entry_points_path = next(name for name in archive.namelist() if name.endswith(".dist-info/entry_points.txt"))
+              entry_points = archive.read(entry_points_path).decode("utf-8")
+          required_metadata = [
+              "Provides-Extra: gnn",
+              'Requires-Dist: scikit-learn>=1.3; extra == "gnn"',
+              "Provides-Extra: ogb",
+          ]
+          for item in required_metadata:
+              assert item in metadata, f"missing wheel metadata: {item}"
+          for script in ["rid-freeze-protocol", "rid-goodpcba-smoke"]:
+              assert script in entry_points, f"missing console script: {script}"
+          print("Optional dependency and console-script metadata verified.")
+          PY
       - name: Check distribution metadata
         run: python -m twine check dist/*
       - name: Install built wheel in isolated environment
