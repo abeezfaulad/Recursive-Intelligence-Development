@@ -270,7 +270,7 @@ def _aggregate(rows):
     return summary
 
 
-def _write_outputs(rows, summary, output_dir):
+def _write_outputs(rows, summary, output_dir, cfg):
     output = Path(output_dir)
     output.mkdir(parents=True, exist_ok=True)
     raw_path = output / "runs.csv"
@@ -288,7 +288,7 @@ def _write_outputs(rows, summary, output_dir):
         "benchmark": "RID synthetic future-task policy benchmark",
         "status": "synthetic_simulation",
         "warning": "Not evidence of real-world AI superiority. See benchmarks/README.md.",
-        "configuration": asdict(CONFIG),
+        "configuration": asdict(cfg),
         "summary": summary,
     }, indent=2), encoding="utf-8")
     return raw_path, summary_path, json_path
@@ -324,7 +324,7 @@ def main(argv=None):
         output_dir=args.output_dir,
     )
     rows, summary = run_benchmark(cfg, args.scenarios)
-    paths = _write_outputs(rows, summary, cfg.output_dir)
+    paths = _write_outputs(rows, summary, cfg.output_dir, cfg)
     print(f"Completed {len(rows)} policy evaluations.")
     for path in paths:
         print(path)
