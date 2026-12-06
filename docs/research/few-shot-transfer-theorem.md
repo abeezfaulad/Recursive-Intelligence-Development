@@ -189,11 +189,10 @@ and `r_d = Q_d w_d - y`. Then
 \end{aligned}
 \]
 
-The first line follows by adding and subtracting (Q_cw_d) and applying
-the operator-norm inequality. For the second line, use
-\(|\|r_c\|_2^2-\|r_d\|_2^2|
-\le(\|r_c\|_2+\|r_d\|_2)\|r_c-r_d\|_2\)
-and note that (r_c-r_d=Q_cw_c-Q_dw_d).
+The first line follows by adding and subtracting `Q_c w_d` and applying
+the operator-norm inequality. For the second line, use the difference-of-squares
+bound `| ||r_c||_2^2 - ||r_d||_2^2 | ≤ (||r_c||_2 + ||r_d||_2) ||r_c-r_d||_2`,
+and note that `r_c-r_d = Q_c w_c - Q_d w_d`.
 
 This is a finite-sample deterministic inequality, not a population
 generalization theorem. It requires the query representations and residual
