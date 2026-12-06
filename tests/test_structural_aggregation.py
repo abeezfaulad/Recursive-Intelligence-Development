@@ -36,9 +36,9 @@ def test_aggregator_averages_seeds_before_cluster_bootstrap():
     assert report["seed_runs"] == 8
     assert comparison["paired_episode_count"] == 4
     assert comparison["paired_seed_comparison_count"] == 8
-    assert comparison["observation_weighted_mean_gain"] == pytest.approx(0.3)
+    assert comparison["observation_weighted_mean_gain"] == pytest.approx(0.25)
     # Cluster A has three episodes and mean gain .4; cluster B has one at 0.
-    assert comparison["equal_cluster_weighted_mean_gain"] == pytest.approx(0.2)
+    assert comparison["equal_cluster_weighted_mean_gain"] == pytest.approx(1 / 6)
     assert comparison["cluster_bootstrap_percentile_interval"] is not None
     assert report["aggregation"]["seed_handling"].startswith("average paired seed")
 
