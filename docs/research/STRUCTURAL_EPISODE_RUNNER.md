@@ -58,7 +58,7 @@ result = run_matched_structural_episode(
 )
 ~~~
 
-measure_candidate(candidate, support, future_partition, retention) must apply the candidate to a fresh copy of the same initial learner, adapt with the same support examples and compute budget, and return paired arrays named future_gains and old_task_damages. Each array must contain at least two finite observations of equal length.
+measure_candidate(candidate, support, future_partition, retention) must apply the candidate to a fresh copy of the same initial learner, adapt with the same support examples and compute budget, and return two arrays named future_gains and old_task_damages. Each array must contain at least two finite observations. Baseline/candidate measurements are paired within each outcome array, but future and retention observations come from distinct partitions and may have different lengths.
 
 query_evaluator(candidate, support, query) must independently reproduce the same candidate operation and adaptation protocol, then return one finite query loss. It is not called for RID when RID abstains.
 
