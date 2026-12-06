@@ -5,6 +5,7 @@ All notable changes to RELAVECT are documented here. RELAVECT is experimental re
 ## Unreleased
 
 ### Added
+- Adopt `relavect` as the PyPI distribution and canonical import namespace; retain `rid` imports and `rid-*` commands for compatibility.
 - Unified public API facade and package-root exports.
 - Evidence-linked five-module research pipeline with explicit researcher review, independent validation gate, and guarded knowledge commits.
 - SQLite-backed end-to-end pipeline persistence test.
