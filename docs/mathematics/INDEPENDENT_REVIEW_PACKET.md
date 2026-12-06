@@ -241,7 +241,7 @@ Do not mark M4 independently complete until an independent reviewer supplies
 a written assessment and any requested corrections are resolved.
 
 
-## I. Preliminary literature overlap map (non-exhaustive)
+## J. Preliminary literature overlap map (non-exhaustive)
 
 A preliminary web literature scan was conducted on 2026-12-06. This is
 orientation for an independent novelty audit, not a systematic review and
