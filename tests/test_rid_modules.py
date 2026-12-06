@@ -67,3 +67,20 @@ def test_engine_validates_familywise_alpha():
 def test_evaluation_rejects_single_observation_for_confidence_bounds():
     with pytest.raises(ValueError,match="at least two finite observations"):
         evaluate_candidate(Candidate("single","one sample"),[0.5],[0.0])
+
+def test_engine_uses_joint_bonferroni_threshold(monkeypatch):
+    from statistics import NormalDist
+    import rid.engine as engine_module
+    observed=[]
+    original=engine_module.evaluate_candidate
+    def capture(*args,**kwargs):
+        observed.append(kwargs["confidence_z"])
+        return original(*args,**kwargs)
+    monkeypatch.setattr(engine_module,"evaluate_candidate",capture)
+    rid=RIDFramework({},familywise_alpha=0.05)
+    candidates=[Candidate("a","a"),Candidate("b","b")]
+    rid.evaluate_and_apply(candidates,lambda _: {
+        "future_gains":[0.5,0.6],"old_task_damages":[0.0,0.0]
+    })
+    expected=NormalDist().inv_cdf(1-0.05/(2*len(candidates)))
+    assert observed == pytest.approx([expected,expected])
