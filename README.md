@@ -99,6 +99,8 @@ rid-ogb-molhiv --seeds 3 --epochs 20
 
 It uses the official scaffold validation/test splits and archives run-level CSV/JSON evidence. The internal RID gate is confined to the official training partition. See the [OGB experiment protocol](docs/research/gnn-gat-lab-protocol.md). The real-data workflow is manual and must be run before claiming a real-data result.
 
+For paired graph outcomes with dependent observations, use the [cluster-aware inference helper](docs/research/CLUSTER_AWARE_INFERENCE.md). The [preregistration template](docs/research/EXPERIMENT_PREREGISTRATION_TEMPLATE.md) must be completed and frozen before any future confirmatory test is accessed. The [second-dataset assessment](docs/research/second-dataset-assessment.md) selects OGB PPA as a candidate and records the species-split requirements; no PPA adapter or experiment is claimed complete. Neither helper is a substitute for validating the statistical design.
+
 See [the GCN/GAT lab protocol](docs/research/gnn-gat-lab-protocol.md) for the synthetic smoke test and real-data experiment design. Neither is evidence of RID superiority until independent analysis supports that conclusion.
 
 ## Package and releases
@@ -196,7 +198,8 @@ self-modification pathways.
 - [ ] Extend the GCN/GAT lab to a second independent graph-level dataset.
 - [x] Add a checksummed SQLite WAL persistence adapter with backup and rollback.
 - [ ] Validate concurrent writers, crash recovery under fault injection, and production database operations.
-- [ ] Add cluster-aware inference, robust paired confidence intervals, and multiplicity-aware reporting.
+- [x] Add a cluster-bootstrap paired-inference helper with Bonferroni-adjusted intervals and tests; validate coverage for the eventual study design before confirmatory use.
+- [x] Add a preregistration template for a future independent graph-transfer experiment.
 - [x] Prepare package metadata, optional extras, console entry points, citation metadata, changelog, and tag-triggered release automation.
 - [ ] Verify package build on CI, confirm PyPI project-name availability, configure Trusted Publishing, and publish the first release.
 - [ ] Validate each module independently and obtain external mathematical review.
