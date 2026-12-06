@@ -35,3 +35,32 @@ cannot inspect custom callbacks for leakage, verify cluster independence,
 guarantee equal compute beyond the caller's adaptation function, or establish
 population-level inference. This is an engineering bridge, not experimental
 evidence of RID benefit.
+
+
+## Wiring into the matched episode runner
+
+```python
+from rid.benchmarks.structural_episode import run_matched_structural_episode
+from rid.benchmarks.goodpcba_episode import make_goodpcba_episode_callbacks
+
+callbacks = make_goodpcba_episode_callbacks(
+    initial_model,
+    no_change_candidate_id="no-change",
+    adapt_fn=adapt_on_support,
+    evaluate_losses_fn=per_graph_losses,
+    random_seed=2026,
+)
+
+result = run_matched_structural_episode(
+    episode,
+    candidates,
+    no_change_candidate_id="no-change",
+    measure_candidate=callbacks.measure_candidate,
+    query_evaluator=callbacks.query_evaluator,
+    random_seed=2026,
+)
+```
+
+This composes the immutable intervention adapter, paired model-copy callbacks,
+and the existing no-change/random/greedy/RID orchestration. The example is an
+API wiring pattern, not a preregistered protocol or a reported experiment.
