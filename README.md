@@ -85,7 +85,7 @@ synthetic policy evaluations** across seven scenarios, 20 seeds, and six
 policies. The run is reproducible and its results are retained as a workflow
 artifact.
 
-Read [the benchmark report](docs/research/benchmark-report.md). The current
+Read [the synthetic policy benchmark report](docs/research/benchmark-report.md) and [the few-shot transfer theorem audit](docs/research/few-shot-transfer-theorem.md). The current
 conservative policy abstains frequently and did not outperform the no-change
 baseline on average. This negative result is part of the research record, not
 something to hide. The benchmark is synthetic and is not a comparison with
@@ -129,11 +129,13 @@ self-modification pathways.
 - [x] Implement minimal interfaces for all five modules.
 - [x] Integrate an evaluator-driven RID research loop.
 - [x] Implement and execute the first synthetic benchmark.
+- [x] Formalize the conditional few-shot representation-stability theorem and add a numerical audit protocol.
+- [x] Add a one-layer message-passing few-shot GNN benchmark comparing continuous and discrete graph representations.
 - [ ] Improve conservative-policy power without increasing false admissions.
-- [ ] Add independent datasets and real model-training adapters.
+- [ ] Extend the GNN experiment to deeper GCN/GAT models and independent real-world graph datasets.
 - [x] Add a checksummed SQLite WAL persistence adapter with backup and rollback.
 - [ ] Validate concurrent writers, crash recovery under fault injection, and production database operations.
-- [ ] Add cluster-aware inference, paired confidence intervals, and multiplicity-aware reporting.
+- [ ] Add cluster-aware inference, robust paired confidence intervals, and multiplicity-aware reporting.
 - [ ] Validate each module independently and obtain external mathematical review.
 - [ ] Complete security, performance, and production-readiness audits.
 
