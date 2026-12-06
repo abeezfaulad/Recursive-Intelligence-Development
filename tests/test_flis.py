@@ -77,3 +77,20 @@ def test_invalid_order_is_rejected():
             ["A"],
             ordered_losses={("B",): 1},
         )
+
+
+
+def test_flis_result_mappings_are_immutable_snapshots():
+    losses = {
+        frozenset(): 10.0,
+        frozenset({"A"}): 8.0,
+        frozenset({"B"}): 9.0,
+        frozenset({"A", "B"}): 6.0,
+    }
+    result = compute_flis(losses, ["A", "B"])
+    with pytest.raises(TypeError):
+        result.improvements[frozenset({"A"})] = 999.0
+    with pytest.raises(TypeError):
+        result.interactions[frozenset({"A", "B"})] = -999.0
+    assert result.improvements[frozenset({"A"})] == pytest.approx(2.0)
+    assert result.interactions[frozenset({"A", "B"})] == pytest.approx(1.0)
