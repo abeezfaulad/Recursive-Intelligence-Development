@@ -100,6 +100,7 @@ def test_flis_result_mappings_are_immutable_snapshots():
 def test_immutable_flis_result_remains_deepcopy_and_asdict_compatible():
     from copy import deepcopy
     from dataclasses import asdict
+    import pickle
 
     result = compute_flis(
         {
@@ -114,5 +115,7 @@ def test_immutable_flis_result_remains_deepcopy_and_asdict_compatible():
     assert copied.interactions == result.interactions
     serialized = asdict(result)
     assert serialized["interactions"][frozenset({"A", "B"})] == pytest.approx(1.0)
+    restored = pickle.loads(pickle.dumps(result))
+    assert restored.interactions == result.interactions
     with pytest.raises(TypeError, match="immutable"):
         copied.interactions[frozenset({"A"})] = 100.0
