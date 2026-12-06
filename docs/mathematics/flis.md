@@ -86,3 +86,84 @@ their separate improvements sum to 4; the pairwise interaction is +1.
    needs held-out tasks and distribution-shift testing.
 5. The API does not decide whether an intervention should be accepted. Retention,
    cost, uncertainty, governance, and rollback gates belong to later components.
+
+
+## Second-order derivative approximation with an error bound
+
+Exact FLIS requires all coalition losses and therefore grows exponentially.
+A local approximation can be computed from the loss gradient and Hessian at
+the no-intervention baseline.
+
+Represent interventions by binary coordinates x in {0,1}^n, and let L(x) be
+the scalar loss. Let g = grad L(0) and H = Hessian L(0). The second-order
+Taylor polynomial is
+
+~~~math
+P_2(x) = L(0) + g^T x + \\frac{1}{2}x^T Hx.
+~~~
+
+Because FLIS is defined on improvement V(x) = L(0) - L(x), the polynomial
+predicts these Möbius interactions:
+
+- Singleton {i}: -g_i - H_ii/2.
+- Pair {i,j}: -H_ij.
+- Any interaction of order three or higher: zero under the quadratic model.
+
+These are approximations to the finite-set interactions, not identities for
+a general nonlinear loss.
+
+### Deterministic truncation bound
+
+Assume L is three-times continuously differentiable on the full intervention
+cube [0,1]^n and that the operator norm of its third derivative tensor is
+uniformly bounded:
+
+~~~math
+\\sup_{x \\in [0,1]^n} \\|D^3 L(x)\\|_{op} \\le M_3.
+~~~
+
+For a Boolean corner x_S with m active coordinates, the multivariate Taylor
+remainder obeys
+
+~~~math
+|L(x_S)-P_2(x_S)| \\le \\frac{M_3}{6}\\|x_S\\|_2^3
+= \\frac{M_3}{6}m^{3/2}.
+~~~
+
+The Möbius coefficient for a coalition B of size k is an alternating sum
+over all 2^k corners. Applying the triangle inequality gives
+
+~~~math
+|\\Delta(B)-\\widehat{\\Delta}_2(B)|
+\\le \\frac{M_3}{6}
+\\sum_{m=1}^{k}\\binom{k}{m}m^{3/2}.
+~~~
+
+This is a deterministic truncation-error bound. It can be conservative,
+especially for large k. It is rigorous only if the derivatives and the
+uniform M3 bound are valid over the entire cube. A Hessian measured only at
+the baseline does not by itself certify M3.
+
+### Python API
+
+~~~python
+from rid.core import approximate_flis_from_loss_derivatives
+
+approximation = approximate_flis_from_loss_derivatives(
+    loss_gradient=[-2.0, -3.0],
+    loss_hessian=[[2.0, -4.0], [-4.0, 3.0]],
+    third_derivative_bound=0.0,
+)
+pair_estimate = approximation.interactions[frozenset({0, 1})]
+pair_interval = approximation.interval({0, 1})
+~~~
+
+By default, the API returns singleton and pair estimates, avoiding an
+exponential enumeration. Higher-order subsets can be requested explicitly;
+their quadratic estimate is zero and their bound is still returned. The
+API accepts derivatives and M3 from the caller: it does not compute
+automatic derivatives, estimate the third-derivative bound, or convert
+statistical uncertainty in estimated derivatives into a confidence interval.
+
+The exact Möbius implementation remains the reference for small intervention
+sets and for checking approximation error on fully evaluated coalitions.
