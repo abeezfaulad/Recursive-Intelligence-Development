@@ -162,3 +162,44 @@ optimization and operator-norm perturbation bounds. It is not claimed as a new
 mathematical primitive. The possible RID contribution would have to be a
 validated architecture and empirical method that uses such bounds to choose
 structural changes beneficially on future tasks. That claim remains unproven.
+
+
+## 9. A finite-query loss bridge
+
+The parameter-stability theorem alone does not imply that query losses are
+close. A deterministic finite-query bridge can be stated with additional
+query-side assumptions and quantities.
+
+Let (Q_c,Q_d\in\mathbb R^{m\times p}) be the two query design matrices,
+let (w_c,w_d\in\mathbb R^p) be the adapted readouts, and let the same
+query-label vector (y\in\mathbb R^m) be used for evaluation only. Define
+(r_c=Q_cw_c-y) and (r_d=Q_dw_d-y). Then
+
+\[
+\begin{aligned}
+\|Q_cw_c-Q_dw_d\|_2
+&\le \|Q_c\|_2\|w_c-w_d\|_2
+  +\|Q_c-Q_d\|_2\|w_d\|_2,\\
+|\operatorname{MSE}_c-\operatorname{MSE}_d|
+&\le \frac{\|r_c\|_2+\|r_d\|_2}{m}
+\left(
+\|Q_c\|_2\|w_c-w_d\|_2
++\|Q_c-Q_d\|_2\|w_d\|_2
+\right).
+\end{aligned}
+\]
+
+The first line follows by adding and subtracting (Q_cw_d) and applying
+the operator-norm inequality. For the second line, use
+\(|\|r_c\|_2^2-\|r_d\|_2^2|
+\le(\|r_c\|_2+\|r_d\|_2)\|r_c-r_d\|_2\)
+and note that (r_c-r_d=Q_cw_c-Q_dw_d).
+
+This is a finite-sample deterministic inequality, not a population
+generalization theorem. It requires the query representations and residual
+norms to be bounded or measured. Query labels may be used for final evaluation
+only; they must not influence adaptation, proposal generation, or model
+selection. The implementation helper
+`query_mse_stability_bound` checks the inequality numerically on supplied
+finite arrays. That check is software evidence, not an independent proof
+review or a claim about unseen-task generalization.
