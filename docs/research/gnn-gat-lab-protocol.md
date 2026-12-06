@@ -109,3 +109,27 @@ the code path, not for a scientific performance claim.
 
 Do not claim RID outperforms GCN, GAT, PyTorch Geometric, or other AI systems
 from the synthetic smoke harness.
+
+
+## Dataset source notes (preliminary, not a licence clearance)
+
+- PyG documents Cora, CiteSeer, and PubMed as Planetoid citation networks with
+  node masks; each is one graph, so these are transductive node-classification
+  development checks, not independent unseen-graph transfer tests.
+- PyG's TUDataset loader includes graph-level collections such as MUTAG
+  (188 graphs, 2 classes), PROTEINS (1,113 graphs, 2 classes), and IMDB-BINARY
+  (1,000 graphs, 2 classes). Some datasets have no node labels/attributes;
+  feature construction must be declared and identical across methods.
+- OGB lists ogbn-arxiv under CC-0 and specifies a publication-year split:
+  train through 2017, validation in 2018, and test from 2019 onward. It remains
+  one visible citation graph and is a temporal transductive test, not an
+  unseen-graph test.
+- PyG loader documentation is not itself proof that every upstream dataset's
+  licence permits every intended use or redistribution. Before downloading or
+  publishing artifacts, verify the upstream terms for each selected dataset
+  and record the exact version and source.
+
+Sources:
+- PyG Planetoid: https://pytorch-geometric.readthedocs.io/en/stable/generated/torch_geometric.datasets.Planetoid.html
+- PyG TUDataset: https://pytorch-geometric.readthedocs.io/en/stable/generated/torch_geometric.datasets.TUDataset.html
+- OGB node-property datasets (ogbn-arxiv): https://ogb.stanford.edu/docs/nodeprop/
