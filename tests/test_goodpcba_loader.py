@@ -40,3 +40,23 @@ def test_loader_rejects_overlapping_discovery_and_validation_indices(tmp_path):
     }))
     with pytest.raises(ValueError, match="overlap"):
         build_goodpcba_loaders(tmp_path)
+
+
+def test_collated_loader_wraps_pyg_dataset_correctly(tmp_path):
+    torch = pytest.importorskip("torch")
+    from torch_geometric.data import Data, InMemoryDataset
+    from rid.benchmarks.gnn_lab.goodpcba_loader import _load_collated_dataset
+
+    items = [
+        Data(x=torch.ones((2, 3)), edge_index=torch.tensor([[0, 1], [1, 0]]),
+             y=torch.tensor([[1.0, 0.0]])),
+        Data(x=torch.ones((3, 3)), edge_index=torch.tensor([[0, 1], [1, 2]]),
+             y=torch.tensor([[0.0, 1.0]])),
+    ]
+    data, slices = InMemoryDataset.collate(items)
+    path = tmp_path / "tiny.pt"
+    torch.save((data, slices), path)
+    dataset = _load_collated_dataset(path)
+    assert len(dataset) == 2
+    assert dataset[0].x.shape == (2, 3)
+    assert dataset[1].x.shape == (3, 3)
