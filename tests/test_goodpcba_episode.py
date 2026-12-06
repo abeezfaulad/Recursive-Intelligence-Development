@@ -232,3 +232,41 @@ def test_goodpcba_callbacks_run_through_matched_episode_runner_without_query_lea
     assert query_evaluations == 2
     assert nonquery_evaluations >= 8
     assert initial.weight.item() == 0.0
+
+
+
+def test_failed_multi_graph_intervention_does_not_commit_partial_audit_records():
+    initial = torch.nn.Linear(1, 1, bias=False)
+    callbacks = make_goodpcba_episode_callbacks(
+        initial,
+        no_change_candidate_id="none",
+        adapt_fn=lambda model, support: model,
+        evaluate_losses_fn=lambda model, partition: [0.1, 0.2],
+    )
+    candidate = Candidate(
+        "update-bond", "update bond features",
+        payload=json.dumps({"operations": [
+            {"operation_id": "f", "action": "update", "source": "0",
+             "target": "1", "relation": "edge_attr:[1,0]",
+             "replacement": {"source": "0", "target": "1",
+                             "relation": "edge_attr:[2,0]"}},
+            {"operation_id": "r", "action": "update", "source": "1",
+             "target": "0", "relation": "edge_attr:[1,0]",
+             "replacement": {"source": "1", "target": "0",
+                             "relation": "edge_attr:[2,0]"}},
+        ]}),
+    )
+    invalid = graph(2)
+    invalid.edge_attr[0, 0] = 3
+    with pytest.raises(ValueError, match="update source must match"):
+        callbacks.measure_candidate(
+            candidate,
+            [graph(0)],
+            [graph(1), invalid],
+            [graph(0), graph(2)],
+        )
+    records = callbacks.get_intervention_audits()
+    # The support edit completed; the two-graph future transform failed on its
+    # second graph and must not leave a partial future audit entry behind.
+    assert len(records) == 1
+    assert records[0].partition_role == "support"
