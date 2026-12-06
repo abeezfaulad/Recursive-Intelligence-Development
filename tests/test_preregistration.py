@@ -98,3 +98,14 @@ def test_freeze_rejects_missing_required_protocol_sections(tmp_path):
     protocol.write_text("# Short protocol\n\n" + ("Details. " * 50), encoding="utf-8")
     with pytest.raises(ValueError, match="missing required sections"):
         freeze_preregistration(protocol, manifest, code_revision=REVISION, final_test_unopened=True)
+
+
+def test_freeze_rejects_empty_required_section(tmp_path):
+    protocol, manifest = tmp_path / "protocol.md", tmp_path / "freeze.json"
+    incomplete = PROTOCOL.replace(
+        "## 5. Outcomes and estimands\nThe primary outcome is paired RID-minus-control query loss.",
+        "## 5. Outcomes and estimands\n",
+    )
+    protocol.write_text(incomplete, encoding="utf-8")
+    with pytest.raises(ValueError, match="empty or too short"):
+        freeze_preregistration(protocol, manifest, code_revision=REVISION, final_test_unopened=True)
