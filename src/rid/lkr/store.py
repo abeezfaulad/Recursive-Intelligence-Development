@@ -14,9 +14,12 @@ class VersionedKnowledgeStore:
         self._versions=[KnowledgeVersion(0,deepcopy(dict(initial_state)),None,"initial")]
         self._current=0
     @property
-    def current(self): return self._versions[self._current]
+    def current(self):
+        item=self._versions[self._current]
+        return KnowledgeVersion(item.version,deepcopy(dict(item.state)),item.parent_version,item.change_id)
     @property
-    def history(self): return tuple(self._versions)
+    def history(self):
+        return tuple(KnowledgeVersion(v.version,deepcopy(dict(v.state)),v.parent_version,v.change_id) for v in self._versions)
     def apply(self,evaluation:CandidateEvaluation,patch):
         if not evaluation.accepted: raise ValueError("cannot apply a candidate that failed evaluation gates")
         state=deepcopy(dict(self.current.state)); state.update(deepcopy(dict(patch)))
