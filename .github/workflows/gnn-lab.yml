@@ -24,9 +24,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Install RID and optional graph dependencies
+      - name: Install CPU PyTorch and RID optional graph dependencies
         run: |
           python -m pip install --upgrade pip
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
           python -m pip install -e ".[dev,gnn]"
       - name: Run optional GCN/GAT lab tests
         run: pytest -q tests/test_gnn_lab_optional.py
