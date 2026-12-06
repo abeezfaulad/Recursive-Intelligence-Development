@@ -11,9 +11,9 @@ class RIDRun:
     committed_version:int|None
 class RIDFramework:
     """Coordinates modules; caller supplies actual model/task evaluation samples."""
-    def __init__(self,initial_state,*,retention_weight=1.0,retention_budget=0.1,confidence_z=1.645,familywise_alpha=0.05):
+    def __init__(self,initial_state,*,retention_weight=1.0,retention_budget=0.1,confidence_z=1.645,familywise_alpha=0.05,knowledge_store=None):
         if not 0 < familywise_alpha < 1: raise ValueError("familywise_alpha must be between zero and one")
-        self.knowledge=VersionedKnowledgeStore(initial_state)
+        self.knowledge=knowledge_store if knowledge_store is not None else VersionedKnowledgeStore(initial_state)
         self.retention_weight=retention_weight; self.retention_budget=retention_budget
         self.confidence_z=confidence_z; self.familywise_alpha=familywise_alpha
     def evaluate_and_apply(self,candidates,evaluator):
