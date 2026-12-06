@@ -1,0 +1,109 @@
+# RID GCN/GAT Few-Shot Laboratory Protocol
+
+**Status:** implementation protocol and synthetic smoke harness; not real-data evidence.
+
+## Primary question
+
+Does a RID-governed structural intervention improve few-shot performance on
+previously unseen graph examples, relative to a matched fixed-structure GNN,
+while keeping performance on a retained/old-task set within a predeclared
+tolerance?
+
+The first implementation uses two-layer graph-level GCN and GAT encoders.
+PyTorch Geometric provides the convolution operators; RID is evaluated as a
+decision layer around a bounded structural intervention (stochastic edge
+thinning during support training).
+
+## Experimental separation
+
+Each seed creates five disjoint graph collections:
+
+1. **Support:** 12 graphs used to fit each candidate model.
+2. **Discovery:** 24 future-task graphs used to rank candidate interventions.
+3. **Validation:** 24 fresh future-task graphs used only to validate the single
+   candidate selected on discovery.
+4. **Retention:** 24 old-task graphs used to measure damage in both stages.
+5. **Final query:** 48 untouched future-task graphs used only after the RID
+   decision has been made.
+
+The same generated collections are paired across GCN/GAT candidate comparisons.
+The support set is shared by candidates. Discovery and validation graph seeds
+are separate, and the final query generator uses a separate seed range.
+
+## Baselines and intervention
+
+- **Fixed baseline:** edge keep probability 1.0 (no edge thinning).
+- **RID candidates:** edge keep probabilities 0.9 and 0.75 during training.
+- **Architectures:** two-layer GCN and two-layer GAT, each with a graph-level
+  mean-pooling readout.
+- **Decision:** RIDFramework.evaluate_and_apply_validated; validation is
+  called for only the top discovery candidate that passed the initial gate.
+  Failed validation results in abstention. The final query set is not passed
+  to RID and does not influence candidate selection.
+
+The current adapter records the chosen intervention in RID's versioned state
+and consumes its payload in the GNN training loop. It is not a complete
+five-module integration.
+
+## Primary metrics
+
+- Paired final-query accuracy difference: accuracy(RID) - accuracy(fixed).
+- Retention damage on old-task graphs.
+- RID commit/acceptance rate (coverage).
+- Per-architecture and per-seed results.
+- Training epochs and device are recorded.
+
+The CLI writes runs.json and summary.json. The included 95% normal interval
+across seeds is descriptive only. Small seed counts are underpowered; use
+paired task-level and graph-cluster-aware inference for confirmatory work.
+
+## Run
+
+Install the optional graph stack:
+
+~~~bash
+python -m pip install -e ".[gnn]"
+python -m rid.benchmarks.gnn_lab.synthetic --seeds 3 --epochs 20
+~~~
+
+For a quick CPU smoke test:
+
+~~~bash
+python -m rid.benchmarks.gnn_lab.synthetic --seeds 2 --epochs 2 --output-dir gnn-lab-smoke
+~~~
+
+No public dataset is downloaded by this command. It is suitable for validating
+the code path, not for a scientific performance claim.
+
+## Real-data stages still required
+
+1. **Development only:** Cora, CiteSeer, and PubMed can verify node-level
+   GCN/GAT plumbing, but Planetoid experiments are transductive on one graph.
+   They do not establish transfer to unseen graphs.
+2. **Graph-level transfer:** use multiple independently sourced graph-level
+   datasets (for example MUTAG, PROTEINS, and NCI1) with graph-level splits.
+   Check dataset licences, provenance, label definitions, and feature
+   compatibility before use. Run within-dataset few-shot tasks first.
+3. **External temporal test:** ogbn-arxiv is a large temporal node-prediction
+   benchmark, but it is transductive; use its official temporal split and do
+   not describe it as unseen-graph generalization.
+4. Freeze preprocessing, support/query protocol, hyperparameters, candidate
+   set, retention tolerance, analysis, and commit before the final test.
+5. Report paired effect sizes, confidence intervals, task-family results,
+   retention violations, false admissions, acceptance coverage, compute,
+   memory, failures, and negative outcomes.
+
+## Evidence classification
+
+- Passing unit tests means the software path behaves as tested.
+- A synthetic smoke run means the training/evaluation pipeline executes on a
+  generated toy task.
+- Real-data validation requires archived raw configuration, dataset/version
+  and licence metadata, exact commit SHA, environment, all run-level results,
+  and independent test splits.
+- A result supports a performance claim only if the preregistered real-data
+  analysis demonstrates a practically meaningful advantage over matched
+  baselines with retention constraints satisfied.
+
+Do not claim RID outperforms GCN, GAT, PyTorch Geometric, or other AI systems
+from the synthetic smoke harness.
