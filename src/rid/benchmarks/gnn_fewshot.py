@@ -175,6 +175,61 @@ def query_mse_stability_bound(
     }
 
 
+def graph_feature_perturbation_bound(
+    adjacency_continuous: np.ndarray,
+    adjacency_discrete: np.ndarray,
+    node_features: np.ndarray,
+    weights: np.ndarray | None = None,
+) -> dict[str, float | bool]:
+    """Audit the one-layer graph-feature perturbation inequality.
+
+    For fixed node features X and fixed optional readout/propagation weights W,
+    Z(A) = A @ X @ W obeys
+        ||Z(Ac)-Z(Ad)||_2 <= ||Ac-Ad||_2 ||X||_2 ||W||_2.
+    When weights are omitted, W is the identity. A row-selection operator
+    for a support subset has norm at most one, so the same upper bound applies
+    to the support-row feature matrices used by the ridge theorem.
+    """
+    ac = np.asarray(adjacency_continuous, dtype=float)
+    ad = np.asarray(adjacency_discrete, dtype=float)
+    x = np.asarray(node_features, dtype=float)
+    if ac.ndim != 2 or ad.ndim != 2 or ac.shape != ad.shape:
+        raise ValueError("adjacency matrices must have identical 2D shapes")
+    if ac.shape[0] != ac.shape[1] or x.ndim != 2 or x.shape[0] != ac.shape[0]:
+        raise ValueError("adjacency matrices must be square and match node-feature rows")
+    if x.shape[0] == 0 or x.shape[1] == 0:
+        raise ValueError("node_features must have positive dimensions")
+    if weights is None:
+        w = None
+        weight_norm = 1.0
+    else:
+        w = np.asarray(weights, dtype=float)
+        if w.ndim != 2 or w.shape[0] != x.shape[1] or w.shape[1] == 0:
+            raise ValueError("weights must be a 2D matrix matching node-feature width")
+        weight_norm = float(np.linalg.norm(w, 2))
+    arrays = (ac, ad, x) if w is None else (ac, ad, x, w)
+    if not all(np.all(np.isfinite(value)) for value in arrays):
+        raise ValueError("graph operators, features, and weights must be finite")
+
+    zc = ac @ x
+    zd = ad @ x
+    if w is not None:
+        zc = zc @ w
+        zd = zd @ w
+    adjacency_distance = float(np.linalg.norm(ac - ad, 2))
+    feature_norm = float(np.linalg.norm(x, 2))
+    upper_bound = adjacency_distance * feature_norm * weight_norm
+    observed_distance = float(np.linalg.norm(zc - zd, 2))
+    return {
+        "adjacency_operator_distance": adjacency_distance,
+        "node_feature_operator_norm": feature_norm,
+        "weight_operator_norm": weight_norm,
+        "feature_operator_distance": observed_distance,
+        "feature_perturbation_upper_bound": upper_bound,
+        "bound_holds": bool(observed_distance <= upper_bound + 1e-10),
+    }
+
+
 def run_benchmark(*, seeds: int = 100, n: int = 40, features: int = 8,
                   support_size: int = 8, steps: int = 20, alpha: float = 0.05,
                   ridge: float = 0.1, threshold: float = 0.55,
