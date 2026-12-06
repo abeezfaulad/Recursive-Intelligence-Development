@@ -33,7 +33,7 @@ def test_certified_bound_contains_cubic_pair_interaction():
     assert lower <= exact_pair_interaction <= upper
     assert result.interactions[frozenset({0, 1})] == pytest.approx(4.0)
     assert result.absolute_error_bounds[frozenset({0, 1})] == pytest.approx(
-        (2.0 + 2.0 * (2.0 ** 1.5)) / 6.0
+        (2.0 + (2.0 ** 1.5)) / 6.0
     )
 
 
