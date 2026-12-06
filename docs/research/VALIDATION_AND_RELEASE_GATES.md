@@ -1,0 +1,175 @@
+# RID validation and release gates
+
+**Status:** research plan; not evidence of completed validation  
+**Applies to:** RID research framework, all five modules, and v1.0 release decisions
+
+This document defines the evidence required before RID can be described as a validated research framework. A checklist item is complete only when its artifact, test, or independent review is linked and reproducible. A passing software test does not establish scientific validity.
+
+## 1. Claims policy
+
+Use these labels in papers, documentation, demos, and release notes:
+
+- **Implemented:** code exists and is covered by tests.
+- **Verified in a stated experiment:** the exact protocol ran and the artifact is retained.
+- **Mathematically proved under assumptions:** a proof is written, assumptions are explicit, and the proof has been checked.
+- **Independently reviewed:** a reviewer who did not author the result has documented their review.
+- **Hypothesis:** plausible but not yet established.
+- **Not tested:** no adequate evidence exists.
+
+Never infer that RID improves general intelligence, is novel, is safe in all contexts, or outperforms established systems from synthetic tests or a successful CI run.
+
+## 2. Research question and primary estimand
+
+Primary question:
+
+> Does a RID-governed structural intervention improve few-shot performance on previously unseen tasks, relative to a matched non-evolving learner, while keeping degradation on a predeclared retention task set within a fixed tolerance?
+
+For each independent task episode i, define paired query-loss difference:
+
+D_i = L_query(RID_i) - L_query(control_i).
+
+Negative values favor RID. Define retention degradation as:
+
+R_i = L_old_after_i - L_old_before_i.
+
+Predeclare the primary estimand, task population, aggregation method, retention tolerance, and uncertainty procedure before the final test. Report per-task-family effects as well as the aggregate; do not let an easy or dominant dataset hide failures on another family.
+
+## 3. Experimental design
+
+### 3.1 Development and final test separation
+
+- Split by graph, source, time, or entity—not merely random rows—where leakage is possible.
+- Keep development tasks and final test tasks disjoint.
+- Tune thresholds, architectures, and hyperparameters only on development data.
+- Freeze code, configuration, seeds, and analysis before opening final test results.
+- Run the final test once for confirmatory claims. Any subsequent tuning creates a new exploratory cycle and requires a new untouched test set.
+- Record dataset versions, licenses, preprocessing, exclusions, random seeds, software versions, hardware, and commit SHA.
+
+### 3.2 Required baselines
+
+At minimum compare matched parameter/data budgets against:
+
+1. No structural change / frozen learner.
+2. Ordinary gradient-based adaptation without RID selection.
+3. Greedy structural selection.
+4. Random structural selection.
+5. The same GNN architecture with structural evolution disabled.
+6. RID with each decision gate ablated individually.
+
+Where applicable include established GCN, GAT, GraphSAGE, and a non-graph baseline. Ensure every method receives the same support/query split, feature information, tuning budget, and compute budget. Report parameter count, training time, inference time, and memory.
+
+### 3.3 Datasets and task families
+
+Use at least two independently sourced public graph datasets with documented licenses and a task split that tests transfer rather than memorization. Include at least two distinct shift families (for example temporal shift and graph/domain shift). Synthetic generators remain useful for controlled falsification but cannot substitute for real-data evaluation.
+
+Do not download or redistribute datasets until their terms, privacy constraints, and provenance are checked. Store dataset preparation scripts and dataset identifiers; do not commit restricted raw data.
+
+### 3.4 Few-shot protocol
+
+Predeclare support sizes (including genuinely small support sets), query size, number of episodes, adaptation steps, early stopping, regularization, and initialization. Use identical episodes across paired methods. Query labels must never influence adaptation, threshold selection, or structural proposal generation.
+
+## 4. Statistical analysis
+
+- Use paired episode-level comparisons because methods share task episodes.
+- Report effect sizes and confidence intervals, not only p-values or point estimates.
+- Account for clustering by graph, source, or task family; episodes from one graph are not automatically independent.
+- Use a predeclared multiplicity correction for multiple primary comparisons and module ablations.
+- Check interval coverage and decision calibration with simulation before relying on normal approximations.
+- For heavy-tailed or clustered outcomes, use an appropriate cluster bootstrap or robust method, with the resampling unit stated.
+- Report all runs, exclusions, failures, abstentions, and negative outcomes.
+- Report both performance conditional on making a change and unconditional performance including abstentions.
+
+A low false-admission rate achieved by never accepting candidates is not a useful success. Report coverage/acceptance rate alongside false-admission and retention violation rates.
+
+## 5. Decision-policy acceptance criteria
+
+A candidate structural change may be committed only when all required gates pass:
+
+1. Proposal is valid, bounded, and provenance-tracked.
+2. Discovery and validation evidence are independent.
+3. The lower confidence bound on predeclared net future-task utility is positive.
+4. The upper confidence bound on retention damage is within the declared budget.
+5. Shift/OOD conditions are within the validated operating envelope; otherwise abstain.
+6. The change is reversible, versioned, and auditable.
+7. Human approval is required for high-impact, irreversible, privacy-sensitive, or externally consequential changes.
+
+The policy must be assessed on both safety and usefulness. Predeclare a minimum useful acceptance/coverage rate; otherwise an always-abstain policy can trivially appear safe.
+
+## 6. Mathematical review gates
+
+For every theorem:
+
+- Define spaces, norms, dimensions, random variables, and quantifiers.
+- State every boundedness, smoothness, independence, convexity, and sampling assumption.
+- Check edge cases and degenerate parameter values.
+- Separate deterministic stability from statistical generalization.
+- Provide counterexamples showing why each important assumption is needed.
+- Verify that the implementation measures the mathematical quantities used by the theorem.
+- Obtain an independent proof review before publication claims.
+
+The current few-shot theorem is a conditional stability result for regularized linear readout adaptation. It does not prove query generalization, deep-GNN stability, RID utility, or novelty.
+
+## 7. Five-module completion criteria
+
+| Module | Required evidence before calling it validated |
+|---|---|
+| ASSE | Candidate proposals are typed, bounded, scored against explicit objectives, and cannot bypass commit gates |
+| SDPE | Hypotheses carry source/evidence provenance, uncertainty, falsification criteria, and human review status |
+| SFS | Simulations are calibrated against held-out outcomes and expose model uncertainty and shift limitations |
+| LKR | Atomic versioning, integrity checks, rollback, backup/restore, concurrent-writer behavior, and crash/fault-injection tests |
+| CKEE | Counterfactual comparisons state assumptions, distinguish observed from simulated outcomes, and are tested for leakage |
+
+Integration criterion: all modules exchange a documented common state/proposal/evidence schema, preserve provenance, and route mutations through one guarded commit path. Module names or callable interfaces alone do not satisfy this criterion.
+
+## 8. Software and security release gates
+
+- Supported Python versions and dependency ranges tested in clean environments.
+- Static analysis, formatting, unit tests, integration tests, and reproducible benchmark smoke tests pass.
+- SQLite concurrency and crash recovery tested with fault injection; backup restoration verified.
+- Input sizes, compute budgets, timeouts, and memory limits are enforced.
+- No arbitrary candidate payload execution.
+- Secrets and private datasets are excluded from logs and artifacts.
+- Dependency and license review completed.
+- Threat model covers malicious proposals, corrupted state, data poisoning, prompt injection in evidence sources, privilege escalation, and rollback bypass.
+- Human shutdown and recovery procedures documented and tested.
+- API and persistence formats versioned.
+
+A checklist is not a security certification. A qualified external security review is required before production deployment.
+
+## 9. v1.0 release gates
+
+RID may be called a **validated research framework v1.0** only when all are true:
+
+- The mathematical review is independently documented.
+- The confirmatory real-data benchmark is completed on untouched tasks.
+- RID demonstrates a predeclared, practically meaningful improvement over matched baselines, with uncertainty intervals supporting the claim.
+- Retention violations remain within the predeclared tolerance.
+- The decision policy has nontrivial useful coverage and calibrated uncertainty.
+- All five modules pass their independent and integration criteria.
+- Persistence, rollback, fault recovery, and security gates are completed.
+- The exact release commit, configs, dataset versions, benchmark artifacts, and environment are archived.
+- Limitations and negative results are published alongside positive results.
+
+If any scientific gate fails, release as a research prototype with the failed gate clearly stated—not as a validated v1.0.
+
+## 10. Current state at creation
+
+Verified repository evidence available at this point:
+
+- A finite-set FLIS implementation and unit tests.
+- A conditional few-shot stability theorem for ridge-regularized linear adaptation.
+- A synthetic policy benchmark whose conservative policy underperformed no-change on average and abstained frequently.
+- A synthetic one-layer message-passing/ridge-readout experiment with 200 generated task runs.
+- A SQLite WAL persistence adapter with checksums, versioning, backup, and rollback.
+- A successful CI workflow reported as 39 tests, 840 synthetic policy evaluations, and 200 generated GNN task runs.
+
+Not yet established:
+
+- Deep GCN/GAT comparison.
+- Real-world graph datasets and cross-dataset transfer.
+- Independent confirmation of a practical RID performance advantage.
+- Generalization of the theorem to deep/nonconvex GNNs.
+- Independent mathematical review or novelty assessment.
+- Complete module integration, production concurrency/fault recovery, or external security review.
+
+This section is a snapshot, not a claim that the outstanding work has since been completed.
