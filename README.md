@@ -256,7 +256,8 @@ self-modification pathways.
 - [x] Execute the OGB MolHIV one-seed/one-epoch pipeline smoke test and archive the result (not confirmatory evidence).
 - [ ] Run a preregistered multi-seed real-data experiment using a fresh independent test source.
 - [x] Audit GOOD-PCBA as the next graph-level dataset candidate and document its pinned archive provenance, scaffold-domain metadata, and split semantics.
-- [ ] Download and verify the pinned GOOD-PCBA archive; implement a minimal independent metadata/split preflight and CPU smoke workflow.
+- [x] Implement an independent GOOD-PCBA archive/metadata preflight tool and manual workflow (actual archive run pending).
+- [ ] Execute and review the pinned archive preflight, complete the data-license/attribution review, then implement a multi-label GNN adapter and CPU model smoke workflow.
 - [ ] Extend the GCN/GAT lab to a second graph-level dataset.
 - [x] Add a checksummed SQLite WAL persistence adapter with backup and rollback.
 - [x] Add automated tests for concurrent SQLite writers, injected transaction failure, and process-exit recovery.
