@@ -31,12 +31,49 @@ report = simulate_cluster_bootstrap_calibration(
 print(report)
 ~~~
 
-Run null and plausible alternative scenarios, including realistic cluster-size imbalance and dependence, before selecting a study design. Vary cluster count, cluster sizes, within-cluster noise, between-cluster heterogeneity, effect size, and multiplicity family. Record the full configuration and all results.
+## Additional null-calibration diagnostic
+
+A separate vectorized Monte Carlo replication of the documented normal
+hierarchical generator and percentile cluster-resampling algorithm was run
+with 10,000 simulated studies and 1,000 cluster-bootstrap resamples per study.
+The true effect was zero, cluster-effect standard deviation was 0.5, and
+within-cluster observation-noise standard deviation was 0.5.
+
+| Design and estimand | Empirical 95% interval coverage | Coverage Monte Carlo SE | Empirical zero-exclusion rate |
+|---|---:|---:|---:|
+| 10 balanced clusters, equal-cluster weighted | 90.05% | 0.30% | 9.95% |
+| 30 balanced clusters, equal-cluster weighted | 93.64% | 0.24% | 6.36% |
+| 30 unequal-size clusters, observation weighted | 92.60% | 0.26% | 7.40% |
+
+The unequal cluster-size pattern was [1, 1, 2, 2, 3, 3, 4, 5, 6, 8]
+repeated three times. These results are a warning that the percentile
+cluster-bootstrap interval can undercover in this simple setting, especially
+with few independent clusters. They are not proof of a universal failure,
+and they are not a substitute for running the repository helper with the
+exact preregistered design. They do mean that the current helper must not be
+described as having nominal 95% coverage without study-specific calibration.
+
+## Study-design guidance
+
+Run null and plausible alternative scenarios, including realistic
+cluster-size imbalance and dependence, before selecting a study design. Vary
+cluster count, cluster sizes, within-cluster noise, between-cluster
+heterogeneity, effect size, and multiplicity family. Record the full
+configuration and all results. Compare percentile bootstrap with justified
+alternatives when calibration is poor; do not choose the method solely
+because it produces narrower intervals.
 
 ## Limitations
 
-- The built-in generator assumes independent normally distributed cluster effects and independent normal within-cluster noise.
-- It does not simulate arbitrary graph dependencies, source-level dependence above the chosen cluster, missing-not-at-random outcomes, adaptive selection, or data leakage.
-- Its empirical coverage and error rates apply only to the specified generator and finite simulation count.
-- A good result under this simple model does not certify the planned real-data design. Add design-specific simulations or use a method justified for the actual sampling process.
-- This helper is a calibration diagnostic, not a p-value generator, hypothesis test for RID, or evidence of RID utility.
+- The built-in generator assumes independent normally distributed cluster
+  effects and independent normal within-cluster noise.
+- It does not simulate arbitrary graph dependencies, source-level dependence
+  above the chosen cluster, missing-not-at-random outcomes, adaptive
+  selection, or data leakage.
+- Its empirical coverage and error rates apply only to the specified
+  generator and finite simulation count.
+- A good result under this simple model does not certify the planned real-data
+  design. Add design-specific simulations or use a method justified for the
+  actual sampling process.
+- This helper is a calibration diagnostic, not a p-value generator,
+  hypothesis test for RID, or evidence of RID utility.
