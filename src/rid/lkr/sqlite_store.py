@@ -7,6 +7,18 @@ from rid.core.evaluation import CandidateEvaluation
 from .store import KnowledgeVersion
 
 def _canonical(value):
+    if not isinstance(value, dict):
+        raise TypeError("persisted state must be a dictionary")
+    def check_keys(item):
+        if isinstance(item, dict):
+            for key, child in item.items():
+                if not isinstance(key, str):
+                    raise TypeError("all persisted mapping keys must be strings")
+                check_keys(child)
+        elif isinstance(item, (list, tuple)):
+            for child in item:
+                check_keys(child)
+    check_keys(value)
     return json.dumps(value,sort_keys=True,separators=(",",":"),ensure_ascii=False,allow_nan=False)
 
 def _checksum(payload:str)->str:
@@ -15,10 +27,25 @@ def _checksum(payload:str)->str:
 class SQLiteKnowledgeStore:
     """Versioned JSON state in SQLite WAL mode with FULL synchronous commits.
 
-    State must be JSON serializable. This is a local persistence adapter, not
-    a distributed transaction system. Keep backups of the database file.
+    State must be JSON serializable. By default, serialized state is limited
+    to 64 MiB per version; pass max_state_bytes=None to disable that guard.
+    This is a local persistence adapter, not a distributed transaction
+    system. Checksums detect accidental corruption, not malicious rewriting.
     """
-    def __init__(self,path:str|Path,initial_state:Mapping[str,Any]|None=None):
+    def __init__(
+        self,
+        path:str|Path,
+        initial_state:Mapping[str,Any]|None=None,
+        *,
+        max_state_bytes:int|None=64*1024*1024,
+    ):
+        if max_state_bytes is not None and (
+            isinstance(max_state_bytes, bool)
+            or not isinstance(max_state_bytes, int)
+            or max_state_bytes < 1
+        ):
+            raise ValueError("max_state_bytes must be a positive integer or None")
+        self.max_state_bytes=max_state_bytes
         self.path=str(path)
         Path(self.path).parent.mkdir(parents=True,exist_ok=True)
         self._db=sqlite3.connect(self.path,timeout=30,isolation_level=None)
@@ -42,8 +69,13 @@ class SQLiteKnowledgeStore:
         else:
             self.verify_integrity()
 
+    def _check_payload_size(self,payload):
+        if self.max_state_bytes is not None and len(payload.encode("utf-8")) > self.max_state_bytes:
+            raise ValueError("serialized state exceeds max_state_bytes")
+
     def _insert_initial(self,state):
         payload=_canonical(dict(state))
+        self._check_payload_size(payload)
         self._db.execute("BEGIN IMMEDIATE")
         try:
             self._db.execute("INSERT INTO versions VALUES(0,NULL,?,?,?)",("initial",payload,_checksum(payload)))
@@ -61,6 +93,7 @@ class SQLiteKnowledgeStore:
         if item is None: raise RuntimeError("current version metadata points to a missing version")
         parent,change_id,payload,digest=item
         if _checksum(payload)!=digest: raise RuntimeError(f"checksum mismatch for version {version}")
+        self._check_payload_size(payload)
         return KnowledgeVersion(version,json.loads(payload),parent,change_id)
 
     @property
@@ -68,6 +101,7 @@ class SQLiteKnowledgeStore:
         items=[]
         for version,parent,change_id,payload,digest in self._db.execute("SELECT version,parent_version,change_id,state_json,checksum FROM versions ORDER BY version"):
             if _checksum(payload)!=digest: raise RuntimeError(f"checksum mismatch for version {version}")
+            self._check_payload_size(payload)
             items.append(KnowledgeVersion(version,json.loads(payload),parent,change_id))
         return tuple(items)
 
@@ -85,6 +119,7 @@ class SQLiteKnowledgeStore:
             state=json.loads(state_payload)
             if not isinstance(state,dict): raise RuntimeError(f"state for current version {current} is not a JSON object")
             state.update(dict(patch)); payload=_canonical(state)
+            self._check_payload_size(payload)
             next_version=self._db.execute("SELECT COALESCE(MAX(version),-1)+1 FROM versions").fetchone()[0]
             self._db.execute("INSERT INTO versions VALUES(?,?,?,?,?)",(next_version,current,evaluation.candidate.candidate_id,payload,_checksum(payload)))
             self._db.execute("UPDATE metadata SET value=? WHERE key='current_version'",(str(next_version),))
@@ -100,6 +135,7 @@ class SQLiteKnowledgeStore:
             if row is None: raise ValueError("unknown knowledge version")
             payload,digest=row
             if _checksum(payload)!=digest: raise RuntimeError(f"checksum mismatch for version {version}")
+            self._check_payload_size(payload)
             state=json.loads(payload)
             if not isinstance(state,dict): raise RuntimeError(f"state for version {version} is not a JSON object")
             self._db.execute("UPDATE metadata SET value=? WHERE key='current_version'",(str(version),))
@@ -116,6 +152,7 @@ class SQLiteKnowledgeStore:
             raise RuntimeError("version history has no valid initial root")
         for version,parent,change_id,payload,digest in rows:
             if _checksum(payload)!=digest: raise RuntimeError(f"checksum mismatch for version {version}")
+            self._check_payload_size(payload)
             state=json.loads(payload)
             if not isinstance(state,dict): raise RuntimeError(f"state for version {version} is not a JSON object")
             if version and (parent not in known or parent>=version):
@@ -129,6 +166,8 @@ class SQLiteKnowledgeStore:
 
     def backup(self,destination:str|Path):
         destination=Path(destination)
+        if destination.resolve()==Path(self.path).resolve():
+            raise ValueError("backup destination must differ from the live database")
         destination.parent.mkdir(parents=True,exist_ok=True)
         target=sqlite3.connect(str(destination))
         try: self._db.backup(target)

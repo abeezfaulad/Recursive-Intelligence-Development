@@ -234,3 +234,37 @@ def test_sqlite_store_rejects_non_object_state_payload(tmp_path):
         )
         with pytest.raises(RuntimeError, match="not a JSON object"):
             store.verify_integrity()
+
+
+def test_sqlite_store_enforces_state_size_limit_on_initial_state(tmp_path):
+    with pytest.raises(ValueError, match="max_state_bytes"):
+        SQLiteKnowledgeStore(tmp_path / "too-large.sqlite", {"payload": "x" * 100}, max_state_bytes=16)
+
+
+def test_sqlite_store_enforces_state_size_limit_transactionally(tmp_path):
+    with SQLiteKnowledgeStore(tmp_path / "limited.sqlite", {"ok": True}, max_state_bytes=64) as store:
+        with pytest.raises(ValueError, match="max_state_bytes"):
+            store.apply(_accepted(), {"large": "x" * 256})
+        assert store.current.version == 0
+        assert len(store.history) == 1
+
+
+def test_sqlite_store_rejects_non_string_nested_mapping_keys(tmp_path):
+    with SQLiteKnowledgeStore(tmp_path / "keys.sqlite", {"ok": True}) as store:
+        with pytest.raises(TypeError, match="keys must be strings"):
+            store.apply(_accepted(), {"nested": {1: "not a JSON object key"}})
+        assert store.current.version == 0
+
+
+def test_sqlite_store_rejects_backup_over_live_database(tmp_path):
+    path = tmp_path / "same.sqlite"
+    with SQLiteKnowledgeStore(path, {"ok": True}) as store:
+        with pytest.raises(ValueError, match="differ"):
+            store.backup(path)
+
+
+def test_sqlite_store_can_disable_state_size_limit(tmp_path):
+    with SQLiteKnowledgeStore(
+        tmp_path / "unlimited.sqlite", {"payload": "x" * 100}, max_state_bytes=None
+    ) as store:
+        assert store.current.state["payload"] == "x" * 100

@@ -2,7 +2,7 @@
 
 **Status:** test coverage added; not a production-readiness certification.
 
-The SQLite adapter uses WAL mode, FULL synchronous commits, and BEGIN IMMEDIATE for version writes. This document distinguishes what the tests exercise from what remains unproven.
+The SQLite adapter uses WAL mode, FULL synchronous commits, BEGIN IMMEDIATE for version writes, SHA-256 checksums, strict JSON state validation, and a default 64 MiB serialized-state limit per version. The size limit can be configured or explicitly disabled. Backups cannot target the live database path. This document distinguishes what the tests exercise from what remains unproven.
 
 ## Automated tests added
 
@@ -10,7 +10,7 @@ The SQLite adapter uses WAL mode, FULL synchronous commits, and BEGIN IMMEDIATE 
 2. **Injected transactional failure:** a SQLite trigger aborts the version insert after the write transaction begins. The test checks that the transaction rolls back without leaving a partial version or changing the current-version pointer, then verifies a later valid commit succeeds.
 3. **Abrupt process exit before commit:** a child process begins a write transaction, inserts a version and changes the current pointer, then exits via os._exit before COMMIT. Reopening the store must recover the prior committed version, with SQLite integrity and application checksums intact.
 4. **Abrupt process exit after commit:** a child process calls the real store apply method, then exits via os._exit without closing the connection. Reopening must retain the committed version and pass integrity checks.
-5. Existing tests cover reopen/persistence, version history, rollback, rejection of failed evaluations, backup, and engine integration.
+5. Existing tests cover reopen/persistence, version history, rollback, rejection of failed evaluations, backup, and engine integration. Additional regression tests reject oversized initial/updated states, nested non-string mapping keys, and backup attempts targeting the live database.
 
 These tests exercise process termination and SQLite recovery on the CI filesystem. They do not simulate operating-system crash, power loss, filesystem corruption, storage-controller behavior, network filesystems, or simultaneous processes on separate hosts.
 
