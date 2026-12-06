@@ -342,19 +342,21 @@ def structural_graph_commit_transform(
             raise ValueError("serialized graph nodes must be a list or tuple")
         if isinstance(relationships, (str, bytes)) or not isinstance(relationships, (list, tuple)):
             raise ValueError("serialized graph relationships must be a list or tuple")
+        def deserialize_relationship(item: Any) -> Relationship:
+            if not isinstance(item, Mapping):
+                raise ValueError("serialized relationships must be mappings")
+            if not {"source", "target", "relation"}.issubset(item):
+                raise ValueError("serialized relationship is missing required fields")
+            if set(item) - {"source", "target", "relation", "weight"}:
+                raise ValueError("serialized relationship contains unknown fields")
+            return Relationship(
+                item["source"], item["target"], item["relation"],
+                item.get("weight", 1.0),
+            )
+
         graph = StructuralGraph(
             tuple(nodes),
-            tuple(
-                Relationship(
-                    item["source"], item["target"], item["relation"],
-                    item.get("weight", 1.0),
-                )
-                if isinstance(item, Mapping)
-                and set(item).issubset({"source", "target", "relation", "weight"})
-                and {"source", "target", "relation"}.issubset(item)
-                else (_ for _ in ()).throw(ValueError("invalid serialized relationship"))
-                for item in relationships
-            ),
+            tuple(deserialize_relationship(item) for item in relationships),
         )
         intervention = intervention_from_candidate(candidate)
         result = apply_intervention(graph, intervention)
