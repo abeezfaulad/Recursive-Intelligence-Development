@@ -162,6 +162,7 @@ Verified repository evidence available at this point:
 - A synthetic one-layer message-passing/ridge-readout experiment with 200 generated task runs.
 - A SQLite WAL persistence adapter with checksums, versioning, backup, and rollback.
 - A successful CI workflow reported as 39 tests, 840 synthetic policy evaluations, and 200 generated GNN task runs.
+- A two-stage discovery/validation API and four corresponding tests have been committed; the tests have not yet been confirmed by CI. The API requires the caller to supply genuinely disjoint task episodes.
 
 Not yet established:
 
