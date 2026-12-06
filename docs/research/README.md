@@ -14,6 +14,8 @@ Use this directory for literature reviews, originality audits, research question
 - [Experiment reproducibility](REPRODUCIBILITY.md): write-once run manifests and input verification.
 - [Structural experiment integration audit](STRUCTURAL_FUTURE_LEARNING_EXPERIMENT_AUDIT.md): identifies the missing bridge between RID decisions and real graph interventions.
 - [Matched structural episode runner](STRUCTURAL_EPISODE_RUNNER.md): experimental no-change/random/greedy/RID orchestration with callback and leakage limitations.
+- [Structural intervention executor](STRUCTURAL_INTERVENTION_EXECUTOR.md): immutable, reversible graph edits with canonical hashes and validation.
+- [GOOD-PCBA intervention adapter](GOODPCBA_INTERVENTION_ADAPTER.md): PyG clone-based molecular graph editing bridge; not yet a trained matched experiment.
 - [Independent mathematical review packet](../mathematics/INDEPENDENT_REVIEW_PACKET.md): conditional proof checkpoints, counterexamples, and a preliminary non-exhaustive literature overlap map.
 - [Internal adversarial proof review](../mathematics/INTERNAL_PROOF_REVIEW_2026-12-06.md): M1–M6 proof dispositions, two material findings, the validation fix, and remaining statistical assumptions.
 
