@@ -1,6 +1,10 @@
 name: RID GOOD-PCBA CPU Smoke Test
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "experiments/goodpcba/trigger-smoke.txt"
   workflow_dispatch:
     inputs:
       seed:
