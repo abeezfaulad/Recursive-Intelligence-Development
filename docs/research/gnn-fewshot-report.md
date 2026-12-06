@@ -2,7 +2,7 @@
 
 ## Verified execution
 
-- GitHub Actions run: [47612298591](https://github.com/abeezfaulad/recursive-intelligence-development/actions/runs/47612153441)
+- GitHub Actions run: [47612298591](https://github.com/abeezfaulad/recursive-intelligence-development/actions/runs/47612298591)
 - Automated tests: **39 passed**.
 - Synthetic policy benchmark: **840 evaluations** completed.
 - Few-shot graph benchmark: **200 task runs** (100 seeds × 2 balanced teacher modes).
