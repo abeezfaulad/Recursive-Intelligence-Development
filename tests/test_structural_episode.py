@@ -137,3 +137,22 @@ def test_query_loss_must_be_finite():
             measure_candidate=_measure, query_evaluator=lambda *args: float("nan"),
             random_seed=0, retention_budget=0.1,
         )
+
+
+
+def test_runner_accepts_distinct_future_and_retention_sample_counts():
+    def measure(candidate, support, future_partition, retention):
+        return {
+            "future_gains": [0.3, 0.35, 0.4],
+            "old_task_damages": [0.01, 0.02],
+        }
+
+    result = run_matched_structural_episode(
+        _episode(), _candidates(), no_change_candidate_id="none",
+        measure_candidate=measure,
+        query_evaluator=lambda candidate, support, query: 0.2,
+        random_seed=5,
+        retention_budget=0.1,
+    )
+    assert len(result.discovery_evaluations) == 2
+    assert result.outcome("rid").abstained is False
