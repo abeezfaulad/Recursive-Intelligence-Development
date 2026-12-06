@@ -1,11 +1,11 @@
-# RID Benchmark and Robustness Laboratory
+# RELAVECT Benchmark and Robustness Laboratory
 
 ## Status
 
 The first executable synthetic benchmark harness is available at
 `src/rid/benchmarks/synthetic.py`. It compares decision policies under
 controlled, reproducible task distributions. It is **not** a benchmark of
-production AI models and cannot establish that RID outperforms existing systems.
+production AI models and cannot establish that RELAVECT outperforms existing systems.
 
 ## Policies compared
 
@@ -17,12 +17,12 @@ production AI models and cannot establish that RID outperforms existing systems.
   This is a transparent linear proxy, not autodiff through a neural model.
 - **FLIS:** estimate pairwise interaction from joint and singleton support
   evaluations, then choose the best pair.
-- **RID conservative proxy:** split support tasks into discovery and validation
+- **RELAVECT conservative proxy:** split support tasks into discovery and validation
   subsets; select one candidate on discovery data using estimated net utility,
   then validate that single preselected candidate on untouched validation data.
   This avoids repeated candidate testing on the validation subset.
 
-The RID policy is explicitly a **proxy**. In this synthetic environment,
+The RELAVECT policy is explicitly a **proxy**. In this synthetic environment,
 retention damage is known by construction; a real system must estimate it from
 held-out old-task data and quantify its uncertainty. The gradient proxy is not
 a neural-network gradient implementation.
@@ -92,7 +92,7 @@ Outputs are written to `benchmark-results/`:
 - The confidence bound is a simple normal-approximation lower bound. Heavy tails
   and dependence can invalidate its nominal coverage. The validation split
   reduces selection leakage but does not make the bound distribution-free.
-  Treat the RID gate as an experimental policy, not a validated safety guarantee.
+  Treat the RELAVECT gate as an experimental policy, not a validated safety guarantee.
 - The benchmark does not yet test discovery recall, calibration, runtime scaling,
   or full module autonomy.
 - No performance result is asserted until the harness is run and outputs are
@@ -111,16 +111,16 @@ python -m rid.benchmarks.gnn_fewshot --seeds 100
 
 It records graph/operator mismatch, support-feature mismatch, adapted parameter distance, the finite-step theorem bound, whether that bound holds per task, continuous/discrete query MSE, and paired query-MSE differences with approximate normal 95% intervals overall and by teacher type. This paired interval is descriptive; use robust inference and independent test generators for publication claims.
 
-This is a one-layer message-passing model with a ridge readout—not a deep GCN/GAT comparison. It tests a narrow stability theorem and does not by itself show that RID improves future-task learning.
+This is a one-layer message-passing model with a ridge readout—not a deep GCN/GAT comparison. It tests a narrow stability theorem and does not by itself show that RELAVECT improves future-task learning.
 
 
 ## Optional deep GCN/GAT few-shot laboratory
 
 A separate optional package provides two-layer GCN and GAT graph classifiers
 using PyTorch Geometric. It tests a bounded edge-thinning intervention through
-the RID two-stage discovery/validation API. Support, discovery, validation,
+the RELAVECT two-stage discovery/validation API. Support, discovery, validation,
 retention-discovery, retention-validation, and final-query graphs are generated
-from separate seed ranges. The final query set is not passed to the RID gate.
+from separate seed ranges. The final query set is not passed to the RELAVECT gate.
 
 Install and run:
 
