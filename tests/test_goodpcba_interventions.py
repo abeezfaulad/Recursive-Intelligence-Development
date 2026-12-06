@@ -38,7 +38,7 @@ def test_goodpcba_adapter_applies_intervention_to_clone_and_preserves_features()
     assert edited is not data
     assert edited.edge_index.shape == (2, 4)
     assert torch.equal(edited.x, before_x)
-    assert torch.equal(edited.y, before_y, equal_nan=True)
+    assert torch.allclose(edited.y, before_y, equal_nan=True)
     assert data.edge_index.shape == (2, 2)
     assert audit.added == 2
     assert audit.before_hash == goodpcba_data_to_structural_graph(data).canonical_hash()
