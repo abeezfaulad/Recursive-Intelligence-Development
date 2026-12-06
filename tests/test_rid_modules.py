@@ -356,3 +356,16 @@ def test_hoeffding_bounds_use_each_outcome_vectors_own_sample_count():
     assert result.old_task_damage_ucb == pytest.approx(0.1 + damage_radius)
     assert result.future_observations == 2
     assert result.old_task_damage_observations == 3
+
+
+
+def test_candidate_commit_transform_cannot_overwrite_cumulative_retention_ledger():
+    framework = RIDFramework(
+        {"graph": {"nodes": ["a"]}},
+        candidate_commit_transform=lambda candidate, state: {
+            "_rid_cumulative_retention_ledger": {"forged": True}
+        },
+    )
+    with pytest.raises(ValueError, match="retention ledger"):
+        framework.evaluate_and_apply([Candidate("ledger", "ledger")], _positive)
+    assert framework.knowledge.current.version == 0
