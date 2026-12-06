@@ -1,8 +1,11 @@
 """Sample-based evaluation primitives for RID."""
 from __future__ import annotations
-import math, statistics
+
+import math
+import statistics
 from dataclasses import dataclass
 from typing import Sequence
+
 
 def _samples(values: Sequence[float], name: str) -> tuple[float, ...]:
     data = tuple(float(v) for v in values)
@@ -10,8 +13,26 @@ def _samples(values: Sequence[float], name: str) -> tuple[float, ...]:
         raise ValueError(f"{name} must contain at least two finite observations")
     return data
 
+
 def _se(values):
     return statistics.stdev(values) / math.sqrt(len(values)) if len(values) > 1 else 0.0
+
+
+def _validated_range(bounds, samples, name):
+    if bounds is None:
+        raise ValueError(f"{name} is required for Hoeffding inference")
+    try:
+        if len(bounds) != 2:
+            raise ValueError
+        lower, upper = float(bounds[0]), float(bounds[1])
+    except (TypeError, ValueError, IndexError) as exc:
+        raise ValueError(f"{name} must be a pair of finite lower and upper bounds") from exc
+    if not math.isfinite(lower) or not math.isfinite(upper) or lower > upper:
+        raise ValueError(f"{name} must contain finite ordered bounds")
+    if any(value < lower or value > upper for value in samples):
+        raise ValueError(f"observations fall outside declared {name}")
+    return lower, upper
+
 
 @dataclass(frozen=True)
 class Candidate:
@@ -19,9 +40,13 @@ class Candidate:
     description: str
     cost: float = 0.0
     payload: str = ""
+
     def __post_init__(self):
-        if not self.candidate_id.strip(): raise ValueError("candidate_id cannot be empty")
-        if not math.isfinite(self.cost) or self.cost < 0: raise ValueError("cost must be finite and non-negative")
+        if not self.candidate_id.strip():
+            raise ValueError("candidate_id cannot be empty")
+        if not math.isfinite(self.cost) or self.cost < 0:
+            raise ValueError("cost must be finite and non-negative")
+
 
 @dataclass(frozen=True)
 class CandidateEvaluation:
@@ -36,23 +61,89 @@ class CandidateEvaluation:
     conservative_net_gain: float
     accepted: bool
     reasons: tuple[str, ...]
+    confidence_method: str = "normal"
+    confidence_alpha: float = 0.05
 
-def evaluate_candidate(candidate: Candidate, future_gain_samples: Sequence[float],
-                       old_task_damage_samples: Sequence[float], *,
-                       retention_weight: float = 1.0, retention_budget: float = math.inf,
-                       confidence_z: float = 1.645) -> CandidateEvaluation:
-    """Normal-approximation confidence bounds; not distribution-free guarantees."""
-    gains, damage = _samples(future_gain_samples, "future gains"), _samples(old_task_damage_samples, "old-task damages")
-    if len(gains) != len(damage): raise ValueError("future gains and old-task damages must be paired")
-    if not math.isfinite(retention_weight) or retention_weight < 0: raise ValueError("invalid retention_weight")
-    if math.isnan(retention_budget) or retention_budget < 0: raise ValueError("invalid retention_budget")
-    if not math.isfinite(confidence_z) or confidence_z < 0: raise ValueError("invalid confidence_z")
+
+def evaluate_candidate(
+    candidate: Candidate,
+    future_gain_samples: Sequence[float],
+    old_task_damage_samples: Sequence[float],
+    *,
+    retention_weight: float = 1.0,
+    retention_budget: float = math.inf,
+    confidence_z: float = 1.645,
+    confidence_method: str = "normal",
+    confidence_alpha: float = 0.05,
+    future_gain_bounds: tuple[float, float] | None = None,
+    old_task_damage_bounds: tuple[float, float] | None = None,
+) -> CandidateEvaluation:
+    """Evaluate a candidate with normal-approximation or bounded Hoeffding bounds.
+
+    The normal method preserves RID's original asymptotic approximation.
+    The Hoeffding method gives finite-sample, distribution-free one-sided
+    bounds when each episode outcome is independent and identically
+    distributed and lies within the caller-declared deterministic range.
+    The ranges are assumptions supplied by the caller; this function only
+    checks observed values against them. confidence_alpha is the per-bound
+    error probability. The engine allocates it across multiplicity.
+    """
+    gains = _samples(future_gain_samples, "future gains")
+    damage = _samples(old_task_damage_samples, "old-task damages")
+    if len(gains) != len(damage):
+        raise ValueError("future gains and old-task damages must be paired")
+    if not math.isfinite(retention_weight) or retention_weight < 0:
+        raise ValueError("invalid retention_weight")
+    if math.isnan(retention_budget) or retention_budget < 0:
+        raise ValueError("invalid retention_budget")
+    if not math.isfinite(confidence_z) or confidence_z < 0:
+        raise ValueError("invalid confidence_z")
+    if not math.isfinite(confidence_alpha) or not 0 < confidence_alpha < 1:
+        raise ValueError("confidence_alpha must be between zero and one")
+    if confidence_method not in {"normal", "hoeffding"}:
+        raise ValueError("confidence_method must be 'normal' or 'hoeffding'")
+
     gm, dm = statistics.fmean(gains), statistics.fmean(damage)
     gs, ds = _se(gains), _se(damage)
-    gl, du = gm-confidence_z*gs, dm+confidence_z*ds
-    net = gl-retention_weight*du-candidate.cost
-    reasons=[]
-    if gl <= 0: reasons.append("future_gain_not_confidently_positive")
-    if du > retention_budget: reasons.append("retention_budget_exceeded")
-    if net <= 0: reasons.append("conservative_net_gain_not_positive")
-    return CandidateEvaluation(candidate,len(gains),gm,gs,gl,dm,ds,du,net,not reasons,tuple(reasons))
+    if confidence_method == "normal":
+        gl = gm - confidence_z * gs
+        du = dm + confidence_z * ds
+    else:
+        gain_lower, gain_upper = _validated_range(
+            future_gain_bounds, gains, "future_gain_bounds"
+        )
+        damage_lower, damage_upper = _validated_range(
+            old_task_damage_bounds, damage, "old_task_damage_bounds"
+        )
+        gain_radius = (gain_upper - gain_lower) * math.sqrt(
+            math.log(1.0 / confidence_alpha) / (2.0 * len(gains))
+        )
+        damage_radius = (damage_upper - damage_lower) * math.sqrt(
+            math.log(1.0 / confidence_alpha) / (2.0 * len(damage))
+        )
+        gl = gm - gain_radius
+        du = dm + damage_radius
+
+    net = gl - retention_weight * du - candidate.cost
+    reasons = []
+    if gl <= 0:
+        reasons.append("future_gain_not_confidently_positive")
+    if du > retention_budget:
+        reasons.append("retention_budget_exceeded")
+    if net <= 0:
+        reasons.append("conservative_net_gain_not_positive")
+    return CandidateEvaluation(
+        candidate=candidate,
+        observations=len(gains),
+        mean_future_gain=gm,
+        future_gain_se=gs,
+        future_gain_lcb=gl,
+        mean_old_task_damage=dm,
+        old_task_damage_se=ds,
+        old_task_damage_ucb=du,
+        conservative_net_gain=net,
+        accepted=not reasons,
+        reasons=tuple(reasons),
+        confidence_method=confidence_method,
+        confidence_alpha=confidence_alpha,
+    )

@@ -41,3 +41,13 @@ See [numerical proof stress tests](NUMERICAL_PROOF_STRESS_TESTS.md) for
 seeded CI checks of the FLIS Taylor remainder, ridge-adaptation stability
 bounds, and finite-query MSE inequality. These are regression checks, not
 proofs or independent mathematical certification.
+
+
+## M3 bounded-inference addendum
+
+See [bounded finite-sample inference](../research/BOUNDED_INFERENCE.md) for
+the optional Hoeffding confidence-bound mode. It supplements the normal-
+approximation-only implementation description in the original M3 section.
+Its guarantee requires independent, identically distributed episode
+outcomes and valid caller-supplied deterministic support bounds. It does not
+provide sequential error control across repeated adaptive rounds.
