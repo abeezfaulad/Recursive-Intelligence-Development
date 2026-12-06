@@ -96,6 +96,8 @@ def train_epoch(model, loader, optimizer, device="cpu"):
         targets = batch.y.float()
         if targets.ndim == 1:
             targets = targets.reshape(-1, 1)
+        if not bool(torch.isfinite(targets).any()):
+            continue
         optimizer.zero_grad(set_to_none=True)
         loss = masked_bce_with_logits(model(batch), targets)
         if loss.requires_grad and bool(torch.isfinite(loss)):
@@ -104,7 +106,7 @@ def train_epoch(model, loader, optimizer, device="cpu"):
         total += float(loss.detach().cpu())
         steps += 1
     if not steps:
-        raise ValueError("training loader is empty")
+        raise ValueError("training loader has no batches with observed labels")
     return total / steps
 
 def evaluate(model, loader, device="cpu"):
