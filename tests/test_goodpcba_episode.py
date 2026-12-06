@@ -270,3 +270,77 @@ def test_failed_multi_graph_intervention_does_not_commit_partial_audit_records()
     # second graph and must not leave a partial future audit entry behind.
     assert len(records) == 1
     assert records[0].partition_role == "support"
+
+
+
+def test_real_gnn_callbacks_execute_topology_intervention_and_fewshot_adaptation():
+    from rid.benchmarks.gnn_lab.goodpcba_gnn import (
+        GoodPCBAGNN, adapt_goodpcba_gnn, goodpcba_per_graph_losses,
+    )
+
+    def molecular_graph(offset, labels):
+        return Data(
+            x=torch.tensor([
+                [1.0 + offset, 0.0, 0.5, 1.0],
+                [0.0, 1.0 + offset, 0.5, 0.0],
+                [0.5, 0.5, 1.0 + offset, 1.0],
+            ], dtype=torch.float32),
+            edge_index=torch.tensor(
+                [[0, 1, 1, 2, 2, 0], [1, 0, 2, 1, 0, 2]],
+                dtype=torch.long,
+            ),
+            y=torch.tensor([labels], dtype=torch.float32),
+        )
+
+    torch.manual_seed(2026)
+    initial = GoodPCBAGNN(4, 3, hidden_channels=8, dropout=0.0)
+    callbacks = make_goodpcba_episode_callbacks(
+        initial,
+        no_change_candidate_id="no-change",
+        adapt_fn=lambda model, support: adapt_goodpcba_gnn(
+            model, support, steps=2, learning_rate=1e-3, weight_decay=0.0
+        ),
+        evaluate_losses_fn=goodpcba_per_graph_losses,
+        random_seed=31,
+    )
+    candidate = Candidate(
+        "remove-bond-0-1", "remove a paired directed bond",
+        payload=json.dumps({"operations": [
+            {"operation_id": "remove-forward", "action": "remove",
+             "source": "0", "target": "1", "relation": "edge"},
+            {"operation_id": "remove-reverse", "action": "remove",
+             "source": "1", "target": "0", "relation": "edge"},
+        ]}),
+    )
+    support = [
+        molecular_graph(0.0, [1.0, 0.0, 1.0]),
+        molecular_graph(0.1, [0.0, 1.0, 0.0]),
+    ]
+    future = [
+        molecular_graph(0.2, [1.0, 0.0, 0.0]),
+        molecular_graph(0.3, [0.0, 1.0, 1.0]),
+    ]
+    retention = [
+        molecular_graph(0.4, [1.0, 0.0, 1.0]),
+        molecular_graph(0.5, [0.0, 1.0, 0.0]),
+    ]
+    result = callbacks.measure_candidate(candidate, support, future, retention)
+    assert np.asarray(result["future_gains"]).shape == (2,)
+    assert np.asarray(result["old_task_damages"]).shape == (2,)
+    assert np.all(np.isfinite(result["future_gains"]))
+    assert np.all(np.isfinite(result["old_task_damages"]))
+    audits = callbacks.get_intervention_audits()
+    assert len(audits) == 4
+    assert {item.partition_role for item in audits} == {"support", "future"}
+    assert all(item.before_graph_sha256 != item.after_graph_sha256 for item in audits)
+    assert all(item.removed_relationships == 2 for item in audits)
+    # The source support graphs remain unchanged; transforms operate on copies.
+    assert support[0].edge_index.shape[1] == 6
+    query_loss = callbacks.query_evaluator(
+        candidate, support, [molecular_graph(0.6, [1.0, 0.0, 1.0]),
+                              molecular_graph(0.7, [0.0, 1.0, 0.0])]
+    )
+    assert np.isfinite(query_loss)
+    assert sum(item.partition_role == "query"
+               for item in callbacks.get_intervention_audits()) == 2
+    assert _model_weights_equal(initial, callbacks)
