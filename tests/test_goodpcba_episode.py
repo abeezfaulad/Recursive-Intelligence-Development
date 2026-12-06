@@ -133,6 +133,7 @@ def test_default_transform_edits_each_graph_inside_a_pyg_batch():
         initial, no_change_candidate_id="none",
         adapt_fn=lambda model, support: model,
         evaluate_losses_fn=lambda model, partition: [0.2, 0.3],
+        cluster_id_fn=None,
     )
     candidate = Candidate(
         "batch-edit", "paired edge",
