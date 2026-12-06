@@ -1,4 +1,4 @@
-# RID Release Checklist
+# RELAVECT Release Checklist
 
 ## Before a release
 - [ ] Review and merge the release-preparation pull request only after required CI checks pass.
@@ -6,7 +6,7 @@
 - [ ] Confirm the project owner controls the PyPI project and configure Trusted Publishing.
 - [ ] Optionally configure a separate TestPyPI Trusted Publisher for workflow `test-pypi.yml` and GitHub environment `testpypi`; run the staging workflow before the production release.
 - [ ] Configure a GitHub Actions environment named `pypi`; require manual approval.
-- [ ] In PyPI Trusted Publishers, register owner `abeezfaulad`, repository `recursive-intelligence-development`, workflow `release.yml`, environment `pypi`.
+- [ ] In PyPI Trusted Publishers, register owner `abeezfaulad`, repository `relavect`, workflow `release.yml`, environment `pypi`.
 - [ ] Review the package contents, licence, dependency extras, changelog, citation metadata, and README links.
 - [ ] Run core tests and package build; inspect both wheel and source distribution.
 - [ ] Run the OGB MolHIV workflow and archive results before making any real-data performance claim.
