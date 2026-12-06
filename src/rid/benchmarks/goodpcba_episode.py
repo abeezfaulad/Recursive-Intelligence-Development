@@ -81,12 +81,12 @@ def _default_transform(candidate: Candidate, partition: Any, no_change_id: str) 
     except ImportError as exc:
         raise ImportError('Install optional dependencies with "ridpy[gnn]".') from exc
 
-    if isinstance(partition, Data):
-        return apply_goodpcba_candidate(partition, candidate)[0]
     if isinstance(partition, Batch):
         graphs = partition.to_data_list()
         edited = [apply_goodpcba_candidate(graph, candidate)[0] for graph in graphs]
         return Batch.from_data_list(edited)
+    if isinstance(partition, Data):
+        return apply_goodpcba_candidate(partition, candidate)[0]
     if isinstance(partition, (tuple, list)):
         edited = [apply_goodpcba_candidate(graph, candidate)[0] for graph in partition]
         return tuple(edited) if isinstance(partition, tuple) else edited
@@ -148,7 +148,8 @@ def make_goodpcba_episode_callbacks(
         raise TypeError("adapt_fn and evaluate_losses_fn must be callable")
     if transform_fn is not None and not callable(transform_fn):
         raise TypeError("transform_fn must be callable")
-    initial_digest = _model_digest(initial_model)
+    frozen_initial_model = _clone(initial_model)
+    initial_digest = _model_digest(frozen_initial_model)
     seed = int(random_seed)
 
     def transform(candidate: Candidate, partition: Any) -> Any:
@@ -160,7 +161,7 @@ def make_goodpcba_episode_callbacks(
         return _default_transform(candidate, source, no_change_candidate_id)
 
     def adapted(candidate: Candidate, support: Any):
-        model = _clone(initial_model)
+        model = _clone(frozen_initial_model)
         with _seeded(seed):
             result = adapt_fn(model, transform(candidate, support))
         return model if result is None else result
