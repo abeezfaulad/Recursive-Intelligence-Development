@@ -73,6 +73,7 @@ Specialist APIs remain available from their module namespaces, for example
 - `relavect.benchmarks`: synthetic benchmark and paired inference utilities.
 - `relavect.benchmarks.gnn_lab`: optional GNN and OGB experiment adapters.
 - Dataset downloads and experiment outputs do not belong in the wheel.
+- Historical `rid` imports and `rid-*` console commands remain available as compatibility aliases.
 - The wheel and source distribution must be inspected before each release.
 
 ## Release discipline
@@ -88,5 +89,3 @@ Trusted Publishing and project-name availability are confirmed.
 This document describes the intended packaging boundary. It does not mean a
 new package version has been published. See [the release checklist](../../RELEASE_CHECKLIST.md).
 
-
-The historical `rid` import namespace and `rid-*` console commands remain available as compatibility aliases.
