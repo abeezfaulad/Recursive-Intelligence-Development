@@ -28,8 +28,10 @@ def aggregate_structural_episode_runs(
     method loss, so positive values favor the comparison method. For each
     episode, available paired seed differences are averaged first. Those
     episode-level values are then summarized both observation-weighted and
-    equal-cluster-weighted. A percentile cluster bootstrap is reported as a
-    descriptive interval, not a universally calibrated confirmatory interval.
+    equal-cluster-weighted. The selected-only comparison is conditional on both
+    methods selecting; the unconditional comparison assigns an abstention the
+    no-change fallback (zero gain). Percentile cluster bootstraps are descriptive,
+    not universally calibrated confirmatory intervals.
 
     cluster_ids must map every episode_id to its independently sampled cluster
     (for example, a scaffold family). The caller is responsible for choosing
