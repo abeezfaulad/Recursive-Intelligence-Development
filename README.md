@@ -88,8 +88,10 @@ The benchmark writes `runs.csv`, `summary.csv`, and `results.json` into
 
 ## Benchmark status
 
-GitHub Actions has successfully completed **39 automated tests**, **840
+The last verified GitHub Actions run completed **39 automated tests**, **840
 synthetic policy evaluations**, and **200 few-shot message-passing GNN task runs**.
+Four additional tests for the new independent-validation API have since been
+committed; they are not counted as passing until a workflow verifies them.
 The GNN experiment checks the conditional parameter-stability bounds and compares
 continuous and discrete graph propagation under balanced teacher-task modes. Its
 results show that performance depends on the task generator; neither representation
@@ -138,6 +140,7 @@ self-modification pathways.
 - [x] Implement exact finite-set FLIS analysis.
 - [x] Implement minimal interfaces for all five modules.
 - [x] Integrate an evaluator-driven RID research loop.
+- [x] Add a two-stage discovery/validation API that commits only after the validation gate passes (new tests committed; CI verification pending).
 - [x] Implement and execute the first synthetic benchmark.
 - [x] Formalize the conditional few-shot representation-stability theorem and add a numerical audit protocol.
 - [x] Add a one-layer message-passing few-shot GNN benchmark comparing continuous and discrete graph representations.
