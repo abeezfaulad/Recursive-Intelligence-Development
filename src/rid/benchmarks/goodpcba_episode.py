@@ -98,10 +98,12 @@ def _default_transform(
     if candidate.candidate_id == no_change_id:
         return _clone(partition)
 
+    pending_audits: list[GraphInterventionAudit] = []
+
     def apply_one(graph: Any, graph_index: int) -> Any:
         edited, audit = apply_goodpcba_candidate(graph, candidate)
-        audit_sink.append(GraphInterventionAudit(
-            sequence_index=len(audit_sink),
+        pending_audits.append(GraphInterventionAudit(
+            sequence_index=-1,
             candidate_id=audit.candidate_id,
             partition_role=partition_role,
             graph_index=graph_index,
@@ -113,6 +115,21 @@ def _default_transform(
             updated_relationships=audit.updated,
         ))
         return edited
+
+    def commit_audits() -> None:
+        for record in pending_audits:
+            audit_sink.append(GraphInterventionAudit(
+                sequence_index=len(audit_sink),
+                candidate_id=record.candidate_id,
+                partition_role=record.partition_role,
+                graph_index=record.graph_index,
+                intervention_sha256=record.intervention_sha256,
+                before_graph_sha256=record.before_graph_sha256,
+                after_graph_sha256=record.after_graph_sha256,
+                added_relationships=record.added_relationships,
+                removed_relationships=record.removed_relationships,
+                updated_relationships=record.updated_relationships,
+            ))
     try:
         from torch_geometric.data import Batch, Data
     except ImportError as exc:
@@ -121,11 +138,16 @@ def _default_transform(
     if isinstance(partition, Batch):
         graphs = partition.to_data_list()
         edited = [apply_one(graph, index) for index, graph in enumerate(graphs)]
-        return Batch.from_data_list(edited)
+        result = Batch.from_data_list(edited)
+        commit_audits()
+        return result
     if isinstance(partition, Data):
-        return apply_one(partition, 0)
+        result = apply_one(partition, 0)
+        commit_audits()
+        return result
     if isinstance(partition, (tuple, list)):
         edited = [apply_one(graph, index) for index, graph in enumerate(partition)]
+        commit_audits()
         return tuple(edited) if isinstance(partition, tuple) else edited
     raise TypeError(
         "default transform expects a PyG Data, Batch, or sequence of Data; "
