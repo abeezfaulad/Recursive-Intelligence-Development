@@ -9,44 +9,44 @@ distribution-free alternative when its assumptions can be defended.
 
 ## Mathematical statement
 
-Let (X_1,ldots,X_n) be independent, identically distributed observations
-with (X_iin[a,b]) almost surely and mean (mu). Hoeffding's inequality
-gives, for (0<alpha<1),
+Let \(X_1,\ldots,X_n\) be independent, identically distributed observations
+with \(X_i\in[a,b]\) almost surely and mean \(\mu\). Hoeffding's inequality
+gives, for \(0<\alpha<1\),
 
-[
-Prleft{mu < ar X -
-(b-a)sqrt{rac{log(1/alpha)}{2n}}ight}lealpha,
-]
+\[
+\Pr\left\{\mu < \bar X -
+(b-a)\sqrt{\frac{\log(1/\alpha)}{2n}}\right\}\le\alpha,
+\]
 
 and
 
-[
-Prleft{mu > ar X +
-(b-a)sqrt{rac{log(1/alpha)}{2n}}ight}lealpha.
-]
+\[
+\Pr\left\{\mu > \bar X +
+(b-a)\sqrt{\frac{\log(1/\alpha)}{2n}}\right\}\le\alpha.
+\]
 
 For each candidate, RID needs two one-sided claims: a lower bound on future
-gain and an upper bound on old-task damage. With (m) discovery candidates
-and familywise error target (alpha_{mathrm{FW}}), the engine uses
-(alpha=alpha_{mathrm{FW}}/(2m)) for each marginal bound. The validation
+gain and an upper bound on old-task damage. With \(m\) discovery candidates
+and familywise error target \(\alpha_{\mathrm{FW}}\), the engine uses
+\(\alpha=\alpha_{\mathrm{FW}}/(2m)\) for each marginal bound. The validation
 stage tests one selected candidate on caller-supplied fresh validation
-episodes and uses (alpha=alpha_{mathrm{FW}}/2) per bound. Bonferroni's
+episodes and uses \(\alpha=\alpha_{\mathrm{FW}}/2\) per bound. Bonferroni's
 union bound does not require future-gain and retention-damage measurements
 from the same episode to be independent of one another.
 
 The conditional candidate gate remains
 
-[
-G^- > 0,qquad R^+le b,qquad
-G^- - ho R^+ - c > 0.
-]
+\[
+G^- > 0,\qquad R^+\le b,\qquad
+G^- - \rho R^+ - c > 0.
+\]
 
 If both marginal bounds are valid, the deterministic gate proposition in
 the M1–M6 specification applies unchanged.
 
 ## Python API
 
-```python
+\`\`\`python
 from rid import Candidate, RIDFramework
 
 rid = RIDFramework(
@@ -67,16 +67,16 @@ def evaluator(_candidate):
     }
 
 run = rid.evaluate_and_apply([candidate], evaluator)
-```
+\`\`\`
 
 The bounds must be finite, ordered, and include every observed sample.
 RID checks those input conditions. It cannot prove that the true outcome
 distribution is supported inside the caller-declared interval.
 
 For a confirmatory workflow, use
-`evaluate_and_apply_validated` with fresh, disjoint validation episodes.
-The engine records `confidence_method` and the per-bound
-`confidence_alpha` in each candidate evaluation.
+\`evaluate_and_apply_validated\` with fresh, disjoint validation episodes.
+The engine records \`confidence_method\` and the per-bound
+\`confidence_alpha\` in each candidate evaluation.
 
 ## Assumptions and limitations
 
