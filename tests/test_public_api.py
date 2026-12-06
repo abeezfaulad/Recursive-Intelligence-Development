@@ -4,7 +4,9 @@
 def test_rid_public_api_exports_core_framework_and_modules():
     from rid import (
         Candidate,
+        FLISApproximation,
         FLISResult,
+        approximate_flis_from_loss_derivatives,
         HypothesisRegistry,
         RIDFramework,
         SQLiteKnowledgeStore,
@@ -15,7 +17,9 @@ def test_rid_public_api_exports_core_framework_and_modules():
     )
 
     assert Candidate is not None
+    assert FLISApproximation is not None
     assert FLISResult is not None
+    assert callable(approximate_flis_from_loss_derivatives)
     assert HypothesisRegistry is not None
     assert RIDFramework is not None
     assert SQLiteKnowledgeStore is not None
