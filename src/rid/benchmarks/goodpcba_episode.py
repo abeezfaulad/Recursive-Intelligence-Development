@@ -189,7 +189,8 @@ def make_goodpcba_episode_callbacks(
     adapted learner, both copied from the exact same initial model and seeded
     identically. Future gain is baseline future loss minus candidate future
     loss. Old-task damage is candidate retention loss minus baseline retention
-    loss. The future and retention vectors must be paired and equally sized.
+    loss. Baseline/candidate losses are paired within each partition; the
+    future and retention partitions are distinct and may have different sizes.
 
     Candidate transformations are applied to support and future partitions;
     retention is evaluated on the unchanged old-task representation. Query
