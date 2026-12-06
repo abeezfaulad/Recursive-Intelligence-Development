@@ -66,3 +66,17 @@ def test_goodpcba_adapter_rejects_attribute_width_mismatch():
     with pytest.raises(ValueError, match="width"):
         apply_goodpcba_intervention(data, intervention)
     assert data.edge_index.shape == (2, 2)
+
+
+def test_goodpcba_adapter_fails_closed_on_other_edge_aligned_metadata():
+    data = sample_data()
+    data.edge_weight = torch.tensor([0.5, 0.5])
+    intervention = StructuralIntervention("remove-edge", (
+        RelationshipOperation(
+            "remove", "remove", Relationship("0", "1", edge_relation(torch.tensor([1, 0])))
+        ),
+    ))
+    with pytest.raises(ValueError, match="additional edge-level attribute"):
+        apply_goodpcba_intervention(data, intervention)
+    assert data.edge_index.shape == (2, 2)
+    assert torch.equal(data.edge_weight, torch.tensor([0.5, 0.5]))
