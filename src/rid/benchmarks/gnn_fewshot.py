@@ -44,10 +44,12 @@ def adapt_ridge(z: np.ndarray, y: np.ndarray, support: np.ndarray,
     spectral = float(np.linalg.eigvalsh(hessian).max())
     lower = ridge
     q = max(abs(1.0 - alpha * lower), abs(1.0 - alpha * spectral))
+    max_weight_norm = float(np.linalg.norm(w))
     for _ in range(steps):
         grad = zs.T @ (zs @ w - ys) / s + ridge * w
         w = w - alpha * grad
-    return w, q, spectral
+        max_weight_norm = max(max_weight_norm, float(np.linalg.norm(w)))
+    return w, q, spectral, max_weight_norm
 
 
 def one_task(seed: int, *, n: int, features: int, support_size: int,
@@ -65,14 +67,14 @@ def one_task(seed: int, *, n: int, features: int, support_size: int,
         raise ValueError("support_size must be smaller than node count")
 
     zc, zd = ac @ x, ad @ x
-    wc, qc, lc = adapt_ridge(zc, y, support, steps, alpha, ridge)
-    wd, qd, ld = adapt_ridge(zd, y, support, steps, alpha, ridge)
+    wc, qc, lc, wc_max = adapt_ridge(zc, y, support, steps, alpha, ridge)
+    wd, qd, ld, wd_max = adapt_ridge(zd, y, support, steps, alpha, ridge)
 
     # Discrete objective smoothness and graph-induced support perturbation.
     zcs, zds, ys = zc[support], zd[support], y[support]
     b = max(float(np.linalg.norm(zcs, 2)), float(np.linalg.norm(zds, 2)))
     delta = float(np.linalg.norm(zcs - zds, 2))
-    w_bound = max(float(np.linalg.norm(wc)), float(np.linalg.norm(wd)))
+    w_bound = max(wc_max, wd_max)
     y_bound = float(np.linalg.norm(ys))
     s = len(support)
     l_bound = b * b / s + ridge
@@ -143,6 +145,8 @@ def run_benchmark(*, seeds: int = 100, n: int = 40, features: int = 8,
         "mean_query_mse_difference_continuous_minus_discrete": float(np.mean([
             r["continuous_query_mse"] - r["discrete_query_mse"] for r in rows
         ])),
+        "paired_query_mse_difference_se": float(np.std([r["continuous_query_mse"] - r["discrete_query_mse"] for r in rows], ddof=1) / math.sqrt(len(rows))) if len(rows) > 1 else None,
+        "paired_query_mse_difference_normal_95pct_ci": [float(np.mean([r["continuous_query_mse"] - r["discrete_query_mse"] for r in rows]) - 1.96 * np.std([r["continuous_query_mse"] - r["discrete_query_mse"] for r in rows], ddof=1) / math.sqrt(len(rows))), float(np.mean([r["continuous_query_mse"] - r["discrete_query_mse"] for r in rows]) + 1.96 * np.std([r["continuous_query_mse"] - r["discrete_query_mse"] for r in rows], ddof=1) / math.sqrt(len(rows)))] if len(rows) > 1 else None,
         "mean_graph_operator_distance": float(np.mean([r["graph_operator_distance"] for r in rows])),
         "configuration": {
             "n": n, "features": features, "support_size": support_size,
