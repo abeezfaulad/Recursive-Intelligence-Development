@@ -7,7 +7,7 @@ from rid.core.evaluation import CandidateEvaluation
 from .store import KnowledgeVersion
 
 def _canonical(value):
-    return json.dumps(value,sort_keys=True,separators=(",",":"),ensure_ascii=False)
+    return json.dumps(value,sort_keys=True,separators=(",",":"),ensure_ascii=False,allow_nan=False)
 
 def _checksum(payload:str)->str:
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
@@ -78,9 +78,13 @@ class SQLiteKnowledgeStore:
             row=self._db.execute("SELECT value FROM metadata WHERE key='current_version'").fetchone()
             if row is None: raise RuntimeError("current version metadata is missing")
             current=int(row[0])
-            state_row=self._db.execute("SELECT state_json FROM versions WHERE version=?",(current,)).fetchone()
+            state_row=self._db.execute("SELECT state_json,checksum FROM versions WHERE version=?",(current,)).fetchone()
             if state_row is None: raise RuntimeError("current version is missing")
-            state=json.loads(state_row[0]); state.update(dict(patch)); payload=_canonical(state)
+            state_payload,state_digest=state_row
+            if _checksum(state_payload)!=state_digest: raise RuntimeError(f"checksum mismatch for current version {current}")
+            state=json.loads(state_payload)
+            if not isinstance(state,dict): raise RuntimeError(f"state for current version {current} is not a JSON object")
+            state.update(dict(patch)); payload=_canonical(state)
             next_version=self._db.execute("SELECT COALESCE(MAX(version),-1)+1 FROM versions").fetchone()[0]
             self._db.execute("INSERT INTO versions VALUES(?,?,?,?,?)",(next_version,current,evaluation.candidate.candidate_id,payload,_checksum(payload)))
             self._db.execute("UPDATE metadata SET value=? WHERE key='current_version'",(str(next_version),))
