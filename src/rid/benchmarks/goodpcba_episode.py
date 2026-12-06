@@ -257,10 +257,6 @@ def make_goodpcba_episode_callbacks(
             raise ValueError("baseline and candidate future losses must be paired")
         if baseline_retention.shape != candidate_retention.shape:
             raise ValueError("baseline and candidate retention losses must be paired")
-        if baseline_future.size != baseline_retention.size:
-            raise ValueError(
-                "future and retention partitions must have equal paired observation counts"
-            )
         return {
             "future_gains": (baseline_future - candidate_future).tolist(),
             "old_task_damages": (
