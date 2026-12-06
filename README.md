@@ -129,9 +129,12 @@ The benchmark writes `runs.csv`, `summary.csv`, and `results.json` into
 
 The latest verified core workflow completed the automated test suite and the
 synthetic benchmark suite. The optional GCN/GAT workflow passed its model smoke
-tests and executed the synthetic few-shot runner on CPU. The OGB MolHIV adapter,
-package metadata, and release automation are now implemented on the research
-branch; the real-data workflow and release build still require execution.
+tests and executed the synthetic few-shot runner on CPU. The OGB MolHIV adapter has now completed a one-seed/one-epoch real-data smoke
+run; RID abstained for both GCN and GAT. The official OGB test split is recorded
+as exposed and is not a future confirmatory holdout. The Python package build,
+Twine metadata check, isolated wheel installation, and release automation are
+verified on the research branch; the public release still requires PyPI
+Trusted Publishing setup and a version tag.
 The GNN experiment checks the conditional parameter-stability bounds and compares
 continuous and discrete graph propagation under balanced teacher-task modes. Its
 results show that performance depends on the task generator; neither representation
@@ -188,7 +191,8 @@ self-modification pathways.
 - [x] Add an optional two-layer GCN/GAT synthetic few-shot lab with a RID discovery/validation adapter.
 - [x] Run and archive the optional GCN/GAT synthetic workflow.
 - [x] Implement the OGB MolHIV official-scaffold-split experiment adapter and manual workflow.
-- [ ] Execute and independently review the OGB MolHIV experiment artifact.
+- [x] Execute the OGB MolHIV one-seed/one-epoch pipeline smoke test and archive the result (not confirmatory evidence).
+- [ ] Run a preregistered multi-seed real-data experiment using a fresh independent test source.
 - [ ] Extend the GCN/GAT lab to a second independent graph-level dataset.
 - [x] Add a checksummed SQLite WAL persistence adapter with backup and rollback.
 - [ ] Validate concurrent writers, crash recovery under fault injection, and production database operations.
