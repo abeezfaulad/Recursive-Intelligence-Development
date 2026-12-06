@@ -1,0 +1,42 @@
+name: RID Optional GCN-GAT Lab
+
+on:
+  workflow_dispatch:
+    inputs:
+      seeds:
+        description: "Number of independent synthetic episodes (minimum 2)"
+        required: true
+        default: "2"
+      epochs:
+        description: "Training epochs per candidate"
+        required: true
+        default: "3"
+
+jobs:
+  optional-gnn-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configure Git SHA-256 object format
+        run: git config --global init.defaultObjectFormat sha256
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install RID and optional graph dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev,gnn]"
+      - name: Run optional GCN/GAT lab tests
+        run: pytest -q tests/test_gnn_lab_optional.py
+      - name: Run synthetic GCN/GAT lab
+        run: |
+          python -m rid.benchmarks.gnn_lab.synthetic \
+            --seeds "${{ inputs.seeds }}" \
+            --epochs "${{ inputs.epochs }}" \
+            --output-dir gnn-lab-results
+      - name: Upload experiment evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: rid-gcn-gat-smoke-results
+          path: gnn-lab-results/
+          if-no-files-found: error
