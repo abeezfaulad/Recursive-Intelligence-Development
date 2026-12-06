@@ -1,13 +1,13 @@
 # RID integrated pipeline
 
-The five initial RID modules now have a single research-workflow coordinator,
-`rid.RIDPipeline`. It is intentionally conservative and transparent.
+The five initial RELAVECT modules now have a single research-workflow coordinator,
+`relavect.RIDPipeline`. It is intentionally conservative and transparent.
 
 ## Lifecycle
 
 1. **SDPE — register a hypothesis.** A proposal must carry at least one
    non-empty string evidence reference. References are identifiers supplied
-   by the caller; RID does not verify that a file, dataset, or result exists.
+   by the caller; RELAVECT does not verify that a file, dataset, or result exists.
 2. **Researcher review.** The hypothesis must be explicitly marked supported
    by a researcher before candidate evaluation. A rejected or unreviewed
    hypothesis cannot enter the pipeline run.
@@ -23,7 +23,7 @@ The five initial RID modules now have a single research-workflow coordinator,
 ## Minimal example
 
 ```python
-from rid import Candidate, Hypothesis, RIDPipeline
+from relavect import Candidate, Hypothesis, RIDPipeline
 
 rid = RIDPipeline({"knowledge_version": "initial"})
 rid.register_proposal(
@@ -61,4 +61,4 @@ conditions.
   scientific novelty.
 - The default confidence bounds use a normal approximation and require
   additional calibration for small, dependent, heavy-tailed, or shifted data.
-- RIDPipeline is a research orchestrator, not an autonomous self-modifying AI.
+- RELAVECT is a research orchestrator, not an autonomous self-modifying AI.
