@@ -57,6 +57,25 @@ def _sample_indices(indices, limit: int | None, rng: np.random.Generator):
 
 
 
+def _training_feature_cardinalities(values, name: str):
+    """Infer categorical vocabularies from training features only."""
+    if values is None:
+        return [1]
+    array = values.detach().cpu().numpy()
+    if array.ndim != 2 or array.shape[1] < 1:
+        raise ValueError(f"{name} must be a non-empty two-dimensional feature matrix")
+    if not np.isfinite(array).all():
+        raise ValueError(f"{name} contains non-finite categorical IDs")
+    rounded = np.rint(array)
+    if not np.array_equal(array, rounded):
+        raise ValueError(
+            f"{name} contains non-integer values; categorical GINE cannot "
+            "reinterpret continuous features"
+        )
+    maxima = np.maximum(rounded, 0).max(axis=0).astype(np.int64)
+    return (maxima + 2).astype(int).tolist()
+
+
 def _validate_scaffold_partitions(
     train_group_ids,
     validation_group_ids,
