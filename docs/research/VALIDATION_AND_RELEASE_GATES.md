@@ -282,3 +282,14 @@ seed input. The workflow now defaults push-triggered runs to seed 2026. The
 successful run's artifact included extracted processed tensors; workflow
 definitions have since been hardened to remove those tensors before artifact
 upload. The existing successful artifact expires after 30 days.
+
+
+## 15. Public PyPI optional-extra audit
+
+Workflow run [47642681350](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/47642681350)
+verified the published `ridpy==0.3.1a1` base install and OGB extra in isolated
+Python 3.11 environments. The GNN extra installed PyTorch/PyG but failed its
+adapter dependency check because 0.3.1a1 predates the `scikit-learn`
+requirement added for GOOD-PCBA. The 0.3.2a1 candidate wheel metadata includes
+`scikit-learn>=1.3`; package CI now installs the built wheel with both GNN
+and OGB extras in a CPU environment. The candidate remains unpublished.
