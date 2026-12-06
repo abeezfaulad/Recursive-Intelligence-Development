@@ -1,6 +1,6 @@
-# RID architecture and current implementation
+# RELAVECT architecture and current implementation
 
-RID is an experimental, evaluator-driven research loop. The current Python
+RELAVECT is an experimental, evaluator-driven research loop. The current Python
 prototype is intentionally explicit: it does not invent task results, train a
 model, or execute a candidate payload without an application-provided evaluator.
 
@@ -28,10 +28,10 @@ model, or execute a candidate payload without an application-provided evaluator.
 ## API sketch
 
 ```python
-from rid import RIDFramework
+from rid import RELAVECTFramework
 from rid.sfs import Candidate
 
-framework = RIDFramework({"knowledge_items": 3}, retention_budget=0.1)
+framework = RELAVECTFramework({"knowledge_items": 3}, retention_budget=0.1)
 candidate = Candidate("candidate-1", "evaluate a possible relation")
 
 def evaluator(candidate):
@@ -57,7 +57,7 @@ accounted for, and confidence procedures must match the sampling design.
 - Normal-approximation intervals can be miscalibrated for small, heavy-tailed,
   or dependent samples.
 - The synthetic benchmark is a policy simulation, not a trained-model benchmark.
-- A supported hypothesis means a researcher marked it supported; RID does not
+- A supported hypothesis means a researcher marked it supported; RELAVECT does not
   independently establish scientific truth.
 - Scenario differences are not causal effects without an appropriate causal design.
 - These modules are research components, not a production autonomous system.
