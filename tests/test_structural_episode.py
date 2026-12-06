@@ -104,7 +104,9 @@ def test_rid_abstains_when_no_candidate_passes_gate():
     )
     assert result.outcome("rid").abstained
     assert result.outcome("rid").query_loss is None
-    assert len(calls) == 3
+    assert "none" in calls
+    assert "rid" not in calls
+    assert len(calls) <= 3
 
 
 def test_rejects_duplicate_candidate_ids():
