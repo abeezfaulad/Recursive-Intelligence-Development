@@ -1,0 +1,79 @@
+from itertools import permutations
+
+import pytest
+
+from rid.core import compute_flis
+
+
+def test_pairwise_synergy_is_positive():
+    result = compute_flis(
+        {frozenset(): 10, frozenset({"A"}): 8,
+         frozenset({"B"}): 8, frozenset({"A", "B"}): 5},
+        ["A", "B"],
+    )
+    assert result.improvements[frozenset({"A", "B"})] == 5
+    assert result.interactions[frozenset({"A", "B"})] == 1
+
+
+def test_pairwise_antagonism_is_negative():
+    result = compute_flis(
+        {frozenset(): 10, frozenset({"A"}): 8,
+         frozenset({"B"}): 8, frozenset({"A", "B"}): 7},
+        ["A", "B"],
+    )
+    assert result.interactions[frozenset({"A", "B"})] == -1
+
+
+def test_mobius_interactions_reconstruct_every_coalition():
+    items = ["A", "B", "C"]
+    losses = {
+        frozenset(): 12,
+        frozenset({"A"}): 10,
+        frozenset({"B"}): 9,
+        frozenset({"C"}): 11,
+        frozenset({"A", "B"}): 6,
+        frozenset({"A", "C"}): 8,
+        frozenset({"B", "C"}): 7,
+        frozenset(items): 2,
+    }
+    result = compute_flis(losses, items)
+    for coalition in losses:
+        assert result.reconstructed_improvement(coalition) == pytest.approx(
+            12 - losses[coalition]
+        )
+
+
+def test_order_variance_is_population_variance():
+    items = ["A", "B"]
+    ordered = {order: loss for order, loss in zip(permutations(items), [3, 5])}
+    result = compute_flis(
+        {frozenset(): 10, frozenset({"A"}): 8,
+         frozenset({"B"}): 8, frozenset(items): 4},
+        items,
+        ordered_losses=ordered,
+    )
+    assert result.order_variance == pytest.approx(1.0)
+
+
+def test_missing_coalition_is_rejected():
+    with pytest.raises(ValueError, match="incomplete"):
+        compute_flis({frozenset(): 1, frozenset({"A"}): 0}, ["A", "B"])
+
+
+def test_non_finite_loss_is_rejected():
+    with pytest.raises(ValueError, match="finite"):
+        compute_flis({frozenset(): float("nan")}, [])
+
+
+def test_duplicate_intervention_is_rejected():
+    with pytest.raises(ValueError, match="unique"):
+        compute_flis({frozenset(): 1}, ["A", "A"])
+
+
+def test_invalid_order_is_rejected():
+    with pytest.raises(ValueError, match="invalid order"):
+        compute_flis(
+            {frozenset(): 2, frozenset({"A"}): 1},
+            ["A"],
+            ordered_losses={("B",): 1},
+        )
