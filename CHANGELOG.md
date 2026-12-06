@@ -4,10 +4,19 @@ All notable changes to RID are documented here. RID is experimental research sof
 
 ## Unreleased
 
+## 0.3.1a1 — 2026-12-06 (RID pre-release)
+
 ### Changed
 - Restore RID as the framework name and `rid` as the canonical Python import namespace.
 - Use `ridpy` as the PyPI distribution name; retain the previously published `relavect` project as a separate historical distribution.
-- Prepare release automation and documentation for the RID repository identity.
+- Align package metadata, public imports, CLI entry points, and repository links with the RID identity.
+- Add tag-triggered release automation for verified source and wheel distributions, GitHub Releases, and PyPI Trusted Publishing.
+
+### Verification
+- Main-branch RID tests and benchmark workflow passed.
+- Package build, Twine metadata validation, and isolated wheel installation passed.
+- Optional GCN/GAT and OGB MolHIV workflows passed; the OGB run was a one-seed/one-epoch pipeline smoke test only.
+- No claim of scientific superiority or confirmatory real-data performance is made.
 
 ## 0.3.0a1 — 2026-12-06 (historical RELAVECT distribution)
 
