@@ -212,3 +212,27 @@ def test_structural_episode_checks_identity_count_against_known_partition_size()
             retention=("retention",),
             partition_identity=identities,
         )
+
+
+
+def test_matched_episode_result_retains_partition_identity_audit():
+    episode = StructuralEpisode(
+        episode_id="audit-preserved",
+        support=("support",),
+        discovery=("discovery",),
+        validation=("validation",),
+        query=("query",),
+        retention=("retention",),
+        partition_identity=_valid_partition_identity(),
+    )
+    result = run_matched_structural_episode(
+        episode,
+        _candidates(),
+        no_change_candidate_id="none",
+        measure_candidate=_measure,
+        query_evaluator=lambda candidate, support, query: 0.25,
+        random_seed=17,
+        retention_budget=0.1,
+    )
+    assert result.partition_audit == episode.partition_audit
+    assert result.partition_audit.for_role("query").graph_count == 1
