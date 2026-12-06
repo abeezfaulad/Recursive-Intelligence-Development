@@ -1,18 +1,29 @@
-# Changelog
-
-All notable changes to RID are documented here. RID is experimental research software; version numbers describe software milestones, not scientific validation.
-
 ## Unreleased
 
+_No changes yet._
+
+## 0.3.2a1 — 2026-12-06 (RID research alpha)
+
 ### Added
-- Add a pinned GOOD-PCBA metadata preflight, masked multi-label GNN adapter, split-preserving loader, and manual CPU smoke workflow; model smoke execution remains pending.
-- Add a write-once preregistration manifest helper binding completed protocol bytes to a full Git revision.
-- Add a finite-query MSE stability inequality and numerical checker for the ridge-readout setting.
-- Harden SQLite persistence against corrupted current/rollback state and non-finite JSON values.
-- Strengthen SDPE hypothesis review isolation and preserve observed/simulated CKEE provenance.
-- Add an independent mathematical review packet; external review remains pending.
-- Add a clean public PyPI installation workflow and release version-alignment checks.
-- Add a second-order gradient/Hessian approximation for finite-set FLIS interactions, with deterministic truncation-error bounds conditional on a caller-supplied uniform third-derivative bound.
+- GOOD-PCBA pinned archive preflight, masked multi-label GNN adapter, scaffold-group-preserving data loader, and CPU smoke runner.
+- Write-once experiment preregistration manifests binding protocol SHA-256 to a full Git revision.
+- Finite-query MSE stability inequality and numerical checker for the ridge-readout setting.
+- Independent mathematical review packet with assumptions, proof checkpoints, counterexamples, and review requirements.
+- Engineering threat model documenting security boundaries and residual risks.
+- Clean public PyPI installation workflow and package/release version-alignment checks.
+
+### Changed
+- Harden SQLite persistence with strict JSON state validation, a configurable 64 MiB default state limit, checksum verification, transactional rollback, and backup-path protection.
+- Protect SDPE review state from external mutation and preserve observed/simulated provenance in CKEE comparisons.
+- Improve GOOD-PCBA evaluation loss aggregation by weighting observed labels rather than averaging batch means.
+- Skip all-missing GOOD-PCBA training batches so weight decay cannot update a model without observed labels.
+- Remove extracted GOOD-PCBA graph tensors from future workflow artifacts after processing.
+
+### Verification and limitations
+- Core test, package build, optional GNN, OGB MolHIV, and GOOD-PCBA adapter CI workflows passed on the relevant merged changes.
+- GOOD-PCBA pinned-data CPU smoke completed for one epoch on small train/discovery/validation subsets; it is not a benchmark or confirmatory result.
+- Public PyPI 0.3.1a1 base install and OGB extra passed; its published GNN extra predates the newly required scikit-learn dependency. The candidate wheel is being tested with both GNN and OGB extras in a clean CPU environment.
+- No confirmatory multi-seed RID-versus-baseline experiment, independent mathematical review, external security review, or claim of superiority is included.
 
 ## 0.3.1a1 — 2026-12-06 (RID pre-release)
 
