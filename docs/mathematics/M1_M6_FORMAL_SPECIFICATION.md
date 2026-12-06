@@ -209,7 +209,7 @@ This is the population variance over the complete finite permutation set, not a 
 
 ## 2.4 Second-order derivative approximation
 
-Let \(L:[0,1]^n\to\mathbb R\) be \(C^3\), with binary corner \(x_C\) for coalition \(C\). At the baseline, let \(g=\nabla L(0)\), \(H=\nabla^2L(0)\). The second-order Taylor polynomial is
+Let \(L\) be defined and three-times continuously differentiable on an open neighbourhood of \([0,1]^n\), with binary corner \(x_C\) for coalition \(C\). At the baseline, let \(g=\nabla L(0)\), \(H=\nabla^2L(0)\). The second-order Taylor polynomial is
 
 \[
 P_2(x)=L(0)+g^\top x+\tfrac12x^\top Hx.
@@ -224,7 +224,7 @@ For improvement \(V(x)=L(0)-L(x)\), its Möbius coefficients are:
 
 and zero for orders at least three. These are exact for a quadratic loss, not for a general nonlinear loss.
 
-Assume \(L\) is three-times continuously differentiable on an open neighbourhood of the cube \([0,1]^n\). For the trilinear third derivative, define
+For the trilinear third derivative, define
 
 \[
 \|D^3L(x)\|_{\rm op}
