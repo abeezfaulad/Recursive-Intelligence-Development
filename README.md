@@ -2,47 +2,55 @@
 
 **Learn. Evolve. Discover.**
 
-RID is an experimental research framework exploring how structured knowledge representations can be evaluated and reorganized to improve learning on future, previously unseen tasks.
+RID is an experimental research framework exploring whether structured knowledge
+representations can be evaluated and reorganized to improve learning on future,
+previously unseen tasks while controlling retention risk, uncertainty, and cost.
 
-> **Research status:** Experimental. The mathematical components are conditional results under stated assumptions; the software modules are scaffolding until implemented and independently validated. RID is not a production-ready autonomous intelligence system.
+> **Current status: v0.2.0 research prototype.** The package has callable
+> interfaces for all five modules, an integrated evaluator-driven loop, exact
+> finite-set FLIS analysis, and a synthetic benchmark. It is not a production
+> autonomous intelligence system, and it has not been shown to outperform
+> established AI frameworks.
 
 ## Research objective
 
-RID investigates whether changes to a knowledge structure can improve future-task learning while controlling uncertainty, computational cost, and damage to previously learned capabilities.
+RID focuses on future-task learning rather than only current training loss.
+Its central research question is whether a structural change improves adaptation
+on held-out tasks without damaging previously learned capabilities.
 
-The central research question is not simply whether a change improves current training loss, but whether it improves adaptation and performance on held-out future tasks.
+## Five-module architecture
 
-## Proposed architecture
-
-The research architecture is organized into five candidate modules:
-
-| Module | Name | Intended responsibility |
+| Module | Full name | Current implementation |
 |---|---|---|
-| ASSE | Autonomous Structural Self-Evolution | Propose and evaluate candidate changes to knowledge structure. |
-| SDPE | Scientific Discovery Possibility Engine | Register testable hypotheses about possible relationships; never present unverified hypotheses as facts. |
-| SFS | Structural Future Simulator | Estimate possible consequences of structural interventions before applying them. |
-| LKR | Lifelong Knowledge Reorganization | Reorganize knowledge while measuring retention of prior capabilities. |
-| CKEE | Counterfactual Knowledge Evolution Engine | Compare alternative structural histories and clearly label simulated counterfactuals. |
+| ASSE | Autonomous Structural Self-Evolution | Candidate evaluation ranking |
+| SDPE | Scientific Discovery Possibility Engine | Evidence-linked hypothesis registry with explicit researcher review |
+| SFS | Structural Future Simulator | Sample-based future-gain and retention evaluation |
+| LKR | Lifelong Knowledge Reorganization | In-memory version store with guarded updates and rollback |
+| CKEE | Counterfactual Knowledge Evolution Engine | Descriptive comparison of labelled scenarios |
 
-The repository now includes minimal callable research components for all five modules. They are experimental building blocks, not autonomous or production-grade implementations.
+These are minimal functional research components, not autonomous agents. FLIS
+(Future Learning Interaction Signature) provides exact finite-set interaction
+analysis through Möbius inversion and optional order-variance computation.
 
+## Integrated API
 
-## Runnable research prototype (v0.2.0)
-
-The Python package exposes an evaluator-driven loop. The application supplies
-paired future-task gain and old-task damage observations; RID computes
-normal-approximation bounds, ranks candidates, and commits only an accepted
-candidate to an in-memory version store.
+The application supplies paired future-task gain and old-task damage samples.
+RID calculates approximate confidence bounds, ranks proposals, and commits only
+a candidate that passes the configured gates.
 
 ```python
 from rid import RIDFramework
 from rid.sfs import Candidate
 
 rid = RIDFramework({"knowledge_items": 3}, retention_budget=0.10)
-candidate = Candidate("add-relation", "Test a candidate relation", payload="edge:a-b")
+candidate = Candidate(
+    "add-relation",
+    "Test a candidate relation",
+    payload="edge:a-b",
+)
 
 def evaluate(candidate):
-    # Replace these illustrative values with actual held-out task evaluations.
+    # Illustrative values only. Replace with real held-out evaluations.
     return {
         "future_gains": [0.40, 0.50, 0.45],
         "old_task_damages": [0.01, 0.02, 0.01],
@@ -52,101 +60,97 @@ run = rid.evaluate_and_apply([candidate], evaluate)
 print(run.selected, run.committed_version)
 ```
 
-The example values are illustrative only; they are not benchmark results.
+RID does not fabricate evaluation data or execute candidate payloads. The
+example values above are not experimental results.
 
-### Implemented module interfaces
+## Install and run
 
-- **ASSE:** ranks candidate evaluations by acceptance and conservative net gain.
-- **SDPE:** stores hypotheses, evidence references, and explicit researcher review.
-- **SFS:** evaluates paired future-gain and old-task-damage samples with approximate bounds.
-- **LKR:** keeps isolated in-memory knowledge versions and supports rollback.
-- **CKEE:** compares labelled scenario outcomes without claiming causal identification.
-- **Core:** exact finite-set FLIS analysis and candidate evaluation primitives.
-
-### Known limitations
-
-- The five modules are functional minimal interfaces, not autonomous AI agents.
-- The LKR store is in-memory; it is not yet a production durable database adapter.
-- Confidence bounds currently use a normal approximation and are not distribution-free.
-- The engine requires an external evaluator and does not train a neural model itself.
-- The benchmark is synthetic and cannot establish superiority over existing AI frameworks.
-- Security, multi-user access control, large-scale performance, and independent
-  scientific validation remain open work.
-
-## Benchmark findings
-
-The initial synthetic benchmark has been executed. It includes important negative results: the current conservative policy abstains too often and did not outperform the no-change baseline on average. Read the [full benchmark report](docs/research/benchmark-report.md) before interpreting the results.
-
-## Development
-
-```bash
-python -m pip install -e ".[dev]"
-pytest -q
-python -m rid.benchmarks.synthetic --seeds 20
-```
-
-## Core research concepts
-
-- **Knowledge structures:** graphs and related representations of concepts and relationships.
-- **Future-task evaluation:** measure adaptation on held-out tasks rather than relying only on training loss.
-- **FLIS — Future Learning Interaction Signature:** a candidate analysis framework for measuring interactions and order sensitivity among structural interventions.
-- **Continuous-to-discrete transfer:** derive conditions under which results for continuous graph representations transfer to discrete structures.
-- **Controlled evolution:** evaluate expected future benefit against retention risk, cost, and uncertainty.
-- **Reproducibility:** fixed seeds, explicit assumptions, baselines, held-out evaluation, and transparent failure reporting.
-
-## Safety and governance principles
-
-RID's development should follow these principles:
-
-1. **Human priority:** the system serves legitimate human purposes; autonomy never outranks human safety, rights, or control.
-2. **Legal compliance:** development and use must respect applicable law and third-party rights.
-3. **User control:** structural changes must be inspectable, testable, and reversible where technically possible.
-4. **Privacy and security:** minimize data collection, protect sensitive information, and restrict access.
-5. **Controlled evolution:** no unrestricted self-modification; candidate changes pass independent validation gates.
-6. **Honesty and reliability:** distinguish measured results, mathematical assumptions, hypotheses, and speculation.
-7. **Human oversight and fail-safe:** provide abstention, rollback, and safe shutdown paths.
-8. **Accountability and integrity:** preserve provenance, version history, and audit records.
-
-These are design principles, not a guarantee of absolute safety or legal compliance. Governance controls should be enforced outside the ordinary self-modification pathway.
-
-## Repository layout
-
-- `src/rid/` — Python package and core interfaces.
-- `docs/` — architecture, mathematics, research notes, and governance.
-- `benchmarks/` — benchmark protocol and evaluation definitions.
-- `experiments/` — reproducible experiment records.
-- `tests/` — automated tests.
-- `examples/` — minimal usage examples.
-
-## Development
-
-Python 3.10 or newer is targeted.
+Python 3.10 or newer:
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install -e ".[dev]"
-pytest
+pytest -q
+python -m rid.benchmarks.synthetic --seeds 20
 ```
 
-The initial package is a scaffold. Benchmark results must not be reported until experiments have actually been run and their configurations, data splits, seeds, and outputs are recorded.
+The benchmark writes `runs.csv`, `summary.csv`, and `results.json` into
+`benchmark-results/`.
+
+## Benchmark status
+
+GitHub Actions has successfully completed **24 automated tests** and **840
+synthetic policy evaluations** across seven scenarios, 20 seeds, and six
+policies. The run is reproducible and its results are retained as a workflow
+artifact.
+
+Read [the benchmark report](docs/research/benchmark-report.md). The current
+conservative policy abstains frequently and did not outperform the no-change
+baseline on average. This negative result is part of the research record, not
+something to hide. The benchmark is synthetic and is not a comparison with
+trained foundation models or established AI frameworks.
+
+[View GitHub Actions](https://github.com/abeezfaulad/recursive-intelligence-development/actions)
+
+## Mathematical and research foundations
+
+- Knowledge structures and relationships.
+- Future-task and few-shot transfer evaluation.
+- FLIS interaction analysis and gradient/Hessian approximation.
+- Continuous-to-discrete transfer conditions.
+- Retention-aware, uncertainty-aware structural evolution.
+- Reproducible experiments, held-out tasks, and explicit failure reporting.
+
+Mathematical results are conditional on their stated assumptions. They require
+independent review before being treated as publication-ready results or novel
+contributions.
+
+## Safety and governance principles
+
+1. **Human priority:** autonomy never outranks human safety, rights, or control.
+2. **Legal compliance:** respect applicable law and third-party rights.
+3. **User control:** make structural changes inspectable and reversible where possible.
+4. **Privacy and security:** minimize data collection and restrict access.
+5. **Controlled evolution:** prohibit unrestricted self-modification; require validation.
+6. **Honesty and reliability:** distinguish measurements, assumptions, hypotheses, and speculation.
+7. **Human oversight and fail-safe:** provide abstention, rollback, and shutdown paths.
+8. **Accountability and integrity:** preserve provenance, version history, and audit records.
+
+These are design principles, not a guarantee of absolute safety or legal
+compliance. Governance controls should be enforced outside ordinary
+self-modification pathways.
 
 ## Roadmap
 
 - [x] Establish the initial mathematical research direction.
-- [x] Formulate candidate FLIS definitions and approximation bounds.
-- [x] Develop conditional transfer and retention theorem directions.
-- [x] Define the five-module research architecture.
-- [ ] Implement and validate the benchmark harness.
-- [ ] Compare against random, greedy, gradient-based, FLIS, and no-change baselines.
-- [ ] Test distribution shift, noisy observations, heavy tails, skew, and task dependence.
-- [ ] Validate modules independently and report limitations.
-- [ ] Publish a reproducible technical specification.
+- [x] Formulate FLIS and conditional transfer/retention theorem directions.
+- [x] Implement exact finite-set FLIS analysis.
+- [x] Implement minimal interfaces for all five modules.
+- [x] Integrate an evaluator-driven RID research loop.
+- [x] Implement and execute the first synthetic benchmark.
+- [ ] Improve conservative-policy power without increasing false admissions.
+- [ ] Add independent datasets and real model-training adapters.
+- [ ] Replace the in-memory LKR store with a tested durable persistence adapter.
+- [ ] Add cluster-aware inference, paired confidence intervals, and multiplicity-aware reporting.
+- [ ] Validate each module independently and obtain external mathematical review.
+- [ ] Complete security, performance, and production-readiness audits.
+
+## Repository layout
+
+- `src/rid/` — Python package, module interfaces, and integrated engine.
+- `docs/` — architecture, mathematics, research, and governance.
+- `benchmarks/` — benchmark protocol.
+- `experiments/` — experiment records.
+- `tests/` — automated tests.
+- `examples/` — usage examples.
 
 ## Contributing
 
-Contributions should prioritize mathematical precision, clear assumptions, reproducible experiments, tests, and honest reporting. Do not describe a proposed capability as implemented or a hypothesis as a proven result.
+Prioritize mathematical precision, clear assumptions, reproducible experiments,
+tests, and honest reporting. Do not describe a proposed capability as
+implemented or a hypothesis as proven.
 
 ## License
 
-RID is distributed under the Apache License 2.0. See [LICENSE](LICENSE).
+Apache License 2.0. See [LICENSE](LICENSE).
