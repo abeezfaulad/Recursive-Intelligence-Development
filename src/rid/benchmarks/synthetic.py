@@ -15,6 +15,7 @@ import statistics
 from dataclasses import asdict, dataclass
 from itertools import combinations
 from pathlib import Path
+from statistics import NormalDist
 from typing import Callable
 
 POLICIES = ("no_change", "random", "greedy", "gradient_proxy", "flis", "rid_conservative")
@@ -210,11 +211,12 @@ def _policy_actions(tasks, world, cfg, rng):
         for action in shortlist
     }
     admitted = []
+    adjusted_z = NormalDist().inv_cdf(1.0 - 0.05 / max(1, len(shortlist)))
     for action in shortlist:
         if not action:
             continue
         damage_est, cost_est = _action_damage(action, damage, costs)
-        lower_gain = validation_means[action] - cfg.confidence_z * validation_errors[action]
+        lower_gain = validation_means[action] - max(cfg.confidence_z, adjusted_z) * validation_errors[action]
         # Damage is a known synthetic property in this benchmark; real RID
         # must estimate it with its own old-task validation set and uncertainty.
         damage_upper = damage_est
