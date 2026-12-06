@@ -93,3 +93,19 @@ gate. The GOOD-PCBA callback factory supports this through its optional
 cluster-ID function. Treating correlated graph rows as independent would
 understate uncertainty; the software cannot infer or certify the correct
 independent sampling unit for arbitrary datasets.
+
+
+## Optional episode-construction integrity check
+
+A caller can pass `partition_identity` to `StructuralEpisode` using the
+five-role graph-ID/scaffold-ID mapping accepted by
+`validate_episode_partition_integrity`. The episode constructor then rejects
+cross-role graph reuse and scaffold overlap before the matched runner starts,
+and stores only the resulting hashed/count audit as `episode.partition_audit`.
+For list/tuple and common PyG partitions, it also checks identity counts
+against the supplied graph count. For opaque custom partition types, the
+caller remains responsible for aligning the identity lists with the data.
+
+The raw identity mapping is an initialization-only argument and is not retained
+on the episode object. This guard verifies recorded identity disjointness; it
+does not prove statistical independence or detect unrecorded leakage paths.
