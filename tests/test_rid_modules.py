@@ -119,3 +119,123 @@ def test_ckee_preserves_observed_vs_simulated_provenance():
     assert result.alternative_is_observed is False
     assert "mixed observed/simulated" in result.interpretation
     assert "not a causal estimate" in result.interpretation
+
+
+
+def test_validated_commit_transform_applies_real_graph_intervention_atomically():
+    from rid.benchmarks.structural_intervention import (
+        Relationship, RelationshipOperation, StructuralGraph,
+        StructuralIntervention, apply_intervention,
+    )
+
+    initial = {
+        "graph": {
+            "nodes": ["a", "b", "c"],
+            "relationships": [
+                {"source": "a", "target": "b", "relation": "bond", "weight": 1.0}
+            ],
+        }
+    }
+    calls = []
+
+    def execute(candidate, state):
+        calls.append(candidate.candidate_id)
+        graph_data = state["graph"]
+        graph = StructuralGraph(
+            tuple(graph_data["nodes"]),
+            tuple(Relationship(**edge) for edge in graph_data["relationships"]),
+        )
+        intervention = StructuralIntervention(
+            candidate.candidate_id,
+            (RelationshipOperation(
+                "add-bc", "add", Relationship("b", "c", "bond", 0.5)
+            ),),
+        )
+        result = apply_intervention(graph, intervention)
+        return {
+            "graph": {
+                "nodes": list(result.graph.nodes),
+                "relationships": [
+                    {
+                        "source": edge.source,
+                        "target": edge.target,
+                        "relation": edge.relation,
+                        "weight": edge.weight,
+                    }
+                    for edge in result.graph.relationships
+                ],
+            },
+            "last_intervention_audit": {
+                "candidate_id": result.candidate_id,
+                "before_sha256": result.before_hash,
+                "after_sha256": result.after_hash,
+                "intervention_sha256": result.intervention_hash,
+            },
+        }
+
+    framework = RIDFramework(initial, candidate_commit_transform=execute)
+    candidate = Candidate("add-bc", "add a structural relationship")
+    result = framework.evaluate_and_apply_validated(
+        [candidate], _positive, _positive
+    )
+    assert result.selected is not None
+    assert result.committed_version == 1
+    assert calls == ["add-bc"]
+    committed = framework.knowledge.current.state
+    assert len(committed["graph"]["relationships"]) == 2
+    assert committed["last_intervention_audit"]["candidate_id"] == "add-bc"
+    assert committed["last_intervention_audit"]["before_sha256"] != committed["last_intervention_audit"]["after_sha256"]
+    assert initial["graph"]["relationships"] == [
+        {"source": "a", "target": "b", "relation": "bond", "weight": 1.0}
+    ]
+
+
+def test_candidate_commit_transform_is_not_called_when_validation_rejects():
+    calls = []
+    framework = RIDFramework(
+        {"graph": {"nodes": ["a"], "relationships": []}},
+        candidate_commit_transform=lambda candidate, state: calls.append(candidate),
+    )
+    result = framework.evaluate_and_apply_validated(
+        [Candidate("rejected", "reject me")], _positive, _negative
+    )
+    assert result.selected is None
+    assert result.committed_version is None
+    assert calls == []
+    assert framework.knowledge.current.version == 0
+
+
+def test_candidate_commit_transform_cannot_mutate_store_or_reserved_metadata():
+    initial = {"graph": {"nodes": ["a"], "relationships": []}}
+
+    def transform(candidate, state):
+        state["graph"]["nodes"].append("local-only")
+        return {"extra": "safe"}
+
+    framework = RIDFramework(initial, candidate_commit_transform=transform)
+    result = framework.evaluate_and_apply(
+        [Candidate("copy", "copy state")], _positive
+    )
+    assert result.committed_version == 1
+    assert framework.knowledge.current.state["graph"]["nodes"] == ["a"]
+    assert initial["graph"]["nodes"] == ["a"]
+
+    bad = RIDFramework(
+        {"graph": {"nodes": ["a"]}},
+        candidate_commit_transform=lambda candidate, state: {
+            "last_applied_candidate": "spoofed"
+        },
+    )
+    with pytest.raises(ValueError, match="reserved commit keys"):
+        bad.evaluate_and_apply([Candidate("reserved", "reserved")], _positive)
+    assert bad.knowledge.current.version == 0
+
+
+def test_candidate_commit_transform_must_return_mapping_and_failure_rolls_back():
+    framework = RIDFramework(
+        {"graph": {"nodes": ["a"]}},
+        candidate_commit_transform=lambda candidate, state: ["not", "a", "mapping"],
+    )
+    with pytest.raises(TypeError, match="return a mapping"):
+        framework.evaluate_and_apply([Candidate("bad-result", "bad")], _positive)
+    assert framework.knowledge.current.version == 0
