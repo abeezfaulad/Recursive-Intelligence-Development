@@ -202,7 +202,8 @@ wins universally. Results are retained as a workflow artifact.
 
 Read [the synthetic policy benchmark report](docs/research/benchmark-report.md), [the few-shot GNN benchmark report](docs/research/gnn-fewshot-report.md), [the few-shot transfer theorem audit](docs/research/few-shot-transfer-theorem.md), and [the validation and release gates](docs/research/VALIDATION_AND_RELEASE_GATES.md). The current
 conservative policy abstains frequently and did not outperform the no-change
-baseline on average. This negative result is part of the research record, not
+baseline on average. The public PyPI base install and core CLI have now been
+verified in a clean Python 3.11 virtual environment; optional extras remain pending. This negative result is part of the research record, not
 something to hide. The benchmark is synthetic and is not a comparison with
 trained foundation models or established AI frameworks.
 
