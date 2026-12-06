@@ -3,11 +3,11 @@
 ## Before a release
 - [ ] Review and merge the release-preparation pull request only after required CI checks pass.
 - [ ] Confirm the PyPI distribution name `ridpy` is available and controlled by the project owner.
-- [ ] Configure PyPI Trusted Publishing for owner `abeezfaulad`, repository `Recursive-Intelligence-Development`, workflow `release.yml`, environment `pypi`.
+- [x] Configure PyPI Trusted Publishing for owner `abeezfaulad`, repository `Recursive-Intelligence-Development`, workflow `release.yml`, environment `pypi` (user confirmed).
 - [ ] Optionally configure a separate TestPyPI Trusted Publisher for workflow `test-pypi.yml` and GitHub environment `testpypi`.
 - [ ] Configure a GitHub Actions environment named `pypi`; require manual approval if desired.
-- [ ] Review package contents, licence, dependency extras, changelog, citation metadata, and README links.
-- [ ] Run core tests and package build; inspect both wheel and source distribution.
+- [x] Review package contents, licence, dependency extras, changelog, citation metadata, and README links.
+- [x] Run core tests and package build; inspect both wheel and source distribution (main-branch CI passed; release artifact build runs again on tag).
 - [ ] Run the OGB MolHIV workflow and archive results before making any real-data performance claim.
 - [ ] Obtain an independent review of scientific claims and security-sensitive code.
 
