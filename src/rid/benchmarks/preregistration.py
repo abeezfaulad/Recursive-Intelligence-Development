@@ -11,6 +11,16 @@ from pathlib import Path
 SCHEMA_VERSION = 1
 _REVISION = re.compile(r"^[0-9a-f]{40,64}$", re.IGNORECASE)
 _PLACEHOLDERS = re.compile(r"\[TO COMPLETE\]|\bTODO\b|\bTBD\b|<\s*fill\b", re.IGNORECASE)
+_REQUIRED_SECTIONS = (
+    "## 1. Research question and hypothesis",
+    "## 2. Data provenance and eligibility",
+    "## 3. Split and episode design",
+    "## 4. Frozen methods and compute budget",
+    "## 5. Outcomes and estimands",
+    "## 6. Statistical analysis plan",
+    "## 7. Stopping, exclusions, and reporting",
+    "## 8. Sign-off",
+)
 
 
 def sha256_file(path: str | Path) -> str:
@@ -48,6 +58,9 @@ def freeze_preregistration(
     placeholder = _PLACEHOLDERS.search(text)
     if placeholder:
         raise ValueError(f"unfilled preregistration placeholder: {placeholder.group(0)}")
+    missing_sections = [heading for heading in _REQUIRED_SECTIONS if heading not in text]
+    if missing_sections:
+        raise ValueError(f"preregistration is missing required sections: {missing_sections}")
     target.parent.mkdir(parents=True, exist_ok=True)
     manifest = {
         "schema_version": SCHEMA_VERSION,
