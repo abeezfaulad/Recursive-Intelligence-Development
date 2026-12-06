@@ -13,7 +13,9 @@ check before a study runner is invoked:
 - rejects repeated graph IDs within or across roles;
 - rejects cluster IDs that cross role boundaries, while allowing multiple
   examples from one cluster within a single role;
-- returns only role counts and SHA-256 digests, not raw IDs.
+- returns only role counts and SHA-256 digests, not raw IDs. The manifest also
+hashes the graph-to-cluster pairings, so reassigning the same set of cluster
+IDs to different graphs changes the audit digest.
 
 Example:
 
