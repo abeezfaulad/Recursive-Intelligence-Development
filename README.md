@@ -8,7 +8,7 @@ previously unseen tasks while controlling retention risk, uncertainty, and cost.
 
 > **Current status: v0.2.0 research prototype.** The package has callable
 > interfaces for all five modules, an integrated evaluator-driven loop, exact
-> finite-set FLIS analysis, and a synthetic benchmark. It is not a production
+> finite-set FLIS analysis, and reproducible synthetic and few-shot GNN benchmarks. It is not a production
 > autonomous intelligence system, and it has not been shown to outperform
 > established AI frameworks.
 
@@ -80,12 +80,14 @@ The benchmark writes `runs.csv`, `summary.csv`, and `results.json` into
 
 ## Benchmark status
 
-GitHub Actions has successfully completed **30 automated tests** and **840
-synthetic policy evaluations** across seven scenarios, 20 seeds, and six
-policies. The run is reproducible and its results are retained as a workflow
-artifact.
+GitHub Actions has successfully completed **37 automated tests**, **840
+synthetic policy evaluations**, and **200 few-shot message-passing GNN task runs**.
+The GNN experiment checks the conditional parameter-stability bounds and compares
+continuous and discrete graph propagation under balanced teacher-task modes. Its
+results show that performance depends on the task generator; neither representation
+wins universally. Results are retained as a workflow artifact.
 
-Read [the synthetic policy benchmark report](docs/research/benchmark-report.md) and [the few-shot transfer theorem audit](docs/research/few-shot-transfer-theorem.md). The current
+Read [the synthetic policy benchmark report](docs/research/benchmark-report.md), [the few-shot GNN benchmark report](docs/research/gnn-fewshot-report.md), and [the few-shot transfer theorem audit](docs/research/few-shot-transfer-theorem.md). The current
 conservative policy abstains frequently and did not outperform the no-change
 baseline on average. This negative result is part of the research record, not
 something to hide. The benchmark is synthetic and is not a comparison with
