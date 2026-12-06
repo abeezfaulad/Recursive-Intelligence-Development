@@ -18,6 +18,8 @@ Homepage = "https://github.com/abeezfaulad/recursive-intelligence-development"
 Repository = "https://github.com/abeezfaulad/recursive-intelligence-development"
 Issues = "https://github.com/abeezfaulad/recursive-intelligence-development/issues"
 Changelog = "https://github.com/abeezfaulad/recursive-intelligence-development/blob/main/CHANGELOG.md"
+
+[project]
 classifiers = [
   "Development Status :: 2 - Pre-Alpha",
   "Programming Language :: Python :: 3",
