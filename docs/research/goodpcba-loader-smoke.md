@@ -26,7 +26,9 @@ The smoke run verifies data loading, a forward/backward training pass, and maske
 ## Executed smoke evidence
 
 GitHub Actions run [47642110528](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/47642110528)
-completed successfully. Seed 2026; CPU; one epoch; batch size 32; 256
+completed successfully. A second run [47643303672](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/47643303672)
+repeated the smoke and verified that artifacts contain only summaries and
+split indices, not extracted graph tensors. Seed 2026; CPU; one epoch; batch size 32; 256
 training graphs; 128 discovery graphs; 128 validation graphs; 9 input channels;
 128 assay tasks. Training loss was 0.6541. Discovery macro average precision
 was 0.1551 across 60 evaluable tasks; validation macro average precision was
