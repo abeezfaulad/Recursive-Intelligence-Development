@@ -5,6 +5,13 @@ All notable changes to RID are documented here. RID is experimental research sof
 ## Unreleased
 
 ### Added
+- Add a pinned GOOD-PCBA metadata preflight, masked multi-label GNN adapter, split-preserving loader, and manual CPU smoke workflow; model smoke execution remains pending.
+- Add a write-once preregistration manifest helper binding completed protocol bytes to a full Git revision.
+- Add a finite-query MSE stability inequality and numerical checker for the ridge-readout setting.
+- Harden SQLite persistence against corrupted current/rollback state and non-finite JSON values.
+- Strengthen SDPE hypothesis review isolation and preserve observed/simulated CKEE provenance.
+- Add an independent mathematical review packet; external review remains pending.
+- Add a clean public PyPI installation workflow and release version-alignment checks.
 - Add a second-order gradient/Hessian approximation for finite-set FLIS interactions, with deterministic truncation-error bounds conditional on a caller-supplied uniform third-derivative bound.
 
 ## 0.3.1a1 — 2026-12-06 (RID pre-release)
