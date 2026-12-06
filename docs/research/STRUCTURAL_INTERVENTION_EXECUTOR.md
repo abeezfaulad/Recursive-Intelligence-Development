@@ -28,10 +28,11 @@ mutation, and model-weight mutation are intentionally outside this primitive.
 
 ## Important scope
 
-This first executor is backend-neutral and does not yet clone or edit a
-PyTorch Geometric `Data` object, invoke GOOD-PCBA, adapt a GNN, or measure
-future-task/retention outcomes. A dataset adapter must define a deterministic
-mapping between its graph representation and this canonical form, preserve
-feature and split semantics, and materialize a fresh learner for each policy.
-The structural episode runner still relies on caller callbacks to perform
-those actions. No empirical RID advantage follows from executor tests.
+A separate PyTorch Geometric adapter now maps molecular `Data` objects into
+this canonical form and applies interventions to a cloned graph. It preserves
+node features, labels, and supported `edge_attr` rows; it fails closed when
+other edge-aligned metadata would become misaligned. It does not adapt a GNN,
+measure future-task/retention outcomes, or certify chemical validity. The
+structural episode runner still relies on caller callbacks to clone and adapt
+a learner under matched support/query protocols. No empirical RID advantage
+follows from executor or adapter tests.
