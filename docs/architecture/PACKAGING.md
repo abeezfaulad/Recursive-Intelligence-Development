@@ -54,7 +54,7 @@ Use the stable API facade for common research components:
 ```python
 from rid.api import (
     Candidate,
-    RELAVECTFramework,
+    RIDFramework,
     SQLiteKnowledgeStore,
     Hypothesis,
     HypothesisRegistry,
