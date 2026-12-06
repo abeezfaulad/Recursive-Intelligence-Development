@@ -73,3 +73,23 @@ query_evaluator(candidate, support, query) must independently reproduce the same
 - Passing synthetic callback tests demonstrates orchestration behavior only. It is not evidence of RID's learning advantage.
 
 Do not use this runner to access the official GOOD-PCBA OOD test source during design or tuning. A confirmatory protocol still requires owner decisions and independent review.
+
+
+## Statistical unit and distinct outcome samples
+
+Future-task gains and old-task retention damages are two separate marginal
+outcome families. Within each family, baseline and candidate losses are
+measured on the same examples, so the candidate-minus-baseline differences
+are paired within that partition. The future partition and retention partition
+are not paired with each other and need not contain the same number of
+observations. RID computes a separate standard error or bounded Hoeffding
+radius for each vector, then applies its familywise error allocation across
+the two one-sided gates.
+
+When examples within a partition share an independent source cluster (for
+example, multiple molecules from one scaffold), aggregate graph-level paired
+differences to one mean per independent cluster before passing them to the
+gate. The GOOD-PCBA callback factory supports this through its optional
+cluster-ID function. Treating correlated graph rows as independent would
+understate uncertainty; the software cannot infer or certify the correct
+independent sampling unit for arbitrary datasets.
