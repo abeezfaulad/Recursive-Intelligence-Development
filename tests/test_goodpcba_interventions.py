@@ -1,10 +1,14 @@
+import json
+
 import pytest
 
 torch = pytest.importorskip("torch")
 pytest.importorskip("torch_geometric")
 from torch_geometric.data import Data
 
+from rid.core.evaluation import Candidate
 from rid.benchmarks.goodpcba_interventions import (
+    apply_goodpcba_candidate,
     apply_goodpcba_intervention,
     edge_relation,
     goodpcba_data_to_structural_graph,
@@ -80,3 +84,29 @@ def test_goodpcba_adapter_fails_closed_on_other_edge_aligned_metadata():
         apply_goodpcba_intervention(data, intervention)
     assert data.edge_index.shape == (2, 2)
     assert torch.equal(data.edge_weight, torch.tensor([0.5, 0.5]))
+
+
+
+def test_candidate_payload_executes_through_goodpcba_adapter():
+    data = sample_data()
+    relation = edge_relation(torch.tensor([2, 0]))
+    payload = json.dumps({"operations": [
+        {"operation_id": "forward", "action": "add", "source": "1",
+         "target": "2", "relation": relation},
+        {"operation_id": "reverse", "action": "add", "source": "2",
+         "target": "1", "relation": relation},
+    ]})
+    candidate = Candidate("candidate-json", "add a paired bond", payload=payload)
+    edited, audit = apply_goodpcba_candidate(data, candidate)
+    assert edited.edge_index.shape == (2, 4)
+    assert audit.candidate_id == candidate.candidate_id
+
+
+def test_candidate_payload_rejects_unknown_fields():
+    data = sample_data()
+    candidate = Candidate(
+        "invalid-json", "invalid",
+        payload=json.dumps({"operations": [], "execute_query": True}),
+    )
+    with pytest.raises(ValueError, match="only an operations array"):
+        apply_goodpcba_candidate(data, candidate)
