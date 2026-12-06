@@ -3,34 +3,20 @@
 Optional graph-learning dependencies are deliberately not imported here.
 """
 from rid.asse import rank_candidates
-from rid.ckee import (
-    ScenarioComparison,
-    ScenarioOutcome,
-    compare_scenarios,
-)
+from rid.ckee import ScenarioComparison, ScenarioOutcome, compare_scenarios
 from rid.core import FLISResult, compute_flis
 from rid.core.evaluation import Candidate, CandidateEvaluation, evaluate_candidate
 from rid.engine import RIDFramework, RIDRun
 from rid.lkr import KnowledgeVersion, SQLiteKnowledgeStore, VersionedKnowledgeStore
+from rid.pipeline import PipelineRun, RegisteredProposal, RIDPipeline
 from rid.sdpe import Hypothesis, HypothesisRegistry
 from rid.sfs import evaluate_candidate as evaluate_structural_candidate
 
 __all__ = [
-    "Candidate",
-    "CandidateEvaluation",
-    "FLISResult",
-    "Hypothesis",
-    "HypothesisRegistry",
-    "KnowledgeVersion",
-    "RIDFramework",
-    "RIDRun",
-    "SQLiteKnowledgeStore",
-    "ScenarioComparison",
-    "ScenarioOutcome",
-    "VersionedKnowledgeStore",
-    "compare_scenarios",
-    "compute_flis",
-    "evaluate_candidate",
-    "evaluate_structural_candidate",
-    "rank_candidates",
+    "Candidate", "CandidateEvaluation", "FLISResult", "Hypothesis",
+    "HypothesisRegistry", "KnowledgeVersion", "PipelineRun", "RIDFramework",
+    "RIDPipeline", "RIDRun", "RegisteredProposal", "SQLiteKnowledgeStore",
+    "ScenarioComparison", "ScenarioOutcome", "VersionedKnowledgeStore",
+    "compare_scenarios", "compute_flis", "evaluate_candidate",
+    "evaluate_structural_candidate", "rank_candidates",
 ]
