@@ -94,18 +94,42 @@ class SQLiteKnowledgeStore:
         return self.current
 
     def rollback(self,version:int):
-        row=self._db.execute("SELECT 1 FROM versions WHERE version=?",(version,)).fetchone()
-        if row is None: raise ValueError("unknown knowledge version")
-        self._db.execute("UPDATE metadata SET value=? WHERE key='current_version'",(str(version),))
+        self._db.execute("BEGIN IMMEDIATE")
+        try:
+            row=self._db.execute("SELECT state_json,checksum FROM versions WHERE version=?",(version,)).fetchone()
+            if row is None: raise ValueError("unknown knowledge version")
+            payload,digest=row
+            if _checksum(payload)!=digest: raise RuntimeError(f"checksum mismatch for version {version}")
+            state=json.loads(payload)
+            if not isinstance(state,dict): raise RuntimeError(f"state for version {version} is not a JSON object")
+            self._db.execute("UPDATE metadata SET value=? WHERE key='current_version'",(str(version),))
+            self._db.execute("COMMIT")
+        except Exception:
+            self._db.execute("ROLLBACK")
+            raise
         return self.current
 
     def verify_integrity(self)->bool:
-        for version,_,_,payload,digest in self._db.execute("SELECT version,parent_version,change_id,state_json,checksum FROM versions"):
+        rows=self._db.execute("SELECT version,parent_version,change_id,state_json,checksum FROM versions ORDER BY version").fetchall()
+        known={row[0] for row in rows}
+        if not rows or rows[0][0]!=0 or rows[0][1] is not None:
+            raise RuntimeError("version history has no valid initial root")
+        for version,parent,change_id,payload,digest in rows:
             if _checksum(payload)!=digest: raise RuntimeError(f"checksum mismatch for version {version}")
-            json.loads(payload)
+            state=json.loads(payload)
+            if not isinstance(state,dict): raise RuntimeError(f"state for version {version} is not a JSON object")
+            if version and (parent not in known or parent>=version):
+                raise RuntimeError(f"invalid parent version for version {version}")
+            if not isinstance(change_id,str) or not change_id:
+                raise RuntimeError(f"invalid change id for version {version}")
+        current=self._db.execute("SELECT value FROM metadata WHERE key='current_version'").fetchone()
+        if current is None or int(current[0]) not in known:
+            raise RuntimeError("current version metadata points to a missing version")
         return True
 
     def backup(self,destination:str|Path):
+        destination=Path(destination)
+        destination.parent.mkdir(parents=True,exist_ok=True)
         target=sqlite3.connect(str(destination))
         try: self._db.backup(target)
         finally: target.close()
