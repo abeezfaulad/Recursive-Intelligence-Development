@@ -65,6 +65,11 @@ class CandidateEvaluation:
     confidence_alpha: float = 0.05
     retention_observations: int = 0
 
+    @property
+    def future_observations(self) -> int:
+        """Number of future-task gain observations (legacy field: observations)."""
+        return self.observations
+
 
 def evaluate_candidate(
     candidate: Candidate,
