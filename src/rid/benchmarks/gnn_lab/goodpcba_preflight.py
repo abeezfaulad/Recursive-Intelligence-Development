@@ -166,7 +166,10 @@ def _graph_vector(data, slices: dict, key: str) -> np.ndarray:
         raise ValueError(f"{key!r} graph count does not match its slice metadata")
     if not np.issubdtype(values.dtype, np.integer):
         raise ValueError(f"{key!r} values must be integer identifiers")
-    return values.astype(np.int64, copy=False)
+    values = values.astype(np.int64, copy=False)
+    if np.any(values < 0):
+        raise ValueError(f"{key!r} values must be non-negative identifiers")
+    return values
 
 
 def _inspect_split(path: str | Path) -> dict:
