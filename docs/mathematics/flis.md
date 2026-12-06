@@ -73,6 +73,11 @@ result = compute_flis(losses, ["A", "B"])
 print(result.interactions[frozenset({"A", "B"})])  # 1.0
 ~~~
 
+The returned `FLISResult` is a frozen snapshot: its intervention sequence is
+a tuple and its improvement/interaction mappings are read-only copies. This
+prevents callers from silently changing a computed result after the exact
+Möbius analysis has completed.
+
 The example means the two interventions together improve loss by 5, while
 their separate improvements sum to 4; the pairwise interaction is +1.
 
