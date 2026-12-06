@@ -262,3 +262,36 @@ def test_candidate_commit_transform_accepts_readonly_mappings_and_rejects_non_st
     with pytest.raises(ValueError, match="keys must be strings"):
         invalid.evaluate_and_apply([Candidate("bad-key", "bad key")], _positive)
     assert invalid.knowledge.current.version == 0
+
+
+
+def test_rid_engine_can_commit_builtin_structural_graph_intervention():
+    import json
+    from rid.benchmarks.structural_intervention import structural_graph_commit_transform
+
+    initial = {
+        "graph": {
+            "nodes": ["a", "b"],
+            "relationships": [
+                {"source": "a", "target": "b", "relation": "bond", "weight": 1.0}
+            ],
+        }
+    }
+    candidate = Candidate(
+        "add-reverse", "add reverse relationship",
+        payload=json.dumps({"operations": [
+            {"operation_id": "add", "action": "add", "source": "b",
+             "target": "a", "relation": "bond", "weight": 1.0}
+        ]}),
+    )
+    framework = RIDFramework(
+        initial, candidate_commit_transform=structural_graph_commit_transform()
+    )
+    result = framework.evaluate_and_apply_validated(
+        [candidate], _positive, _positive
+    )
+    assert result.committed_version == 1
+    committed = framework.knowledge.current.state
+    assert len(committed["graph"]["relationships"]) == 2
+    assert committed["last_structural_intervention"]["added_relationships"] == 1
+    assert len(initial["graph"]["relationships"]) == 1
