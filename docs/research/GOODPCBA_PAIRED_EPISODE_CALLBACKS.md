@@ -96,9 +96,10 @@ Graph-level molecules may share a scaffold and therefore should not
 automatically be treated as independent observations for confidence bounds.
 The callback factory accepts an optional `cluster_id_fn`. When supplied, it
 averages paired per-graph future gains within each scaffold and independently
-averages retention damages within each retention scaffold. The resulting
-vectors can have different lengths because the two partitions contain
-different numbers of scaffold groups.
+averages retention damages within each retention scaffold. Held-out query
+loss is also averaged equally across query scaffolds. The resulting gate
+vectors can have different lengths because the future and retention partitions
+contain different numbers of scaffold groups.
 
 For the pinned GOOD-PCBA loader, use
 `goodpcba_scaffold_cluster_ids`. It reads each graph's scalar `domain_id`
