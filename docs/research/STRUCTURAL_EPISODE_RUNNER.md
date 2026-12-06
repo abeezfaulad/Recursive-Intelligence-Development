@@ -66,6 +66,7 @@ query_evaluator(candidate, support, query) must independently reproduce the same
 
 - The runner cannot inspect callback internals. It cannot prove that a callback really applies the candidate, clones the initial model, uses equal compute, or avoids hidden query-label access.
 - The caller must prove that support, discovery, validation, query, and retention partitions are disjoint at the correct graph/source/scaffold level.
+- The runner passes the original partition objects to callbacks; callbacks must treat them as read-only and clone learner/model state internally. Mutation of a shared partition could break matching between policies.
 - The existing RIDFramework stores selected candidate metadata; it does not itself mutate a GNN or graph. Actual structural changes must be implemented by the caller's intervention executor.
 - Greedy is a one-step discovery-gain baseline, not sequential forward selection.
 - This is a per-episode orchestration primitive. Multi-seed aggregation, cluster-aware inference, compute accounting, immutable intervention artifacts, and dataset-specific GOOD-PCBA execution remain separate work.
