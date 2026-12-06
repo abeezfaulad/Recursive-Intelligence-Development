@@ -112,3 +112,25 @@ python -m rid.benchmarks.gnn_fewshot --seeds 100
 It records graph/operator mismatch, support-feature mismatch, adapted parameter distance, the finite-step theorem bound, whether that bound holds per task, continuous/discrete query MSE, and paired query-MSE differences with approximate normal 95% intervals overall and by teacher type. This paired interval is descriptive; use robust inference and independent test generators for publication claims.
 
 This is a one-layer message-passing model with a ridge readout—not a deep GCN/GAT comparison. It tests a narrow stability theorem and does not by itself show that RID improves future-task learning.
+
+
+## Optional deep GCN/GAT few-shot laboratory
+
+A separate optional package provides two-layer GCN and GAT graph classifiers
+using PyTorch Geometric. It tests a bounded edge-thinning intervention through
+the RID two-stage discovery/validation API. Support, discovery, validation,
+retention-discovery, retention-validation, and final-query graphs are generated
+from separate seed ranges. The final query set is not passed to the RID gate.
+
+Install and run:
+
+~~~bash
+python -m pip install -e ".[gnn]"
+python -m rid.benchmarks.gnn_lab.synthetic --seeds 3 --epochs 20
+~~~
+
+This is a synthetic software/protocol smoke harness. It does not evaluate
+Cora, CiteSeer, PubMed, MUTAG, PROTEINS, NCI1, ogbn-arxiv, or any other real
+dataset. See docs/research/gnn-gat-lab-protocol.md for the staged real-data
+protocol and evidence requirements. The optional GitHub Actions workflow can
+be started manually from the Actions tab.
