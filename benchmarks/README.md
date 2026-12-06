@@ -18,8 +18,9 @@ production AI models and cannot establish that RID outperforms existing systems.
 - **FLIS:** estimate pairwise interaction from joint and singleton support
   evaluations, then choose the best pair.
 - **RID conservative proxy:** split support tasks into discovery and validation
-  subsets; require a positive one-sided lower confidence bound, a retention
-  budget pass, and positive estimated net utility.
+  subsets; shortlist candidates on discovery data, then require a positive
+  one-sided lower confidence bound, a retention budget pass, and positive
+  estimated net utility on the untouched validation subset.
 
 The RID policy is explicitly a **proxy**. In this synthetic environment,
 retention damage is known by construction; a real system must estimate it from
