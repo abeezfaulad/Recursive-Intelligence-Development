@@ -295,3 +295,30 @@ def test_rid_engine_can_commit_builtin_structural_graph_intervention():
     assert len(committed["graph"]["relationships"]) == 2
     assert committed["last_structural_intervention"]["added_relationships"] == 1
     assert len(initial["graph"]["relationships"]) == 1
+
+
+
+def test_invalid_structural_candidate_aborts_engine_commit_without_state_change():
+    import json
+    from rid.benchmarks.structural_intervention import structural_graph_commit_transform
+
+    initial = {
+        "graph": {
+            "nodes": ["a", "b"],
+            "relationships": [],
+        }
+    }
+    candidate = Candidate(
+        "invalid-endpoint", "reference an unknown node",
+        payload=json.dumps({"operations": [
+            {"operation_id": "add", "action": "add", "source": "a",
+             "target": "missing", "relation": "bond"}
+        ]}),
+    )
+    framework = RIDFramework(
+        initial, candidate_commit_transform=structural_graph_commit_transform()
+    )
+    with pytest.raises(ValueError, match="endpoints must exist"):
+        framework.evaluate_and_apply([candidate], _positive)
+    assert framework.knowledge.current.version == 0
+    assert framework.knowledge.current.state == initial
