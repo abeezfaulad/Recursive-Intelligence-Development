@@ -1,10 +1,10 @@
 cff-version: 1.2.0
-message: "If you use RELAVECT, please cite this software release."
-title: "RELAVECT — Recursive Intelligence Development"
+message: "If you use RID, please cite this software release."
+title: "RID — Recursive Intelligence Development"
 type: software
 authors:
-  - name: "RELAVECT contributors"
-version: 0.3.0a1
+  - name: "RID contributors"
+version: 0.3.1a1
 date-released: 2026-12-06
-url: "https://github.com/abeezfaulad/relavect"
+url: "https://github.com/abeezfaulad/rid"
 license: Apache-2.0
