@@ -27,6 +27,13 @@ class RIDFramework:
     experiments, prefer evaluate_and_apply_validated with disjoint discovery
     and validation task episodes. The API cannot prove sample independence;
     that property belongs to the experimental protocol.
+
+    confidence_method="hoeffding" requires caller-declared deterministic
+    ranges for future gains and old-task damages. Its finite-sample guarantee
+    assumes independent, identically distributed episode outcomes within
+    those ranges. The engine applies Bonferroni allocation across candidate
+    and gate multiplicity, but does not provide sequential error control
+    across repeated calls.
     """
 
     def __init__(
@@ -37,12 +44,22 @@ class RIDFramework:
         retention_budget=0.1,
         confidence_z=1.645,
         familywise_alpha=0.05,
+        confidence_method="normal",
+        future_gain_bounds=None,
+        old_task_damage_bounds=None,
         knowledge_store=None,
         cumulative_retention_budget=None,
         retention_reference_id=None,
     ):
         if not 0 < familywise_alpha < 1:
             raise ValueError("familywise_alpha must be between zero and one")
+        if confidence_method not in {"normal", "hoeffding"}:
+            raise ValueError("confidence_method must be 'normal' or 'hoeffding'")
+        if confidence_method == "hoeffding":
+            if future_gain_bounds is None or old_task_damage_bounds is None:
+                raise ValueError(
+                    "Hoeffding inference requires future_gain_bounds and old_task_damage_bounds"
+                )
         self.knowledge = (
             knowledge_store
             if knowledge_store is not None
@@ -52,6 +69,9 @@ class RIDFramework:
         self.retention_budget = retention_budget
         self.confidence_z = confidence_z
         self.familywise_alpha = familywise_alpha
+        self.confidence_method = confidence_method
+        self.future_gain_bounds = future_gain_bounds
+        self.old_task_damage_bounds = old_task_damage_bounds
         if cumulative_retention_budget is None:
             if retention_reference_id is not None:
                 raise ValueError("retention_reference_id requires cumulative_retention_budget")
@@ -69,10 +89,10 @@ class RIDFramework:
     def _evaluate(self, candidates, evaluator):
         if not candidates:
             return ()
-        # Bonferroni-adjust both one-sided bounds across every proposal.
-        adjusted_z = NormalDist().inv_cdf(
-            1 - self.familywise_alpha / (2 * len(candidates))
-        )
+        # Two one-sided claims per candidate: future-gain lower bound and
+        # retention-damage upper bound. Allocate familywise alpha by Bonferroni.
+        per_bound_alpha = self.familywise_alpha / (2 * len(candidates))
+        adjusted_z = NormalDist().inv_cdf(1 - per_bound_alpha)
         reports = []
         for candidate in candidates:
             samples = evaluator(candidate)
@@ -84,6 +104,10 @@ class RIDFramework:
                     retention_weight=self.retention_weight,
                     retention_budget=self.retention_budget,
                     confidence_z=max(self.confidence_z, adjusted_z),
+                    confidence_method=self.confidence_method,
+                    confidence_alpha=per_bound_alpha,
+                    future_gain_bounds=self.future_gain_bounds,
+                    old_task_damage_bounds=self.old_task_damage_bounds,
                 )
             )
         return tuple(rank_candidates(reports))
@@ -156,11 +180,11 @@ class RIDFramework:
 
         validation_samples = validation_evaluator(proposed.candidate)
         # Validation evaluates one selected candidate but still has two
-        # one-sided claims (future-gain lower bound and retention upper bound).
-        # Bonferroni therefore allocates alpha/2 to each marginal bound.
+        # one-sided claims; allocate half the familywise alpha to each.
+        validation_alpha = self.familywise_alpha / 2
         validation_z = max(
             self.confidence_z,
-            NormalDist().inv_cdf(1 - self.familywise_alpha / 2),
+            NormalDist().inv_cdf(1 - validation_alpha),
         )
         validation = evaluate_candidate(
             proposed.candidate,
@@ -169,6 +193,10 @@ class RIDFramework:
             retention_weight=self.retention_weight,
             retention_budget=self.retention_budget,
             confidence_z=validation_z,
+            confidence_method=self.confidence_method,
+            confidence_alpha=validation_alpha,
+            future_gain_bounds=self.future_gain_bounds,
+            old_task_damage_bounds=self.old_task_damage_bounds,
         )
         reports = discovery_reports + (validation,)
         if not validation.accepted:
