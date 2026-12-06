@@ -1,0 +1,103 @@
+import json
+
+import numpy as np
+import pytest
+
+torch = pytest.importorskip("torch")
+pytest.importorskip("torch_geometric")
+from torch_geometric.data import Data
+
+from rid.benchmarks.goodpcba_episode import make_goodpcba_episode_callbacks
+from rid.core.evaluation import Candidate
+
+
+def graph(value):
+    return Data(
+        x=torch.tensor([[float(value)], [float(value + 1)]]),
+        edge_index=torch.tensor([[0, 1], [1, 0]], dtype=torch.long),
+        edge_attr=torch.tensor([[1, 0], [1, 0]], dtype=torch.long),
+        y=torch.tensor([[1.0]]),
+    )
+
+
+def test_callbacks_clone_initial_model_and_measure_paired_effects():
+    initial = torch.nn.Linear(1, 1, bias=False)
+    with torch.no_grad():
+        initial.weight.fill_(0.0)
+
+    def adapt(model, support):
+        values = [item.x.mean() for item in support]
+        with torch.no_grad():
+            model.weight.fill_(torch.stack(values).mean())
+        return model
+
+    def losses(model, partition):
+        return [
+            float((model.weight.detach().item() - item.x.mean().item()) ** 2)
+            for item in partition
+        ]
+
+    callbacks = make_goodpcba_episode_callbacks(
+        initial,
+        no_change_candidate_id="no-change",
+        adapt_fn=adapt,
+        evaluate_losses_fn=losses,
+        random_seed=19,
+    )
+    candidate = Candidate(
+        "edge-add", "add paired edge",
+        payload=json.dumps({"operations": [
+            {"operation_id": "f", "action": "add", "source": "0",
+             "target": "1", "relation": "edge_attr:[2,0]"},
+            {"operation_id": "r", "action": "add", "source": "1",
+             "target": "0", "relation": "edge_attr:[2,0]"},
+        ]}),
+    )
+    support = [graph(0), graph(2)]
+    future = [graph(1), graph(3)]
+    retention = [graph(0), graph(2)]
+    result = callbacks.measure_candidate(candidate, support, future, retention)
+    assert len(result["future_gains"]) == 2
+    assert len(result["old_task_damages"]) == 2
+    assert np.allclose(result["future_gains"], [0.0, 0.0])
+    assert np.allclose(result["old_task_damages"], [0.0, 0.0])
+    query_loss = callbacks.query_evaluator(candidate, support, [graph(1), graph(2)])
+    assert np.isfinite(query_loss)
+    assert initial.weight.item() == 0.0
+
+
+def test_callbacks_reject_unpaired_future_and_retention_partitions():
+    initial = torch.nn.Linear(1, 1, bias=False)
+
+    def adapt(model, support):
+        return model
+
+    def losses(model, partition):
+        return [0.1 for _ in partition]
+
+    callbacks = make_goodpcba_episode_callbacks(
+        initial, no_change_candidate_id="none",
+        adapt_fn=adapt, evaluate_losses_fn=losses,
+    )
+    candidate = Candidate("none", "no change")
+    with pytest.raises(ValueError, match="equal paired observation counts"):
+        callbacks.measure_candidate(candidate, [graph(0)], [graph(1), graph(2)], [graph(0)])
+
+
+def test_callbacks_restore_global_random_states():
+    initial = torch.nn.Linear(1, 1, bias=False)
+    python_before = __import__("random").getstate()
+    numpy_before = np.random.get_state()
+    torch_before = torch.random.get_rng_state().clone()
+
+    callbacks = make_goodpcba_episode_callbacks(
+        initial, no_change_candidate_id="none",
+        adapt_fn=lambda model, support: model,
+        evaluate_losses_fn=lambda model, partition: [0.2, 0.3],
+    )
+    callbacks.query_evaluator(Candidate("none", "no change"), [graph(0)], [graph(1), graph(2)])
+    assert __import__("random").getstate() == python_before
+    after = np.random.get_state()
+    assert all(np.array_equal(a, b) if isinstance(a, np.ndarray) else a == b
+               for a, b in zip(numpy_before, after))
+    assert torch.equal(torch_before, torch.random.get_rng_state())
