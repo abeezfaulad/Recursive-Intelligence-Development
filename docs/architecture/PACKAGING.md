@@ -2,7 +2,7 @@
 
 ## Distribution strategy
 
-RELAVECT is published as one Python distribution, **`relavect`**, with the import
+RELAVECT is intended to be published as one Python distribution, **`relavect`**, with the import
 package **`relavect`**. The five research modules are components of one framework,
 not five independent products. Keeping them in one distribution preserves a
 single compatible version of the shared state, evaluation, provenance, and
