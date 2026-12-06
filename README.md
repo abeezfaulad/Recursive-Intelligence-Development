@@ -71,6 +71,25 @@ print(run.selected, run.committed_version)
 RID does not fabricate evaluation data or execute candidate payloads. The
 example values above are not experimental results.
 
+## Public Python API
+
+RID is distributed as one package, `rid-framework`, with optional `dev`, `gnn`, and `ogb` extras. The five modules share one core framework and should remain version-aligned rather than becoming independently versioned packages. Common components are available from `rid.api`:
+
+```python
+from rid.api import (
+    Candidate,
+    RIDFramework,
+    SQLiteKnowledgeStore,
+    Hypothesis,
+    HypothesisRegistry,
+    ScenarioOutcome,
+    compare_scenarios,
+    compute_flis,
+)
+```
+
+See [Python packaging and installation](docs/architecture/PACKAGING.md) for the package boundaries and install commands. Optional GNN dependencies are not required for importing the core API.
+
 ## Install and run
 
 Python 3.10 or newer:
