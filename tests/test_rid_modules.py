@@ -331,3 +331,26 @@ def test_invalid_structural_candidate_aborts_engine_commit_without_state_change(
         framework.evaluate_and_apply([candidate], _positive)
     assert framework.knowledge.current.version == 0
     assert framework.knowledge.current.state == initial
+
+
+
+def test_hoeffding_bounds_use_each_outcome_vectors_own_sample_count():
+    import math
+
+    result = evaluate_candidate(
+        Candidate("unequal-hoeffding", "different partition sizes"),
+        [0.8, 0.9],
+        [0.0, 0.1, 0.2],
+        confidence_method="hoeffding",
+        confidence_alpha=0.05,
+        future_gain_bounds=(0.0, 1.0),
+        old_task_damage_bounds=(0.0, 1.0),
+        retention_weight=0.0,
+        retention_budget=1.0,
+    )
+    future_radius = math.sqrt(math.log(1 / 0.05) / (2 * 2))
+    damage_radius = math.sqrt(math.log(1 / 0.05) / (2 * 3))
+    assert result.future_gain_lcb == pytest.approx(0.85 - future_radius)
+    assert result.old_task_damage_ucb == pytest.approx(0.1 + damage_radius)
+    assert result.future_observations == 2
+    assert result.old_task_damage_observations == 3
