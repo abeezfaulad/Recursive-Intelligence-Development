@@ -55,3 +55,12 @@ provide sequential error control across repeated adaptive rounds.
 See [post-review proof and inference status](../research/M3_INFERENCE_STATUS_ADDENDUM.md)
 for the current status of numerical stress tests, calibration warnings, and
 remaining external-review and research gates.
+
+
+## M4 graph-operator corollary
+
+See [one-layer GNN stability corollary](M4_ONE_LAYER_GNN_STABILITY_COROLLARY.md)
+for the deterministic operator-norm bridge from adjacency perturbation to
+feature-matrix perturbation, which can be substituted into the existing
+ridge-readout few-shot stability theorem. It assumes shared features and fixed
+linear weights; it does not cover nonlinear trainable multi-layer GNNs.
