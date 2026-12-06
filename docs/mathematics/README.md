@@ -33,3 +33,11 @@ line-by-line proof dispositions, the retention-ledger semantic correction,
 the validation critical-value defect and fix, statistical limitations, and
 remaining external-review requirements. This is an AI-assisted internal
 review, not independent peer review.
+
+
+## Numerical proof stress tests
+
+See [numerical proof stress tests](NUMERICAL_PROOF_STRESS_TESTS.md) for
+seeded CI checks of the FLIS Taylor remainder, ridge-adaptation stability
+bounds, and finite-query MSE inequality. These are regression checks, not
+proofs or independent mathematical certification.
