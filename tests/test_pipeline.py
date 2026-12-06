@@ -13,15 +13,23 @@ def _negative(_candidate):
             "old_task_damages": [0.0, 0.01, 0.0, 0.01]}
 
 
-def test_pipeline_links_evidence_runs_validated_and_commits():
-    pipeline = RIDPipeline({"knowledge": "initial"},)
+def _registered_pipeline():
+    pipeline = RIDPipeline({"knowledge": "initial"})
     proposal = pipeline.register_proposal(
         Candidate("candidate-a", "add a tested relation"),
         Hypothesis("hypothesis-a", "relation improves transfer"),
         ["experiment:run-01", "dataset:version-2"],
     )
+    return pipeline, proposal
+
+
+def test_pipeline_links_evidence_runs_validated_and_commits():
+    pipeline, proposal = _registered_pipeline()
     assert proposal.evidence_refs == ("experiment:run-01", "dataset:version-2")
     assert pipeline.hypotheses.list()[0].status == "proposed"
+    pipeline.review_hypothesis(
+        "hypothesis-a", accepted=True, note="Evidence reviewed by researcher"
+    )
 
     result = pipeline.run_validated(_positive, _positive)
     assert result.proposal_ids == ("candidate-a",)
@@ -39,12 +47,22 @@ def test_pipeline_rejects_proposal_without_evidence():
         )
 
 
+def test_pipeline_requires_explicit_researcher_review():
+    pipeline, _ = _registered_pipeline()
+    called = []
+    def evaluator(candidate):
+        called.append(candidate)
+        return _positive(candidate)
+    with pytest.raises(ValueError, match="researcher-supported review"):
+        pipeline.run_validated(evaluator, evaluator)
+    assert called == []
+    assert pipeline.framework.knowledge.current.version == 0
+
+
 def test_pipeline_does_not_commit_if_validation_fails():
-    pipeline = RIDPipeline({})
-    pipeline.register_proposal(
-        Candidate("candidate-a", "candidate"),
-        Hypothesis("hypothesis-a", "claim"),
-        ["evidence:1"],
+    pipeline, _ = _registered_pipeline()
+    pipeline.review_hypothesis(
+        "hypothesis-a", accepted=True, note="Reviewed by researcher"
     )
     result = pipeline.run_validated(_positive, _negative)
     assert result.engine_run.selected is None
@@ -53,12 +71,7 @@ def test_pipeline_does_not_commit_if_validation_fails():
 
 
 def test_pipeline_requires_unique_candidate_and_hypothesis_ids():
-    pipeline = RIDPipeline({})
-    pipeline.register_proposal(
-        Candidate("candidate-a", "candidate"),
-        Hypothesis("hypothesis-a", "claim"),
-        ["evidence:1"],
-    )
+    pipeline, _ = _registered_pipeline()
     with pytest.raises(ValueError, match="candidate_id"):
         pipeline.register_proposal(
             Candidate("candidate-a", "another candidate"),
@@ -80,16 +93,3 @@ def test_pipeline_scenario_comparison_is_explicitly_descriptive():
     )
     assert result.utility_difference == pytest.approx(0.3)
     assert "not a causal estimate" in result.interpretation
-
-
-def test_hypothesis_review_remains_explicit():
-    pipeline = RIDPipeline({})
-    pipeline.register_proposal(
-        Candidate("candidate-a", "candidate"),
-        Hypothesis("hypothesis-a", "claim"),
-        ["evidence:1"],
-    )
-    reviewed = pipeline.review_hypothesis(
-        "hypothesis-a", accepted=True, note="Reviewed by researcher"
-    )
-    assert reviewed.status == "supported"
