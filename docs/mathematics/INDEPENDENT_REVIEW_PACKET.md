@@ -1,0 +1,204 @@
+# RID independent mathematical review packet
+
+**Status:** prepared for external review; not independently reviewed.
+
+This packet separates established mathematical identities, conditional lemmas,
+implementation checks, and research hypotheses. The reviewer should challenge
+the statements rather than assume that code tests validate the mathematics.
+
+## A. Exact finite-set FLIS
+
+Let (N) be a finite intervention set and let (V(C)=L(\varnothing)-L(C))
+for every coalition (C\subseteq N). The interaction coefficient is
+
+\[
+\Delta(B)=\sum_{C\subseteq B}(-1)^{|B|-|C|}V(C).
+\]
+
+Möbius inversion gives
+(V(A)=\sum_{\varnothing\ne B\subseteq A}\Delta(B)).
+This is the standard Möbius transform on the Boolean lattice; it is not
+claimed as a new mathematical identity.
+
+**Review questions**
+- Are all coalition losses generated under comparable evaluation conditions?
+- Does the implementation reject incomplete or inconsistent coalition inputs?
+- Are interaction signs and order-variance semantics documented correctly?
+- What uncertainty procedure is needed when coalition losses are estimated?
+
+## B. Second-order FLIS approximation
+
+For a (C^3) loss (L:[0,1]^n\to\mathbb R), let
+(g=\nabla L(0)), (H=\nabla^2L(0)), and assume
+
+\[
+\sup_{x\in[0,1]^n}\|D^3L(x)\|_{op}\le M_3.
+\]
+
+The quadratic Taylor polynomial yields singleton estimate
+(-g_i-H_{ii}/2), pair estimate (-H_{ij}), and zero for interactions of
+order at least three. For a coalition (B) of size (k), the implemented
+bound is
+
+\[
+|\Delta(B)-\widehat\Delta_2(B)|
+\le \frac{M_3}{6}\sum_{m=1}^k {k\choose m}m^{3/2}.
+\]
+
+**Review questions**
+- Is the operator norm definition for the trilinear third derivative explicit?
+- Does the multivariate Taylor remainder apply on every line segment from
+  (0) to each Boolean corner?
+- Is the Möbius remainder sum bounded with the stated multiplicities?
+- Are floating-point and derivative-estimation errors kept separate from
+  deterministic Taylor truncation error?
+- Can the caller actually certify (M_3) for the model and full cube?
+
+The implementation does not estimate derivatives or certify (M_3).
+A user-supplied number without a valid proof does not make the interval
+certified.
+
+## C. Few-step ridge adaptation stability
+
+For (g\in\{c,d\}), define
+
+\[
+F_g(w)=\frac{1}{2s}\|Z_gw-y\|_2^2+
+\frac{\lambda}{2}\|w\|_2^2,\quad \lambda>0.
+\]
+
+Assume shared support labels and initialization, bounded support feature
+operator norms (\|Z_g\|_2\le B), mismatch
+(\|Z_c-Z_d\|_2\le\delta_Z), label norm (\|y\|_2\le Y), and all
+iterates bounded by (W). Then
+
+\[
+\|\nabla F_c(w)-\nabla F_d(w)\|_2
+\le \varepsilon_g
+=\frac{\delta_Z}{s}(2BW+Y).
+\]
+
+With (L_*=B^2/s+\lambda), a finite-step bound follows from the recurrence
+
+\[
+d_{k+1}\le(1+\alpha L_*)d_k+\alpha\varepsilon_g.
+\]
+
+For (d_0=0),
+
+\[
+d_K\le\frac{\varepsilon_g}{L_*}
+((1+\alpha L_*)^K-1).
+\]
+
+Because both objectives are quadratics with Hessian eigenvalues in
+([\lambda,L_*]), for (0<\alpha<2/L_*), the update map has contraction
+factor (q=\max(|1-\alpha\lambda|,|1-\alpha L_*|)<1), yielding
+
+\[
+d_K\le\frac{\alpha\varepsilon_g(1-q^K)}{1-q}.
+\]
+
+**Review questions**
+- Are the support matrices normalized consistently with the (1/s) loss?
+- Are all iterates in the stated radius (W), including the point used in
+  the gradient mismatch lemma?
+- Is (L_*) a valid upper eigenvalue bound for both Hessians?
+- Are the step-size restrictions stated for the correct contraction result?
+- What changes if initialization or support labels differ?
+- Can the theorem be generalized beyond ridge readouts without overstating
+  its scope?
+
+This theorem is a conditional stability result for strongly convex quadratic
+adaptation, not a deep-GNN theorem or a population generalization guarantee.
+
+## D. Finite-query MSE bridge
+
+For query design matrices (Q_c,Q_d\in\mathbb R^{m\times p}), common
+evaluation labels (y), and residuals (r_g=Q_gw_g-y),
+
+\[
+\|Q_cw_c-Q_dw_d\|_2
+\le\|Q_c\|_2\|w_c-w_d\|_2+
+\|Q_c-Q_d\|_2\|w_d\|_2.
+\]
+
+Using the difference-of-squares identity,
+
+\[
+|\mathrm{MSE}_c-\mathrm{MSE}_d|
+\le\frac{\|r_c\|_2+\|r_d\|_2}{m}
+\|Q_cw_c-Q_dw_d\|_2.
+\]
+
+Combining the two inequalities gives the implemented finite-query bound.
+
+**Review questions**
+- Are query labels evaluation-only and excluded from all selection/adaptation?
+- Are the residual norms measured after the model is frozen?
+- Are query representation norms and mismatches reported?
+- Is the result kept distinct from population or future-task generalization?
+
+## E. Counterexamples and failure modes to check
+
+1. **Large query amplification:** choose (Q_c=Q_d=M I), (w_c=0),
+   (w_d=\epsilon e_1). Parameter distance is (\epsilon), while
+   prediction distance is (M\epsilon). Without a query-feature bound,
+   parameter closeness alone gives no useful query-loss guarantee.
+2. **Different support labels:** if systems receive different (y_c,y_d),
+   the gradient mismatch contains an additional label-difference term.
+   The shared-label assumption cannot be silently dropped.
+3. **No ridge regularization:** at (\lambda=0), strong convexity may fail;
+   the contractive refinement does not follow from the current proof.
+4. **Excessive step size:** if (\alpha\ge2/L_*), the stated strict
+   contraction factor need not be below one.
+5. **Non-smooth/deep model:** ReLU activation boundaries, optimizer state,
+   stochastic batches, and nonconvex losses are outside the current ridge
+   proof unless separately analyzed.
+6. **Uncertified third derivative:** a guessed (M_3) invalidates the
+   deterministic FLIS approximation guarantee.
+
+## F. Implementation alignment
+
+Relevant implementation and tests:
+- `src/rid/core/flis.py`
+- `src/rid/core/flis_approx.py`
+- `src/rid/benchmarks/gnn_fewshot.py`
+- `tests/test_flis.py`
+- `tests/test_flis_approx.py`
+- `tests/test_gnn_fewshot.py`
+
+The finite-query inequality is implemented as
+`query_mse_stability_bound`. Numerical tests check selected instances; they
+do not replace proof review.
+
+## G. Novelty and literature audit
+
+The following are established mathematical tools, not claimed as RID inventions:
+- Möbius inversion on finite partially ordered sets;
+- multivariate Taylor theorem with a bounded third derivative;
+- perturbation bounds for gradients;
+- contraction of gradient descent on strongly convex quadratics;
+- operator-norm bounds and difference-of-squares inequalities.
+
+The possible research contribution is the integrated, evidence-governed
+architecture and its demonstrated ability (if future experiments support it)
+to select structural changes that improve few-shot future-task utility while
+preserving prior capabilities. That empirical claim remains unproven.
+
+An independent reviewer should conduct a literature search and compare RID's
+actual algorithms—not only names or module labels—with existing continual
+learning, meta-learning, graph structure learning, causal/counterfactual
+reasoning, and automated scientific discovery systems.
+
+## H. Review record
+
+- Reviewer: **pending**
+- Affiliation/independence statement: **pending**
+- Date and version reviewed: **pending**
+- Mathematical corrections requested: **pending**
+- Novelty assessment and references: **pending**
+- Signed review artifact: **pending**
+
+Do not mark M4 independently complete until an independent reviewer supplies
+a written assessment and any requested corrections are resolved.
