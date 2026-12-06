@@ -17,7 +17,8 @@ _No changes yet._
 - Protect SDPE review state from external mutation and preserve observed/simulated provenance in CKEE comparisons.
 - Improve GOOD-PCBA evaluation loss aggregation by weighting observed labels rather than averaging batch means.
 - Skip all-missing GOOD-PCBA training batches so weight decay cannot update a model without observed labels.
-- Remove extracted GOOD-PCBA graph tensors from future workflow artifacts after processing.
+- Revalidate GOOD-PCBA scaffold-group IDs and full discovery/validation index coverage at the loader boundary; remove extracted graph tensors from workflow artifacts after processing.
+- Require all eight non-empty study-protocol sections before freezing a preregistration manifest.
 
 ### Verification and limitations
 - Core test, package build, optional GNN, OGB MolHIV, and GOOD-PCBA adapter CI workflows passed on the relevant merged changes.
