@@ -257,7 +257,7 @@ def test_failed_multi_graph_intervention_does_not_commit_partial_audit_records()
         ]}),
     )
     invalid = graph(2)
-    invalid.edge_attr[0, 0] = 3
+    invalid.edge_attr[:, 0] = 3
     with pytest.raises(ValueError, match="cannot update a missing relationship"):
         callbacks.measure_candidate(
             candidate,
