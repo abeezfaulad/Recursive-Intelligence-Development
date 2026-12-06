@@ -121,7 +121,10 @@ def evaluate(model, loader, device="cpu"):
                 y = y.reshape(-1, 1)
             logits = model(batch)
             mask = torch.isfinite(y)
-            loss_sum += float(masked_bce_with_logits(logits, y).cpu())
+            element_losses = torch.nn.functional.binary_cross_entropy_with_logits(
+                logits, torch.where(mask, y, torch.zeros_like(y)), reduction="none"
+            )
+            loss_sum += float(element_losses[mask].sum().cpu())
             batches += 1
             observed_count += int(mask.sum().cpu())
             ys.append(y.cpu().numpy())
@@ -132,6 +135,7 @@ def evaluate(model, loader, device="cpu"):
     y, p = np.concatenate(ys), np.concatenate(ps)
     per_task = per_task_average_precision(y, p)
     valid = np.isfinite(per_task)
-    return Evaluation(loss_sum / batches, float(per_task[valid].mean()) if valid.any() else float("nan"),
+    mean_loss = loss_sum / observed_count if observed_count else float("nan")
+    return Evaluation(mean_loss, float(per_task[valid].mean()) if valid.any() else float("nan"),
                       tuple(float(x) for x in per_task), tuple(float(x) for x in graph_losses),
                       observed_count, int(valid.sum()))
