@@ -193,6 +193,8 @@ def build_goodpcba_loaders(
         },
         "seed": int(seed),
         "scaffold_group_audit": group_audit,
-        "official_ood_test_opened": False,
+        "official_ood_test_loaded_by_model_loader": False,
+        "official_ood_test_used_for_model_training_or_evaluation": False,
+        "preflight_inspected_ood_test_metadata": True,
     }
     return loaders, metadata
