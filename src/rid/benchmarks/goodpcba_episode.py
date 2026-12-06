@@ -253,7 +253,7 @@ def make_goodpcba_episode_callbacks(
     evaluate_losses_fn: LossFunction,
     random_seed: int = 2026,
     transform_fn: TransformFunction | None = None,
-    cluster_id_fn: ClusterIdFunction | None = None,
+    cluster_id_fn: ClusterIdFunction | None = goodpcba_scaffold_cluster_ids,
 ) -> GoodPCBACallbacks:
     """Build callbacks accepted by run_matched_structural_episode.
 
@@ -263,9 +263,10 @@ def make_goodpcba_episode_callbacks(
     loss. Old-task damage is candidate retention loss minus baseline retention
     loss. Baseline/candidate losses are paired within each partition; the
     future and retention partitions are distinct and may have different sizes.
-    If cluster_id_fn is supplied, each outcome vector is reduced to equal-
-    cluster-weighted means before it reaches RID's confidence gate. This is
-    important when multiple molecular graphs share a scaffold.
+    By default, domain_id scaffold groups are used to reduce each outcome
+    vector to equal-cluster-weighted means before it reaches RID's confidence
+    gate. Pass cluster_id_fn=None only when individual graphs are the justified
+    independent sampling unit; a custom cluster_id_fn can supply another unit.
 
     Candidate transformations are applied to support and future partitions;
     retention is evaluated on the unchanged old-task representation. Query
