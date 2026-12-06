@@ -35,7 +35,9 @@ class RIDFramework:
     assumes independent, identically distributed episode outcomes within
     those ranges. The engine applies Bonferroni allocation across candidate
     and gate multiplicity, but does not provide sequential error control
-    across repeated calls.
+    across repeated calls. An optional candidate_commit_transform callback can
+    materialize a selected candidate into the versioned state after acceptance;
+    by default the engine stores candidate metadata only.
     """
 
     def __init__(
