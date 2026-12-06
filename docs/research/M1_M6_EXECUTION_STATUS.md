@@ -48,19 +48,31 @@ It is not ready to be called a validated research framework v1.0.
 - Study preregistration template.
 - Write-once protocol SHA-256 and full Git-revision manifest helper; it rejects placeholders, missing sections, and empty sections.
 - Write-once run-provenance manifests for code revision, config/data hashes, seed, and software environment.
-- Cluster-aware paired inference utilities and explicit no-leakage gates.
+- Cluster-aware paired inference with two explicitly distinct estimands:
+  observation-weighted and equal-cluster-weighted mean paired differences.
+  Bootstrap replicates preserve the selected estimand.
+- Simulation-based calibration helper for a declared normal hierarchical
+  cluster generator; reports empirical interval coverage, coverage Monte Carlo
+  standard error, and zero-exclusion rate (type-I error under the null or
+  empirical power under a nonzero effect).
+- The inference and calibration additions were merged as PRs #36 and #38;
+  all five CI workflows passed for each change.
 
 **Still open**
 - Choose and freeze the actual future-task episode definition and primary
   estimand for the real-data benchmark.
 - Complete the study-specific preregistration and independent protocol review.
+- Extend calibration simulations to the actual dependence structure, cluster
+  sizes, missingness, and selection process expected in the study. The current
+  normal hierarchical generator is only a baseline diagnostic.
 - Run matched no-change, ordinary adaptation, greedy, random, and ablation
   baselines across multiple seeds.
 - Preserve a genuinely untouched confirmatory test source and report retention,
   acceptance coverage, false-admission, abstention, and uncertainty intervals.
 
 The current template is not frozen. The manifest's unopened-test field is an
-author attestation, not proof of non-access.
+author attestation, not proof of non-access. Simulation calibration is not a
+substitute for the study-specific protocol or independent-cluster assumptions.
 
 ## M3 — Five-module validation
 
