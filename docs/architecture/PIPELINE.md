@@ -1,4 +1,4 @@
-# RID integrated pipeline
+# RELAVECT integrated pipeline
 
 The five initial RELAVECT modules now have a single research-workflow coordinator,
 `relavect.RIDPipeline`. It is intentionally conservative and transparent.
