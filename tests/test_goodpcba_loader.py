@@ -60,3 +60,61 @@ def test_collated_loader_wraps_pyg_dataset_correctly(tmp_path):
     assert len(dataset) == 2
     assert dataset[0].x.shape == (2, 3)
     assert dataset[1].x.shape == (3, 3)
+
+
+def test_loader_rechecks_scaffold_group_separation():
+    from rid.benchmarks.gnn_lab.goodpcba_loader import _validate_scaffold_partitions
+
+    result = _validate_scaffold_partitions(
+        train_group_ids=[1, 2],
+        validation_group_ids=[3, 3, 4, 4],
+        discovery_indices=[0, 1],
+        validation_indices=[2, 3],
+        declared_discovery_groups=[3],
+        declared_validation_groups=[4],
+    )
+    assert result["train_scaffold_groups"] == 2
+    assert result["discovery_scaffold_groups"] == 1
+    assert result["validation_scaffold_groups"] == 1
+
+
+def test_loader_rejects_training_validation_scaffold_leakage():
+    from rid.benchmarks.gnn_lab.goodpcba_loader import _validate_scaffold_partitions
+
+    with pytest.raises(ValueError, match="training and OOD-validation"):
+        _validate_scaffold_partitions(
+            train_group_ids=[1, 2],
+            validation_group_ids=[2, 3],
+            discovery_indices=[0],
+            validation_indices=[1],
+            declared_discovery_groups=[2],
+            declared_validation_groups=[3],
+        )
+
+
+def test_loader_rejects_declared_group_indices_mismatch():
+    from rid.benchmarks.gnn_lab.goodpcba_loader import _validate_scaffold_partitions
+
+    with pytest.raises(ValueError, match="do not match declared"):
+        _validate_scaffold_partitions(
+            train_group_ids=[1],
+            validation_group_ids=[2, 3],
+            discovery_indices=[0],
+            validation_indices=[1],
+            declared_discovery_groups=[3],
+            declared_validation_groups=[2],
+        )
+
+
+def test_loader_requires_complete_non_overlapping_validation_partition():
+    from rid.benchmarks.gnn_lab.goodpcba_loader import _validate_scaffold_partitions
+
+    with pytest.raises(ValueError, match="do not partition"):
+        _validate_scaffold_partitions(
+            train_group_ids=[1],
+            validation_group_ids=[2, 3, 4],
+            discovery_indices=[0],
+            validation_indices=[1],
+            declared_discovery_groups=[2],
+            declared_validation_groups=[3],
+        )
