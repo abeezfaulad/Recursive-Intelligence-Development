@@ -82,3 +82,44 @@ When a custom transform function is supplied, this default audit log cannot
 inspect its internal edits; the custom transform must provide its own
 provenance records. The audit log does not by itself certify chemical validity
 or prove that the caller's evaluation callbacks are leakage-free.
+
+
+## Built-in few-shot GNN functions
+
+The optional GNN adapter now provides:
+
+- `adapt_goodpcba_gnn(model, support, steps, learning_rate, weight_decay, device)`
+  performs a fixed full-support-batch Adam adaptation budget. It sees support
+  labels only; the paired callback factory clones and identically seeds the
+  model before invoking it.
+- `goodpcba_per_graph_losses(model, partition, device)` returns finite
+  per-graph observed-label mean BCE values for paired RID gate measurements.
+  Graphs with no observed assay labels are omitted; the same labels are
+  preserved by the graph intervention executor.
+
+A direct composition is:
+
+```python
+from functools import partial
+from rid.benchmarks.gnn_lab.goodpcba_gnn import (
+    adapt_goodpcba_gnn,
+    goodpcba_per_graph_losses,
+)
+from rid.benchmarks.goodpcba_episode import make_goodpcba_episode_callbacks
+
+callbacks = make_goodpcba_episode_callbacks(
+    pretrained_model,
+    no_change_candidate_id="no-change",
+    adapt_fn=partial(adapt_goodpcba_gnn, steps=20, learning_rate=1e-3),
+    evaluate_losses_fn=goodpcba_per_graph_losses,
+    random_seed=2026,
+)
+```
+
+The pretrained model, support partition, episode partitions, candidate set,
+and adaptation budget remain explicit caller inputs. This provides a usable
+GNN adaptation/evaluation path but does not choose the scientific episode
+population, generate chemically valid interventions, or create a confirmatory
+test split. A topology intervention changes the GCN propagation graph; changing
+only `edge_attr` does not affect the current GCNConv architecture because
+that layer does not consume edge attributes.
