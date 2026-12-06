@@ -1,7 +1,4 @@
-"""RID: Recursive Intelligence Development.
-
-Experimental research package. Public APIs are intentionally minimal until
-individual components have documented assumptions and validated tests.
-"""
-
-__version__ = "0.1.0"
+"""RID: Recursive Intelligence Development research framework."""
+__version__="0.2.0"
+from .engine import RIDFramework,RIDRun
+__all__=["__version__","RIDFramework","RIDRun"]
