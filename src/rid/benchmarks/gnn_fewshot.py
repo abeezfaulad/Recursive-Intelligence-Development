@@ -254,12 +254,11 @@ def multilayer_graph_feature_perturbation_bound(
         raise ValueError("adjacency matrices must be square and match node-feature rows")
     if x.shape[0] == 0 or x.shape[1] == 0 or not weights:
         raise ValueError("node_features and layer_weights must be non-empty")
-    if any(
-        weight.ndim != 2 or weight.shape[0] != (x.shape[1] if index == 0 else weights[index - 1].shape[1])
-        or weight.shape[1] == 0
-        for index, weight in enumerate(weights)
-    ):
-        raise ValueError("each layer weight must match the preceding feature width")
+    expected_width = x.shape[1]
+    for weight in weights:
+        if weight.ndim != 2 or weight.shape[0] != expected_width or weight.shape[1] == 0:
+            raise ValueError("each layer weight must match the preceding feature width")
+        expected_width = weight.shape[1]
     arrays = (ac, ad, x, *weights)
     if not all(np.all(np.isfinite(value)) for value in arrays):
         raise ValueError("graph operators, features, and layer weights must be finite")
