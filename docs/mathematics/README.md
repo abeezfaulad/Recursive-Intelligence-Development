@@ -4,7 +4,7 @@ This section will contain definitions, assumptions, derivations, theorem stateme
 
 Current research themes include FLIS (interaction signatures for structural interventions), continuous-to-discrete transfer, few-shot adaptation stability, and conservative evolution decisions.
 
-Every result must identify its assumptions and distinguish established mathematical tools from any proposed contribution. No theorem should be presented as universal when it is conditional.
+Every result must identify its assumptions and distinguish established mathematics from any proposed contribution. No theorem should be presented as universal when it is conditional.
 
 
 ## Review packet
@@ -51,3 +51,7 @@ approximation-only implementation description in the original M3 section.
 Its guarantee requires independent, identically distributed episode
 outcomes and valid caller-supplied deterministic support bounds. It does not
 provide sequential error control across repeated adaptive rounds.
+
+See [post-review proof and inference status](../research/M3_INFERENCE_STATUS_ADDENDUM.md)
+for the current status of numerical stress tests, calibration warnings, and
+remaining external-review and research gates.
