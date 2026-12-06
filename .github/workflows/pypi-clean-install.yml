@@ -1,6 +1,10 @@
 name: Verify published RID package from PyPI
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "experiments/release/trigger-pypi-install.txt"
   workflow_dispatch:
     inputs:
       python-version:
