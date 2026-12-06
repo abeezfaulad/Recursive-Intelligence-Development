@@ -3,7 +3,7 @@
 ## Before a release
 - [ ] Review and merge the release-preparation pull request only after required CI checks pass.
 - [ ] Confirm the PyPI distribution name `ridpy` is available and controlled by the project owner.
-- [ ] Configure PyPI Trusted Publishing for owner `abeezfaulad`, repository `rid`, workflow `release.yml`, environment `pypi`.
+- [ ] Configure PyPI Trusted Publishing for owner `abeezfaulad`, repository `Recursive-Intelligence-Development`, workflow `release.yml`, environment `pypi`.
 - [ ] Optionally configure a separate TestPyPI Trusted Publisher for workflow `test-pypi.yml` and GitHub environment `testpypi`.
 - [ ] Configure a GitHub Actions environment named `pypi`; require manual approval if desired.
 - [ ] Review package contents, licence, dependency extras, changelog, citation metadata, and README links.
@@ -27,4 +27,4 @@
 - [ ] Record known limitations and any post-release fixes.
 
 ## Current release boundary
-The previous `relavect 0.3.0a1` release is historical and remains unchanged. RID `0.3.1a1` has not been published. Do not publish until the repository rename, Trusted Publishing configuration, CI checks, and release review are complete.
+The previous `relavect 0.3.0a1` release is historical and remains unchanged. RID `0.3.1a1` has not been published. Do not publish until Trusted Publishing configuration, CI checks, and release review are complete.
