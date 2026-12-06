@@ -127,6 +127,21 @@ def aggregate_structural_episode_runs(
             episode_id: sum(values) / len(values)
             for episode_id, values in selected_losses.items() if values
         }
+        unconditional_losses: dict[str, list[float]] = defaultdict(list)
+        for (episode_id, _), outcomes in episode_seed.items():
+            baseline_outcome = outcomes[baseline_method]
+            if baseline_outcome.abstained:
+                raise ValueError("baseline method must provide a query loss for abstention fallback")
+            method_outcome = outcomes[method]
+            fallback_loss = (
+                float(baseline_outcome.query_loss)
+                if method_outcome.abstained else float(method_outcome.query_loss)
+            )
+            unconditional_losses[episode_id].append(fallback_loss)
+        unconditional_episode_means = {
+            episode_id: sum(values) / len(values)
+            for episode_id, values in unconditional_losses.items()
+        }
         method_summary[method] = {
             "episode_count": len(episodes),
             "selected_episode_count": len(episode_means),
@@ -141,6 +156,10 @@ def aggregate_structural_episode_runs(
             "episode_weighted_mean_query_loss": (
                 sum(episode_means.values()) / len(episode_means)
                 if episode_means else None
+            ),
+            "unconditional_mean_query_loss_with_no_change_fallback": (
+                sum(unconditional_episode_means.values()) / len(unconditional_episode_means)
+                if unconditional_episode_means else None
             ),
         }
 
@@ -197,6 +216,57 @@ def aggregate_structural_episode_runs(
 
             interval = [percentile(alpha / 2), percentile(1 - alpha / 2)]
 
+        # Unconditional policy estimand: an abstention executes the
+        # no-change fallback and therefore contributes exactly zero gain.
+        unconditional_differences: dict[str, list[float]] = defaultdict(list)
+        unconditional_seed_count = 0
+        for (episode_id, _), outcomes in episode_seed.items():
+            base = outcomes[baseline_method]
+            candidate = outcomes[method]
+            if base.abstained:
+                raise ValueError("baseline method must provide a query loss for fallback")
+            difference = (
+                0.0 if candidate.abstained
+                else float(base.query_loss) - float(candidate.query_loss)
+            )
+            unconditional_differences[episode_id].append(difference)
+            unconditional_seed_count += 1
+        unconditional_episode_means = {
+            episode_id: sum(values) / len(values)
+            for episode_id, values in unconditional_differences.items()
+        }
+        unconditional_by_cluster: dict[str, list[float]] = defaultdict(list)
+        for episode_id, value in unconditional_episode_means.items():
+            unconditional_by_cluster[episode_clusters[episode_id]].append(value)
+        unconditional_cluster_means = [
+            sum(values) / len(values) for values in unconditional_by_cluster.values()
+        ]
+        unconditional_observation_mean = (
+            sum(unconditional_episode_means.values()) / len(unconditional_episode_means)
+            if unconditional_episode_means else None
+        )
+        unconditional_cluster_mean = (
+            sum(unconditional_cluster_means) / len(unconditional_cluster_means)
+            if unconditional_cluster_means else None
+        )
+        unconditional_interval = None
+        if len(unconditional_cluster_means) >= 2:
+            samples = sorted(
+                sum(rng.choices(unconditional_cluster_means, k=len(unconditional_cluster_means)))
+                / len(unconditional_cluster_means)
+                for _ in range(int(bootstrap_replicates))
+            )
+            def unconditional_percentile(probability: float) -> float:
+                position = probability * (len(samples) - 1)
+                lower = math.floor(position)
+                upper = math.ceil(position)
+                fraction = position - lower
+                return float(samples[lower] * (1.0 - fraction) + samples[upper] * fraction)
+            unconditional_interval = [
+                unconditional_percentile(alpha / 2),
+                unconditional_percentile(1 - alpha / 2),
+            ]
+
         comparisons[f"{method}_vs_{baseline_method}"] = {
             "direction": "positive favors comparison method (lower query loss)",
             "paired_episode_count": len(episode_means),
@@ -210,6 +280,15 @@ def aggregate_structural_episode_runs(
             "bootstrap_interpretation": (
                 "descriptive percentile cluster bootstrap; coverage is not "
                 "guaranteed for arbitrary dependence or adaptive selection"
+            ),
+            "unconditional_seed_comparison_count": unconditional_seed_count,
+            "unconditional_episode_count": len(unconditional_episode_means),
+            "unconditional_observation_weighted_mean_gain": unconditional_observation_mean,
+            "unconditional_equal_cluster_weighted_mean_gain": unconditional_cluster_mean,
+            "unconditional_cluster_bootstrap_percentile_interval": unconditional_interval,
+            "unconditional_interpretation": (
+                "abstention is assigned the no-change fallback, contributing zero gain; "
+                "this is the primary policy-utility view"
             ),
         }
 
