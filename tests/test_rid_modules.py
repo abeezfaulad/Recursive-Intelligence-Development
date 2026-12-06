@@ -84,3 +84,38 @@ def test_engine_uses_joint_bonferroni_threshold(monkeypatch):
     })
     expected=NormalDist().inv_cdf(1-0.05/(2*len(candidates)))
     assert observed == pytest.approx([expected,expected])
+
+
+def test_sdpe_registry_defensively_copies_hypotheses():
+    registry = HypothesisRegistry()
+    source = Hypothesis("copy-safe", "candidate relation")
+    registry.add(source)
+    source.status = "supported"
+    source.evidence_refs.append("unreviewed")
+    exposed = registry.list()[0]
+    exposed.status = "supported"
+    exposed.evidence_refs.append("mutated")
+    stored = registry.list()[0]
+    assert stored.status == "proposed"
+    assert stored.evidence_refs == []
+
+
+def test_sdpe_rejects_preapproved_hypotheses_and_empty_review_notes():
+    registry = HypothesisRegistry()
+    with pytest.raises(ValueError, match="proposed status"):
+        registry.add(Hypothesis("preapproved", "claim", status="supported"))
+    registry.add(Hypothesis("review-note", "claim"))
+    registry.attach_evidence("review-note", "evidence:1")
+    with pytest.raises(ValueError, match="review note"):
+        registry.review("review-note", accepted=True, note="  ")
+
+
+def test_ckee_preserves_observed_vs_simulated_provenance():
+    result = compare_scenarios(
+        ScenarioOutcome("observed", "measured baseline", 0.2, is_observed=True),
+        ScenarioOutcome("simulated", "counterfactual", 0.5, is_observed=False),
+    )
+    assert result.baseline_is_observed is True
+    assert result.alternative_is_observed is False
+    assert "mixed observed/simulated" in result.interpretation
+    assert "not a causal estimate" in result.interpretation

@@ -1,20 +1,53 @@
 """CKEE: descriptive comparison of alternative histories."""
 from dataclasses import dataclass
 from math import isfinite
+
+
 @dataclass(frozen=True)
 class ScenarioOutcome:
-    scenario_id:str
-    description:str
-    measured_utility:float
-    is_observed:bool=False
+    scenario_id: str
+    description: str
+    measured_utility: float
+    is_observed: bool = False
+
     def __post_init__(self):
-        if not self.scenario_id.strip() or not isfinite(self.measured_utility): raise ValueError("invalid scenario outcome")
+        if not isinstance(self.scenario_id, str) or not self.scenario_id.strip():
+            raise ValueError("scenario_id is required")
+        if not isinstance(self.description, str) or not self.description.strip():
+            raise ValueError("scenario description is required")
+        if not isfinite(self.measured_utility):
+            raise ValueError("scenario utility must be finite")
+        if not isinstance(self.is_observed, bool):
+            raise ValueError("is_observed must be a boolean")
+
+
 @dataclass(frozen=True)
 class ScenarioComparison:
-    baseline_id:str
-    alternative_id:str
-    utility_difference:float
-    interpretation:str="descriptive comparison; not a causal estimate"
-def compare_scenarios(baseline,alternative):
-    return ScenarioComparison(baseline.scenario_id,alternative.scenario_id,alternative.measured_utility-baseline.measured_utility)
-__all__=["ScenarioOutcome","ScenarioComparison","compare_scenarios"]
+    baseline_id: str
+    alternative_id: str
+    utility_difference: float
+    interpretation: str = "descriptive comparison; not a causal estimate"
+    baseline_is_observed: bool = False
+    alternative_is_observed: bool = False
+
+
+def compare_scenarios(baseline, alternative):
+    if not isinstance(baseline, ScenarioOutcome) or not isinstance(alternative, ScenarioOutcome):
+        raise TypeError("both scenarios must be ScenarioOutcome instances")
+    if baseline.is_observed and alternative.is_observed:
+        interpretation = "descriptive comparison of observed outcomes; not a causal estimate"
+    elif not baseline.is_observed and not alternative.is_observed:
+        interpretation = "descriptive comparison of simulated outcomes; not a causal estimate"
+    else:
+        interpretation = "mixed observed/simulated comparison; not a causal estimate"
+    return ScenarioComparison(
+        baseline.scenario_id,
+        alternative.scenario_id,
+        alternative.measured_utility - baseline.measured_utility,
+        interpretation,
+        baseline.is_observed,
+        alternative.is_observed,
+    )
+
+
+__all__ = ["ScenarioOutcome", "ScenarioComparison", "compare_scenarios"]
