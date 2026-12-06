@@ -168,6 +168,10 @@ def _loss_vector(values: Any, name: str, *, minimum: int = 2) -> np.ndarray:
 def _cluster_mean_vector(
     values: np.ndarray, cluster_ids: Sequence[Any], name: str
 ) -> np.ndarray:
+    if hasattr(cluster_ids, "tolist") and callable(cluster_ids.tolist):
+        cluster_ids = cluster_ids.tolist()
+    if isinstance(cluster_ids, (str, bytes)) or not isinstance(cluster_ids, Sequence):
+        raise TypeError(f"{name} cluster IDs must be a sequence")
     ids = tuple(cluster_ids)
     if len(ids) != len(values):
         raise ValueError(f"{name} cluster IDs must align one-to-one with graph losses")
