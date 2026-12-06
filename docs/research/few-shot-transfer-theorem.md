@@ -170,10 +170,10 @@ The parameter-stability theorem alone does not imply that query losses are
 close. A deterministic finite-query bridge can be stated with additional
 query-side assumptions and quantities.
 
-Let (Q_c,Q_d\in\mathbb R^{m\times p}) be the two query design matrices,
-let (w_c,w_d\in\mathbb R^p) be the adapted readouts, and let the same
-query-label vector (y\in\mathbb R^m) be used for evaluation only. Define
-(r_c=Q_cw_c-y) and (r_d=Q_dw_d-y). Then
+Let `Q_c` and `Q_d` be the two query design matrices in `R^(m×p)`, let
+`w_c` and `w_d` be the adapted readouts in `R^p`, and let the same query-label
+vector `y` in `R^m` be used for evaluation only. Define `r_c = Q_c w_c - y`
+and `r_d = Q_d w_d - y`. Then
 
 \[
 \begin{aligned}
