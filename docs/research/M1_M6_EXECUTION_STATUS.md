@@ -19,8 +19,9 @@ It is not ready to be called a validated research framework v1.0.
 - GOOD-PCBA archive and scaffold-domain metadata preflight.
 - Masked multi-label GCN adapter; missing assay labels are ignored.
 - Per-task average precision and observed-label-weighted evaluation loss.
-- Split-preserving train/discovery/validation loader; the model loader never
-  opens the official OOD test file.
+- Split-preserving train/discovery/validation loader; it rechecks actual
+  scaffold-group disjointness and complete partition coverage at load time.
+  The model loader never opens the official OOD test file.
 - CPU smoke workflow with deterministic subset selection and retained summary.
 - All-missing training batches are skipped before optimizer steps.
 
@@ -45,7 +46,7 @@ It is not ready to be called a validated research framework v1.0.
 
 **Implemented**
 - Study preregistration template.
-- Write-once protocol SHA-256 and full Git-revision manifest helper.
+- Write-once protocol SHA-256 and full Git-revision manifest helper; it rejects placeholders, missing sections, and empty sections.
 - Cluster-aware paired inference utilities and explicit no-leakage gates.
 
 **Still open**
