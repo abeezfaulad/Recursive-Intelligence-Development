@@ -7,9 +7,11 @@ estimand, or too few independent clusters.
 from __future__ import annotations
 
 from collections import defaultdict
-from typing import Hashable, Sequence
+from typing import Hashable, Literal, Sequence
 
 import numpy as np
+
+Weighting = Literal["observation", "cluster"]
 
 
 def cluster_bootstrap_mean(
@@ -20,13 +22,17 @@ def cluster_bootstrap_mean(
     n_resamples: int = 10_000,
     seed: int = 0,
     family_size: int = 1,
+    weighting: Weighting = "observation",
 ) -> dict[str, float | int | str]:
     """Estimate a paired mean difference with a percentile cluster bootstrap.
 
     Each observation is a paired RID-minus-control outcome. All observations
     belonging to a sampled cluster travel together. Clusters are sampled with
-    replacement; each replicate is the observation-weighted mean over sampled
-    clusters. family_size applies a Bonferroni interval adjustment.
+    replacement. weighting="observation" estimates the mean over observations
+    (larger clusters contribute more); weighting="cluster" first averages
+    within each cluster and then gives each cluster equal weight. The bootstrap
+    replicate uses the same estimand as the point estimate. family_size applies
+    a Bonferroni interval adjustment.
     """
     values = np.asarray(differences, dtype=float).reshape(-1)
     ids = list(cluster_ids)
@@ -42,6 +48,10 @@ def cluster_bootstrap_mean(
         raise ValueError("n_resamples must be an integer >= 100")
     if isinstance(family_size, bool) or int(family_size) != family_size or family_size < 1:
         raise ValueError("family_size must be a positive integer")
+    if isinstance(seed, bool) or not isinstance(seed, (int, np.integer)) or seed < 0:
+        raise ValueError("seed must be a non-negative integer")
+    if weighting not in ("observation", "cluster"):
+        raise ValueError("weighting must be 'observation' or 'cluster'")
 
     groups: dict[Hashable, list[float]] = defaultdict(list)
     for cluster, value in zip(ids, values):
@@ -54,25 +64,39 @@ def cluster_bootstrap_mean(
     if n_clusters < 2:
         raise ValueError("at least two independent clusters are required")
 
-    rng = np.random.default_rng(seed)
+    if weighting == "observation":
+        point = float(values.mean())
+    else:
+        point = float(np.mean([group.mean() for group in cluster_values]))
+
+    rng = np.random.default_rng(int(seed))
     estimates = np.empty(int(n_resamples), dtype=float)
     for b in range(int(n_resamples)):
         sampled = rng.integers(0, n_clusters, size=n_clusters)
-        numerator = sum(float(cluster_values[i].sum()) for i in sampled)
-        denominator = sum(int(cluster_values[i].size) for i in sampled)
-        estimates[b] = numerator / denominator
+        sampled_groups = [cluster_values[i] for i in sampled]
+        if weighting == "observation":
+            numerator = sum(float(group.sum()) for group in sampled_groups)
+            denominator = sum(int(group.size) for group in sampled_groups)
+            estimates[b] = numerator / denominator
+        else:
+            estimates[b] = float(np.mean([group.mean() for group in sampled_groups]))
 
     alpha = (1.0 - confidence) / int(family_size)
     lower, upper = np.quantile(estimates, [alpha / 2.0, 1.0 - alpha / 2.0])
-    point = float(values.mean())
     warning = (
         "Few independent clusters: interval may be unstable; increase the "
         "number of independent clusters and inspect cluster-level results."
         if n_clusters < 20 else
         "Percentile cluster-bootstrap interval; verify coverage for the study design."
     )
+    estimand = (
+        "observation_weighted_mean_paired_difference_rid_minus_control"
+        if weighting == "observation"
+        else "cluster_weighted_mean_of_cluster_paired_differences_rid_minus_control"
+    )
     return {
-        "estimand": "observation_weighted_mean_paired_difference_rid_minus_control",
+        "estimand": estimand,
+        "weighting": weighting,
         "estimate": point,
         "lower": float(lower),
         "upper": float(upper),
