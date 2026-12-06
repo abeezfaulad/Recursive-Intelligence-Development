@@ -27,9 +27,17 @@ rid = RIDFramework(
 
 When enabled, each committed update appends its old-task-damage upper bound to the reserved cumulative retention ledger in the versioned knowledge state. A candidate is not committed if the cumulative sum would exceed the configured budget. The ledger is preserved by the in-memory and SQLite version stores, and rollback restores the ledger snapshot belonging to the selected version.
 
-### Required assumptions
+### Required assumptions — important measurement semantics
 
-The caller must ensure that every old-task-damage sample measures the incremental change in risk relative to the **same fixed retention reference** identified by retention_reference_id, not relative only to the immediately preceding model. Each supplied upper bound must be valid, and bounds across updates must hold simultaneously for the intended sequence. The current normal-approximation evaluator does not provide a time-uniform or distribution-free guarantee. The ledger enforces arithmetic accounting; it does not manufacture valid confidence bounds or verify the task reference.
+The `retention_reference_id` identifies one fixed old-task evaluation distribution/dataset **and metric protocol**, not a fixed model snapshot.
+
+For commit t, the supplied observations must estimate the consecutive risk increment
+
+`r_t = J_old(S_t) - J_old(S_{t-1})`
+
+by evaluating the proposed state S_t and its active parent S_{t-1} on comparable old-task episodes from that same fixed evaluation reference (ideally paired on identical episodes/seeds). If each candidate is instead compared only with the original model S_0, the resulting values are cumulative differences, not consecutive increments; **summing them is not a telescoping bound**. In that alternative design, store and gate the latest direct bound on J_old(S_t)-J_old(S_0), rather than adding those direct differences.
+
+Each supplied upper bound must validly cover its consecutive increment, and the bounds across updates must hold simultaneously for the intended sequence. The current normal-approximation evaluator does not provide a time-uniform or distribution-free guarantee. The ledger enforces arithmetic accounting only: its reference ID is metadata and the API cannot verify the evaluator's baseline, episode pairing, data identity, or statistical coverage.
 
 The ledger is opt-in to preserve compatibility with existing workflows. Changing the reference identifier or budget after the first commit is rejected. Concurrent commits from multiple framework instances must be externally serialized; this feature is not a distributed transaction coordinator.
 
