@@ -39,10 +39,10 @@ RELAVECT calculates approximate confidence bounds, ranks proposals, and commits 
 a candidate that passes the configured gates.
 
 ```python
-from rid import RELAVECTFramework
+from rid import RIDFramework
 from rid.sfs import Candidate
 
-rid = RELAVECTFramework({"knowledge_items": 3}, retention_budget=0.10)
+rid = RIDFramework({"knowledge_items": 3}, retention_budget=0.10)
 candidate = Candidate(
     "add-relation",
     "Test a candidate relation",
@@ -73,16 +73,16 @@ example values above are not experimental results.
 
 ## Five-module research pipeline
 
-The `RELAVECTPipeline` coordinator connects the initial module implementations:
+The `RIDPipeline` coordinator connects the initial module implementations:
 register an evidence-referenced SDPE hypothesis, require explicit researcher
 review, evaluate candidates through ASSE/SFS, validate the selected candidate
 on caller-supplied independent episodes, and commit accepted state through LKR.
 CKEE scenario comparisons remain descriptive rather than causal.
 
 ```python
-from rid import Candidate, Hypothesis, RELAVECTPipeline
+from rid import Candidate, Hypothesis, RIDPipeline
 
-rid = RELAVECTPipeline({"knowledge_version": "initial"})
+rid = RIDPipeline({"knowledge_version": "initial"})
 rid.register_proposal(
     Candidate("relation-01", "test a structural relation"),
     Hypothesis("hypothesis-01", "the relation improves future-task utility"),
@@ -114,7 +114,7 @@ RELAVECT is distributed as one package, `rid-framework`, with optional `dev`, `g
 ```python
 from rid.api import (
     Candidate,
-    RELAVECTFramework,
+    RIDFramework,
     SQLiteKnowledgeStore,
     Hypothesis,
     HypothesisRegistry,
