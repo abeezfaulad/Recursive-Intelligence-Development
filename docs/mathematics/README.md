@@ -24,3 +24,12 @@ and independent-review checklist.
 The document formalises the current mathematical scope without upgrading
 conditional results into unconditional guarantees. Independent mathematical
 review remains pending.
+
+
+## Internal adversarial proof review
+
+See [internal M1–M6 proof review](INTERNAL_PROOF_REVIEW_2026-12-06.md) for
+line-by-line proof dispositions, the retention-ledger semantic correction,
+the validation critical-value defect and fix, statistical limitations, and
+remaining external-review requirements. This is an AI-assisted internal
+review, not independent peer review.
