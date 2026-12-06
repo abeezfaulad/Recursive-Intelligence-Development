@@ -306,7 +306,6 @@ def test_callbacks_aggregate_graph_losses_to_equal_scaffold_cluster_means():
             float(item.x.mean()) for item in partition
             if bool(torch.isfinite(item.y).any())
         ],
-        cluster_id_fn=goodpcba_scaffold_cluster_ids,
         random_seed=41,
     )
     future = [
