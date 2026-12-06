@@ -25,11 +25,14 @@ It is not ready to be called a validated research framework v1.0.
 - All-missing training batches are skipped before optimizer steps.
 
 **Evidence**
-- Pinned-data CPU smoke passed: seed 2026, one epoch, 256 training graphs,
-  128 discovery graphs, 128 validation graphs, 128 assay tasks.
+- Pinned-data CPU smoke passed after loader-level scaffold-group revalidation:
+  seed 2026, one epoch, 256 training graphs, 128 discovery graphs, 128 validation
+  graphs, 128 assay tasks. The latest group audit checked 83,440 training
+  scaffold groups, 9,796 OOD-validation groups, and separate 4,898-group
+  discovery and validation partitions.
 - Training loss 0.6541; discovery macro AP 0.1551 over 60 evaluable tasks;
   validation macro AP 0.1214 over 46 evaluable tasks.
-- Workflow run: https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/47643303672
+- Workflow run: https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/47644978583
 
 **Still open**
 - Full-split resource/performance profiling.
