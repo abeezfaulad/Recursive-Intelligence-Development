@@ -6,6 +6,7 @@ metadata; it does not mutate a graph or GNN.
 """
 from __future__ import annotations
 
+import random
 from dataclasses import dataclass
 from math import fsum, isfinite
 from numbers import Integral
@@ -137,13 +138,11 @@ def run_matched_structural_episode(
     if not interventions:
         raise ValueError("at least one non-no-change intervention candidate is required")
 
-    discovery_cache: dict[str, Mapping[str, Sequence[float]]] = {}
     validation_cache: dict[str, Mapping[str, Sequence[float]]] = {}
 
     def discovery(candidate: Candidate) -> Mapping[str, Sequence[float]]:
         result = measure_candidate(candidate, episode.support, episode.discovery, episode.retention)
         _sample_means(result)
-        discovery_cache[candidate.candidate_id] = result
         return result
 
     def validation(candidate: Candidate) -> Mapping[str, Sequence[float]]:
@@ -177,8 +176,8 @@ def run_matched_structural_episode(
             candidate.candidate_id,
         ),
     )
-    rng = np.random.default_rng(int(random_seed))
-    random_candidate = interventions[int(rng.integers(0, len(interventions)))]
+    rng = random.Random(int(random_seed))
+    random_candidate = interventions[rng.randrange(len(interventions))]
 
     selected: tuple[tuple[str, Candidate | None], ...] = (
         ("no_change", by_id[no_change_candidate_id]),
