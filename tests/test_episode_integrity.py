@@ -84,3 +84,20 @@ def test_episode_integrity_rejects_empty_and_non_string_id_values():
     values["query"]["cluster_ids"][0] = 42
     with pytest.raises(ValueError, match="non-empty strings"):
         validate_episode_partition_integrity(values)
+
+
+
+def test_episode_manifest_hash_preserves_graph_to_cluster_pairing():
+    original = valid_partitions()
+    reassigned = valid_partitions()
+    reassigned["support"]["cluster_ids"] = ["s2", "s1"]
+
+    first = validate_episode_partition_integrity(original)
+    second = validate_episode_partition_integrity(reassigned)
+    assert first.for_role("support").graph_identity_sha256 == second.for_role("support").graph_identity_sha256
+    assert first.for_role("support").cluster_identity_sha256 == second.for_role("support").cluster_identity_sha256
+    assert (
+        first.for_role("support").graph_cluster_assignment_sha256
+        != second.for_role("support").graph_cluster_assignment_sha256
+    )
+    assert first.manifest_sha256 != second.manifest_sha256
