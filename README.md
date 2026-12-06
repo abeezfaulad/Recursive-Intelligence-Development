@@ -202,12 +202,15 @@ wins universally. Results are retained as a workflow artifact.
 
 Read [the synthetic policy benchmark report](docs/research/benchmark-report.md), [the few-shot GNN benchmark report](docs/research/gnn-fewshot-report.md), [the few-shot transfer theorem audit](docs/research/few-shot-transfer-theorem.md), and [the validation and release gates](docs/research/VALIDATION_AND_RELEASE_GATES.md). The current
 conservative policy abstains frequently and did not outperform the no-change
-baseline on average. The public PyPI base install and core CLI have now been
-verified in a clean Python 3.11 virtual environment; optional extras remain pending. This negative result is part of the research record, not
+baseline on average. The public PyPI base install and core CLI have passed in a clean Python 3.11 environment; the OGB extra passed, while the published 0.3.1a1 GNN extra lacks scikit-learn. The 0.3.2a1 candidate adds it and is undergoing wheel-extra CI. This negative result is part of the research record, not
 something to hide. The benchmark is synthetic and is not a comparison with
 trained foundation models or established AI frameworks.
 
 [View GitHub Actions](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions)
+
+## M1–M6 implementation status
+
+See the [current M1–M6 execution status](docs/research/M1_M6_EXECUTION_STATUS.md) for what is implemented, tested, smoke-validated, and still awaiting scientific or independent review.
 
 ## Mathematical and research foundations
 
