@@ -1,11 +1,96 @@
-# Benchmark laboratory
+# RID Benchmark and Robustness Laboratory
 
-Planned benchmark families:
+## Status
 
-- Gaussian, heavy-tailed, skewed, and correlated task distributions.
-- Noisy observations and partial/major distribution shifts.
-- Baselines: no-change, random, greedy, gradient-based, FLIS, and the complete RID pipeline when implemented.
+The first executable synthetic benchmark harness is available at
+`src/rid/benchmarks/synthetic.py`. It compares decision policies under
+controlled, reproducible task distributions. It is **not** a benchmark of
+production AI models and cannot establish that RID outperforms existing systems.
 
-Report future-task performance, old-task retention, false admissions, discovery recall, ranking quality, calibration, compute cost, and abstention/failure rates. Use paired task instances and seeds, held-out test tasks, and appropriate multiple-testing or cluster-aware uncertainty procedures.
+## Policies compared
 
-**No benchmark result is claimed by this scaffold.**
+- **No-change:** retain the current structure.
+- **Random:** choose a random candidate intervention or pair.
+- **Greedy:** choose the action with the highest support-set mean gain.
+- **Gradient proxy:** choose the single intervention with the highest support-set
+  mean gain. This is a simple single-change reference, not an autodiff gradient.
+- **FLIS:** estimate pairwise interaction from joint and singleton support
+  evaluations, then choose the best pair.
+- **RID conservative proxy:** split support tasks into discovery and validation
+  subsets; require a positive one-sided lower confidence bound, a retention
+  budget pass, and positive estimated net utility.
+
+The RID policy is explicitly a **proxy**. In this synthetic environment,
+retention damage is known by construction; a real system must estimate it from
+held-out old-task data and quantify its uncertainty. The gradient proxy is not
+a neural-network gradient implementation.
+
+## Scenario families
+
+1. Gaussian task features.
+2. Heavy-tailed Student-t-like features.
+3. Skewed exponential features.
+4. Correlated task features.
+5. Higher observation noise.
+6. Partial future-distribution shift.
+7. Major future-distribution shift.
+
+All policies in a given scenario/seed use the same generated world and
+identical support and query task instances. Query tasks are generated separately
+from support tasks and are not used to select the action.
+
+## Metrics
+
+- Mean future-task gain.
+- Mean old-task damage (synthetic known retention cost).
+- Net utility = future gain - retention weight × old-task damage - action cost.
+- False-admission rate: fraction of runs where a policy changed structure but
+  realized mean query gain was non-positive.
+- Number of selected interventions and pair-selection rate.
+- Across-seed standard error for future gain and net utility.
+
+The report uses means and standard errors across independent seeds. For
+publication-grade claims, add paired confidence intervals, task-level
+cluster-aware uncertainty where tasks are dependent, pre-registered test seeds,
+and multiple-comparison correction. Do not treat correlated task rows as
+independent replicates.
+
+## Run
+
+From the repository root:
+
+~~~bash
+python -m pip install -e ".[dev]"
+python -m rid.benchmarks.synthetic --seeds 20
+pytest -q
+~~~
+
+Optional smaller smoke run:
+
+~~~bash
+python -m rid.benchmarks.synthetic --seeds 3 --support-tasks 30 --query-tasks 60
+~~~
+
+Outputs are written to `benchmark-results/`:
+
+- `runs.csv`: one row per scenario, seed, and policy.
+- `summary.csv`: aggregate policy metrics per scenario.
+- `results.json`: machine-readable results and the exact run configuration.
+
+## Interpretation and limitations
+
+- This is a synthetic decision-policy benchmark, not a comparison against
+  TensorFlow, PyTorch, other AI frameworks, or trained foundation models.
+- The task generator is intentionally transparent and simplified.
+- A support-selected policy can overfit support tasks; held-out query tasks
+  expose some of that risk but do not represent every real deployment.
+- Distribution-shift scenarios use feature mean shifts; they do not cover all
+  forms of non-stationarity.
+- Retention cost is known in the simulator, unlike real systems.
+- The confidence bound is a simple normal-approximation lower bound. Heavy tails
+  and dependence can invalidate its nominal coverage. Treat the RID gate as an
+  experimental policy, not a validated safety guarantee.
+- The benchmark does not yet test discovery recall, calibration, runtime scaling,
+  or full module autonomy.
+- No performance result is asserted until the harness is run and outputs are
+  reviewed. Failed runs and negative results must be retained and reported.
