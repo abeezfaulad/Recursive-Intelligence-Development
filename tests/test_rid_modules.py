@@ -53,3 +53,13 @@ def test_full_engine_evaluates_ranks_and_commits():
     assert result.selected.candidate.candidate_id=="good"
     assert result.committed_version==1
     assert rid.knowledge.current.state["last_applied_candidate"]=="good"
+
+def test_engine_handles_empty_candidate_set():
+    rid=RIDFramework({})
+    result=rid.evaluate_and_apply([],lambda candidate: {})
+    assert result.selected is None
+    assert result.committed_version is None
+
+def test_engine_validates_familywise_alpha():
+    with pytest.raises(ValueError,match="familywise_alpha"):
+        RIDFramework({},familywise_alpha=1.0)
