@@ -27,6 +27,7 @@ TransformFunction = Callable[[Candidate, Any], Any]
 
 @dataclass(frozen=True)
 class GraphInterventionAudit:
+    sequence_index: int
     candidate_id: str
     partition_role: str
     graph_index: int
@@ -100,6 +101,7 @@ def _default_transform(
     def apply_one(graph: Any, graph_index: int) -> Any:
         edited, audit = apply_goodpcba_candidate(graph, candidate)
         audit_sink.append(GraphInterventionAudit(
+            sequence_index=len(audit_sink),
             candidate_id=audit.candidate_id,
             partition_role=partition_role,
             graph_index=graph_index,
