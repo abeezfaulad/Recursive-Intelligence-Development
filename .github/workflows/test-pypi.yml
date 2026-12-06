@@ -1,4 +1,4 @@
-name: Publish RID to TestPyPI
+name: Publish RELAVECT to TestPyPI
 
 on:
   workflow_dispatch:
@@ -35,7 +35,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: testpypi
-      url: https://test.pypi.org/p/rid-framework
+      url: https://test.pypi.org/p/relavect
     permissions:
       id-token: write
     steps:
