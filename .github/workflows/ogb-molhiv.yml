@@ -1,6 +1,8 @@
 name: RID OGB MolHIV Real-Data Experiment
 
 on:
+  pull_request:
+    branches: [main]
   workflow_dispatch:
     inputs:
       seeds:
@@ -41,11 +43,18 @@ jobs:
         env:
           RID_COMMIT_SHA: ${{ github.sha }}
         run: |
-          python -m rid.benchmarks.gnn_lab.ogb_molhiv \
-            --seeds "${{ github.event.inputs.seeds || '3' }}" \
-            --epochs "${{ github.event.inputs.epochs || '20' }}" \
-            --support-size "${{ github.event.inputs.support_size || '256' }}" \
-            --output-dir ogb-molhiv-results
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            # One-epoch data-path smoke test only; not scientific evidence.
+            python -m rid.benchmarks.gnn_lab.ogb_molhiv \
+              --seeds 1 --epochs 1 --support-size 64 \
+              --output-dir ogb-molhiv-results
+          else
+            python -m rid.benchmarks.gnn_lab.ogb_molhiv \
+              --seeds "${{ github.event.inputs.seeds || '3' }}" \
+              --epochs "${{ github.event.inputs.epochs || '20' }}" \
+              --support-size "${{ github.event.inputs.support_size || '256' }}" \
+              --output-dir ogb-molhiv-results
+          fi
       - name: Upload OGB experiment evidence
         uses: actions/upload-artifact@v4
         with:
