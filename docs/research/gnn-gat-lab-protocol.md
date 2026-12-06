@@ -161,7 +161,7 @@ Official source: https://ogb.stanford.edu/docs/graphprop/
 
 ## OGB MolHIV implementation and execution
 
-Install and run locally (the dataset is downloaded by OGB on first use). The `ogb` extra currently constrains PyTorch to below 2.6 and NumPy below 2 for the tested compatibility stack. OGB 1.3.6's cached PyG dataset loader calls `torch.load` without explicitly setting `weights_only`; PyTorch 2.6 changed that default. The project avoids unsafe global deserialization overrides and pins a compatible version instead:
+Install and run locally (the dataset is downloaded by OGB on first use). The `ogb` extra currently constrains PyTorch to below 2.6 because OGB 1.3.6's cached PyG dataset loader calls `torch.load` without explicitly setting `weights_only`; PyTorch 2.6 changed that default. The project avoids unsafe global deserialization overrides and pins a compatible version instead:
 
 ~~~bash
 python -m pip install -e ".[ogb]"
@@ -184,3 +184,32 @@ subsets of official train, not scaffold-disjoint from each other; this is a
 known limitation. The intervention is stochastic edge thinning during
 training, so it tests one narrow regularization action rather than general
 knowledge-structure evolution.
+
+
+## First OGB MolHIV smoke execution (2026-12-06)
+
+GitHub Actions run:
+https://github.com/abeezfaulad/recursive-intelligence-development/actions/runs/47614212983
+
+Artifact: `rid-ogb-molhiv-7ac29ae4756b15e77da2a7c8606b9cd9969871031ec2449df867b62162169177`.
+
+This was one seed, one training epoch, CPU-only, with 64 support graphs,
+256 discovery graphs, 256 validation graphs, and 256 retention graphs per gate.
+The official scaffold validation and test partitions each contained 4,113
+graphs. The OGB dataset loaded and the GCN/GAT experiment completed.
+
+| Model | Official test ROC-AUC, baseline | Official test ROC-AUC, RID | RID commit |
+|---|---:|---:|---:|
+| GCN | 0.675451 | 0.675451 | No |
+| GAT | 0.453108 | 0.453108 | No |
+
+RID abstained for both architectures, so the paired difference was exactly
+zero. These scores are not useful estimates of model quality: one epoch and
+one seed are severely underpowered. They are recorded only to show the code
+path ran against the real dataset.
+
+**Test-set exposure warning:** this smoke workflow evaluated and exposed the
+official OGB test metrics. Do not treat this official test split as an
+untouched confirmatory test in future work. Any future confirmatory claim must
+use a fresh independent dataset or a newly pre-registered external test source
+that has not been used for development decisions.
