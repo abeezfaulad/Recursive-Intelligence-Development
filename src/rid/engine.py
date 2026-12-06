@@ -1,4 +1,5 @@
 """Integrated, evaluator-driven RID research loop."""
+from collections.abc import Mapping
 from copy import deepcopy
 from dataclasses import dataclass, replace
 from math import isfinite
@@ -127,7 +128,7 @@ class RIDFramework:
             transformed = self.candidate_commit_transform(
                 evaluation.candidate, current_state
             )
-            if not isinstance(transformed, dict):
+            if not isinstance(transformed, Mapping):
                 raise TypeError("candidate_commit_transform must return a mapping")
             reserved = set(transformed).intersection(patch)
             if reserved:
