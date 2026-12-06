@@ -180,10 +180,11 @@ Verified repository evidence:
 - A SQLite WAL persistence adapter with checksums, versioning, backup, and
   rollback, plus automated tests for concurrent writers, injected transaction
   failure, and process-exit recovery.
-- A GOOD-PCBA scaffold/covariate audit and successful pinned-archive metadata preflight, including archive hash, upstream scaffold-derived domain IDs, and split semantics. A masked multi-label GNN adapter, split-preserving train/discovery/validation loader, and manual CPU smoke workflow are implemented and CI-tested. The actual CPU smoke workflow and dataset-scale experiment remain pending.
+- A GOOD-PCBA scaffold/covariate audit and successful pinned-archive metadata preflight, including archive hash, upstream scaffold-derived domain IDs, and split semantics. A masked multi-label GNN adapter, split-preserving train/discovery/validation loader, and manual CPU smoke workflow are implemented and CI-tested. A one-epoch CPU smoke on pinned data passed; dataset-scale and confirmatory experiments remain pending.
 - RID 0.3.1a1 was published through PyPI Trusted Publishing. A clean Python 3.11
   virtual-environment install from public PyPI, core import, and `rid-benchmark
-  --help` passed; optional `[gnn]` and `[ogb]` public-install checks remain pending.
+  --help` passed. The public `[ogb]` extra passed; the published `[gnn]` extra
+  predates the new scikit-learn dependency and failed the adapter dependency check.
 - Main-branch benchmark/test and package-build workflows passed at commit
   `b5894b5e`: [tests](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/47637828470)
   and [package build](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/47637828495).
@@ -200,7 +201,7 @@ Not yet established:
 - Automatic estimation or certification of the third-derivative bound required
   by the FLIS Taylor approximation.
 - Production database operations, external security/reliability review, or
-  clean public PyPI installation verification.
+  clean public PyPI verification of the new 0.3.2a1 candidate and its GNN extra.
 
 This status is a dated snapshot. Update it only when the supporting artifact,
 test, proof, or independent review is available. A passing software test does
@@ -216,10 +217,10 @@ bounded edge-thinning intervention routed through RID's validated API.
 
 The laboratory is not a real-data benchmark. The MolHIV adapter is a separate
 real-data pipeline smoke path, and its one-seed/one-epoch run does not establish
-performance. GOOD-PCBA is the next candidate for a metadata and loading
-preflight; it has not yet been run through RID. Real public graph validation,
-license review, group-aware multi-label evaluation, and independent confirmatory
-runs remain outstanding.
+performance. GOOD-PCBA has passed a one-epoch static-GNN CPU smoke, but has not
+yet been run through RID's structural-evolution decision pipeline. Real public
+graph validation, license review, group-aware few-shot task adaptation, and
+independent confirmatory runs remain outstanding.
 
 
 ## 12. GOOD-PCBA implementation and research-process updates
@@ -231,9 +232,9 @@ runs remain outstanding.
   never opens the official OOD test file.
 - The pinned GOOD-PCBA metadata preflight succeeded earlier. Its result is
   metadata/split-integrity evidence, not a model experiment.
-- The adapter, loader, and core package workflows passed CI on the PR #20
-  branch. The manual CPU smoke workflow has not yet been dispatched; no
-  GOOD-PCBA model performance is claimed.
+- The adapter, loader, and core package workflows passed CI. The pinned-data
+  CPU smoke passed on run 47642110528 and was repeated on run 47643303672 after
+  artifact cleanup. No GOOD-PCBA model performance advantage is claimed.
 - PR #21 hardened SQLite persistence: non-finite JSON is rejected, current
   checksums are verified before commits, rollback is transactional and checks
   its target, and integrity verification checks root/parent links, state shape,
@@ -241,12 +242,19 @@ runs remain outstanding.
 - A preregistration freeze helper was added. It binds a completed protocol to
   a full Git revision and SHA-256 digest and refuses overwrite. Its final-test
   unopened field is an author attestation, not technical proof.
-- PR #22 adds defensive-copy isolation for SDPE hypotheses and observed versus
-  simulated provenance for CKEE scenario comparisons. It is awaiting CI and
-  merge at this snapshot.
-- The GOOD-PCBA CPU smoke execution, a completed study-specific preregistration,
-  matched multi-seed baselines, external mathematical review, full independent
-  module validation, and production security/reliability review remain open.
+- PR #22 merged defensive-copy isolation for SDPE hypotheses and observed
+  versus simulated provenance for CKEE comparisons.
+- PR #23 merged a finite-query MSE stability inequality and numerical checker;
+  it remains a deterministic finite-query result, not a population guarantee.
+- PR #24 merged the mathematical independent-review packet. External review
+  itself remains pending.
+- PR #25 merged SQLite state-size limits, strict nested JSON-key validation,
+  backup-path protection, and an engineering threat model.
+- PR #28 merged the all-missing-label training guard so weight decay cannot
+  update parameters when no labels are observed.
+- A completed study-specific preregistration, matched multi-seed RID baselines,
+  external mathematical review, full independent module validation, and
+  production security/reliability review remain open.
 
 
 ## 13. Public PyPI installation check
@@ -255,10 +263,11 @@ The manual clean-install workflow completed successfully on 2026-12-06:
 [workflow run 47642065192](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/47642065192).
 It created an isolated Python 3.11 virtual environment, installed the published
 `ridpy==0.3.1a1` wheel from public PyPI, imported `rid` and `RIDFramework`,
-and ran `rid-benchmark --help`. This verifies the published core package only;
-the `[gnn]` and `[ogb]` extras have not yet been verified from clean public
-PyPI installs. The currently published package predates the latest main-branch
-GOOD-PCBA and reliability changes.
+and ran `rid-benchmark --help`. This verifies the published core package. The public `[ogb]` extra also passed;
+the published `[gnn]` extra installed the graph stack but failed because
+0.3.1a1 does not declare scikit-learn, which the new GOOD-PCBA adapter requires.
+The 0.3.2a1 candidate adds that dependency; its built wheel is being checked in
+CI before any publication.
 
 
 ## 14. GOOD-PCBA CPU smoke result
@@ -291,5 +300,6 @@ verified the published `ridpy==0.3.1a1` base install and OGB extra in isolated
 Python 3.11 environments. The GNN extra installed PyTorch/PyG but failed its
 adapter dependency check because 0.3.1a1 predates the `scikit-learn`
 requirement added for GOOD-PCBA. The 0.3.2a1 candidate wheel metadata includes
-`scikit-learn>=1.3`; package CI now installs the built wheel with both GNN
-and OGB extras in a CPU environment. The candidate remains unpublished.
+`scikit-learn>=1.3`; package CI now installs the built wheel with both GNN and
+OGB extras in a CPU environment. The candidate remains unpublished pending
+CI and owner approval.
