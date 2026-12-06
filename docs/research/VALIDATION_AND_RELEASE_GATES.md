@@ -180,9 +180,7 @@ Verified repository evidence:
 - A SQLite WAL persistence adapter with checksums, versioning, backup, and
   rollback, plus automated tests for concurrent writers, injected transaction
   failure, and process-exit recovery.
-- A GOOD-PCBA scaffold/covariate dataset audit identifying the pinned mirror,
-  archive hash, upstream scaffold-derived domain IDs, and split semantics. The
-  data adapter and experiment have not been implemented.
+- A GOOD-PCBA scaffold/covariate audit and successful pinned-archive metadata preflight, including archive hash, upstream scaffold-derived domain IDs, and split semantics. A masked multi-label GNN adapter, split-preserving train/discovery/validation loader, and manual CPU smoke workflow are implemented and CI-tested. The actual CPU smoke workflow and dataset-scale experiment remain pending.
 - RID 0.3.1a1 was published through the successful PyPI Trusted Publishing
   workflow. Independent clean-install and CLI verification remain pending.
 - Main-branch benchmark/test and package-build workflows passed at commit
@@ -191,10 +189,8 @@ Verified repository evidence:
 
 Not yet established:
 
-- A preregistered, multi-seed confirmatory experiment on an untouched real-data
-  test set.
-- A second-dataset adapter and experiment; GOOD-PCBA is only the audited
-  candidate and remains molecular, so it is not cross-domain replication.
+- A completed study-specific preregistration frozen against a code revision, and a multi-seed confirmatory experiment on an untouched real-data test set. A write-once SHA-256/revision manifest helper now exists, but the study template remains unfilled.
+- A second-dataset confirmatory experiment; GOOD-PCBA adapter and smoke infrastructure now exist, but GOOD-PCBA remains molecular and is not cross-domain replication.
 - A practical RID performance advantage over matched baselines.
 - Generalization of the stability theorem to deep/nonconvex GNNs or arbitrary
   future-task distributions.
@@ -223,3 +219,30 @@ performance. GOOD-PCBA is the next candidate for a metadata and loading
 preflight; it has not yet been run through RID. Real public graph validation,
 license review, group-aware multi-label evaluation, and independent confirmatory
 runs remain outstanding.
+
+
+## 12. GOOD-PCBA implementation and research-process updates
+
+- PR #19 merged the masked multi-label GNN adapter, masked BCE loss, task-wise
+  average precision, and focused tests.
+- PR #20 merged the split-preserving GOOD-PCBA loader, train/discovery/validation
+  data loaders, CPU smoke runner, and manual workflow. The loader deliberately
+  never opens the official OOD test file.
+- The pinned GOOD-PCBA metadata preflight succeeded earlier. Its result is
+  metadata/split-integrity evidence, not a model experiment.
+- The adapter, loader, and core package workflows passed CI on the PR #20
+  branch. The manual CPU smoke workflow has not yet been dispatched; no
+  GOOD-PCBA model performance is claimed.
+- PR #21 hardened SQLite persistence: non-finite JSON is rejected, current
+  checksums are verified before commits, rollback is transactional and checks
+  its target, and integrity verification checks root/parent links, state shape,
+  checksums, and the current-version pointer. Automated CI passed before merge.
+- A preregistration freeze helper was added. It binds a completed protocol to
+  a full Git revision and SHA-256 digest and refuses overwrite. Its final-test
+  unopened field is an author attestation, not technical proof.
+- PR #22 adds defensive-copy isolation for SDPE hypotheses and observed versus
+  simulated provenance for CKEE scenario comparisons. It is awaiting CI and
+  merge at this snapshot.
+- The GOOD-PCBA CPU smoke execution, a completed study-specific preregistration,
+  matched multi-seed baselines, external mathematical review, full independent
+  module validation, and production security/reliability review remain open.
