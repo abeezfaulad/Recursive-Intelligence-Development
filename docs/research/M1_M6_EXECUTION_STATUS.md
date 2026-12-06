@@ -211,13 +211,12 @@ The GOOD-PCBA implementation was advanced on draft PR #51:
   consistency is not chemical validity and that fixed local node-index edits
   are not a defensible universal molecular intervention family.
 
-The complete unit-test workflow passed on an intermediate PR revision
-(449 passed before the final symmetry-guard adjustment). Adapter tests caught
-one stale failure-fixture assumption after symmetry validation was added; that
-fixture was corrected and the updated CI rerun is pending. The latest
-GOOD-PCBA CPU smoke, OGB MolHIV, package, and optional-GNN workflows must be
-checked on the final PR head before treating the engineering milestone as
-complete.
+The complete final-head unit-test workflow passed (429 passed, 14 skipped).
+The adapter workflow caught one stale failure-fixture assumption after the
+symmetry guard was added; the fixture was corrected and the final-head adapter
+tests passed. The final-head GOOD-PCBA smoke, OGB MolHIV, package, and optional
+GNN workflows also passed. These are engineering checks, not confirmatory
+scientific evidence.
 
 No chemistry-aware validation, full matched GOOD-PCBA policy experiment,
 multi-seed confirmatory OOD study, independent proof review, or RID
