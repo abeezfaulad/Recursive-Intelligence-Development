@@ -101,3 +101,29 @@ def test_callbacks_restore_global_random_states():
     assert all(np.array_equal(a, b) if isinstance(a, np.ndarray) else a == b
                for a, b in zip(numpy_before, after))
     assert torch.equal(torch_before, torch.random.get_rng_state())
+
+
+
+def test_default_transform_edits_each_graph_inside_a_pyg_batch():
+    from torch_geometric.data import Batch
+
+    initial = torch.nn.Linear(1, 1, bias=False)
+    callbacks = make_goodpcba_episode_callbacks(
+        initial, no_change_candidate_id="none",
+        adapt_fn=lambda model, support: model,
+        evaluate_losses_fn=lambda model, partition: [0.2, 0.3],
+    )
+    candidate = Candidate(
+        "batch-edit", "paired edge",
+        payload=json.dumps({"operations": [
+            {"operation_id": "f", "action": "add", "source": "0",
+             "target": "1", "relation": "edge_attr:[2,0]"},
+            {"operation_id": "r", "action": "add", "source": "1",
+             "target": "0", "relation": "edge_attr:[2,0]"},
+        ]}),
+    )
+    # The callback's public query path exercises the default Batch transform.
+    batch = Batch.from_data_list([graph(0), graph(2)])
+    loss = callbacks.query_evaluator(candidate, [graph(0), graph(2)], batch)
+    assert np.isfinite(loss)
+    assert batch.edge_index.shape == (2, 4)
