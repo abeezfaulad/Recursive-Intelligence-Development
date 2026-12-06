@@ -6,6 +6,8 @@ Use this directory for literature reviews, originality audits, research question
 - [Second graph-level dataset assessment](second-dataset-assessment.md): GOOD-PCBA scaffold/covariate dataset and provenance.
 - [GOOD-PCBA metadata preflight](goodpcba-preflight.md): pinned archive verification and scaffold-group integrity workflow; preflight and CPU smoke have passed.
 - [Decision audit and cumulative retention](DECISION_AUDIT_AND_RETENTION.md): interpretable gate checks, FLIS bound auditing, and fixed-reference cumulative retention accounting.
+- [Cluster-aware inference](CLUSTER_AWARE_INFERENCE.md): paired cluster bootstrap with observation-weighted and equal-cluster-weighted estimands.
+- [Bootstrap calibration](BOOTSTRAP_CALIBRATION.md): simulation-based coverage, type-I error, and power diagnostics under a documented hierarchical generator.
 - [Experiment reproducibility](REPRODUCIBILITY.md): write-once run manifests and input verification.
 - [Independent mathematical review packet](../mathematics/INDEPENDENT_REVIEW_PACKET.md): conditional proof checkpoints, counterexamples, and a preliminary non-exhaustive literature overlap map.
 
