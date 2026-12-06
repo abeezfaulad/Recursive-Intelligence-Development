@@ -41,7 +41,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: rid-testpypi-dists
+          name: relavect-testpypi-dists
           path: dist/
       - name: Publish to TestPyPI using Trusted Publishing
         uses: pypa/gh-action-pypi-publish@release/v1
