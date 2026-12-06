@@ -38,3 +38,16 @@ def test_sqlite_store_backup(tmp_path):
         store.backup(backup)
     with SQLiteKnowledgeStore(backup) as restored:
         assert restored.current.state["items"]==2
+
+def test_engine_can_use_sqlite_store(tmp_path):
+    from rid import RIDFramework
+    store=SQLiteKnowledgeStore(tmp_path/"engine.sqlite",{"items":1})
+    rid=RIDFramework({"ignored":True},retention_budget=.1,knowledge_store=store)
+    from rid.sfs import Candidate
+    result=rid.evaluate_and_apply(
+        [Candidate("persisted","persisted update")],
+        lambda _: {"future_gains":[.5,.6,.55],"old_task_damages":[0,0,0]},
+    )
+    assert result.committed_version==1
+    assert store.current.state["last_applied_candidate"]=="persisted"
+    store.close()
