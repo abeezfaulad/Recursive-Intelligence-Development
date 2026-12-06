@@ -36,7 +36,7 @@ jobs:
           import rid
 
           project = tomllib.loads(Path("pyproject.toml").read_text())["project"]["version"]
-          citation = re.search(r"(?m)^version:\\s*(.+)$", Path("CITATION.cff").read_text()).group(1).strip()
+          citation = re.search(r"(?m)^version:\s*(.+)$", Path("CITATION.cff").read_text()).group(1).strip()
           assert project == rid.__version__ == citation, (project, rid.__version__, citation)
           print("Version metadata aligned:", project)
           PY
