@@ -1,13 +1,13 @@
-# RELAVECT integrated pipeline
+# RID integrated pipeline
 
-The five initial RELAVECT modules now have a single research-workflow coordinator,
-`relavect.RIDPipeline`. It is intentionally conservative and transparent.
+The five initial RID modules now have a single research-workflow coordinator,
+`rid.RIDPipeline`. It is intentionally conservative and transparent.
 
 ## Lifecycle
 
 1. **SDPE — register a hypothesis.** A proposal must carry at least one
    non-empty string evidence reference. References are identifiers supplied
-   by the caller; RELAVECT does not verify that a file, dataset, or result exists.
+   by the caller; RID does not verify that a file, dataset, or result exists.
 2. **Researcher review.** The hypothesis must be explicitly marked supported
    by a researcher before candidate evaluation. A rejected or unreviewed
    hypothesis cannot enter the pipeline run.
@@ -35,14 +35,21 @@ rid.review_hypothesis(
     "hypothesis-01", accepted=True, note="Reviewed by researcher"
 )
 
-def evaluator(_candidate):
+def discovery_evaluator(_candidate):
     return {
         "future_gains": [0.20, 0.24, 0.22, 0.21],
         "old_task_damages": [0.01, 0.00, 0.01, 0.02],
     }
 
-# Demonstration only: real discovery and validation samples must be disjoint.
-run = rid.run_validated(evaluator, evaluator)
+def validation_evaluator(_candidate):
+    return {
+        "future_gains": [0.19, 0.23, 0.22, 0.20],
+        "old_task_damages": [0.01, 0.01, 0.01, 0.02],
+    }
+
+# Demonstration only: real discovery and validation episodes must be disjoint.
+run = rid.run_validated(discovery_evaluator, validation_evaluator)
+print(run.engine_run.committed_version)
 print(run.engine_run.committed_version)
 ```
 
@@ -61,4 +68,4 @@ conditions.
   scientific novelty.
 - The default confidence bounds use a normal approximation and require
   additional calibration for small, dependent, heavy-tailed, or shifted data.
-- RELAVECT is a research orchestrator, not an autonomous self-modifying AI.
+- RID is a research orchestrator, not an autonomous self-modifying AI.

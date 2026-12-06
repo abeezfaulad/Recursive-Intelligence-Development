@@ -6,7 +6,7 @@ RID is an experimental research framework exploring whether structured knowledge
 representations can be evaluated and reorganized to improve learning on future,
 previously unseen tasks while controlling retention risk, uncertainty, and cost.
 
-> **Current status: v0.3.1a1 pre-release research prototype.** The package has callable
+> **Current status: v0.3.1a1 published alpha research prototype.** The package has callable
 > interfaces for all five modules, an integrated evaluator-driven loop, exact
 > finite-set FLIS analysis, and reproducible synthetic and few-shot GNN benchmarks. It is not a production
 > autonomous intelligence system, and it has not been shown to outperform
@@ -92,14 +92,21 @@ rid.review_hypothesis(
     "hypothesis-01", accepted=True, note="Reviewed by researcher"
 )
 
-def evaluator(_candidate):
+def discovery_evaluator(_candidate):
     return {
         "future_gains": [0.20, 0.24, 0.22, 0.21],
         "old_task_damages": [0.01, 0.00, 0.01, 0.02],
     }
 
-# Illustrative only: real discovery and validation episodes must be disjoint.
-run = rid.run_validated(evaluator, evaluator)
+def validation_evaluator(_candidate):
+    return {
+        "future_gains": [0.19, 0.23, 0.22, 0.20],
+        "old_task_damages": [0.01, 0.01, 0.01, 0.02],
+    }
+
+# Illustrative only: use genuinely independent episodes and freeze validation data.
+run = rid.run_validated(discovery_evaluator, validation_evaluator)
+print(run.engine_run.committed_version)
 ```
 
 The API cannot verify evidence truth or prove that evaluation sets are
@@ -175,7 +182,7 @@ python -m pip install --pre "ridpy[gnn]"
 python -m pip install --pre "ridpy[ogb]"
 ```
 
-Version `0.3.1a1` is the next RID release version; the previously published `relavect` project remains separate and unchanged. See [CHANGELOG](CHANGELOG.md), [release checklist](RELEASE_CHECKLIST.md),
+Version `0.3.1a1` is the current published RID alpha release on PyPI; the previously published `relavect` project remains separate and unchanged. See [CHANGELOG](CHANGELOG.md), [release checklist](RELEASE_CHECKLIST.md),
 and [package build workflow](.github/workflows/package.yml).
 
 The benchmark writes `runs.csv`, `summary.csv`, and `results.json` into
@@ -188,9 +195,7 @@ and its package build, metadata, and isolated wheel-install workflow. The
 optional GCN/GAT and OGB MolHIV workflows have also completed successfully;
 the OGB run is a one-seed/one-epoch pipeline smoke test, not confirmatory
 evidence. The official OGB test split is not a future confirmatory holdout.
-Passing software CI does not establish scientific superiority. PyPI
-publication additionally requires the configured Trusted Publisher and a
-reviewed version tag.
+Passing software CI does not establish scientific superiority. The `v0.3.1a1` release workflow completed successfully, including the PyPI Trusted Publishing step. A clean public installation check remains part of post-release verification.
 The GNN experiment checks the conditional parameter-stability bounds and compares
 continuous and discrete graph propagation under balanced teacher-task modes. Its
 results show that performance depends on the task generator; neither representation
@@ -251,11 +256,13 @@ self-modification pathways.
 - [ ] Run a preregistered multi-seed real-data experiment using a fresh independent test source.
 - [ ] Extend the GCN/GAT lab to a second independent graph-level dataset.
 - [x] Add a checksummed SQLite WAL persistence adapter with backup and rollback.
-- [ ] Validate concurrent writers, crash recovery under fault injection, and production database operations.
+- [x] Add automated tests for concurrent SQLite writers, injected transaction failure, and process-exit recovery.
+- [ ] Complete production database operations review, including multi-process contention, disk/I/O failure behavior, schema migrations, backup/restore drills, and external reliability review.
 - [x] Add a cluster-bootstrap paired-inference helper with Bonferroni-adjusted intervals and tests; validate coverage for the eventual study design before confirmatory use.
 - [x] Add a preregistration template for a future independent graph-transfer experiment.
 - [x] Prepare package metadata, optional extras, console entry points, citation metadata, changelog, and tag-triggered release automation.
-- [ ] Verify package build on CI, confirm PyPI project-name availability, configure Trusted Publishing, and publish the first release.
+- [x] Verify package build on CI, configure PyPI Trusted Publishing, and publish RID `0.3.1a1` through the successful tag-triggered release workflow.
+- [ ] Verify a clean public PyPI installation and documented CLI commands after publication.
 - [ ] Validate each module independently and obtain external mathematical review.
 - [ ] Complete security, performance, and production-readiness audits.
 
