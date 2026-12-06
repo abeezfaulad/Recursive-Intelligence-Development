@@ -81,7 +81,7 @@ def test_callbacks_reject_unpaired_future_and_retention_partitions():
     )
     candidate = Candidate("none", "no change")
     with pytest.raises(ValueError, match="equal paired observation counts"):
-        callbacks.measure_candidate(candidate, [graph(0)], [graph(1), graph(2)], [graph(0)])
+        callbacks.measure_candidate(candidate, [graph(0)], [graph(1), graph(2), graph(3)], [graph(0), graph(1)])
 
 
 def test_callbacks_restore_global_random_states():
