@@ -6,7 +6,7 @@ RID distinguishes three different records:
 2. **Run provenance manifest:** records exact config/data file hashes, code revision, random seed, command string, Python/platform metadata, and key package versions.
 3. **Experiment output:** stores metrics, logs, predictions where permitted, and failure records produced by the actual run.
 
-These records serve different purposes and should be retained together.
+These records serve different purposes and should be retained together. Capture the run manifest before execution; after the run, archive the output directory and logs alongside it, without overwriting the frozen manifest.
 
 ## Capture and verify
 
