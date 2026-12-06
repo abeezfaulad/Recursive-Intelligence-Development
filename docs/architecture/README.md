@@ -13,8 +13,9 @@ model, or execute a candidate payload without an application-provided evaluator.
    lower/upper bounds.
 3. **Decision gate:** require a positive future-gain lower bound, old-task damage
    upper bound within the retention budget, and positive conservative net gain.
-4. **LKR — version control:** apply an accepted metadata patch to a new in-memory
-   version; retain earlier versions and permit rollback.
+4. **LKR — version control:** apply an accepted metadata patch to a new version; retain earlier versions and
+   permit rollback. Both an in-memory reference store and a checksummed SQLite
+   WAL adapter are available.
 5. **SDPE — hypothesis registry:** store hypotheses with evidence references and
    explicit researcher review. Registration does not imply truth.
 6. **CKEE — scenario comparison:** compare measured or simulated outcomes while
@@ -48,7 +49,9 @@ accounted for, and confidence procedures must match the sampling design.
 ## Safety and scientific boundaries
 
 - Candidate payloads are recorded as metadata; the engine does not execute them.
-- The LKR reference store is in-memory and not crash-durable.
+- The in-memory LKR store is not crash-durable. The SQLite adapter uses WAL,
+  FULL synchronous commits, checksums, and backup support, but still needs
+  concurrent-writer and fault-injection validation before production use.
 - Normal-approximation intervals can be miscalibrated for small, heavy-tailed,
   or dependent samples.
 - The synthetic benchmark is a policy simulation, not a trained-model benchmark.
