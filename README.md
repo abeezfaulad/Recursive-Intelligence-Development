@@ -113,9 +113,9 @@ python -m pip install .
 After a release is published, the intended installs are:
 
 ```bash
-python -m pip install rid-framework
-python -m pip install "rid-framework[gnn]"
-python -m pip install "rid-framework[ogb]"
+python -m pip install --pre rid-framework
+python -m pip install --pre "rid-framework[gnn]"
+python -m pip install --pre "rid-framework[ogb]"
 ```
 
 Version `0.3.0a1` is a pre-release candidate, not yet a published PyPI
