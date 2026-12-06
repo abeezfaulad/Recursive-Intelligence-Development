@@ -136,3 +136,24 @@ Sources:
 - PyG Planetoid: https://pytorch-geometric.readthedocs.io/en/stable/generated/torch_geometric.datasets.Planetoid.html
 - PyG TUDataset: https://pytorch-geometric.readthedocs.io/en/stable/generated/torch_geometric.datasets.TUDataset.html
 - OGB node-property datasets (ogbn-arxiv): https://ogb.stanford.edu/docs/nodeprop/
+
+
+### First real-data candidate: OGB ogbg-molhiv
+
+The first licence-cleared candidate to investigate is OGB's graph-level
+ogbg-molhiv dataset: 41,127 molecular graphs, binary classification, ROC-AUC
+evaluation, and a scaffold split intended to separate molecular frameworks.
+The official OGB graph-property documentation marks the dataset family
+including ogbg-molhiv as MIT-licensed. This makes it a stronger first choice
+than assuming a TU Dortmund dataset is unrestricted.
+
+Before running it, pin the OGB release and loader, verify the current dataset
+terms in the downloaded package/source, and archive the official scaffold split.
+Do not use the official test labels for candidate selection. Create nested,
+scaffold-disjoint adaptation/support, discovery, validation, and retention
+partitions only within the permitted development pool; reserve the official
+test split for the final untouched evaluation. Use a categorical atom-feature
+encoder rather than treating integer category IDs as continuous measurements.
+The current synthetic GNN runner does not yet implement this dataset adapter.
+
+Official source: https://ogb.stanford.edu/docs/graphprop/
