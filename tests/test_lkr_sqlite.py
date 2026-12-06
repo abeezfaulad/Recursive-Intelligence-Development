@@ -67,10 +67,9 @@ def test_sqlite_store_serializes_concurrent_writers(tmp_path):
     def write_one(index):
         with SQLiteKnowledgeStore(path) as store:
             barrier.wait(timeout=10)
-            current = store.current.version
             version = store.apply(
                 _accepted(),
-                {"count": current + 1, "writer": index},
+                {f"writer_{index}": True},
             )
             return version.version, version.parent_version
 
@@ -80,7 +79,7 @@ def test_sqlite_store_serializes_concurrent_writers(tmp_path):
     with SQLiteKnowledgeStore(path) as final:
         assert sorted(version for version, _ in results) == list(range(1, workers + 1))
         assert final.current.version == workers
-        assert final.current.state["count"] == workers
+        assert all(final.current.state[f"writer_{index}"] is True for index in range(workers))
         assert len(final.history) == workers + 1
         assert final.verify_integrity()
         # Every committed version has a valid parent, even when writers race.
