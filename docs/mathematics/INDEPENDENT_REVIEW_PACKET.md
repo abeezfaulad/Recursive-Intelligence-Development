@@ -5,6 +5,9 @@
 This packet separates established mathematical identities, conditional lemmas,
 implementation checks, and research hypotheses. The reviewer should challenge
 the statements rather than assume that code tests validate the mathematics.
+An AI-assisted internal review is recorded in
+[INTERNAL_PROOF_REVIEW_2026-12-06.md](INTERNAL_PROOF_REVIEW_2026-12-06.md);
+that document is not an independent external review.
 
 ## A. Exact finite-set FLIS
 
@@ -35,6 +38,11 @@ For a (C^3) loss (L:[0,1]^n\to\mathbb R), let
 \sup_{x\in[0,1]^n}\|D^3L(x)\|_{op}\le M_3.
 \]
 
+For this derivative approximation to approximate the exact finite-set FLIS
+values, the continuous relaxation must additionally satisfy the corner
+consistency condition \(L(1_C)=L(C)\) for every coalition. This is a modelling
+assumption, not a consequence of differentiability.
+
 The quadratic Taylor polynomial yields singleton estimate
 (-g_i-H_{ii}/2), pair estimate (-H_{ij}), and zero for interactions of
 order at least three. For a coalition (B) of size (k), the implemented
@@ -53,6 +61,7 @@ bound is
 - Are floating-point and derivative-estimation errors kept separate from
   deterministic Taylor truncation error?
 - Can the caller actually certify (M_3) for the model and full cube?
+- Does the supplied continuous relaxation match every exact Boolean-corner coalition loss?
 
 The implementation does not estimate derivatives or certify (M_3).
 A user-supplied number without a valid proof does not make the interval
@@ -157,8 +166,36 @@ Combining the two inequalities gives the implemented finite-query bound.
    proof unless separately analyzed.
 6. **Uncertified third derivative:** a guessed (M_3) invalidates the
    deterministic FLIS approximation guarantee.
+7. **Cumulative retention baseline mismatch:** if \(J(S_0)=1.0\),
+   \(J(S_1)=1.2\), and \(J(S_2)=0.9\), consecutive increments are
+   \(+0.2\) and \(-0.3\), which sum to the final change \(-0.1\).
+   Comparisons against \(S_0\) are \(+0.2\) and \(-0.1\); summing those
+   gives \(+0.1\), which is not the final change. The ledger must receive
+   consecutive increments on one fixed old-task evaluation distribution.
 
-## F. Implementation alignment
+## F. Statistical gate and sequential coverage
+
+The implementation estimates each mean using the sample standard deviation
+and a normal critical value. This is approximate, not an exact finite-sample
+interval. If observations are i.i.d. Gaussian with unknown variance, an exact
+marginal interval uses Student's t with n-1 degrees of freedom; other sampling
+designs require a justified alternative.
+
+The discovery-stage Bonferroni adjustment is per call and assumes a candidate
+batch fixed independently of discovery observations for batchwise discovery
+coverage. The validated path now applies a two-claim Bonferroni adjustment to
+the selected candidate's validation pass. Neither protects repeated adaptive
+rounds. A reused validation set needs explicit sequential error control or
+fresh independent validation data under a predeclared design.
+
+The cumulative retention ledger's reference identifier must name a fixed
+old-task evaluation distribution/dataset and metric protocol. Each stored
+bound must cover the consecutive difference between the proposed state and
+its active parent state. Comparing every state only to the original state and
+summing those cumulative differences is invalid. The API cannot verify this
+measurement protocol.
+
+## G. Implementation alignment
 
 Relevant implementation and tests:
 - `src/rid/core/flis.py`
@@ -172,7 +209,7 @@ The finite-query inequality is implemented as
 `query_mse_stability_bound`. Numerical tests check selected instances; they
 do not replace proof review.
 
-## G. Novelty and literature audit
+## H. Novelty and literature audit
 
 The following are established mathematical tools, not claimed as RID inventions:
 - Möbius inversion on finite partially ordered sets;
@@ -191,7 +228,7 @@ actual algorithms—not only names or module labels—with existing continual
 learning, meta-learning, graph structure learning, causal/counterfactual
 reasoning, and automated scientific discovery systems.
 
-## H. Review record
+## I. Review record
 
 - Reviewer: **pending**
 - Affiliation/independence statement: **pending**
@@ -204,7 +241,7 @@ Do not mark M4 independently complete until an independent reviewer supplies
 a written assessment and any requested corrections are resolved.
 
 
-## I. Preliminary literature overlap map (non-exhaustive)
+## J. Preliminary literature overlap map (non-exhaustive)
 
 A preliminary web literature scan was conducted on 2026-12-06. This is
 orientation for an independent novelty audit, not a systematic review and

@@ -91,12 +91,14 @@ episodes, and evidence that each module contributes useful future-task value.
 - Consolidated M1–M6 mathematical specification with conditional results and
   a completion ledger.
 
-**Still open:** an independent mathematician's written proof review, a
+**Internal review completed:** an AI-assisted adversarial proof review is recorded in [INTERNAL_PROOF_REVIEW_2026-12-06.md](../mathematics/INTERNAL_PROOF_REVIEW_2026-12-06.md). The central deterministic proofs passed under their stated assumptions. It found and fixed a missing two-bound Bonferroni adjustment in the validation commit path, and corrected ambiguous cumulative-retention measurement semantics.
+
+**Still open:** an independent mathematician's signed written proof review, a
 comprehensive independent literature/originality audit (a preliminary
-non-exhaustive overlap map is now included in the review packet), and
-certification or defensible estimation of the third-derivative bound. None of
-the current results proves population generalization, deep-GNN stability, RID
-utility, or novelty.
+non-exhaustive overlap map is now included in the review packet), valid
+finite-sample/sequential statistical coverage, and certification or defensible
+estimation of the third-derivative bound. None of the current results proves
+population generalization, deep-GNN stability, RID utility, or novelty.
 
 ## M5 — Reliability, security, and production hardening
 

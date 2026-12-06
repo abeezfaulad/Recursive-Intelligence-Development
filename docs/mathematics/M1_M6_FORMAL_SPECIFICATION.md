@@ -119,7 +119,7 @@ For a retention weight \(\rho\ge0\), the net utility is
 U_\rho(u;S)=G_F(u;S)-\rho R_O(u;S)-C(u;S).
 \]
 
-These are estimands, not automatically observable quantities. Their interpretation depends on the task distributions, episode construction, adaptation algorithm, loss, and sampling design being frozen before confirmatory evaluation.
+These are estimands, not automatically observable quantities. Their interpretation depends on the task distributions, episode construction, adaptation algorithm, loss, and sampling design being frozen before confirmatory evaluation. For the displayed expectations to define finite real-valued risks, the loss must be measurable and integrable under the declared task/episode distributions. This integrability is an assumption, not a consequence of the structural definitions.
 
 ## 1.5 Admissible structural interventions
 
@@ -199,17 +199,17 @@ This is the standard Möbius inversion identity on the Boolean lattice, not a cl
 - Exact computation requires all \(2^n\) coalition losses.
 - Exact order variance requires all \(n!\) permutation outcomes.
 
-If \(\pi\) ranges over all permutations of \(N\), define order sensitivity as
+For each permutation \(\pi\), start from the same initial state, apply every intervention exactly once in the order \(\pi\), and evaluate the resulting final state using the same loss protocol; call that scalar outcome \(L_\pi\). If \(\pi\) ranges over all permutations of \(N\), define order sensitivity as
 
 \[
 O(N)=\operatorname{Var}_{\pi\sim{\rm Uniform}(\Pi(N))}[L_\pi].
 \]
 
-This is the population variance over the supplied complete permutation set. Zero variance means equal measured final losses across orders; it does not imply equal intermediate trajectories.
+This is the population variance over the complete finite permutation set, not a sampling estimate. Zero variance means equal measured final losses across orders; it does not imply equal intermediate trajectories. The initial state, intervention parameters, and evaluation protocol must be held fixed across permutations.
 
 ## 2.4 Second-order derivative approximation
 
-Let \(L:[0,1]^n\to\mathbb R\) be \(C^3\), with binary corner \(x_C\) for coalition \(C\). At the baseline, let \(g=\nabla L(0)\), \(H=\nabla^2L(0)\). The second-order Taylor polynomial is
+Let \(L\) be a continuous relaxation defined and three-times continuously differentiable on an open neighbourhood of \([0,1]^n\). Require its Boolean corners to reproduce the coalition-loss table: \(L(x_C)=L(C)\) for every \(C\subseteq N\). This interpolation consistency is an additional modelling assumption; without it, derivatives of \(L\) need not approximate the exact finite-set FLIS coefficients. The corner values do not uniquely determine a smooth interpolation: different admissible relaxations can have different gradients and Hessians at zero. Therefore the relaxation construction must be declared as part of the method, and derivative-based FLIS estimates are specific to that construction. At the baseline, let \(g=\nabla L(0)\), \(H=\nabla^2L(0)\). The second-order Taylor polynomial is
 
 \[
 P_2(x)=L(0)+g^\top x+\tfrac12x^\top Hx.
@@ -224,7 +224,15 @@ For improvement \(V(x)=L(0)-L(x)\), its Möbius coefficients are:
 
 and zero for orders at least three. These are exact for a quadratic loss, not for a general nonlinear loss.
 
-Assume the trilinear operator norm of the third derivative satisfies
+For the trilinear third derivative, define
+
+\[
+\|D^3L(x)\|_{\rm op}
+=\sup_{\|u\|_2=\|v\|_2=\|w\|_2=1}
+|D^3L(x)[u,v,w]|.
+\]
+
+Assume the uniform bound
 
 \[
 \sup_{x\in[0,1]^n}\|D^3L(x)\|_{\rm op}\le M_3.
@@ -307,6 +315,12 @@ U_\rho=G_F-\rho R_O-c
 \(\square\)
 
 This is a deterministic implication conditional on valid bounds. It does not prove that the current normal-approximation intervals have their nominal coverage.
+
+### Inferential audit of the current implementation
+
+The implementation uses \(\bar X\pm z s_X/\sqrt n\) with a normal critical value and sample standard deviation. This is a normal approximation, not an exact finite-sample interval merely because observations are normal; under an i.i.d. Gaussian sampling model with unknown variance, the corresponding exact marginal interval uses a Student-\(t\) critical value. Under non-Gaussian data, finite-sample validity needs another justified assumption and method (for example, bounded observations with a suitable concentration bound, or a justified sub-Gaussian/robust procedure).
+
+The engine's discovery-stage Bonferroni adjustment covers the finite candidate batch within one call only when that batch is fixed independently of the discovery observations and the marginal bounds are valid. In the validated API, the final candidate is selected using discovery data and then evaluated on fresh independent validation data; that independence is what protects the final validation inference from discovery-stage selection. The API cannot verify that the candidate batch was predeclared or that validation data are fresh. The validation-stage adjustment covers the two one-sided claims for one selected candidate in that call. Neither adjustment allocates error probability across repeated calls/rounds. Reusing a validation set adaptively across rounds can invalidate the nominal overall error rate. A sequential guarantee requires a predeclared finite-horizon alpha allocation or a valid time-uniform confidence sequence, together with the corresponding sampling assumptions.
 
 ## 3.4 Structural validity is a separate gate
 
@@ -500,7 +514,7 @@ If the stronger condition \(r_t\le0\) holds at every update, old-task risk never
 
 A per-candidate budget \(r_t\le b\) therefore permits cumulative degradation as large as \(Tb\). It does not imply a fixed global budget \(b\) after \(T\) updates.
 
-**Implementation boundary:** RID now provides an opt-in fixed-reference cumulative retention ledger. On each commit it records the supplied per-update old-task-damage upper bound and blocks a commit when their sum exceeds a configured budget. This enforces arithmetic accounting only. It is a valid cumulative risk bound only when every increment is measured against the same fixed retention reference and the supplied upper bounds hold simultaneously across the sequence. The current normal-approximation evaluator does not provide time-uniform or distribution-free coverage.
+**Implementation boundary:** RID now provides an opt-in cumulative retention ledger. The reference identifier must denote one fixed old-task evaluation distribution/dataset and metric protocol, not a fixed model snapshot. For commit \(t\), the supplied bound must cover the consecutive increment \(r_t=J_O(S_t)-J_O(S_{t-1})\), evaluated on comparable episodes from that same fixed task reference. Then, and only then, summing the bounds follows the telescoping identity. Comparing every candidate only with the original model \(S_0\) and summing those cumulative differences is incorrect. The ledger enforces arithmetic accounting only; the API cannot verify baselines, episode pairing, task identity, or statistical coverage. The current normal-approximation evaluator does not provide time-uniform or distribution-free coverage.
 
 ## 5.2 Version-store invariants
 
@@ -587,9 +601,11 @@ If, in addition, every committed transition is measured against the same fixed o
 J_O(S_T)-J_O(S_0)\le\sum_{t=1}^{T}b_t.
 \]
 
-A fixed global retention budget \(B\) can be enforced arithmetically by the opt-in RID ledger, which requires a stable reference identifier and stores the cumulative sum of supplied per-update upper bounds. The ledger rejects a commit if that sum exceeds \(B\). This implies the desired risk bound only if those per-update bounds are valid simultaneously and each measures incremental risk relative to the same fixed old-task reference. The normal-approximation evaluator is not a time-uniform confidence sequence, so the statistical premise remains an open requirement.
+A fixed global retention budget \(B\) can be enforced arithmetically by the opt-in RID ledger, which requires a stable reference identifier and stores the cumulative sum of supplied per-update upper bounds. The ledger rejects a commit if that sum exceeds \(B\). This implies the desired risk bound only if each entry bounds the consecutive difference \(J_O(S_t)-J_O(S_{t-1})\), all measured on the same fixed old-task evaluation distribution/protocol, and the bounds are valid simultaneously. The reference identifier names that evaluation distribution/protocol; it is not the baseline model. If entries instead bound \(J_O(S_t)-J_O(S_0)\), they must not be summed. The normal-approximation evaluator is not a time-uniform confidence sequence, so the statistical premise remains an open requirement.
 
 ## 6.4 What M6 does not prove
+
+The unified theorem is a per-round conditional implication. For repeated adaptive rounds, its statistical premise must hold jointly over the entire sequence; independent fresh validation data per round or an explicit sequential error-control method is needed. The current API does not enforce either design.
 
 The unified theorem does not prove:
 

@@ -49,3 +49,27 @@ def test_empty_candidate_set_does_not_call_evaluators():
     assert run.evaluations == ()
     assert run.selected is None
     assert run.committed_version is None
+
+
+
+def test_validation_uses_joint_critical_value_for_two_gate_bounds():
+    rid = RIDFramework(
+        {"version": "initial"},
+        retention_budget=0.1,
+        confidence_z=1.645,
+        familywise_alpha=0.05,
+    )
+    candidate = Candidate("candidate-borderline", "borderline validation")
+    borderline = {
+        "future_gains": [0.2, 0.8],
+        "old_task_damages": [0.0, 0.0],
+    }
+    run = rid.evaluate_and_apply_validated(
+        [candidate], _good, lambda _candidate: borderline
+    )
+    # With z=1.645 the future-gain lower bound is just positive; with
+    # the joint two-bound Bonferroni z=1.96 it is negative and must abstain.
+    assert run.selected is None
+    assert run.committed_version is None
+    assert rid.knowledge.current.version == 0
+    assert "future_gain_not_confidently_positive" in run.evaluations[-1].reasons

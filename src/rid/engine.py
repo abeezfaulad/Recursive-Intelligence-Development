@@ -155,13 +155,20 @@ class RIDFramework:
             return RIDRun(discovery_reports, None, None)
 
         validation_samples = validation_evaluator(proposed.candidate)
+        # Validation evaluates one selected candidate but still has two
+        # one-sided claims (future-gain lower bound and retention upper bound).
+        # Bonferroni therefore allocates alpha/2 to each marginal bound.
+        validation_z = max(
+            self.confidence_z,
+            NormalDist().inv_cdf(1 - self.familywise_alpha / 2),
+        )
         validation = evaluate_candidate(
             proposed.candidate,
             validation_samples["future_gains"],
             validation_samples["old_task_damages"],
             retention_weight=self.retention_weight,
             retention_budget=self.retention_budget,
-            confidence_z=self.confidence_z,
+            confidence_z=validation_z,
         )
         reports = discovery_reports + (validation,)
         if not validation.accepted:
