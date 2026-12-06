@@ -239,3 +239,26 @@ def test_candidate_commit_transform_must_return_mapping_and_failure_rolls_back()
     with pytest.raises(TypeError, match="return a mapping"):
         framework.evaluate_and_apply([Candidate("bad-result", "bad")], _positive)
     assert framework.knowledge.current.version == 0
+
+
+
+def test_candidate_commit_transform_accepts_readonly_mappings_and_rejects_non_string_keys():
+    from types import MappingProxyType
+
+    readonly = RIDFramework(
+        {"graph": {"nodes": ["a"]}},
+        candidate_commit_transform=lambda candidate, state: MappingProxyType(
+            {"graph_revision": "r2"}
+        ),
+    )
+    result = readonly.evaluate_and_apply([Candidate("readonly", "readonly")], _positive)
+    assert result.committed_version == 1
+    assert readonly.knowledge.current.state["graph_revision"] == "r2"
+
+    invalid = RIDFramework(
+        {"graph": {"nodes": ["a"]}},
+        candidate_commit_transform=lambda candidate, state: {1: "invalid"},
+    )
+    with pytest.raises(ValueError, match="keys must be strings"):
+        invalid.evaluate_and_apply([Candidate("bad-key", "bad key")], _positive)
+    assert invalid.knowledge.current.version == 0
