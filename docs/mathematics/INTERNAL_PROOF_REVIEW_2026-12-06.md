@@ -41,7 +41,7 @@ substitution into \(\sum_{B\subseteq A}\Delta(B)\) gives
 \]
 The inner sum is \((1-1)^{|A\setminus C|}\), hence zero unless \(C=A\), when it is one. Thus the reconstruction identity follows. This is standard Boolean-lattice Möbius inversion.
 
-**Finding: second-order Taylor remainder proof passes conditionally.** The continuous relaxation must also satisfy the corner-matching condition \\(L(1_C)=L(C)\\) for every coalition. Without this modelling condition, the derivatives and Taylor remainder bound describe a different function and do not approximate the exact finite coalition table. This condition is now explicit in the mathematical specification.
+**Finding: second-order Taylor remainder proof passes conditionally.** The continuous relaxation must also satisfy the corner-matching condition \(L(1_C)=L(C)\) for every coalition. Without this modelling condition, the derivatives and Taylor remainder bound describe a different function and do not approximate the exact finite coalition table. This condition is now explicit in the mathematical specification.
 
 For each coalition corner \(x_C\), apply one-dimensional Taylor's theorem to \(t\mapsto L(tx_C)\). If \(L\) is \(C^3\) on a neighbourhood of the cube and
 \[
