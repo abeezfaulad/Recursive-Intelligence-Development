@@ -10,7 +10,6 @@ import random
 from dataclasses import dataclass
 from math import fsum, isfinite
 from numbers import Integral
-import random
 from typing import Any, Callable, Mapping, Sequence
 
 from rid.core.evaluation import Candidate, CandidateEvaluation
