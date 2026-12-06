@@ -8,6 +8,7 @@ Use this directory for literature reviews, originality audits, research question
 - [Decision audit and cumulative retention](DECISION_AUDIT_AND_RETENTION.md): interpretable gate checks, FLIS bound auditing, and fixed-reference cumulative retention accounting.
 - [Cluster-aware inference](CLUSTER_AWARE_INFERENCE.md): paired cluster bootstrap with observation-weighted and equal-cluster-weighted estimands.
 - [Bootstrap calibration](BOOTSTRAP_CALIBRATION.md): simulation-based coverage, type-I error, and power diagnostics under a documented hierarchical generator.
+- [Bounded finite-sample inference](BOUNDED_INFERENCE.md): optional Hoeffding bounds for independent bounded episode outcomes with per-call Bonferroni allocation.
 - [Experiment reproducibility](REPRODUCIBILITY.md): write-once run manifests and input verification.
 - [Independent mathematical review packet](../mathematics/INDEPENDENT_REVIEW_PACKET.md): conditional proof checkpoints, counterexamples, and a preliminary non-exhaustive literature overlap map.
 - [Internal adversarial proof review](../mathematics/INTERNAL_PROOF_REVIEW_2026-12-06.md): M1–M6 proof dispositions, two material findings, the validation fix, and remaining statistical assumptions.
