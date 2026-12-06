@@ -259,3 +259,26 @@ and ran `rid-benchmark --help`. This verifies the published core package only;
 the `[gnn]` and `[ogb]` extras have not yet been verified from clean public
 PyPI installs. The currently published package predates the latest main-branch
 GOOD-PCBA and reliability changes.
+
+
+## 14. GOOD-PCBA CPU smoke result
+
+The pinned GOOD-PCBA CPU smoke workflow completed successfully:
+[run 47642110528](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/47642110528).
+It used seed 2026, one epoch, batch size 32, 256 training graphs, 128
+discovery graphs, 128 validation graphs, 9 input channels, and 128 label tasks.
+Training loss was 0.6541. Discovery macro AP was 0.1551 (60 evaluable tasks);
+validation macro AP was 0.1214 (46 evaluable tasks).
+
+This is a data/model execution smoke test only. It does not compare against
+baselines, exercise a RID-selected structural change, establish performance,
+or use the official OOD test split. The test split's metadata was inspected by
+the preflight to verify group separation, but it was not used for model
+training, selection, or evaluation. The loader does not open the official
+OOD test file.
+
+The first workflow attempt failed because a push-triggered run passed an empty
+seed input. The workflow now defaults push-triggered runs to seed 2026. The
+successful run's artifact included extracted processed tensors; workflow
+definitions have since been hardened to remove those tensors before artifact
+upload. The existing successful artifact expires after 30 days.
