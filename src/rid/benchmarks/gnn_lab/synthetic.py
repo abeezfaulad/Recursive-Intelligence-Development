@@ -133,17 +133,18 @@ def run_lab(*, seeds: int = 3, epochs: int = 20, output_dir: str = "gnn-lab-resu
         support = make_graphs(12, seed=10_000 + seed)
         discovery = make_graphs(24, seed=20_000 + seed)
         validation = make_graphs(24, seed=30_000 + seed)
-        retention = make_graphs(24, seed=40_000 + seed)
+        retention_discovery = make_graphs(24, seed=40_000 + seed)
+        retention_validation = make_graphs(24, seed=41_000 + seed)
         query = make_graphs(48, seed=50_000 + seed)
         for kind in ("gcn", "gat"):
             baseline_discovery, baseline_retention = _evaluate_candidate(
-                kind, candidates[0], support, discovery, retention,
+                kind, candidates[0], support, discovery, retention_discovery,
                 seed=seed + 700, epochs=epochs, learning_rate=0.01, device=device_obj
             )
 
             def discovery_evaluator(candidate):
                 future, old = _evaluate_candidate(
-                    kind, candidate, support, discovery, retention,
+                    kind, candidate, support, discovery, retention_discovery,
                     seed=seed + 700, epochs=epochs, learning_rate=0.01, device=device_obj
                 )
                 return {
@@ -153,11 +154,11 @@ def run_lab(*, seeds: int = 3, epochs: int = 20, output_dir: str = "gnn-lab-resu
 
             def validation_evaluator(candidate):
                 future, old = _evaluate_candidate(
-                    kind, candidate, support, validation, retention,
+                    kind, candidate, support, validation, retention_validation,
                     seed=seed + 900, epochs=epochs, learning_rate=0.01, device=device_obj
                 )
                 base_future, base_old = _evaluate_candidate(
-                    kind, candidates[0], support, validation, retention,
+                    kind, candidates[0], support, validation, retention_validation,
                     seed=seed + 900, epochs=epochs, learning_rate=0.01, device=device_obj
                 )
                 return {
@@ -194,7 +195,7 @@ def run_lab(*, seeds: int = 3, epochs: int = 20, output_dir: str = "gnn-lab-resu
                 "query_accuracy_rid": float(selected_query.mean()),
                 "paired_query_accuracy_difference": float((selected_query - base_query).mean()),
                 "query_graphs": len(query), "discovery_observations": len(discovery),
-                "validation_observations": len(validation), "retention_graphs": len(retention),
+                "validation_observations": len(validation), "retention_discovery_graphs": len(retention_discovery), "retention_validation_graphs": len(retention_validation),
                 "epochs": epochs,
             })
 
