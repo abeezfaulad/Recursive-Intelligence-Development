@@ -46,7 +46,7 @@ the M1–M6 specification applies unchanged.
 
 ## Python API
 
-\`\`\`python
+~~~python
 from rid import Candidate, RIDFramework
 
 rid = RIDFramework(
@@ -67,16 +67,15 @@ def evaluator(_candidate):
     }
 
 run = rid.evaluate_and_apply([candidate], evaluator)
-\`\`\`
+~~~
 
 The bounds must be finite, ordered, and include every observed sample.
 RID checks those input conditions. It cannot prove that the true outcome
 distribution is supported inside the caller-declared interval.
 
-For a confirmatory workflow, use
-\`evaluate_and_apply_validated\` with fresh, disjoint validation episodes.
-The engine records \`confidence_method\` and the per-bound
-\`confidence_alpha\` in each candidate evaluation.
+For a confirmatory workflow, use evaluate_and_apply_validated with fresh,
+disjoint validation episodes. The engine records confidence_method and the
+per-bound confidence_alpha in each candidate evaluation.
 
 ## Assumptions and limitations
 
