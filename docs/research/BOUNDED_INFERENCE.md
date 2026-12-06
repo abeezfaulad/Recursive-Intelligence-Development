@@ -27,7 +27,7 @@ and
 
 For each candidate, RID needs two one-sided claims: a lower bound on future
 gain and an upper bound on old-task damage. With \(m\) discovery candidates
-and familywise error target \(\alpha_{\mathrm{FW}}\), the engine uses
+and familywise error target, provided the candidate batch was fixed before observing these outcomes, \(\alpha_{\mathrm{FW}}\), the engine uses
 \(\alpha=\alpha_{\mathrm{FW}}/(2m)\) for each marginal bound. The validation
 stage tests one selected candidate on caller-supplied fresh validation
 episodes and uses \(\alpha=\alpha_{\mathrm{FW}}/2\) per bound. Bonferroni's
