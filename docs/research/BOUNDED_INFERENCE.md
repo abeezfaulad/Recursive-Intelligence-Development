@@ -54,7 +54,7 @@ rid = RIDFramework(
     confidence_method="hoeffding",
     familywise_alpha=0.05,
     future_gain_bounds=(0.0, 1.0),
-    old_task_damage_bounds=(-0.1, 0.5),
+    old_task_damage_bounds=(0.0, 0.1),
     retention_budget=0.2,
 )
 
@@ -62,8 +62,8 @@ candidate = Candidate("candidate-1", "bounded structural proposal")
 
 def evaluator(_candidate):
     return {
-        "future_gains": [0.45, 0.52, 0.48, 0.50],
-        "old_task_damages": [0.01, 0.02, 0.00, 0.01],
+        "future_gains": [0.45] * 100,
+        "old_task_damages": [0.02] * 100,
     }
 
 run = rid.evaluate_and_apply([candidate], evaluator)
