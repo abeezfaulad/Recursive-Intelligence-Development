@@ -15,7 +15,6 @@ import statistics
 from dataclasses import asdict, dataclass
 from itertools import combinations
 from pathlib import Path
-from statistics import NormalDist
 from typing import Callable
 
 POLICIES = ("no_change", "random", "greedy", "gradient_proxy", "flis", "rid_conservative")
