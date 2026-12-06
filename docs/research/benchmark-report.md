@@ -1,4 +1,4 @@
-# Initial RID synthetic benchmark report
+# Initial RID synthetic benchmark report (pre-multiplicity correction)
 
 ## Run identity and scope
 
@@ -24,7 +24,7 @@
 | FLIS | 0.1496 | 0.3286 | -0.1872 | 42.1% | 2.000 |
 | RID conservative proxy | 0.0022 | 0.0012 | 0.0002 | 0.0% | 0.014 |
 
-These are arithmetic averages of the seven scenario-level means, not pooled task-level estimates and not inferential comparisons.
+These are arithmetic averages of the seven scenario-level means, not pooled task-level estimates and not inferential comparisons. This report records the first successful benchmark before the subsequent Bonferroni correction for candidate selection; use the newest GitHub Actions artifact for current results.
 
 ## Main observations
 
