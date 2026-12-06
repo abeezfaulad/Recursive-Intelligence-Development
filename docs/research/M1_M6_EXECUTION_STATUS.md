@@ -159,3 +159,10 @@ reinterpret passing software tests, a one-epoch smoke, or a package build as
 evidence of scientific superiority. If the future confirmatory result is
 negative or inconclusive, publish that result and keep RID labelled as a
 research prototype.
+
+
+## Additional M2 integration audit — 2026-12-06
+
+A code-level audit is recorded in [STRUCTURAL_FUTURE_LEARNING_EXPERIMENT_AUDIT.md](STRUCTURAL_FUTURE_LEARNING_EXPERIMENT_AUDIT.md). It confirms that the GOOD-PCBA GCN adapter, generic RID candidate-selection engine, and synthetic few-shot stability benchmark remain separate components. The GNN adapter does not currently execute structural interventions, and the RID engine commits candidate metadata rather than changing a graph/model itself. Therefore no end-to-end RID structural-selection experiment has yet been run.
+
+The next engineering milestone is an explicit, tested intervention-executor and leakage-resistant episode contract connecting candidate actions to real adaptation. The audit specifies matched controls, support/discovery/validation/query boundaries, provenance requirements, and owner decisions. No confirmatory protocol is frozen; the official OOD test must remain unopened.
