@@ -13,7 +13,13 @@ intervention, and materializes a new `Data` clone.
 - Operations that change bond attributes must supply an encoded attribute row
   with the same width as the source graph.
 
-This is structural editing only. It does not train a GNN, choose candidate
-interventions, construct valid chemistry, or measure future-task performance.
+RID Candidate objects can carry a strict JSON operation payload; the adapter
+validates and decodes that payload before executing it. This provides a
+candidate-to-graph-edit bridge for caller-supplied discovery/validation/query
+callbacks.
+
+This is structural editing only. It does not train a GNN, generate or choose
+candidate interventions, construct valid chemistry, or measure future-task
+performance.
 Chemical validity constraints and a controlled same-initialization adaptation
 loop are required before using it in an experiment.
