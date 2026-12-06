@@ -1,4 +1,4 @@
-name: RELAVECT Package Build
+name: RID Package Build
 
 on:
   push:
@@ -31,15 +31,15 @@ jobs:
         run: python -m twine check dist/*
       - name: Install built wheel in isolated environment
         run: |
-          python -m venv /tmp/relavect-package-test
-          /tmp/relavect-package-test/bin/python -m pip install --upgrade pip
-          /tmp/relavect-package-test/bin/python -m pip install dist/*.whl
-          /tmp/relavect-package-test/bin/python -c "import relavect, rid; assert relavect.__version__ == rid.__version__; print(relavect.__version__)"
-          /tmp/relavect-package-test/bin/relavect-benchmark --help
-          /tmp/relavect-package-test/bin/rid-benchmark --help
+          python -m venv /tmp/rid-package-test
+          /tmp/rid-package-test/bin/python -m pip install --upgrade pip
+          /tmp/rid-package-test/bin/python -m pip install dist/*.whl
+          /tmp/rid-package-test/bin/python -c "import rid; print(rid.__version__)"
+          /tmp/rid-package-test/bin/rid-benchmark --help
+          /tmp/rid-package-test/bin/rid-benchmark --help
       - name: Upload package artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: relavect-package-build
+          name: ridpy-package-build
           path: dist/
           if-no-files-found: error
