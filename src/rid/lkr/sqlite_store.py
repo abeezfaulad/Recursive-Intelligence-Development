@@ -1,0 +1,113 @@
+"""Crash-conscious SQLite persistence adapter for LKR."""
+from __future__ import annotations
+import hashlib, json, sqlite3
+from pathlib import Path
+from typing import Any, Mapping
+from rid.core.evaluation import CandidateEvaluation
+from .store import KnowledgeVersion
+
+def _canonical(value):
+    return json.dumps(value,sort_keys=True,separators=(",",":"),ensure_ascii=False)
+
+def _checksum(payload:str)->str:
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+class SQLiteKnowledgeStore:
+    """Versioned JSON state in SQLite WAL mode with FULL synchronous commits.
+
+    State must be JSON serializable. This is a local persistence adapter, not
+    a distributed transaction system. Keep backups of the database file.
+    """
+    def __init__(self,path:str|Path,initial_state:Mapping[str,Any]|None=None):
+        self.path=str(path)
+        Path(self.path).parent.mkdir(parents=True,exist_ok=True)
+        self._db=sqlite3.connect(self.path,timeout=30,isolation_level=None)
+        self._db.execute("PRAGMA journal_mode=WAL")
+        self._db.execute("PRAGMA synchronous=FULL")
+        self._db.execute("PRAGMA foreign_keys=ON")
+        self._db.executescript("""
+        CREATE TABLE IF NOT EXISTS versions(
+          version INTEGER PRIMARY KEY,
+          parent_version INTEGER,
+          change_id TEXT NOT NULL,
+          state_json TEXT NOT NULL,
+          checksum TEXT NOT NULL,
+          FOREIGN KEY(parent_version) REFERENCES versions(version)
+        );
+        CREATE TABLE IF NOT EXISTS metadata(key TEXT PRIMARY KEY,value TEXT NOT NULL);
+        """)
+        if self._db.execute("SELECT COUNT(*) FROM versions").fetchone()[0]==0:
+            if initial_state is None: raise ValueError("initial_state required for a new database")
+            self._insert_initial(initial_state)
+        else:
+            self.verify_integrity()
+
+    def _insert_initial(self,state):
+        payload=_canonical(dict(state))
+        self._db.execute("BEGIN IMMEDIATE")
+        try:
+            self._db.execute("INSERT INTO versions VALUES(0,NULL,?,?,?)",("initial",payload,_checksum(payload)))
+            self._db.execute("INSERT OR REPLACE INTO metadata VALUES('current_version','0')")
+            self._db.execute("COMMIT")
+        except Exception:
+            self._db.execute("ROLLBACK"); raise
+
+    @property
+    def current(self):
+        row=self._db.execute("SELECT value FROM metadata WHERE key='current_version'").fetchone()
+        if row is None: raise RuntimeError("current version metadata is missing")
+        version=int(row[0])
+        item=self._db.execute("SELECT parent_version,change_id,state_json,checksum FROM versions WHERE version=?",(version,)).fetchone()
+        if item is None: raise RuntimeError("current version metadata points to a missing version")
+        parent,change_id,payload,digest=item
+        if _checksum(payload)!=digest: raise RuntimeError(f"checksum mismatch for version {version}")
+        return KnowledgeVersion(version,json.loads(payload),parent,change_id)
+
+    @property
+    def history(self):
+        items=[]
+        for version,parent,change_id,payload,digest in self._db.execute("SELECT version,parent_version,change_id,state_json,checksum FROM versions ORDER BY version"):
+            if _checksum(payload)!=digest: raise RuntimeError(f"checksum mismatch for version {version}")
+            items.append(KnowledgeVersion(version,json.loads(payload),parent,change_id))
+        return tuple(items)
+
+    def apply(self,evaluation:CandidateEvaluation,patch:Mapping[str,Any]):
+        if not evaluation.accepted: raise ValueError("cannot apply a candidate that failed evaluation gates")
+        self._db.execute("BEGIN IMMEDIATE")
+        try:
+            row=self._db.execute("SELECT value FROM metadata WHERE key='current_version'").fetchone()
+            if row is None: raise RuntimeError("current version metadata is missing")
+            current=int(row[0])
+            state_row=self._db.execute("SELECT state_json FROM versions WHERE version=?",(current,)).fetchone()
+            if state_row is None: raise RuntimeError("current version is missing")
+            state=json.loads(state_row[0]); state.update(dict(patch)); payload=_canonical(state)
+            next_version=self._db.execute("SELECT COALESCE(MAX(version),-1)+1 FROM versions").fetchone()[0]
+            self._db.execute("INSERT INTO versions VALUES(?,?,?,?,?)",(next_version,current,evaluation.candidate.candidate_id,payload,_checksum(payload)))
+            self._db.execute("UPDATE metadata SET value=? WHERE key='current_version'",(str(next_version),))
+            self._db.execute("COMMIT")
+        except Exception:
+            self._db.execute("ROLLBACK"); raise
+        return self.current
+
+    def rollback(self,version:int):
+        row=self._db.execute("SELECT 1 FROM versions WHERE version=?",(version,)).fetchone()
+        if row is None: raise ValueError("unknown knowledge version")
+        self._db.execute("UPDATE metadata SET value=? WHERE key='current_version'",(str(version),))
+        return self.current
+
+    def verify_integrity(self)->bool:
+        for version,_,_,payload,digest in self._db.execute("SELECT version,parent_version,change_id,state_json,checksum FROM versions"):
+            if _checksum(payload)!=digest: raise RuntimeError(f"checksum mismatch for version {version}")
+            json.loads(payload)
+        return True
+
+    def backup(self,destination:str|Path):
+        target=sqlite3.connect(str(destination))
+        try: self._db.backup(target)
+        finally: target.close()
+
+    def close(self): self._db.close()
+    def __enter__(self): return self
+    def __exit__(self,*_): self.close()
+
+__all__=["SQLiteKnowledgeStore"]
