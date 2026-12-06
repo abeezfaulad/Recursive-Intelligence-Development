@@ -60,6 +60,9 @@ def macro_average_precision(targets, probabilities):
 def _encode_categories(values, cardinalities):
     """Shift known nonnegative IDs by one; reserve zero for unknown/missing IDs."""
     torch, _, _, _, _ = _torch_stack()
+    if values.is_floating_point():
+        if not bool(torch.isfinite(values).all()) or not bool((values == values.round()).all()):
+            raise ValueError("categorical feature IDs must be finite integers")
     values = values.long()
     if values.ndim == 1:
         values = values.unsqueeze(-1)
