@@ -16,7 +16,7 @@ rid-freeze-protocol freeze \
   --confirm-final-test-unopened
 ```
 
-The manifest is created exclusively: an existing manifest is not overwritten.
+The freeze helper requires all eight sections in the preregistration template and rejects unfilled placeholders. The manifest is created exclusively: an existing manifest is not overwritten.
 It records the protocol digest, code revision, UTC timestamp, and an explicit
 author attestation that final-test results remain unopened.
 
