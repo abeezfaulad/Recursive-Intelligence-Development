@@ -276,3 +276,73 @@ def test_failed_multi_graph_intervention_does_not_commit_partial_audit_records()
     # second graph and must not leave a partial future audit entry behind.
     assert len(records) == 1
     assert records[0].partition_role == "support"
+
+
+
+def test_callbacks_aggregate_graph_losses_to_equal_scaffold_cluster_means():
+    from rid.benchmarks.goodpcba_episode import goodpcba_scaffold_cluster_ids
+
+    initial = torch.nn.Linear(1, 1, bias=False)
+
+    def molecular_graph(value, cluster, labels=(1.0,)):
+        return Data(
+            x=torch.tensor([[float(value)], [float(value + 1)]]),
+            edge_index=torch.tensor([[0, 1], [1, 0]], dtype=torch.long),
+            edge_attr=torch.tensor([[1, 0], [1, 0]], dtype=torch.long),
+            y=torch.tensor([list(labels)], dtype=torch.float32),
+            domain_id=torch.tensor([cluster], dtype=torch.long),
+        )
+
+    callbacks = make_goodpcba_episode_callbacks(
+        initial,
+        no_change_candidate_id="none",
+        adapt_fn=lambda model, support: model,
+        evaluate_losses_fn=lambda model, partition: [
+            float(item.x.mean()) for item in partition
+            if bool(torch.isfinite(item.y).any())
+        ],
+        cluster_id_fn=goodpcba_scaffold_cluster_ids,
+        random_seed=41,
+    )
+    future = [
+        molecular_graph(0, 10),
+        molecular_graph(2, 10),
+        molecular_graph(4, 11),
+        molecular_graph(6, 12),
+        molecular_graph(8, 13, labels=(float("nan"),)),
+    ]
+    retention = [
+        molecular_graph(1, 20),
+        molecular_graph(3, 20),
+        molecular_graph(7, 21),
+    ]
+    result = callbacks.measure_candidate(
+        Candidate("none", "no change"),
+        [molecular_graph(0, 1)],
+        future,
+        retention,
+    )
+    # Four evaluable future graphs collapse to three scaffold means; three
+    # retention graphs collapse to two scaffold means.
+    assert len(result["future_gains"]) == 3
+    assert len(result["old_task_damages"]) == 2
+    assert np.allclose(result["future_gains"], [0.0, 0.0, 0.0])
+    assert np.allclose(result["old_task_damages"], [0.0, 0.0])
+
+
+def test_scaffold_cluster_aggregation_rejects_misaligned_cluster_ids():
+    initial = torch.nn.Linear(1, 1, bias=False)
+    callbacks = make_goodpcba_episode_callbacks(
+        initial,
+        no_change_candidate_id="none",
+        adapt_fn=lambda model, support: model,
+        evaluate_losses_fn=lambda model, partition: [0.1, 0.2, 0.3],
+        cluster_id_fn=lambda partition: ["one"],
+    )
+    candidate = Candidate("none", "no change")
+    with pytest.raises(ValueError, match="align one-to-one"):
+        callbacks.measure_candidate(
+            candidate, [graph(0), graph(1)],
+            [graph(1), graph(2), graph(3)],
+            [graph(0), graph(1), graph(2)],
+        )
