@@ -5,15 +5,43 @@ scalar evaluation loss. It does not train a model or establish future transfer.
 """
 from __future__ import annotations
 
+from copy import deepcopy
 from dataclasses import dataclass
 from itertools import combinations, permutations
 from math import isfinite
 from statistics import pvariance
-from types import MappingProxyType
 from typing import Hashable, Iterable, Mapping, TypeVar
 
 Item = TypeVar("Item", bound=Hashable)
 Coalition = frozenset[Hashable]
+
+
+class _FrozenDict(dict):
+    """Read-only dict snapshot that remains deepcopy/asdict/JSON compatible."""
+
+    def __init__(self, values=(), **kwargs):
+        dict.__init__(self, values, **kwargs)
+
+    @staticmethod
+    def _immutable(*args, **kwargs):
+        raise TypeError("FLIS result mappings are immutable")
+
+    __setitem__ = _immutable
+    __delitem__ = _immutable
+    clear = _immutable
+    pop = _immutable
+    popitem = _immutable
+    setdefault = _immutable
+    update = _immutable
+    __ior__ = _immutable
+
+    def __deepcopy__(self, memo):
+        copied = type(self)(deepcopy(dict(self), memo))
+        memo[id(self)] = copied
+        return copied
+
+    def __reduce__(self):
+        return type(self), (dict(self),)
 
 
 def _finite_number(value: float, label: str) -> float:
@@ -64,8 +92,8 @@ class FLISResult:
         # A frozen dataclass does not freeze nested dictionaries. Copy and wrap
         # both maps so callers cannot mutate an already-computed FLIS result.
         object.__setattr__(self, "interventions", tuple(self.interventions))
-        object.__setattr__(self, "improvements", MappingProxyType(dict(self.improvements)))
-        object.__setattr__(self, "interactions", MappingProxyType(dict(self.interactions)))
+        object.__setattr__(self, "improvements", _FrozenDict(self.improvements))
+        object.__setattr__(self, "interactions", _FrozenDict(self.interactions))
 
     def reconstructed_improvement(self, coalition: Iterable[Hashable]) -> float:
         """Reconstruct improvement by summing interactions within a coalition."""
