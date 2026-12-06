@@ -35,6 +35,13 @@ is not ready to be called a validated research framework v1.0.
 - Training loss 0.6541; discovery macro AP 0.1551 over 60 evaluable tasks;
   validation macro AP 0.1214 over 46 evaluable tasks.
 - Workflow run: https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/47644978583
+- Draft GINE smoke in PR #51 (not merged): one epoch on 256 train / 128
+  discovery / 128 validation graphs and 128 tasks; training loss 0.6421,
+  discovery loss 0.5723 with macro AP 0.1127 (60 evaluable tasks), and
+  validation loss 0.5727 with macro AP 0.1067 (46 evaluable tasks. This
+  verifies categorical atom/bond loading and training only; it is not a
+  benchmark or RID performance result. The official GOOD-PCBA OOD test
+  remains unopened.
 
 **Still open**
 - Full-split resource/performance profiling.
@@ -83,6 +90,11 @@ is not ready to be called a validated research framework v1.0.
 - Extend calibration simulations to the actual dependence structure, cluster
   sizes, missingness, and selection process expected in the study. The current
   normal hierarchical generator is only a baseline diagnostic.
+- The exploratory OGB MolHIV GCN/GAT smoke in draft PR #51 showed identical
+  baseline and RID ROC-AUC values and a zero RID commit rate. Its internal
+  gate partitions were random stratified subsets of training data rather than
+  scaffold-disjoint, and seed intervals were descriptive. Treat this as a
+  useful no-benefit/abstention smoke result, not confirmatory evidence.
 - Connect the matched episode runner, validated commit boundary, few-shot
   GNN adaptation, and real GOOD-PCBA episode data in one end-to-end run. The
   generic structural executor and versioned commit hook now exist, but the
