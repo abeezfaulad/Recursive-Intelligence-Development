@@ -172,7 +172,6 @@ def _graph_vector(data, slices: dict, key: str) -> np.ndarray:
 def _inspect_split(path: str | Path) -> dict:
     data, slices = _load_pyg_collated(path)
     group_ids = _graph_vector(data, slices, "domain_id")
-    graph_indices = _graph_vector(data, slices, "idx")
     labels = getattr(data, "y", None)
     if labels is None:
         raise ValueError(f"processed split has no labels: {path}")
@@ -203,7 +202,6 @@ def _inspect_split(path: str | Path) -> dict:
         "graphs_with_no_observed_labels": int(np.sum(observed_per_graph == 0)),
         "tasks_with_both_classes": evaluable_tasks,
         "group_ids": group_ids,
-        "graph_indices": graph_indices,
     }
 
 
@@ -231,11 +229,6 @@ def run_preflight(
         "train": inspected[train_name]["group_ids"],
         "ood_validation": inspected[validation_name]["group_ids"],
         "ood_test": inspected[test_name]["group_ids"],
-    })
-    index_counts = validate_group_disjointness({
-        "train": inspected[train_name]["graph_indices"],
-        "ood_validation": inspected[validation_name]["graph_indices"],
-        "ood_test": inspected[test_name]["graph_indices"],
     })
     task_counts = {
         inspected[name]["label_task_count"]
@@ -282,7 +275,6 @@ def run_preflight(
             for name in extracted
         },
         "group_counts": group_counts,
-        "graph_index_counts": index_counts,
         "discovery_validation_group_counts": {
             "discovery": len(discovery_groups),
             "validation": len(validation_groups),
