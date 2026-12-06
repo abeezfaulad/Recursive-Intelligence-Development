@@ -137,3 +137,102 @@ def test_query_loss_must_be_finite():
             measure_candidate=_measure, query_evaluator=lambda *args: float("nan"),
             random_seed=0, retention_budget=0.1,
         )
+
+
+
+def test_runner_accepts_distinct_future_and_retention_sample_counts():
+    def measure(candidate, support, future_partition, retention):
+        return {
+            "future_gains": [0.3, 0.35, 0.4],
+            "old_task_damages": [0.01, 0.02],
+        }
+
+    result = run_matched_structural_episode(
+        _episode(), _candidates(), no_change_candidate_id="none",
+        measure_candidate=measure,
+        query_evaluator=lambda candidate, support, query: 0.2,
+        random_seed=5,
+        retention_budget=0.1,
+    )
+    assert len(result.discovery_evaluations) == 2
+    assert result.outcome("rid").abstained is False
+
+
+
+def _valid_partition_identity():
+    return {
+        "support": {"graph_ids": ["g1"], "cluster_ids": ["s1"]},
+        "discovery": {"graph_ids": ["g2"], "cluster_ids": ["d1"]},
+        "validation": {"graph_ids": ["g3"], "cluster_ids": ["v1"]},
+        "query": {"graph_ids": ["g4"], "cluster_ids": ["q1"]},
+        "retention": {"graph_ids": ["g5"], "cluster_ids": ["r1"]},
+    }
+
+
+def test_structural_episode_runs_optional_partition_integrity_audit():
+    episode = StructuralEpisode(
+        episode_id="audited-episode",
+        support=("support",),
+        discovery=("discovery",),
+        validation=("validation",),
+        query=("query",),
+        retention=("retention",),
+        partition_identity=_valid_partition_identity(),
+    )
+    assert episode.partition_audit is not None
+    assert episode.partition_audit.for_role("query").graph_count == 1
+
+
+def test_structural_episode_rejects_cross_role_scaffold_overlap():
+    identities = _valid_partition_identity()
+    identities["query"]["cluster_ids"] = ["d1"]
+    with pytest.raises(ValueError, match="crosses discovery and query"):
+        StructuralEpisode(
+            episode_id="overlapping-episode",
+            support=("support",),
+            discovery=("discovery",),
+            validation=("validation",),
+            query=("query",),
+            retention=("retention",),
+            partition_identity=identities,
+        )
+
+
+def test_structural_episode_checks_identity_count_against_known_partition_size():
+    identities = _valid_partition_identity()
+    identities["support"]["graph_ids"] = ["g1", "g1b"]
+    identities["support"]["cluster_ids"] = ["s1", "s2"]
+    with pytest.raises(ValueError, match="identity count"):
+        StructuralEpisode(
+            episode_id="wrong-count",
+            support=("support",),
+            discovery=("discovery",),
+            validation=("validation",),
+            query=("query",),
+            retention=("retention",),
+            partition_identity=identities,
+        )
+
+
+
+def test_matched_episode_result_retains_partition_identity_audit():
+    episode = StructuralEpisode(
+        episode_id="audit-preserved",
+        support=("support",),
+        discovery=("discovery",),
+        validation=("validation",),
+        query=("query",),
+        retention=("retention",),
+        partition_identity=_valid_partition_identity(),
+    )
+    result = run_matched_structural_episode(
+        episode,
+        _candidates(),
+        no_change_candidate_id="none",
+        measure_candidate=_measure,
+        query_evaluator=lambda candidate, support, query: 0.25,
+        random_seed=17,
+        retention_budget=0.1,
+    )
+    assert result.partition_audit == episode.partition_audit
+    assert result.partition_audit.for_role("query").graph_count == 1

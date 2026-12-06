@@ -57,9 +57,34 @@ episodes, keep validation labels out of proposal generation and tuning, and
 preregister the protocol. The software cannot prove those independence
 conditions.
 
+## Optional validated state transformation
+
+The framework can be configured with an explicit
+`candidate_commit_transform(candidate, current_state)` callback. The callback
+receives the selected candidate and a deep copy of the current state, and must
+return a mapping containing the state patch to commit. It runs only after the
+candidate passes the applicable evaluation gates; for
+`evaluate_and_apply_validated`, that means after the independent validation
+callback passes. The transformation patch and the normal candidate metadata
+are committed together as one knowledge-store version.
+
+A graph-backed application can use the immutable structural intervention
+executor inside this callback, serialize the resulting graph, and return the
+new graph plus its before/after hash audit. If the executor raises or returns
+an invalid patch, the knowledge-store version is not advanced. The callback
+must be deterministic and side-effect-free: external side effects cannot be
+rolled back by the knowledge store. Reserved candidate metadata and the
+cumulative-retention ledger cannot be overwritten.
+
+Without this explicit callback, candidate payloads remain provenance metadata
+and the default engine does not edit graph structures. The callback does not
+make the generic engine a graph learner; it is an application-supplied commit
+boundary.
+
 ## Safety and scientific boundaries
 
-- Proposal payloads are data; they are not executed.
+- By default, proposal payloads are data and are not executed; only an
+  explicitly configured commit-transform callback consumes them.
 - Evidence references are provenance pointers, not proof of truth.
 - Researcher review is an explicit gate, not an automated truth detector.
 - A successful commit means the configured statistical gates passed under

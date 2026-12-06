@@ -1,17 +1,23 @@
 """Matched few-shot structural-selection episode orchestration.
 
 This runner is an adapter boundary: caller callbacks must actually execute each
-candidate's structural intervention. The RID engine itself stores candidate
-metadata; it does not mutate a graph or GNN.
+candidate's structural intervention during matched adaptation/evaluation. The
+RID engine remains metadata-only by default, but an explicitly configured
+candidate commit transform can materialize an accepted graph edit in versioned
+state after the validation gate.
 """
 from __future__ import annotations
 
 import random
-from dataclasses import dataclass
+from dataclasses import InitVar, dataclass, field
 from math import fsum, isfinite
 from numbers import Integral
 from typing import Any, Callable, Mapping, Sequence
 
+from rid.benchmarks.episode_integrity import (
+    EpisodePartitionAudit,
+    validate_episode_partition_integrity,
+)
 from rid.core.evaluation import Candidate, CandidateEvaluation
 from rid.engine import RIDFramework, RIDRun
 
@@ -31,10 +37,40 @@ class StructuralEpisode:
     validation: Any
     query: Any
     retention: Any
+    partition_identity: InitVar[Mapping[str, Mapping[str, Sequence[str]]] | None] = None
+    partition_audit: EpisodePartitionAudit | None = field(init=False, default=None)
 
-    def __post_init__(self) -> None:
+    def __post_init__(self, partition_identity) -> None:
         if not isinstance(self.episode_id, str) or not self.episode_id.strip():
             raise ValueError("episode_id must be a non-empty string")
+        if partition_identity is not None:
+            audit = validate_episode_partition_integrity(partition_identity)
+            actual_partitions = {
+                "support": self.support,
+                "discovery": self.discovery,
+                "validation": self.validation,
+                "query": self.query,
+                "retention": self.retention,
+            }
+            for role, partition in actual_partitions.items():
+                actual_count = _known_partition_graph_count(partition)
+                if actual_count is not None and actual_count != audit.for_role(role).graph_count:
+                    raise ValueError(
+                        f"{role} identity count does not match the supplied graph partition"
+                    )
+            object.__setattr__(self, "partition_audit", audit)
+
+
+def _known_partition_graph_count(partition: Any) -> int | None:
+    """Return a reliable graph count for common containers, else defer to caller."""
+    if isinstance(partition, (tuple, list)):
+        return len(partition)
+    count = getattr(partition, "num_graphs", None)
+    if count is not None:
+        return int(count)
+    if hasattr(partition, "edge_index") and hasattr(partition, "x"):
+        return 1
+    return None
 
 
 @dataclass(frozen=True)
@@ -58,6 +94,7 @@ class StructuralEpisodeResult:
     discovery_evaluations: tuple[CandidateEvaluation, ...]
     rid_run: RIDRun
     random_seed: int
+    partition_audit: EpisodePartitionAudit | None = None
 
     def outcome(self, method: str) -> MethodOutcome:
         for item in self.outcomes:
@@ -82,8 +119,6 @@ def _sample_means(samples: Mapping[str, Sequence[float]]) -> tuple[float, float]
         raise ValueError("each measurement partition needs at least two observations")
     if not all(isfinite(value) for value in (*gains, *damages)):
         raise ValueError("candidate measurements must be finite")
-    if len(gains) != len(damages):
-        raise ValueError("future gains and old-task damages must be paired")
     return fsum(gains) / len(gains), fsum(damages) / len(damages)
 
 
@@ -104,8 +139,10 @@ def run_matched_structural_episode(
 
     measure_candidate(candidate, support, future_partition, retention) must
     clone the same initial learner, apply the candidate's actual structural
-    operation, adapt on the same support examples, and return paired
-    future-gain/old-task-damage samples. It is called on discovery for every
+    operation, adapt on the same support examples, and return two vectors:
+    future gains and old-task damages. Baseline/candidate observations are
+    paired within each vector, but the future and retention vectors are from
+    distinct partitions and may have different lengths. It is called on discovery for every
     intervention candidate (the no-change control is excluded from RID
     proposals) and on validation for each method's selected candidate. It is
     never passed query data.
@@ -215,7 +252,7 @@ def run_matched_structural_episode(
 
     return StructuralEpisodeResult(
         episode.episode_id, tuple(outcomes), tuple(discovery_evaluations),
-        rid_run, int(random_seed),
+        rid_run, int(random_seed), episode.partition_audit,
     )
 
 

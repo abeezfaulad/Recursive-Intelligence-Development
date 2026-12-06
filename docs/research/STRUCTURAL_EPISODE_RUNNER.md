@@ -58,7 +58,7 @@ result = run_matched_structural_episode(
 )
 ~~~
 
-measure_candidate(candidate, support, future_partition, retention) must apply the candidate to a fresh copy of the same initial learner, adapt with the same support examples and compute budget, and return paired arrays named future_gains and old_task_damages. Each array must contain at least two finite observations of equal length.
+measure_candidate(candidate, support, future_partition, retention) must apply the candidate to a fresh copy of the same initial learner, adapt with the same support examples and compute budget, and return two arrays named future_gains and old_task_damages. Each array must contain at least two finite observations. Baseline/candidate measurements are paired within each outcome array, but future and retention observations come from distinct partitions and may have different lengths.
 
 query_evaluator(candidate, support, query) must independently reproduce the same candidate operation and adaptation protocol, then return one finite query loss. It is not called for RID when RID abstains.
 
@@ -67,9 +67,47 @@ query_evaluator(candidate, support, query) must independently reproduce the same
 - The runner cannot inspect callback internals. It cannot prove that a callback really applies the candidate, clones the initial model, uses equal compute, or avoids hidden query-label access.
 - The caller must prove that support, discovery, validation, query, and retention partitions are disjoint at the correct graph/source/scaffold level.
 - The runner passes the original partition objects to callbacks; callbacks must treat them as read-only and clone learner/model state internally. Mutation of a shared partition could break matching between policies.
-- The existing RIDFramework stores selected candidate metadata; it does not itself mutate a GNN or graph. Actual structural changes must be implemented by the caller's intervention executor.
+- RIDFramework remains metadata-only by default. An explicitly configured candidate_commit_transform can materialize an accepted graph intervention in versioned state after the applicable gate; it does not train a GNN. The episode callbacks still need to apply the same intervention during candidate adaptation/evaluation.
 - Greedy is a one-step discovery-gain baseline, not sequential forward selection.
-- This is a per-episode orchestration primitive. Multi-seed aggregation, cluster-aware inference, compute accounting, immutable intervention artifacts, and dataset-specific GOOD-PCBA execution remain separate work.
+- This is a per-episode orchestration primitive. A multi-seed aggregation runner and cluster-aware inference helpers now exist, and the GOOD-PCBA callback can aggregate at scaffold level. A confirmatory GOOD-PCBA run, exact compute accounting, and persistent immutable experiment artifacts remain open.
 - Passing synthetic callback tests demonstrates orchestration behavior only. It is not evidence of RID's learning advantage.
 
 Do not use this runner to access the official GOOD-PCBA OOD test source during design or tuning. A confirmatory protocol still requires owner decisions and independent review.
+
+
+## Statistical unit and distinct outcome samples
+
+Future-task gains and old-task retention damages are two separate marginal
+outcome families. Within each family, baseline and candidate losses are
+measured on the same examples, so the candidate-minus-baseline differences
+are paired within that partition. The future partition and retention partition
+are not paired with each other and need not contain the same number of
+observations. RID computes a separate standard error or bounded Hoeffding
+radius for each vector, then applies its familywise error allocation across
+the two one-sided gates.
+
+When examples within a partition share an independent source cluster (for
+example, multiple molecules from one scaffold), aggregate graph-level paired
+differences to one mean per independent cluster before passing them to the
+gate. The GOOD-PCBA callback factory supports this through its optional
+cluster-ID function. Treating correlated graph rows as independent would
+understate uncertainty; the software cannot infer or certify the correct
+independent sampling unit for arbitrary datasets.
+
+
+## Optional episode-construction integrity check
+
+A caller can pass `partition_identity` to `StructuralEpisode` using the
+five-role graph-ID/scaffold-ID mapping accepted by
+`validate_episode_partition_integrity`. The episode constructor then rejects
+cross-role graph reuse and scaffold overlap before the matched runner starts,
+and stores only the resulting hashed/count audit as `episode.partition_audit`.
+The matched `StructuralEpisodeResult` carries the same audit so it remains
+available with the experiment output.
+For list/tuple and common PyG partitions, it also checks identity counts
+against the supplied graph count. For opaque custom partition types, the
+caller remains responsible for aligning the identity lists with the data.
+
+The raw identity mapping is an initialization-only argument and is not retained
+on the episode object. This guard verifies recorded identity disjointness; it
+does not prove statistical independence or detect unrecorded leakage paths.

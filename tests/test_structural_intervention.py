@@ -98,3 +98,73 @@ def test_operation_and_intervention_validation():
             RelationshipOperation("x", "add", Relationship("a", "b", "r")),
             RelationshipOperation("x", "remove", Relationship("a", "b", "r")),
         ))
+
+
+
+def test_candidate_payload_commit_transform_materializes_graph_and_audit():
+    import json
+    from rid.core.evaluation import Candidate
+    from rid.benchmarks.structural_intervention import (
+        serialize_structural_graph, structural_graph_commit_transform,
+    )
+
+    original = sample_graph()
+    state = {"graph": serialize_structural_graph(original)}
+    candidate = Candidate(
+        "add-bc", "add a relationship",
+        payload=json.dumps({"operations": [
+            {"operation_id": "add", "action": "add", "source": "b",
+             "target": "c", "relation": "bond", "weight": 0.5}
+        ]}),
+    )
+    transform = structural_graph_commit_transform()
+    patch = transform(candidate, state)
+    assert len(patch["graph"]["relationships"]) == 2
+    audit = patch["last_structural_intervention"]
+    assert audit["candidate_id"] == "add-bc"
+    assert audit["added_relationships"] == 1
+    assert audit["before_graph_sha256"] != audit["after_graph_sha256"]
+    assert state["graph"] == serialize_structural_graph(original)
+
+
+def test_candidate_payload_parser_rejects_unknown_fields_and_bad_actions():
+    import json
+    from rid.core.evaluation import Candidate
+    from rid.benchmarks.structural_intervention import intervention_from_candidate
+
+    with pytest.raises(ValueError, match="only an operations array"):
+        intervention_from_candidate(Candidate(
+            "extra", "extra", payload=json.dumps({"operations": [], "unsafe": True})
+        ))
+    with pytest.raises(ValueError, match="action must be"):
+        intervention_from_candidate(Candidate(
+            "bad-action", "bad action", payload=json.dumps({"operations": [
+                {"operation_id": "x", "action": "mutate", "source": "a",
+                 "target": "b", "relation": "bond"}
+            ]})
+        ))
+
+
+def test_structural_graph_commit_transform_rejects_reserved_keys_and_bad_state():
+    from rid.benchmarks.structural_intervention import structural_graph_commit_transform
+
+    with pytest.raises(ValueError, match="reserved"):
+        structural_graph_commit_transform(graph_key="last_applied_candidate")
+    with pytest.raises(ValueError, match="different"):
+        structural_graph_commit_transform(graph_key="graph", audit_key="graph")
+    transform = structural_graph_commit_transform()
+    with pytest.raises(ValueError, match="nodes and relationships"):
+        transform(object(), {"graph": {"nodes": ["a"]}})
+
+
+
+def test_candidate_payload_parser_rejects_duplicate_json_object_keys():
+    from rid.core.evaluation import Candidate
+    from rid.benchmarks.structural_intervention import intervention_from_candidate
+
+    payload = (
+        '{"operations":[{"operation_id":"x","action":"add","action":"remove",'
+        '"source":"a","target":"b","relation":"bond"}]}'
+    )
+    with pytest.raises(ValueError, match="duplicate JSON key"):
+        intervention_from_candidate(Candidate("duplicate-json", "duplicate", payload=payload))

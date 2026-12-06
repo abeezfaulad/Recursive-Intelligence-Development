@@ -63,6 +63,15 @@ class CandidateEvaluation:
     reasons: tuple[str, ...]
     confidence_method: str = "normal"
     confidence_alpha: float = 0.05
+    future_observations: int = 0
+    old_task_damage_observations: int = 0
+
+    def __post_init__(self) -> None:
+        # Preserve the legacy observations field as the future-sample count.
+        if self.future_observations == 0:
+            object.__setattr__(self, "future_observations", self.observations)
+        if self.old_task_damage_observations == 0:
+            object.__setattr__(self, "old_task_damage_observations", self.observations)
 
 
 def evaluate_candidate(
@@ -80,6 +89,11 @@ def evaluate_candidate(
 ) -> CandidateEvaluation:
     """Evaluate a candidate with normal-approximation or bounded Hoeffding bounds.
 
+    Baseline/candidate measurements are paired within each outcome vector,
+    but future-gain and old-task-damage vectors represent distinct partitions
+    and may have different sample counts. Each receives its own marginal bound;
+    the engine controls their joint gate error through multiplicity allocation.
+
     The normal method preserves RID's original asymptotic approximation.
     The Hoeffding method gives finite-sample, distribution-free one-sided
     bounds when each episode outcome is independent and identically
@@ -90,8 +104,6 @@ def evaluate_candidate(
     """
     gains = _samples(future_gain_samples, "future gains")
     damage = _samples(old_task_damage_samples, "old-task damages")
-    if len(gains) != len(damage):
-        raise ValueError("future gains and old-task damages must be paired")
     if not math.isfinite(retention_weight) or retention_weight < 0:
         raise ValueError("invalid retention_weight")
     if math.isnan(retention_budget) or retention_budget < 0:
@@ -146,4 +158,6 @@ def evaluate_candidate(
         reasons=tuple(reasons),
         confidence_method=confidence_method,
         confidence_alpha=confidence_alpha,
+        future_observations=len(gains),
+        old_task_damage_observations=len(damage),
     )

@@ -1,4 +1,6 @@
 """Integrated, evaluator-driven RID research loop."""
+from collections.abc import Mapping
+from copy import deepcopy
 from dataclasses import dataclass, replace
 from math import isfinite
 from statistics import NormalDist
@@ -33,7 +35,9 @@ class RIDFramework:
     assumes independent, identically distributed episode outcomes within
     those ranges. The engine applies Bonferroni allocation across candidate
     and gate multiplicity, but does not provide sequential error control
-    across repeated calls.
+    across repeated calls. An optional candidate_commit_transform callback can
+    materialize a selected candidate into the versioned state after acceptance;
+    by default the engine stores candidate metadata only.
     """
 
     def __init__(
@@ -50,6 +54,7 @@ class RIDFramework:
         knowledge_store=None,
         cumulative_retention_budget=None,
         retention_reference_id=None,
+        candidate_commit_transform=None,
     ):
         if not 0 < familywise_alpha < 1:
             raise ValueError("familywise_alpha must be between zero and one")
@@ -72,6 +77,9 @@ class RIDFramework:
         self.confidence_method = confidence_method
         self.future_gain_bounds = future_gain_bounds
         self.old_task_damage_bounds = old_task_damage_bounds
+        if candidate_commit_transform is not None and not callable(candidate_commit_transform):
+            raise TypeError("candidate_commit_transform must be callable")
+        self.candidate_commit_transform = candidate_commit_transform
         if cumulative_retention_budget is None:
             if retention_reference_id is not None:
                 raise ValueError("retention_reference_id requires cumulative_retention_budget")
@@ -112,11 +120,29 @@ class RIDFramework:
             )
         return tuple(rank_candidates(reports))
 
-    @staticmethod
-    def _patch_for(evaluation):
+    def _patch_for(self, evaluation):
+        """Build a commit patch; optional executor runs only after gate acceptance."""
         patch = {"last_applied_candidate": evaluation.candidate.candidate_id}
         if evaluation.candidate.payload:
             patch["last_candidate_payload"] = evaluation.candidate.payload
+        if self.candidate_commit_transform is not None:
+            current_state = deepcopy(dict(self.knowledge.current.state))
+            transformed = self.candidate_commit_transform(
+                evaluation.candidate, current_state
+            )
+            if not isinstance(transformed, Mapping):
+                raise TypeError("candidate_commit_transform must return a mapping")
+            if any(not isinstance(key, str) for key in transformed):
+                raise ValueError("candidate_commit_transform keys must be strings")
+            reserved = set(transformed).intersection(patch)
+            if reserved:
+                raise ValueError(
+                    "candidate_commit_transform cannot overwrite reserved commit keys: "
+                    + ", ".join(sorted(reserved))
+                )
+            if LEDGER_KEY in transformed:
+                raise ValueError("candidate_commit_transform cannot overwrite the retention ledger")
+            patch.update(deepcopy(dict(transformed)))
         return patch
 
     def _commit(self, evaluation):
@@ -163,7 +189,10 @@ class RIDFramework:
     ):
         """Commit only after discovery selection and a fresh validation pass.
 
-        Both evaluators return paired future_gains and old_task_damages.
+        Both evaluators return future_gains and old_task_damages vectors.
+        Each vector is paired internally between baseline and candidate
+        measurements; the two vectors may have different sample counts because
+        future and retention observations come from distinct partitions.
         Validation is called for at most one candidate: the highest-ranked
         candidate that passed discovery. Failed validation causes abstention.
 

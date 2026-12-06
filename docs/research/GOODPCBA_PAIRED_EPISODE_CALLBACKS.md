@@ -11,11 +11,17 @@ the same initial model. Python, NumPy, and Torch random states are temporarily
 set to the same seed for each adaptation and restored afterward. The helper
 records a SHA-256 digest of the initial model state.
 
-The returned paired measurements are:
+The returned measurements are two separate vectors:
 
 `future_gain = baseline_future_loss - candidate_future_loss`
 
 `old_task_damage = candidate_retention_loss - baseline_retention_loss`
+
+Each vector is paired internally because the baseline and candidate are
+evaluated on the same examples within that partition. Future-task and retention
+partitions are distinct populations and may have different sample counts;
+they are not paired against each other. The engine computes separate marginal
+confidence bounds and applies multiplicity correction to their joint gate.
 
 Candidate transforms apply to support and future partitions. Retention data is
 left structurally unchanged to measure interference on old tasks. Query
@@ -82,3 +88,43 @@ When a custom transform function is supplied, this default audit log cannot
 inspect its internal edits; the custom transform must provide its own
 provenance records. The audit log does not by itself certify chemical validity
 or prove that the caller's evaluation callbacks are leakage-free.
+
+
+## Scaffold-cluster aggregation
+
+Graph-level molecules may share a scaffold and therefore should not
+automatically be treated as independent observations for confidence bounds.
+The callback factory defaults `cluster_id_fn` to
+`goodpcba_scaffold_cluster_ids`. It averages paired per-graph future gains
+within each scaffold and independently averages retention damages within each
+retention scaffold. Held-out query loss is also averaged equally across query
+scaffolds. The resulting gate vectors can have different lengths because the
+future and retention partitions contain different numbers of scaffold groups.
+Pass `cluster_id_fn=None` only when individual graphs are the justified
+independent sampling unit; another cluster definition can be supplied with a
+custom function.
+
+For the pinned GOOD-PCBA loader, use
+`goodpcba_scaffold_cluster_ids`. It reads each graph's scalar `domain_id`
+(scaffold-group ID) and omits graphs with no observed assay labels, matching
+the finite per-graph loss vector:
+
+```python
+from rid.benchmarks.goodpcba_episode import (
+    make_goodpcba_episode_callbacks,
+    goodpcba_scaffold_cluster_ids,
+)
+
+callbacks = make_goodpcba_episode_callbacks(
+    pretrained_model,
+    no_change_candidate_id="no-change",
+    adapt_fn=adapt_fn,
+    evaluate_losses_fn=per_graph_losses,
+    cluster_id_fn=goodpcba_scaffold_cluster_ids,
+)
+```
+
+This changes the within-episode gate sample unit from molecule to scaffold
+cluster and gives each represented scaffold equal weight. The caller must
+still justify scaffold groups as the independent sampling unit; grouping does
+not itself prove statistical independence or representativeness.

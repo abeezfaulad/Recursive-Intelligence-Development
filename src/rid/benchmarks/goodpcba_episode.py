@@ -23,6 +23,7 @@ from rid.benchmarks.goodpcba_interventions import apply_goodpcba_candidate
 AdaptFunction = Callable[[Any, Any], Any | None]
 LossFunction = Callable[[Any, Any], Sequence[float] | np.ndarray]
 TransformFunction = Callable[[Candidate, Any], Any]
+ClusterIdFunction = Callable[[Any], Sequence[Any]]
 
 
 @dataclass(frozen=True)
@@ -164,6 +165,76 @@ def _loss_vector(values: Any, name: str, *, minimum: int = 2) -> np.ndarray:
     return result
 
 
+def _cluster_mean_vector(
+    values: np.ndarray, cluster_ids: Sequence[Any], name: str
+) -> np.ndarray:
+    if hasattr(cluster_ids, "tolist") and callable(cluster_ids.tolist):
+        cluster_ids = cluster_ids.tolist()
+    if isinstance(cluster_ids, (str, bytes)) or not isinstance(cluster_ids, Sequence):
+        raise TypeError(f"{name} cluster IDs must be a sequence")
+    ids = tuple(cluster_ids)
+    if len(ids) != len(values):
+        raise ValueError(f"{name} cluster IDs must align one-to-one with graph losses")
+    grouped: dict[Any, list[float]] = {}
+    for value, cluster_id in zip(values, ids):
+        try:
+            grouped.setdefault(cluster_id, []).append(float(value))
+        except TypeError as exc:
+            raise ValueError(f"{name} cluster IDs must be hashable") from exc
+    if len(grouped) < 2:
+        raise ValueError(f"{name} must contain at least two independent clusters")
+    return np.asarray(
+        [float(np.mean(grouped[key])) for key in sorted(grouped, key=repr)],
+        dtype=float,
+    )
+
+
+def goodpcba_scaffold_cluster_ids(partition: Any) -> tuple[str, ...]:
+    """Return scaffold IDs aligned with evaluable PyG graphs in a partition.
+
+    Graphs with no observed assay labels are omitted, matching the finite-loss
+    output of the GOOD-PCBA per-graph loss evaluator. Every retained graph must
+    carry one scalar domain_id, which the pinned loader audits as its scaffold
+    group identity.
+    """
+    try:
+        import torch
+        from torch_geometric.data import Batch, Data
+    except ImportError as exc:
+        raise ImportError('Install optional dependencies with "ridpy[gnn]".') from exc
+
+    if isinstance(partition, Batch):
+        graphs = partition.to_data_list()
+    elif isinstance(partition, Data):
+        graphs = [partition]
+    elif isinstance(partition, (tuple, list)) and all(
+        isinstance(item, Data) for item in partition
+    ):
+        graphs = list(partition)
+    else:
+        raise TypeError("partition must be a PyG Data, Batch, or sequence of Data")
+
+    result = []
+    for graph in graphs:
+        targets = getattr(graph, "y", None)
+        if targets is None:
+            raise ValueError("GOOD-PCBA graph is missing assay labels")
+        if not bool(torch.isfinite(targets).any()):
+            continue
+        domain_id = getattr(graph, "domain_id", None)
+        if domain_id is None:
+            raise ValueError("evaluable GOOD-PCBA graph is missing scaffold domain_id")
+        if torch.is_tensor(domain_id):
+            flat = domain_id.detach().cpu().reshape(-1)
+            if flat.numel() != 1:
+                raise ValueError("each graph must have exactly one scaffold domain_id")
+            value = flat.item()
+        else:
+            value = domain_id
+        result.append(str(value))
+    return tuple(result)
+
+
 @dataclass(frozen=True)
 class GoodPCBACallbacks:
     measure_candidate: Callable[[Candidate, Any, Any, Any], Mapping[str, Sequence[float]]]
@@ -182,6 +253,7 @@ def make_goodpcba_episode_callbacks(
     evaluate_losses_fn: LossFunction,
     random_seed: int = 2026,
     transform_fn: TransformFunction | None = None,
+    cluster_id_fn: ClusterIdFunction | None = goodpcba_scaffold_cluster_ids,
 ) -> GoodPCBACallbacks:
     """Build callbacks accepted by run_matched_structural_episode.
 
@@ -189,7 +261,12 @@ def make_goodpcba_episode_callbacks(
     adapted learner, both copied from the exact same initial model and seeded
     identically. Future gain is baseline future loss minus candidate future
     loss. Old-task damage is candidate retention loss minus baseline retention
-    loss. The future and retention vectors must be paired and equally sized.
+    loss. Baseline/candidate losses are paired within each partition; the
+    future and retention partitions are distinct and may have different sizes.
+    By default, domain_id scaffold groups are used to reduce each outcome
+    vector to equal-cluster-weighted means before it reaches RID's confidence
+    gate. Pass cluster_id_fn=None only when individual graphs are the justified
+    independent sampling unit; a custom cluster_id_fn can supply another unit.
 
     Candidate transformations are applied to support and future partitions;
     retention is evaluated on the unchanged old-task representation. Query
@@ -208,6 +285,8 @@ def make_goodpcba_episode_callbacks(
         raise TypeError("adapt_fn and evaluate_losses_fn must be callable")
     if transform_fn is not None and not callable(transform_fn):
         raise TypeError("transform_fn must be callable")
+    if cluster_id_fn is not None and not callable(cluster_id_fn):
+        raise TypeError("cluster_id_fn must be callable")
     frozen_initial_model = _clone(initial_model)
     initial_digest = _model_digest(frozen_initial_model)
     seed = int(random_seed)
@@ -257,15 +336,18 @@ def make_goodpcba_episode_callbacks(
             raise ValueError("baseline and candidate future losses must be paired")
         if baseline_retention.shape != candidate_retention.shape:
             raise ValueError("baseline and candidate retention losses must be paired")
-        if baseline_future.size != baseline_retention.size:
-            raise ValueError(
-                "future and retention partitions must have equal paired observation counts"
+        future_gains = baseline_future - candidate_future
+        old_task_damages = candidate_retention - baseline_retention
+        if cluster_id_fn is not None:
+            future_gains = _cluster_mean_vector(
+                future_gains, cluster_id_fn(future_partition), "future"
+            )
+            old_task_damages = _cluster_mean_vector(
+                old_task_damages, cluster_id_fn(retention), "retention"
             )
         return {
-            "future_gains": (baseline_future - candidate_future).tolist(),
-            "old_task_damages": (
-                candidate_retention - baseline_retention
-            ).tolist(),
+            "future_gains": future_gains.tolist(),
+            "old_task_damages": old_task_damages.tolist(),
         }
 
     def query_evaluator(candidate: Candidate, support: Any, query: Any) -> float:
@@ -275,6 +357,10 @@ def make_goodpcba_episode_callbacks(
             "query losses",
             minimum=1,
         )
+        if cluster_id_fn is not None:
+            losses = _cluster_mean_vector(
+                losses, cluster_id_fn(query), "query"
+            )
         return float(losses.mean())
 
     def get_intervention_audits() -> tuple[GraphInterventionAudit, ...]:
@@ -293,5 +379,6 @@ def make_goodpcba_episode_callbacks(
 __all__ = [
     "GoodPCBACallbacks",
     "GraphInterventionAudit",
+    "goodpcba_scaffold_cluster_ids",
     "make_goodpcba_episode_callbacks",
 ]
