@@ -14,6 +14,7 @@ from rid.benchmarks.structural_intervention import (
     Relationship,
     StructuralGraph,
     StructuralIntervention,
+    RelationshipOperation,
     apply_intervention,
 )
 
@@ -52,6 +53,57 @@ def _decode_edge_relation(relation: str) -> list[float | int] | None:
     ):
         raise ValueError("encoded edge attributes must be a finite numeric list")
     return values
+
+
+def intervention_from_candidate(candidate: Any) -> StructuralIntervention:
+    """Decode a Candidate payload JSON object into a validated intervention.
+
+    The top-level object contains only an operations array. Each operation
+    has operation_id, action, source, target, relation, optional weight, and
+    an optional replacement relationship (required for update operations).
+    """
+    candidate_id = getattr(candidate, "candidate_id", None)
+    payload = getattr(candidate, "payload", None)
+    if not isinstance(candidate_id, str) or not candidate_id.strip():
+        raise ValueError("candidate must expose a non-empty candidate_id")
+    if not isinstance(payload, str) or not payload.strip():
+        raise ValueError("candidate.payload must contain intervention JSON")
+    try:
+        raw = json.loads(payload)
+    except json.JSONDecodeError as exc:
+        raise ValueError("candidate.payload must be valid JSON") from exc
+    if not isinstance(raw, dict) or set(raw) != {"operations"}:
+        raise ValueError("candidate payload must contain only an operations array")
+    if not isinstance(raw["operations"], list):
+        raise ValueError("candidate operations must be a JSON array")
+
+    def parse_edge(value: Any) -> Relationship:
+        if not isinstance(value, dict):
+            raise ValueError("relationship payload must be an object")
+        if not {"source", "target", "relation"}.issubset(value):
+            raise ValueError("relationship payload is missing required fields")
+        if set(value) - {"source", "target", "relation", "weight"}:
+            raise ValueError("relationship payload contains unknown fields")
+        return Relationship(value["source"], value["target"], value["relation"], value.get("weight", 1.0))
+
+    operations = []
+    for item in raw["operations"]:
+        if not isinstance(item, dict):
+            raise ValueError("each operation payload must be an object")
+        required = {"operation_id", "action", "source", "target", "relation"}
+        if not required.issubset(item):
+            raise ValueError("operation payload is missing required fields")
+        if set(item) - (required | {"weight", "replacement"}):
+            raise ValueError("operation payload contains unknown fields")
+        relationship = parse_edge({key: item[key] for key in ("source", "target", "relation", "weight") if key in item})
+        replacement = parse_edge(item["replacement"]) if "replacement" in item else None
+        operations.append(RelationshipOperation(item["operation_id"], item["action"], relationship, replacement))
+    return StructuralIntervention(candidate_id, tuple(operations))
+
+
+def apply_goodpcba_candidate(data: Any, candidate: Any):
+    """Apply a RID Candidate payload to a cloned PyG molecular graph."""
+    return apply_goodpcba_intervention(data, intervention_from_candidate(candidate))
 
 
 def goodpcba_data_to_structural_graph(data: Any) -> StructuralGraph:
@@ -161,7 +213,9 @@ def apply_goodpcba_intervention(
 
 
 __all__ = [
+    "apply_goodpcba_candidate",
     "apply_goodpcba_intervention",
+    "intervention_from_candidate",
     "edge_relation",
     "goodpcba_data_to_structural_graph",
 ]
