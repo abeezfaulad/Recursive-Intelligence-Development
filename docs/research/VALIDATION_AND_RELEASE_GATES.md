@@ -181,8 +181,9 @@ Verified repository evidence:
   rollback, plus automated tests for concurrent writers, injected transaction
   failure, and process-exit recovery.
 - A GOOD-PCBA scaffold/covariate audit and successful pinned-archive metadata preflight, including archive hash, upstream scaffold-derived domain IDs, and split semantics. A masked multi-label GNN adapter, split-preserving train/discovery/validation loader, and manual CPU smoke workflow are implemented and CI-tested. The actual CPU smoke workflow and dataset-scale experiment remain pending.
-- RID 0.3.1a1 was published through the successful PyPI Trusted Publishing
-  workflow. Independent clean-install and CLI verification remain pending.
+- RID 0.3.1a1 was published through PyPI Trusted Publishing. A clean Python 3.11
+  virtual-environment install from public PyPI, core import, and `rid-benchmark
+  --help` passed; optional `[gnn]` and `[ogb]` public-install checks remain pending.
 - Main-branch benchmark/test and package-build workflows passed at commit
   `b5894b5e`: [tests](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/47637828470)
   and [package build](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/47637828495).
@@ -246,3 +247,15 @@ runs remain outstanding.
 - The GOOD-PCBA CPU smoke execution, a completed study-specific preregistration,
   matched multi-seed baselines, external mathematical review, full independent
   module validation, and production security/reliability review remain open.
+
+
+## 13. Public PyPI installation check
+
+The manual clean-install workflow completed successfully on 2026-12-06:
+[workflow run 47642065192](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/47642065192).
+It created an isolated Python 3.11 virtual environment, installed the published
+`ridpy==0.3.1a1` wheel from public PyPI, imported `rid` and `RIDFramework`,
+and ran `rid-benchmark --help`. This verifies the published core package only;
+the `[gnn]` and `[ogb]` extras have not yet been verified from clean public
+PyPI installs. The currently published package predates the latest main-branch
+GOOD-PCBA and reliability changes.
