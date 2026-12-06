@@ -183,7 +183,20 @@ def _inspect_split(path: str | Path) -> dict:
     labels = np.asarray(labels)
     if labels.ndim == 1:
         labels = labels.reshape(-1, 1)
-    if labels.ndim != 2 or labels.shape[0] != group_ids.size:
+    label_summary = _summarize_labels(labels, group_ids.size, path)
+    return {
+        "graph_count": int(group_ids.size),
+        "scaffold_group_count": int(np.unique(group_ids).size),
+        **label_summary,
+        "group_ids": group_ids,
+    }
+
+
+def _summarize_labels(labels: np.ndarray, graph_count: int, path: str | Path) -> dict:
+    """Validate sparse multi-task labels; entirely unlabelled graphs are valid."""
+    if labels.ndim == 1:
+        labels = labels.reshape(-1, 1)
+    if labels.ndim != 2 or labels.shape[0] != graph_count:
         raise ValueError(f"label matrix shape is invalid in {path}")
     if np.isinf(labels).any():
         raise ValueError(f"labels contain infinity in {path}")
@@ -191,20 +204,15 @@ def _inspect_split(path: str | Path) -> dict:
     if not np.isin(labels[observed], [0.0, 1.0]).all():
         raise ValueError(f"observed PCBA labels must be binary in {path}")
     observed_per_graph = observed.sum(axis=1)
-    if np.any(observed_per_graph == 0):
-        raise ValueError(f"graphs with no observed labels found in {path}")
     positives = ((labels == 1.0) & observed).sum(axis=0)
     negatives = ((labels == 0.0) & observed).sum(axis=0)
     evaluable_tasks = int(np.sum((positives > 0) & (negatives > 0)))
     return {
-        "graph_count": int(group_ids.size),
-        "scaffold_group_count": int(np.unique(group_ids).size),
         "label_task_count": int(labels.shape[1]),
         "observed_label_count": int(observed.sum()),
         "missing_label_count": int((~observed).sum()),
         "graphs_with_no_observed_labels": int(np.sum(observed_per_graph == 0)),
         "tasks_with_both_classes": evaluable_tasks,
-        "group_ids": group_ids,
     }
 
 
