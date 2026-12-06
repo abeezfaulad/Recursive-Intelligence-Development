@@ -183,14 +183,14 @@ The benchmark writes `runs.csv`, `summary.csv`, and `results.json` into
 
 ## Benchmark status
 
-Previously archived core, GCN/GAT, and OGB MolHIV workflow artifacts document
-research-stage checks and a one-seed/one-epoch OGB smoke run; these are
-historical evidence, not a claim that the current rename branch has passed CI.
-The current RID identity/package branch must pass its own test, build, and
-isolated-install workflows before merge or release. The OGB smoke run is not
-confirmatory evidence, and the official OGB test split is not a future
-confirmatory holdout. PyPI publication additionally requires Trusted
-Publishing setup and a reviewed version tag.
+The current `main` branch has passed its RID test and benchmark workflow
+and its package build, metadata, and isolated wheel-install workflow. The
+optional GCN/GAT and OGB MolHIV workflows have also completed successfully;
+the OGB run is a one-seed/one-epoch pipeline smoke test, not confirmatory
+evidence. The official OGB test split is not a future confirmatory holdout.
+Passing software CI does not establish scientific superiority. PyPI
+publication additionally requires the configured Trusted Publisher and a
+reviewed version tag.
 The GNN experiment checks the conditional parameter-stability bounds and compares
 continuous and discrete graph propagation under balanced teacher-task modes. Its
 results show that performance depends on the task generator; neither representation
