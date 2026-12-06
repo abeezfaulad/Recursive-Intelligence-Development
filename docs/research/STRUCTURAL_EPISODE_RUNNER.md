@@ -1,0 +1,74 @@
+# Matched structural episode runner
+
+**Status:** experimental orchestration API; not a completed GOOD-PCBA integration or confirmatory study.
+
+The module rid.benchmarks.structural_episode provides a matched-episode harness for four policies:
+
+- **no_change:** ordinary few-shot adaptation with the unchanged structure.
+- **random:** a seeded intervention from the supplied non-no-change candidate set.
+- **greedy:** a one-step baseline choosing the candidate with the highest discovery mean future gain (ties: lower cost, then candidate ID).
+- **rid:** the existing RID candidate evaluation, conservative ranking, acceptance/abstention, and validation gate.
+
+No-change is the ordinary adaptation control; it is not counted twice.
+
+## What this runner does
+
+For one episode it:
+
+1. Evaluates every candidate using the same support data and discovery partition.
+2. Lets RID select and validate its candidate through RIDFramework.evaluate_and_apply_validated.
+3. Selects random and one-step-greedy controls from the same intervention pool.
+4. Obtains validation measurements for each selected policy candidate.
+5. Only after all selections and validation measurements are complete, calls the query evaluator.
+6. Caches query results for identical candidate IDs so duplicate policy selections do not receive artificial extra evaluation work.
+
+The discovery/validation callback receives only support, the selected future partition, and retention data. Query data is passed only to the query evaluator after selection. The result preserves per-policy candidate IDs, validation means, query losses, and RID's detailed evaluation record.
+
+## Minimal integration shape
+
+~~~python
+from rid.benchmarks.structural_episode import (
+    StructuralEpisode,
+    run_matched_structural_episode,
+)
+from rid.core.evaluation import Candidate
+
+episode = StructuralEpisode(
+    episode_id="episode-0001",
+    support=support_examples,
+    discovery=discovery_tasks,
+    validation=validation_tasks,
+    query=held_out_query_tasks,
+    retention=old_task_examples,
+)
+
+candidates = [
+    Candidate("unchanged", "original graph structure"),
+    Candidate("add-edge-family-a", "candidate graph edit", payload="..."),
+    Candidate("remove-edge-family-b", "candidate graph edit", payload="..."),
+]
+
+result = run_matched_structural_episode(
+    episode,
+    candidates,
+    no_change_candidate_id="unchanged",
+    measure_candidate=measure_candidate,
+    query_evaluator=evaluate_query,
+    random_seed=2026,
+)
+~~~
+
+measure_candidate(candidate, support, future_partition, retention) must apply the candidate to a fresh copy of the same initial learner, adapt with the same support examples and compute budget, and return paired arrays named future_gains and old_task_damages. Each array must contain at least two finite observations of equal length.
+
+query_evaluator(candidate, support, query) must independently reproduce the same candidate operation and adaptation protocol, then return one finite query loss. It is not called for RID when RID abstains.
+
+## Critical limitations
+
+- The runner cannot inspect callback internals. It cannot prove that a callback really applies the candidate, clones the initial model, uses equal compute, or avoids hidden query-label access.
+- The caller must prove that support, discovery, validation, query, and retention partitions are disjoint at the correct graph/source/scaffold level.
+- The existing RIDFramework stores selected candidate metadata; it does not itself mutate a GNN or graph. Actual structural changes must be implemented by the caller's intervention executor.
+- Greedy is a one-step discovery-gain baseline, not sequential forward selection.
+- This is a per-episode orchestration primitive. Multi-seed aggregation, cluster-aware inference, compute accounting, immutable intervention artifacts, and dataset-specific GOOD-PCBA execution remain separate work.
+- Passing synthetic callback tests demonstrates orchestration behavior only. It is not evidence of RID's learning advantage.
+
+Do not use this runner to access the official GOOD-PCBA OOD test source during design or tuning. A confirmatory protocol still requires owner decisions and independent review.
