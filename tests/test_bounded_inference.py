@@ -106,3 +106,16 @@ def test_validated_framework_uses_two_claim_hoeffding_allocation():
     validation = run.evaluations[-1]
     assert validation.confidence_method == "hoeffding"
     assert validation.confidence_alpha == pytest.approx(0.025)
+
+
+def test_candidate_evaluation_accepts_distinct_future_and_retention_sample_sizes():
+    candidate = Candidate("unequal", "distinct populations")
+    result = evaluate_candidate(
+        candidate,
+        future_gain_samples=[0.4, 0.5, 0.6, 0.7],
+        old_task_damage_samples=[0.01, 0.02],
+        retention_budget=0.2,
+    )
+    assert result.observations == 2
+    assert result.mean_future_gain == pytest.approx(0.55)
+    assert result.mean_old_task_damage == pytest.approx(0.015)
