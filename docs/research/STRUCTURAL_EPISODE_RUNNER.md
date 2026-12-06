@@ -15,14 +15,14 @@ No-change is the ordinary adaptation control. It is excluded from RID's interven
 
 For one episode it:
 
-1. Evaluates every candidate using the same support data and discovery partition.
+1. Evaluates every non-no-change intervention candidate using the same support data and discovery partition.
 2. Lets RID select and validate its candidate through RIDFramework.evaluate_and_apply_validated.
 3. Selects random and one-step-greedy controls from the same intervention pool.
 4. Obtains validation measurements for each selected policy candidate.
 5. Only after all selections and validation measurements are complete, calls the query evaluator.
 6. Caches query results for identical candidate IDs so duplicate policy selections do not receive artificial extra evaluation work.
 
-The discovery/validation callback receives only support, the selected future partition, and retention data. Query data is passed only to the query evaluator after selection. The result preserves per-policy candidate IDs, validation means, query losses, and RID's detailed evaluation record.
+The discovery/validation callback receives only support, the selected future partition, and retention data. No-change is evaluated as a validation/query control after RID has selected among actual interventions. Query data is passed only to the query evaluator after selection. The result preserves per-policy candidate IDs, validation means, query losses, and RID's detailed evaluation record.
 
 ## Minimal integration shape
 
