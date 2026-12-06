@@ -152,15 +152,32 @@ def _policy_actions(tasks, world, cfg, rng):
     observed = {action: [task[1][action] for task in tasks] for action in actions}
     means = {action: _mean(values) for action, values in observed.items()}
 
-    # Greedy: choose the largest empirical mean across no-change, singles, pairs.
-    greedy = max(actions, key=lambda a: means[a])
+    # Greedy: choose the best single intervention by empirical support mean.
+    # This intentionally does not consider pairs; FLIS tests interaction-aware
+    # selection beyond this single-change baseline.
+    singles = [(i,) for i in range(cfg.candidates)]
+    greedy = max(singles, key=lambda a: means[a])
 
-    # Gradient proxy: estimate each single intervention's directional effect
-    # from support-task mean. This is a simple baseline, not a neural gradient.
-    gradient = max([(i,) for i in range(cfg.candidates)], key=lambda a: means[a])
+    # Gradient proxy: estimate a linear response gradient for each candidate
+    # from support features and rewards, then choose the largest gradient norm.
+    # This is a transparent linear proxy, not autodiff through a neural model.
+    gradient_scores = {}
+    for action in singles:
+        denom = [
+            sum(task[0][j] ** 2 for task in tasks) + 1e-12
+            for j in range(cfg.dimensions)
+        ]
+        slopes = [
+            sum(task[0][j] * task[1][action] for task in tasks) / denom[j]
+            for j in range(cfg.dimensions)
+        ]
+        gradient_scores[action] = math.sqrt(sum(value * value for value in slopes))
+    gradient = max(singles, key=lambda a: gradient_scores[a])
 
     # FLIS: estimate each pair's interaction as joint gain minus both singleton
     # gains; rank pairs by singleton gains plus the estimated interaction.
+    # By Möbius reconstruction this equals the measured joint gain here, while
+    # retaining the interaction decomposition for analysis.
     pair_scores = {}
     for pair in combinations(range(cfg.candidates), 2):
         a, b = (pair[0],), (pair[1],)
