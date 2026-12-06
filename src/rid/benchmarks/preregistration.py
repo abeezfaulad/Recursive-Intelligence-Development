@@ -61,6 +61,18 @@ def freeze_preregistration(
     missing_sections = [heading for heading in _REQUIRED_SECTIONS if heading not in text]
     if missing_sections:
         raise ValueError(f"preregistration is missing required sections: {missing_sections}")
+    section_bodies = []
+    for index, heading in enumerate(_REQUIRED_SECTIONS):
+        start = text.index(heading) + len(heading)
+        next_heading = (
+            text.index(_REQUIRED_SECTIONS[index + 1], start)
+            if index + 1 < len(_REQUIRED_SECTIONS)
+            else len(text)
+        )
+        section_bodies.append((heading, text[start:next_heading].strip()))
+    incomplete_sections = [heading for heading, body in section_bodies if len(body) < 20]
+    if incomplete_sections:
+        raise ValueError(f"preregistration sections are empty or too short: {incomplete_sections}")
     target.parent.mkdir(parents=True, exist_ok=True)
     manifest = {
         "schema_version": SCHEMA_VERSION,
