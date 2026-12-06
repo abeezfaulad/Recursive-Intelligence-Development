@@ -51,3 +51,65 @@ def test_engine_can_use_sqlite_store(tmp_path):
     assert result.committed_version==1
     assert store.current.state["last_applied_candidate"]=="persisted"
     store.close()
+
+
+def test_sqlite_store_serializes_concurrent_writers(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    path = tmp_path / "concurrent.sqlite"
+    workers = 6
+    barrier = Barrier(workers)
+
+    with SQLiteKnowledgeStore(path, {"count": 0}) as initial:
+        assert initial._db.execute("PRAGMA journal_mode").fetchone()[0].lower() == "wal"
+
+    def write_one(index):
+        with SQLiteKnowledgeStore(path) as store:
+            barrier.wait(timeout=10)
+            version = store.apply(
+                _accepted(),
+                {f"writer_{index}": True},
+            )
+            return version.version, version.parent_version
+
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        results = list(pool.map(write_one, range(workers)))
+
+    with SQLiteKnowledgeStore(path) as final:
+        assert sorted(version for version, _ in results) == list(range(1, workers + 1))
+        assert final.current.version == workers
+        assert all(final.current.state[f"writer_{index}"] is True for index in range(workers))
+        assert len(final.history) == workers + 1
+        assert final.verify_integrity()
+        # Every committed version has a valid parent, even when writers race.
+        versions = {item.version: item.parent_version for item in final.history}
+        assert versions[0] is None
+        assert all(parent in versions for version, parent in versions.items() if version)
+
+
+def test_sqlite_store_rolls_back_injected_mid_transaction_failure(tmp_path):
+    import sqlite3
+
+    path = tmp_path / "fault.sqlite"
+    with SQLiteKnowledgeStore(path, {"items": 1}) as store:
+        store._db.execute(
+            """
+            CREATE TRIGGER injected_insert_failure
+            BEFORE INSERT ON versions
+            WHEN NEW.version = 1
+            BEGIN
+                SELECT RAISE(ABORT, 'injected write failure');
+            END;
+            """
+        )
+        with pytest.raises(sqlite3.IntegrityError, match="injected write failure"):
+            store.apply(_accepted(), {"items": 2})
+
+        assert store.current.version == 0
+        assert store.current.state == {"items": 1}
+        assert len(store.history) == 1
+
+        store._db.execute("DROP TRIGGER injected_insert_failure")
+        assert store.apply(_accepted(), {"items": 2}).version == 1
+        assert store.current.state == {"items": 2}
