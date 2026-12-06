@@ -1,0 +1,45 @@
+name: RID Few-Shot GNN Benchmark
+
+on:
+  workflow_dispatch:
+    inputs:
+      seeds:
+        description: "Number of independent benchmark seeds"
+        required: true
+        default: "100"
+        type: string
+  schedule:
+    - cron: "30 2 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  fewshot-gnn:
+    name: Run few-shot GNN benchmark
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Configure Git SHA-256 object format
+        run: git config --global init.defaultObjectFormat sha256
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install benchmark dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+      - name: Run few-shot GNN benchmark
+        run: |
+          SEEDS="${{ github.event.inputs.seeds || '100' }}"
+          python -m rid.benchmarks.gnn_fewshot --seeds "$SEEDS" --output-dir gnn-benchmark-results
+      - name: Upload benchmark results
+        uses: actions/upload-artifact@v4
+        with:
+          name: rid-fewshot-gnn-results-${{ github.run_id }}
+          path: gnn-benchmark-results/
+          if-no-files-found: error
+          retention-days: 30
