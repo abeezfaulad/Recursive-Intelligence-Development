@@ -285,8 +285,6 @@ def test_failed_multi_graph_intervention_does_not_commit_partial_audit_records()
 
 
 def test_callbacks_aggregate_graph_losses_to_equal_scaffold_cluster_means():
-    from rid.benchmarks.goodpcba_episode import goodpcba_scaffold_cluster_ids
-
     initial = torch.nn.Linear(1, 1, bias=False)
 
     def molecular_graph(value, cluster, labels=(1.0,)):
