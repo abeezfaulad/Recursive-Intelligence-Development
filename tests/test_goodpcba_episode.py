@@ -328,6 +328,18 @@ def test_callbacks_aggregate_graph_losses_to_equal_scaffold_cluster_means():
     assert len(result["old_task_damages"]) == 2
     assert np.allclose(result["future_gains"], [0.0, 0.0, 0.0])
     assert np.allclose(result["old_task_damages"], [0.0, 0.0])
+    query_loss = callbacks.query_evaluator(
+        Candidate("none", "no change"),
+        [molecular_graph(0, 1)],
+        [
+            molecular_graph(0, 30),
+            molecular_graph(2, 30),
+            molecular_graph(6, 31),
+        ],
+    )
+    # Per-graph losses are 0.5, 2.5, 6.5. Equal-scaffold means are 1.5 and
+    # 6.5, so the cluster-weighted query loss is 4.0 rather than 3.17.
+    assert query_loss == pytest.approx(4.0)
 
 
 def test_scaffold_cluster_aggregation_rejects_misaligned_cluster_ids():
