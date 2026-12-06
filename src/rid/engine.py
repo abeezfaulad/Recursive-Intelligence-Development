@@ -18,8 +18,9 @@ class RIDFramework:
         self.confidence_z=confidence_z; self.familywise_alpha=familywise_alpha
     def evaluate_and_apply(self,candidates,evaluator):
         if not candidates: return RIDRun((),None,None)
-        # Bonferroni-adjust the one-sided bound across candidate selection.
-        adjusted_z=NormalDist().inv_cdf(1-self.familywise_alpha/len(candidates))
+        # Bonferroni-adjust both one-sided bounds (future gain and retention damage)
+        # across every candidate proposal.
+        adjusted_z=NormalDist().inv_cdf(1-self.familywise_alpha/(2*len(candidates)))
         reports=[]
         for candidate in candidates:
             samples=evaluator(candidate)
