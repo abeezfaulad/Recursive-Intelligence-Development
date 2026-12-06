@@ -183,14 +183,14 @@ The benchmark writes `runs.csv`, `summary.csv`, and `results.json` into
 
 ## Benchmark status
 
-The latest verified core workflow completed the automated test suite and the
-synthetic benchmark suite. The optional GCN/GAT workflow passed its model smoke
-tests and executed the synthetic few-shot runner on CPU. The OGB MolHIV adapter has now completed a one-seed/one-epoch real-data smoke
-run; RID abstained for both GCN and GAT. The official OGB test split is recorded
-as exposed and is not a future confirmatory holdout. The Python package build,
-Twine metadata check, isolated wheel installation, and release automation are
-verified on the research branch; the public release still requires PyPI
-Trusted Publishing setup and a version tag.
+Previously archived core, GCN/GAT, and OGB MolHIV workflow artifacts document
+research-stage checks and a one-seed/one-epoch OGB smoke run; these are
+historical evidence, not a claim that the current rename branch has passed CI.
+The current RID identity/package branch must pass its own test, build, and
+isolated-install workflows before merge or release. The OGB smoke run is not
+confirmatory evidence, and the official OGB test split is not a future
+confirmatory holdout. PyPI publication additionally requires Trusted
+Publishing setup and a reviewed version tag.
 The GNN experiment checks the conditional parameter-stability bounds and compares
 continuous and discrete graph propagation under balanced teacher-task modes. Its
 results show that performance depends on the task generator; neither representation
@@ -202,7 +202,7 @@ baseline on average. This negative result is part of the research record, not
 something to hide. The benchmark is synthetic and is not a comparison with
 trained foundation models or established AI frameworks.
 
-[View GitHub Actions](https://github.com/abeezfaulad/rid/actions)
+[View GitHub Actions](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions)
 
 ## Mathematical and research foundations
 
