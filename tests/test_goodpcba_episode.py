@@ -20,7 +20,7 @@ def graph(value):
     )
 
 
-def test_callbacks_clone_initial_model_and_measure_paired_effects():
+def test_callbacks_clone_initial_model_and_measure_separate_effects():
     initial = torch.nn.Linear(1, 1, bias=False)
     with torch.no_grad():
         initial.weight.fill_(0.0)
@@ -79,22 +79,22 @@ def test_callbacks_clone_initial_model_and_measure_paired_effects():
     assert initial.weight.item() == 0.0
 
 
-def test_callbacks_reject_unpaired_future_and_retention_partitions():
+def test_callbacks_allow_different_future_and_retention_sample_counts():
     initial = torch.nn.Linear(1, 1, bias=False)
-
-    def adapt(model, support):
-        return model
-
-    def losses(model, partition):
-        return [0.1 for _ in partition]
 
     callbacks = make_goodpcba_episode_callbacks(
         initial, no_change_candidate_id="none",
-        adapt_fn=adapt, evaluate_losses_fn=losses,
+        adapt_fn=lambda model, support: model,
+        evaluate_losses_fn=lambda model, partition: [0.1 for _ in partition],
     )
     candidate = Candidate("none", "no change")
-    with pytest.raises(ValueError, match="equal paired observation counts"):
-        callbacks.measure_candidate(candidate, [graph(0)], [graph(1), graph(2), graph(3)], [graph(0), graph(1)])
+    result = callbacks.measure_candidate(
+        candidate, [graph(0)],
+        [graph(1), graph(2), graph(3)],
+        [graph(0), graph(1)],
+    )
+    assert len(result["future_gains"]) == 3
+    assert len(result["old_task_damages"]) == 2
 
 
 def test_callbacks_restore_global_random_states():
