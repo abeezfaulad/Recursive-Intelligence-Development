@@ -17,7 +17,7 @@ It is not ready to be called a validated research framework v1.0.
 
 **Implemented and smoke-tested**
 - GOOD-PCBA archive and scaffold-domain metadata preflight.
-- Masked multi-label GCN adapter; missing assay labels are ignored.
+- Categorical, bond-aware GINE adapter with masked multi-label loss; missing assay labels are ignored.
 - Per-task average precision and observed-label-weighted evaluation loss.
 - Split-preserving train/discovery/validation loader; it rechecks actual
   scaffold-group disjointness and complete partition coverage at load time.
@@ -38,9 +38,10 @@ It is not ready to be called a validated research framework v1.0.
 **Still open**
 - Full-split resource/performance profiling.
 - Independent PCBA provenance, licensing, and attribution review.
-- A GOOD-PCBA task-adaptation path that actually invokes RID structural
-  selection and compares it to matched controls. The current smoke is a static
-  GNN execution check, not an RID intervention experiment.
+- A chemistry-validated, graph-local candidate proposal family and a completed
+  RID-vs-control few-shot experiment. The new adapter/callback integration can
+  execute supplied graph edits, but the default JSON edits are not yet valid as
+  universal molecular interventions and are not chemistry-sanitized.
 
 ## M2 — Preregistered multi-seed evaluation
 
@@ -69,9 +70,10 @@ It is not ready to be called a validated research framework v1.0.
 - Extend calibration simulations to the actual dependence structure, cluster
   sizes, missingness, and selection process expected in the study. The current
   normal hierarchical generator is only a baseline diagnostic.
-- Connect the runner to a real intervention executor that actually changes
-  graph/model structure and to the GOOD-PCBA adapter. The current runner is a
-  callback contract, not proof that structural edits are executed.
+- Complete a graph-local, chemistry-aware candidate proposal/validation
+  system. A PyG intervention executor and matched adaptation callbacks now
+  exist and have tests, but no scientifically valid candidate family or full
+  multi-policy GOOD-PCBA episode study has been run.
 - Run matched no-change, ordinary adaptation, greedy, random, and ablation
   baselines across multiple seeds.
 - Preserve a genuinely untouched confirmatory test source and report retention,
@@ -185,3 +187,38 @@ independence, aggregate multiple episodes, or establish a GOOD-PCBA RID result.
 The separate [structural experiment audit](STRUCTURAL_FUTURE_LEARNING_EXPERIMENT_AUDIT.md)
 records the remaining integration work and the decisions that require owner
 approval. The confirmatory test source remains unopened.
+
+
+## Additional M2/M1 engineering continuation — 2026-12-07
+
+The GOOD-PCBA implementation was advanced on draft PR #51:
+
+- Replaced direct floating-point treatment of categorical molecular atom IDs
+  with train-vocabulary atom/bond embeddings and a bond-aware GINE.
+- Added a pinned-archive one-epoch CPU smoke run. This verifies data loading,
+  model execution, and masked multi-label evaluation only.
+- Added a PyG structural intervention executor with immutable before/after
+  hashes and per-graph audit records. It preserves bidirected bond-edge
+  symmetry and fails closed on additional edge-aligned metadata.
+- Added matched model-copy callbacks that apply caller-supplied transformations
+  to support/future/query partitions and preserve query callback ordering.
+- Corrected the statistical interface: future-task gains and old-task
+  retention damages are separate estimands, receive separate confidence
+  bounds, and may have different sample counts. CandidateEvaluation now
+  reports both counts. Pairing is reserved for same-query-episode policy
+  comparisons in cluster-aware inference.
+- Added explicit research documentation warning that bidirected-edge
+  consistency is not chemical validity and that fixed local node-index edits
+  are not a defensible universal molecular intervention family.
+
+The complete unit-test workflow passed on an intermediate PR revision
+(449 passed before the final symmetry-guard adjustment). Adapter tests caught
+one stale failure-fixture assumption after symmetry validation was added; that
+fixture was corrected and the updated CI rerun is pending. The latest
+GOOD-PCBA CPU smoke, OGB MolHIV, package, and optional-GNN workflows must be
+checked on the final PR head before treating the engineering milestone as
+complete.
+
+No chemistry-aware validation, full matched GOOD-PCBA policy experiment,
+multi-seed confirmatory OOD study, independent proof review, or RID
+superiority result has been completed.
