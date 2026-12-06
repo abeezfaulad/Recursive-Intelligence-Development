@@ -152,40 +152,74 @@ RID may be called a **validated research framework v1.0** only when all are true
 
 If any scientific gate fails, release as a research prototype with the failed gate clearly stated—not as a validated v1.0.
 
-## 10. Current state at creation
+## 10. Current state as of 2026-12-06
 
-Verified repository evidence available at this point:
+Verified repository evidence:
 
-- A finite-set FLIS implementation and unit tests.
-- A conditional few-shot stability theorem for ridge-regularized linear adaptation.
-- A synthetic policy benchmark whose conservative policy underperformed no-change on average and abstained frequently.
-- A synthetic one-layer message-passing/ridge-readout experiment with 200 generated task runs.
-- A SQLite WAL persistence adapter with checksums, versioning, backup, and rollback.
-- A successful CI workflow reported as 39 tests, 840 synthetic policy evaluations, and 200 generated GNN task runs.
-- A two-stage discovery/validation API and four corresponding tests have been committed; the tests have not yet been confirmed by CI. The API requires the caller to supply genuinely disjoint task episodes.
+- Exact finite-set FLIS analysis with Möbius inversion and order-variance support.
+- A second-order gradient/Hessian FLIS approximation with a deterministic
+  truncation bound, conditional on a caller-supplied uniform third-derivative
+  operator-norm bound over the full intervention cube. The code does not
+  estimate derivatives or certify that bound.
+- A conditional few-shot stability theorem for ridge-regularized linear
+  readout adaptation, plus a 200-task numerical consistency audit. The audit
+  found no bound violations under its assumptions; it is not a proof of
+  generalization or utility.
+- A synthetic policy benchmark whose conservative policy abstained frequently
+  and did not outperform the no-change baseline on average.
+- A one-layer message-passing/ridge-readout experiment with 200 generated
+  task runs comparing continuous and discrete graph representations.
+- An optional two-layer GCN/GAT synthetic few-shot lab with separated support,
+  discovery, validation, retention, and final-query sets. Its CI workflow passed;
+  it is synthetic software/protocol evidence, not real-data validation.
+- An OGB MolHIV adapter and a one-seed/one-epoch pipeline smoke run. This is
+  not a confirmatory performance experiment, and the official test split must
+  not be reused as a fresh confirmatory holdout.
+- A two-stage discovery/validation API with tests confirmed in CI. It requires
+  the caller to supply genuinely independent task episodes.
+- A SQLite WAL persistence adapter with checksums, versioning, backup, and
+  rollback, plus automated tests for concurrent writers, injected transaction
+  failure, and process-exit recovery.
+- A GOOD-PCBA scaffold/covariate dataset audit identifying the pinned mirror,
+  archive hash, upstream scaffold-derived domain IDs, and split semantics. The
+  data adapter and experiment have not been implemented.
+- RID 0.3.1a1 was published through the successful PyPI Trusted Publishing
+  workflow. Independent clean-install and CLI verification remain pending.
+- Main-branch benchmark/test and package-build workflows passed at commit
+  `b5894b5e`: [tests](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/47637828470)
+  and [package build](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/47637828495).
 
 Not yet established:
 
-- Real-world graph datasets and cross-dataset transfer.
-- Execution and CI verification of the newly added optional deep GCN/GAT synthetic lab (code and manual workflow committed; no run artifact yet).
-- Independent confirmation of a practical RID performance advantage.
-- Generalization of the theorem to deep/nonconvex GNNs.
-- Independent mathematical review or novelty assessment.
-- Complete module integration, production concurrency/fault recovery, or external security review.
+- A preregistered, multi-seed confirmatory experiment on an untouched real-data
+  test set.
+- A second-dataset adapter and experiment; GOOD-PCBA is only the audited
+  candidate and remains molecular, so it is not cross-domain replication.
+- A practical RID performance advantage over matched baselines.
+- Generalization of the stability theorem to deep/nonconvex GNNs or arbitrary
+  future-task distributions.
+- Independent mathematical review or a defensible novelty assessment.
+- Independent validation of all five modules against their completion criteria.
+- Automatic estimation or certification of the third-derivative bound required
+  by the FLIS Taylor approximation.
+- Production database operations, external security/reliability review, or
+  clean public PyPI installation verification.
 
-This section is a snapshot, not a claim that the outstanding work has since been completed.
-
+This status is a dated snapshot. Update it only when the supporting artifact,
+test, proof, or independent review is available. A passing software test does
+not establish scientific validity.
 
 ## 11. Optional GCN/GAT laboratory status update
 
-A two-layer graph-level GCN/GAT lab has been added on the research/gcn-gat-lab
-branch. It contains a synthetic graph generator, support-only training,
-separate discovery and validation graph collections, separate retention
+The optional two-layer graph-level GCN/GAT laboratory is implemented and its
+manual/PR CI workflow has passed. It uses synthetic graphs, support-only model
+training, separate discovery and validation collections, separate retention
 collections for each decision stage, an untouched final-query set, and a
 bounded edge-thinning intervention routed through RID's validated API.
 
-The lab is not yet a real-data benchmark. Its optional dependencies are
-isolated from the core install. The manual workflow and code must pass before
-the implementation is called software-verified; real public graph datasets,
-licence review, graph-level holdouts, cluster-aware inference, and independent
-confirmatory runs remain outstanding.
+The laboratory is not a real-data benchmark. The MolHIV adapter is a separate
+real-data pipeline smoke path, and its one-seed/one-epoch run does not establish
+performance. GOOD-PCBA is the next candidate for a metadata and loading
+preflight; it has not yet been run through RID. Real public graph validation,
+license review, group-aware multi-label evaluation, and independent confirmatory
+runs remain outstanding.
