@@ -83,6 +83,17 @@ pytest -q
 python -m rid.benchmarks.synthetic --seeds 20
 ```
 
+The optional deep GCN/GAT laboratory is separate from the lightweight core install:
+
+```bash
+python -m pip install -e ".[gnn]"
+python -m rid.benchmarks.gnn_lab.synthetic --seeds 3 --epochs 20
+```
+
+See [the GCN/GAT lab protocol](docs/research/gnn-gat-lab-protocol.md). Its initial
+runner uses generated graph-classification tasks; it is a software smoke test,
+not real-world evidence or a performance claim.
+
 The benchmark writes `runs.csv`, `summary.csv`, and `results.json` into
 `benchmark-results/`.
 
@@ -145,7 +156,9 @@ self-modification pathways.
 - [x] Formalize the conditional few-shot representation-stability theorem and add a numerical audit protocol.
 - [x] Add a one-layer message-passing few-shot GNN benchmark comparing continuous and discrete graph representations.
 - [ ] Improve conservative-policy power without increasing false admissions.
-- [ ] Extend the GNN experiment to deeper GCN/GAT models and independent real-world graph datasets.
+- [x] Add an optional two-layer GCN/GAT synthetic few-shot lab with a RID discovery/validation adapter.
+- [ ] Run and archive the optional GCN/GAT workflow.
+- [ ] Extend the GCN/GAT lab to independently sourced real-world graph datasets.
 - [x] Add a checksummed SQLite WAL persistence adapter with backup and rollback.
 - [ ] Validate concurrent writers, crash recovery under fault injection, and production database operations.
 - [ ] Add cluster-aware inference, robust paired confidence intervals, and multiplicity-aware reporting.
