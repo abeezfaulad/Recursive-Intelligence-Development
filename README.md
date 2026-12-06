@@ -25,7 +25,7 @@ on held-out tasks without damaging previously learned capabilities.
 | ASSE | Autonomous Structural Self-Evolution | Candidate evaluation ranking |
 | SDPE | Scientific Discovery Possibility Engine | Evidence-linked hypothesis registry with explicit researcher review |
 | SFS | Structural Future Simulator | Sample-based future-gain and retention evaluation |
-| LKR | Lifelong Knowledge Reorganization | In-memory version store with guarded updates and rollback |
+| LKR | Lifelong Knowledge Reorganization | In-memory and checksummed SQLite WAL version stores with guarded updates and rollback |
 | CKEE | Counterfactual Knowledge Evolution Engine | Descriptive comparison of labelled scenarios |
 
 These are minimal functional research components, not autonomous agents. FLIS
@@ -131,7 +131,8 @@ self-modification pathways.
 - [x] Implement and execute the first synthetic benchmark.
 - [ ] Improve conservative-policy power without increasing false admissions.
 - [ ] Add independent datasets and real model-training adapters.
-- [ ] Replace the in-memory LKR store with a tested durable persistence adapter.
+- [x] Add a checksummed SQLite WAL persistence adapter with backup and rollback.
+- [ ] Validate concurrent writers, crash recovery under fault injection, and production database operations.
 - [ ] Add cluster-aware inference, paired confidence intervals, and multiplicity-aware reporting.
 - [ ] Validate each module independently and obtain external mathematical review.
 - [ ] Complete security, performance, and production-readiness audits.
