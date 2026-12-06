@@ -243,8 +243,16 @@ def intervention_from_candidate(candidate: Any) -> StructuralIntervention:
         raise ValueError("candidate must expose a non-empty candidate_id")
     if not isinstance(payload, str) or not payload.strip():
         raise ValueError("candidate.payload must contain intervention JSON")
+    def reject_duplicate_keys(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError(f"candidate payload contains duplicate JSON key {key!r}")
+            result[key] = value
+        return result
+
     try:
-        raw = json.loads(payload)
+        raw = json.loads(payload, object_pairs_hook=reject_duplicate_keys)
     except json.JSONDecodeError as exc:
         raise ValueError("candidate.payload must be valid JSON") from exc
     if not isinstance(raw, dict) or set(raw) != {"operations"}:
