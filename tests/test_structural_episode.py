@@ -31,7 +31,7 @@ def _measure(candidate, support, future_partition, retention):
     assert retention == ("retention",)
     assert future_partition in (("discovery",), ("validation",))
     values = {
-        "none": (0.25, 0.00),
+        "none": (0.0, 0.0),
         "mild": (0.55, 0.02),
         "aggressive": (0.90, 0.45),
     }
@@ -60,7 +60,9 @@ def test_runner_uses_matched_partitions_and_calls_query_after_validation():
         retention_budget=0.1,
     )
 
-    assert len(result.discovery_evaluations) == 3
+    assert len(result.discovery_evaluations) == 2
+    assert all(item.candidate.candidate_id != "none" for item in result.discovery_evaluations)
+    assert ("measure", "discovery", "none") not in events
     assert result.outcome("no_change").candidate_id == "none"
     assert result.outcome("greedy").candidate_id == "aggressive"
     assert result.outcome("rid").candidate_id == "mild"
