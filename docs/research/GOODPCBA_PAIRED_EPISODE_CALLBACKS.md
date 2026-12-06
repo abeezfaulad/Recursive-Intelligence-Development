@@ -94,12 +94,15 @@ or prove that the caller's evaluation callbacks are leakage-free.
 
 Graph-level molecules may share a scaffold and therefore should not
 automatically be treated as independent observations for confidence bounds.
-The callback factory accepts an optional `cluster_id_fn`. When supplied, it
-averages paired per-graph future gains within each scaffold and independently
-averages retention damages within each retention scaffold. Held-out query
-loss is also averaged equally across query scaffolds. The resulting gate
-vectors can have different lengths because the future and retention partitions
-contain different numbers of scaffold groups.
+The callback factory defaults `cluster_id_fn` to
+`goodpcba_scaffold_cluster_ids`. It averages paired per-graph future gains
+within each scaffold and independently averages retention damages within each
+retention scaffold. Held-out query loss is also averaged equally across query
+scaffolds. The resulting gate vectors can have different lengths because the
+future and retention partitions contain different numbers of scaffold groups.
+Pass `cluster_id_fn=None` only when individual graphs are the justified
+independent sampling unit; another cluster definition can be supplied with a
+custom function.
 
 For the pinned GOOD-PCBA loader, use
 `goodpcba_scaffold_cluster_ids`. It reads each graph's scalar `domain_id`
