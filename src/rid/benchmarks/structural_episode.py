@@ -7,9 +7,9 @@ metadata; it does not mutate a graph or GNN.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from math import fsum, isfinite
+from numbers import Integral
 from typing import Any, Callable, Mapping, Sequence
-
-import numpy as np
 
 from rid.core.evaluation import Candidate, CandidateEvaluation
 from rid.engine import RIDFramework, RIDRun
@@ -75,15 +75,15 @@ QueryEvaluator = Callable[[Candidate, Any, Any], float]
 def _sample_means(samples: Mapping[str, Sequence[float]]) -> tuple[float, float]:
     if "future_gains" not in samples or "old_task_damages" not in samples:
         raise ValueError("candidate measurements require future_gains and old_task_damages")
-    gains = np.asarray(samples["future_gains"], dtype=float).reshape(-1)
-    damages = np.asarray(samples["old_task_damages"], dtype=float).reshape(-1)
-    if gains.size < 2 or damages.size < 2:
+    gains = tuple(float(value) for value in samples["future_gains"])
+    damages = tuple(float(value) for value in samples["old_task_damages"])
+    if len(gains) < 2 or len(damages) < 2:
         raise ValueError("each measurement partition needs at least two observations")
-    if not np.all(np.isfinite(gains)) or not np.all(np.isfinite(damages)):
+    if not all(isfinite(value) for value in (*gains, *damages)):
         raise ValueError("candidate measurements must be finite")
-    if gains.size != damages.size:
+    if len(gains) != len(damages):
         raise ValueError("future gains and old-task damages must be paired")
-    return float(gains.mean()), float(damages.mean())
+    return fsum(gains) / len(gains), fsum(damages) / len(damages)
 
 
 def run_matched_structural_episode(
@@ -122,7 +122,7 @@ def run_matched_structural_episode(
     This function enforces callback data flow, not callback correctness or
     independence of the supplied partitions.
     """
-    if isinstance(random_seed, bool) or not isinstance(random_seed, (int, np.integer)) or random_seed < 0:
+    if isinstance(random_seed, bool) or not isinstance(random_seed, Integral) or random_seed < 0:
         raise ValueError("random_seed must be a non-negative integer")
     items = tuple(candidates)
     if not items:
@@ -203,7 +203,7 @@ def run_matched_structural_episode(
         candidate_id = candidate.candidate_id
         if candidate_id not in query_cache:
             raw_loss = float(query_evaluator(candidate, episode.support, episode.query))
-            if not np.isfinite(raw_loss):
+            if not isfinite(raw_loss):
                 raise ValueError("query_evaluator must return a finite scalar loss")
             query_cache[candidate_id] = raw_loss
         future_gain, old_damage = validation_summary[candidate_id]
