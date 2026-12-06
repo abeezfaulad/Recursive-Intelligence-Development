@@ -33,3 +33,33 @@ archive uses the expected categorical schema; the data preflight and a real
 archive smoke run must still confirm that. This model change is not a
 confirmatory RID-versus-baseline result and does not establish a performance
 gain.
+
+## Pinned-archive smoke evidence (2026-12-06)
+
+The revised model completed the pinned GOOD-PCBA CPU smoke workflow:
+
+- Workflow run: `47695042894`
+- Tested code commit: `109d2237276ca823832f3b22ed2e78b81fbc801d500e632e890ded902ce3592c`
+- Workflow conclusion: success
+- Dataset: pinned GOOD-PCBA scaffold-covariate archive
+- Seed: 2026; one epoch; CPU
+- Sampled graphs: 256 train, 128 discovery, 128 validation
+- Tasks: 128; train-fitted atom vocabulary widths: 9; bond vocabulary widths: 3
+- Scaffold audit: 83,440 train groups; 9,796 OOD-validation groups, split into 4,898 discovery and 4,898 validation groups
+
+Observed smoke metrics:
+
+| Partition | Mean masked BCE | Macro average precision | Evaluable tasks |
+|---|---:|---:|---:|
+| Discovery | 0.57233 | 0.11266 | 60 |
+| Validation | 0.57273 | 0.10673 | 46 |
+
+The official OOD test data was not loaded by the model loader or used for
+training/evaluation. The archive preflight inspected OOD-test metadata only.
+
+These numbers establish that the pinned archive loads, train-only categorical
+vocabularies can be constructed, the bond-aware GINE completes a forward and
+backward pass, and the masked multi-label metrics execute. They do not
+establish a gain over a baseline: this was a one-epoch, small-subset smoke
+test without tuning, paired RID intervention comparison, or confirmatory
+inference.
