@@ -230,6 +230,83 @@ def graph_feature_perturbation_bound(
     }
 
 
+
+def multilayer_graph_feature_perturbation_bound(
+    adjacency_continuous: np.ndarray,
+    adjacency_discrete: np.ndarray,
+    node_features: np.ndarray,
+    layer_weights: list[np.ndarray] | tuple[np.ndarray, ...],
+) -> dict[str, float | bool | int]:
+    """Audit a multi-layer fixed-weight ReLU message-passing perturbation bound.
+
+    Both networks use the same node features and the same fixed weight matrix
+    at each layer, but different fixed graph propagation operators. Each layer
+    applies ReLU. The returned deterministic bound follows by induction from
+    ReLU's 1-Lipschitz and zero-preserving properties.
+    """
+    ac = np.asarray(adjacency_continuous, dtype=float)
+    ad = np.asarray(adjacency_discrete, dtype=float)
+    x = np.asarray(node_features, dtype=float)
+    weights = tuple(np.asarray(value, dtype=float) for value in layer_weights)
+    if ac.ndim != 2 or ad.ndim != 2 or ac.shape != ad.shape:
+        raise ValueError("adjacency matrices must have identical 2D shapes")
+    if ac.shape[0] != ac.shape[1] or x.ndim != 2 or x.shape[0] != ac.shape[0]:
+        raise ValueError("adjacency matrices must be square and match node-feature rows")
+    if x.shape[0] == 0 or x.shape[1] == 0 or not weights:
+        raise ValueError("node_features and layer_weights must be non-empty")
+    expected_width = x.shape[1]
+    for weight in weights:
+        if weight.ndim != 2 or weight.shape[0] != expected_width or weight.shape[1] == 0:
+            raise ValueError("each layer weight must match the preceding feature width")
+        expected_width = weight.shape[1]
+    arrays = (ac, ad, x, *weights)
+    if not all(np.all(np.isfinite(value)) for value in arrays):
+        raise ValueError("graph operators, features, and layer weights must be finite")
+
+    adjacency_c_norm = float(np.linalg.norm(ac, 2))
+    adjacency_d_norm = float(np.linalg.norm(ad, 2))
+    adjacency_delta = float(np.linalg.norm(ac - ad, 2))
+    feature_norm = float(np.linalg.norm(x, "fro"))
+    weight_norms = [float(np.linalg.norm(weight, 2)) for weight in weights]
+
+    h_continuous = x.copy()
+    h_discrete = x.copy()
+    for weight in weights:
+        h_continuous = np.maximum(ac @ h_continuous @ weight, 0.0)
+        h_discrete = np.maximum(ad @ h_discrete @ weight, 0.0)
+
+    upper_bound = 0.0
+    layer_count = len(weights)
+    for layer in range(layer_count):
+        prefix_discrete = math.prod(
+            adjacency_d_norm * weight_norms[index]
+            for index in range(layer)
+        )
+        suffix_continuous = math.prod(
+            adjacency_c_norm * weight_norms[index]
+            for index in range(layer + 1, layer_count)
+        )
+        upper_bound += (
+            adjacency_delta * feature_norm * prefix_discrete
+            * weight_norms[layer] * suffix_continuous
+        )
+    if not math.isfinite(upper_bound):
+        raise OverflowError("multi-layer perturbation bound overflowed")
+
+    observed_distance = float(np.linalg.norm(h_continuous - h_discrete, 2))
+    return {
+        "layers": layer_count,
+        "continuous_operator_norm": adjacency_c_norm,
+        "discrete_operator_norm": adjacency_d_norm,
+        "operator_distance": adjacency_delta,
+        "input_feature_norm": feature_norm,
+        "layer_weight_operator_norms": weight_norms,
+        "feature_operator_distance": observed_distance,
+        "feature_perturbation_upper_bound": float(upper_bound),
+        "bound_holds": bool(observed_distance <= upper_bound + 1e-10),
+    }
+
+
 def run_benchmark(*, seeds: int = 100, n: int = 40, features: int = 8,
                   support_size: int = 8, steps: int = 20, alpha: float = 0.05,
                   ridge: float = 0.1, threshold: float = 0.55,
