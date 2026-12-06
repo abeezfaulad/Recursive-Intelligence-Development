@@ -71,6 +71,40 @@ print(run.selected, run.committed_version)
 RID does not fabricate evaluation data or execute candidate payloads. The
 example values above are not experimental results.
 
+## Five-module research pipeline
+
+The `RIDPipeline` coordinator connects the initial module implementations:
+register an evidence-referenced SDPE hypothesis, require explicit researcher
+review, evaluate candidates through ASSE/SFS, validate the selected candidate
+on caller-supplied independent episodes, and commit accepted state through LKR.
+CKEE scenario comparisons remain descriptive rather than causal.
+
+```python
+from rid import Candidate, Hypothesis, RIDPipeline
+
+rid = RIDPipeline({"knowledge_version": "initial"})
+rid.register_proposal(
+    Candidate("relation-01", "test a structural relation"),
+    Hypothesis("hypothesis-01", "the relation improves future-task utility"),
+    evidence_refs=["experiment:run-17"],
+)
+rid.review_hypothesis(
+    "hypothesis-01", accepted=True, note="Reviewed by researcher"
+)
+
+def evaluator(_candidate):
+    return {
+        "future_gains": [0.20, 0.24, 0.22, 0.21],
+        "old_task_damages": [0.01, 0.00, 0.01, 0.02],
+    }
+
+# Illustrative only: real discovery and validation episodes must be disjoint.
+run = rid.run_validated(evaluator, evaluator)
+```
+
+The API cannot verify evidence truth or prove that evaluation sets are
+independent. See [integrated pipeline documentation](docs/architecture/PIPELINE.md).
+
 ## Public Python API
 
 RID is distributed as one package, `rid-framework`, with optional `dev`, `gnn`, and `ogb` extras. The five modules share one core framework and should remain version-aligned rather than becoming independently versioned packages. Common components are available from `rid.api`:
