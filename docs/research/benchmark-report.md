@@ -2,10 +2,10 @@
 
 ## Verified execution
 
-- GitHub Actions run: [47611433364](https://github.com/abeezfaulad/recursive-intelligence-development/actions/runs/47611433364)
-- Automated tests: **24 passed**.
+- GitHub Actions run: [47611641276](https://github.com/abeezfaulad/recursive-intelligence-development/actions/runs/47611433364)
+- Automated tests: **30 passed**.
 - Benchmark: **840 policy evaluations completed** (7 scenarios × 20 seeds × 6 policies).
-- Outputs: `runs.csv`, `summary.csv`, and `results.json` uploaded as the `rid-benchmark-results` artifact (artifact ID 15971766434).
+- Outputs: `runs.csv`, `summary.csv`, and `results.json` uploaded as the `rid-benchmark-results` artifact (artifact ID 15971373100).
 - Reproducibility: fixed deterministic seed streams; policies share the same generated world and support/query tasks within each scenario/seed.
 
 ## Policies
