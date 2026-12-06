@@ -36,6 +36,7 @@ rid-benchmark = "rid.benchmarks.synthetic:main"
 rid-gnn-lab = "rid.benchmarks.gnn_lab.synthetic:main"
 rid-ogb-molhiv = "rid.benchmarks.gnn_lab.ogb_molhiv:main"
 rid-goodpcba-preflight = "rid.benchmarks.gnn_lab.goodpcba_preflight:main"
+rid-goodpcba-smoke = "rid.benchmarks.gnn_lab.goodpcba_smoke:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
