@@ -107,7 +107,7 @@ independent. See [integrated pipeline documentation](docs/architecture/PIPELINE.
 
 ## Public Python API
 
-RELAVECT provides the canonical `relavect` Python import namespace. The former `rid` namespace remains as a compatibility layer, and existing `RIDFramework`/`RIDPipeline` API names are preserved. The official PyPI distribution name is `relavect`. The historical `rid` import namespace and `rid-*` console commands remain available as compatibility aliases.
+RELAVECT provides the canonical `relavect` Python import namespace. The former `rid` namespace remains as a compatibility layer, and existing `RIDFramework`/`RIDPipeline` API names are preserved. The intended PyPI distribution name is `relavect`. The historical `rid` import namespace and `rid-*` console commands remain available as compatibility aliases.
 
 RELAVECT is distributed as one package, `relavect`, with optional `dev`, `gnn`, and `ogb` extras. The five modules share one core framework and should remain version-aligned rather than becoming independently versioned packages. Common components are available from `relavect.api`:
 
