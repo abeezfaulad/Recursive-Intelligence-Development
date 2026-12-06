@@ -47,10 +47,14 @@ def test_callbacks_clone_initial_model_and_measure_paired_effects():
     candidate = Candidate(
         "edge-add", "add paired edge",
         payload=json.dumps({"operations": [
-            {"operation_id": "f", "action": "add", "source": "0",
-             "target": "1", "relation": "edge_attr:[2,0]"},
-            {"operation_id": "r", "action": "add", "source": "1",
-             "target": "0", "relation": "edge_attr:[2,0]"},
+            {"operation_id": "f", "action": "update", "source": "0",
+             "target": "1", "relation": "edge_attr:[1,0]",
+             "replacement": {"source": "0", "target": "1",
+                             "relation": "edge_attr:[2,0]"}},
+            {"operation_id": "r", "action": "update", "source": "1",
+             "target": "0", "relation": "edge_attr:[1,0]",
+             "replacement": {"source": "1", "target": "0",
+                             "relation": "edge_attr:[2,0]"}},
         ]}),
     )
     support = [graph(0), graph(2)]
