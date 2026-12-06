@@ -183,8 +183,15 @@ def build_goodpcba_loaders(
         "validation": DataLoader(validation_subset, batch_size=batch_size, shuffle=False),
     }
     sample = train_dataset[train_indices[0]]
+    atom_feature_cardinalities = _training_feature_cardinalities(
+        getattr(train_dataset.data, "x", None), "training atom features"
+    )
+    bond_feature_cardinalities = _training_feature_cardinalities(
+        getattr(train_dataset.data, "edge_attr", None), "training bond features"
+    )
     metadata = {
-        "input_channels": int(sample.x.shape[-1]),
+        "atom_feature_cardinalities": atom_feature_cardinalities,
+        "bond_feature_cardinalities": bond_feature_cardinalities,
         "num_tasks": int(sample.y.reshape(1, -1).shape[-1]),
         "selected_graph_counts": {
             "train": len(train_subset),
