@@ -195,37 +195,32 @@ def _policy_actions(tasks, world, cfg, rng):
         action: _mean([task[1][action] for task in discovery])
         for action in actions
     }
-    # Shortlist a small number of non-empty candidates on discovery data;
-    # estimate conservative scores only on the untouched validation half.
-    shortlist = sorted(
-        (action for action in actions if action),
-        key=lambda action: discovery_means[action],
-        reverse=True,
-    )[: min(5, len(actions) - 1)]
-    validation_means = {
-        action: _mean([task[1][action] for task in validation])
-        for action in shortlist
-    }
-    validation_errors = {
-        action: _stderr([task[1][action] for task in validation])
-        for action in shortlist
-    }
-    admitted = []
-    adjusted_z = NormalDist().inv_cdf(1.0 - 0.05 / max(1, len(shortlist)))
-    for action in shortlist:
-        if not action:
-            continue
-        damage_est, cost_est = _action_damage(action, damage, costs)
-        lower_gain = validation_means[action] - max(cfg.confidence_z, adjusted_z) * validation_errors[action]
-        # Damage is a known synthetic property in this benchmark; real RID
-        # must estimate it with its own old-task validation set and uncertainty.
-        damage_upper = damage_est
-        conservative_net = (
-            lower_gain - cfg.retention_weight * damage_upper - cost_est
-        )
-        if lower_gain > 0 and damage_upper <= cfg.retention_budget and conservative_net > 0:
-            admitted.append((conservative_net, action))
-    rid = max(admitted, default=(0.0, ()), key=lambda item: item[0])[1]
+    # Select exactly one candidate on discovery data using estimated net value.
+    # Validate that single, preselected candidate on untouched data; this avoids
+    # repeatedly querying the validation set and inflating admission probability.
+    nonempty = [action for action in actions if action]
+    selected = max(
+        nonempty,
+        key=lambda action: (
+            discovery_means[action]
+            - cfg.retention_weight * _action_damage(action, damage, costs)[0]
+            - _action_damage(action, damage, costs)[1]
+        ),
+    )
+    validation_values = [task[1][selected] for task in validation]
+    lower_gain = _mean(validation_values) - cfg.confidence_z * _stderr(validation_values)
+    damage_est, cost_est = _action_damage(selected, damage, costs)
+    # Retention damage is known by construction in this simulator. A real RID
+    # deployment must estimate it using independent old-task validation data.
+    damage_upper = damage_est
+    conservative_net = lower_gain - cfg.retention_weight * damage_upper - cost_est
+    rid = (
+        selected
+        if lower_gain > 0
+        and damage_upper <= cfg.retention_budget
+        and conservative_net > 0
+        else ()
+    )
 
     return {
         "no_change": (),
