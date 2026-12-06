@@ -252,6 +252,11 @@ independent confirmatory runs remain outstanding.
   backup-path protection, and an engineering threat model.
 - PR #28 merged the all-missing-label training guard so weight decay cannot
   update parameters when no labels are observed.
+- PR #32 merged loader-boundary checks for actual scaffold IDs, train/OOD-
+  validation disjointness, and complete discovery/validation index coverage;
+  the updated CPU smoke passed on run 47644978583.
+- PR #33 merged stricter preregistration freezing: all eight sections must be
+  present and non-empty, and placeholders remain prohibited.
 - A completed study-specific preregistration, matched multi-seed RID baselines,
   external mathematical review, full independent module validation, and
   production security/reliability review remain open.
