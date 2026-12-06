@@ -160,7 +160,7 @@ rid-ogb-molhiv --seeds 3 --epochs 20
 
 It uses the official scaffold validation/test splits and archives run-level CSV/JSON evidence. The internal RID gate is confined to the official training partition. See the [OGB experiment protocol](docs/research/gnn-gat-lab-protocol.md). The real-data workflow is manual and must be run before claiming a real-data result.
 
-For paired graph outcomes with dependent observations, use the [cluster-aware inference helper](docs/research/CLUSTER_AWARE_INFERENCE.md). The [preregistration template](docs/research/EXPERIMENT_PREREGISTRATION_TEMPLATE.md) must be completed and frozen before any future confirmatory test is accessed; a write-once SHA-256/revision manifest helper is available through `rid-freeze-protocol`. The [second-dataset assessment](docs/research/second-dataset-assessment.md) selects GOOD-PCBA and records its scaffold-group provenance, split semantics, and multi-label requirements. The archive preflight, masked multi-label GNN adapter, split-preserving train/discovery/validation loader, and CPU smoke workflow are implemented. The preflight has passed on the pinned archive; the CPU smoke workflow still needs a manual run. The official OOD test split remains unopened. See the [preflight procedure](docs/research/goodpcba-preflight.md) and [loader/smoke protocol](docs/research/goodpcba-loader-smoke.md). The [PPA species-metadata gate](docs/research/ppa-species-metadata-gate.md) retains the earlier OGB PPA blocker because per-graph species metadata was not verified. Neither assessment is a substitute for validating the statistical design.
+For paired graph outcomes with dependent observations, use the [cluster-aware inference helper](docs/research/CLUSTER_AWARE_INFERENCE.md). The [preregistration template](docs/research/EXPERIMENT_PREREGISTRATION_TEMPLATE.md) must be completed and frozen before any future confirmatory test is accessed; a write-once SHA-256/revision manifest helper is available through `rid-freeze-protocol`. The [second-dataset assessment](docs/research/second-dataset-assessment.md) selects GOOD-PCBA and records its scaffold-group provenance, split semantics, and multi-label requirements. The archive preflight, masked multi-label GNN adapter, split-preserving train/discovery/validation loader, and CPU smoke workflow are implemented. The pinned archive preflight and one-epoch CPU smoke workflow have both passed. The smoke trained on 256 graphs and evaluated separate 128-graph discovery/validation subsets; it is only an execution check, not a benchmark. The official OOD test split was not used for model training, selection, or evaluation; its metadata was inspected by preflight for split-integrity checks. See the [preflight procedure](docs/research/goodpcba-preflight.md) and [loader/smoke protocol](docs/research/goodpcba-loader-smoke.md). The [PPA species-metadata gate](docs/research/ppa-species-metadata-gate.md) retains the earlier OGB PPA blocker because per-graph species metadata was not verified. Neither assessment is a substitute for validating the statistical design.
 
 See [the GCN/GAT lab protocol](docs/research/gnn-gat-lab-protocol.md) for the synthetic smoke test and real-data experiment design. Neither is evidence of RID superiority until independent analysis supports that conclusion.
 
@@ -194,7 +194,7 @@ and its package build, metadata, and isolated wheel-install workflow. The
 optional GCN/GAT and OGB MolHIV workflows have also completed successfully;
 the OGB run is a one-seed/one-epoch pipeline smoke test, not confirmatory
 evidence. The official OGB test split is not a future confirmatory holdout.
-Passing software CI does not establish scientific superiority. The `v0.3.1a1` release workflow completed successfully, including the PyPI Trusted Publishing step. A clean public installation check remains part of post-release verification.
+Passing software CI does not establish scientific superiority. The `v0.3.1a1` release workflow completed successfully, including the PyPI Trusted Publishing step. A clean Python 3.11 virtual-environment install of published `ridpy==0.3.1a1`, core import, and `rid-benchmark --help` have passed. Public `[gnn]` and `[ogb]` extra-install checks remain pending.
 The GNN experiment checks the conditional parameter-stability bounds and compares
 continuous and discrete graph propagation under balanced teacher-task modes. Its
 results show that performance depends on the task generator; neither representation
@@ -257,8 +257,8 @@ self-modification pathways.
 - [x] Execute the OGB MolHIV one-seed/one-epoch pipeline smoke test and archive the result (not confirmatory evidence).
 - [ ] Run a preregistered multi-seed real-data experiment using a fresh independent test source.
 - [x] Audit GOOD-PCBA as the next graph-level dataset candidate and document its pinned archive provenance, scaffold-domain metadata, and split semantics.
-- [x] Implement an independent GOOD-PCBA archive/metadata preflight tool and manual workflow (actual archive run pending).
-- [x] Execute the pinned archive preflight; implement and CI-test the masked multi-label GNN adapter, split-preserving loader, and CPU smoke workflow. (Dataset-level CPU smoke execution and license/attribution review remain pending.)
+- [x] Implement and execute the pinned GOOD-PCBA archive/metadata preflight; verify scaffold group disjointness and create discovery/validation indices.
+- [x] Implement and CI-test the masked multi-label GNN adapter, split-preserving loader, and CPU smoke workflow; execute a one-epoch pinned-data CPU smoke. Dataset-scale experiments and license/attribution review remain pending.
 - [ ] Extend the GCN/GAT lab to a second graph-level dataset.
 - [x] Add a checksummed SQLite WAL persistence adapter with backup and rollback.
 - [x] Add automated tests for concurrent SQLite writers, injected transaction failure, and process-exit recovery.
@@ -267,7 +267,8 @@ self-modification pathways.
 - [x] Add a preregistration template and a write-once SHA-256/code-revision freeze-and-verify helper for future independent experiments.
 - [x] Prepare package metadata, optional extras, console entry points, citation metadata, changelog, and tag-triggered release automation.
 - [x] Verify package build on CI, configure PyPI Trusted Publishing, and publish RID `0.3.1a1` through the successful tag-triggered release workflow.
-- [ ] Verify a clean public PyPI installation and documented CLI commands after publication.
+- [x] Verify clean public PyPI base installation, core import, and `rid-benchmark --help` in an isolated Python 3.11 environment.
+- [ ] Verify public PyPI installation of optional `[gnn]` and `[ogb]` extras.
 - [ ] Validate each module independently and obtain external mathematical review.
 - [ ] Complete security, performance, and production-readiness audits.
 
