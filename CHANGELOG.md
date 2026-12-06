@@ -2,6 +2,17 @@
 
 All notable changes to RID are documented here. RID is experimental research software; version numbers describe software milestones, not scientific validation.
 
+## Unreleased
+
+### Added
+- Unified public API facade and package-root exports.
+- Evidence-linked five-module research pipeline with explicit researcher review, independent validation gate, and guarded knowledge commits.
+- SQLite-backed end-to-end pipeline persistence test.
+
+### Validation
+- Integrated pipeline revision CI: 76 tests passed, 1 skipped; package wheel/source builds and isolated wheel installation passed; optional GCN/GAT and OGB MolHIV smoke workflows passed.
+- The subsequent SQLite integration test is being validated in CI before merge.
+
 ## 0.3.0a1 — 2026-12-06
 
 ### Added
