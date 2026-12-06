@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from itertools import combinations, permutations
 from math import isfinite
 from statistics import pvariance
+from types import MappingProxyType
 from typing import Hashable, Iterable, Mapping, TypeVar
 
 Item = TypeVar("Item", bound=Hashable)
@@ -58,6 +59,13 @@ class FLISResult:
     improvements: Mapping[Coalition, float]
     interactions: Mapping[Coalition, float]
     order_variance: float | None = None
+
+    def __post_init__(self) -> None:
+        # A frozen dataclass does not freeze nested dictionaries. Copy and wrap
+        # both maps so callers cannot mutate an already-computed FLIS result.
+        object.__setattr__(self, "interventions", tuple(self.interventions))
+        object.__setattr__(self, "improvements", MappingProxyType(dict(self.improvements)))
+        object.__setattr__(self, "interactions", MappingProxyType(dict(self.interactions)))
 
     def reconstructed_improvement(self, coalition: Iterable[Hashable]) -> float:
         """Reconstruct improvement by summing interactions within a coalition."""
