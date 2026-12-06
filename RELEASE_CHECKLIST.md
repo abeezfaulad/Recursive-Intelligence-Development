@@ -21,9 +21,9 @@
 ## After a release
 - [x] Verify the GitHub Release contains source and wheel distributions.
 - [x] PyPI Trusted Publishing job completed successfully for `ridpy==0.3.1a1`.
-- [ ] Run the new manual [clean public PyPI installation workflow](.github/workflows/pypi-clean-install.yml) and retain its artifact/logs.
-- [ ] Verify `pip install --pre ridpy`, `pip install --pre "ridpy[gnn]"`, and `pip install --pre "ridpy[ogb]"` from clean environments.
-- [ ] Test the documented CLI commands, including optional extras where supported.
+- [x] Run the [clean public PyPI installation workflow](.github/workflows/pypi-clean-install.yml): `ridpy==0.3.1a1` installed in an isolated Python 3.11 virtual environment; core import and `rid-benchmark --help` passed.
+- [ ] Verify `pip install --pre "ridpy[gnn]"` and `pip install --pre "ridpy[ogb]"` from clean environments.
+- [x] Verify the published core CLI (`rid-benchmark --help`); optional-extra CLI checks remain pending.
 - [ ] Archive release artifacts, checksums, CI run, and commit SHA.
 - [ ] Record known limitations and any post-release fixes.
 
