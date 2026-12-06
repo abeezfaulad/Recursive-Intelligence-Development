@@ -160,9 +160,10 @@ def run_matched_structural_episode(
         confidence_z=confidence_z,
         familywise_alpha=familywise_alpha,
     )
-    rid_run = framework.evaluate_and_apply_validated(items, discovery, validation)
-    discovery_evaluations = rid_run.evaluations[:len(items)]
-    if len(discovery_evaluations) != len(items):
+    # The no-change policy is a control, not a candidate that RID may select.
+    rid_run = framework.evaluate_and_apply_validated(interventions, discovery, validation)
+    discovery_evaluations = rid_run.evaluations[:len(interventions)]
+    if len(discovery_evaluations) != len(interventions):
         raise RuntimeError("RID engine did not return one discovery evaluation per candidate")
 
     discovery_by_id = {
