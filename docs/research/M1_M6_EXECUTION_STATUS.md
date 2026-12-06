@@ -114,9 +114,10 @@ security certification or distributed database.
   the built wheel and optional GNN/OGB dependencies in a CPU environment.
 
 **Still open**
-- Complete PR #30 CI and merge the candidate.
-- Verify the published GNN extra after 0.3.2a1 publication; published 0.3.1a1
-  predates the scikit-learn dependency.
+- PR #30 merged 0.3.2a1 to main after package CI verified the built wheel,
+  optional GNN/OGB extras, version alignment, and console scripts.
+- Publish 0.3.2a1 only after owner approval, then rerun the clean public PyPI
+  workflow; published 0.3.1a1 predates the scikit-learn dependency.
 - Owner approval before tagging/publishing 0.3.2a1.
 - All scientific, mathematical, module, and production gates required for
   validated RID v1.0.0.
