@@ -15,8 +15,7 @@ result = compute_flis(
     interventions=["add_relation", "refine_embedding"],
 )
 
+joint = frozenset({"add_relation", "refine_embedding"})
 print("Baseline loss:", result.baseline_loss)
-print("Joint improvement:", result.improvements[frozenset(losses.keys().__iter__().__next__())]
-      if False else result.improvements[frozenset({"add_relation", "refine_embedding"})])
-print("Pairwise interaction:",
-      result.interactions[frozenset({"add_relation", "refine_embedding"})])
+print("Joint improvement:", result.improvements[joint])
+print("Pairwise interaction:", result.interactions[joint])
