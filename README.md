@@ -6,7 +6,7 @@ RID is an experimental research framework exploring whether structured knowledge
 representations can be evaluated and reorganized to improve learning on future,
 previously unseen tasks while controlling retention risk, uncertainty, and cost.
 
-> **Current status: v0.3.1a1 published alpha research prototype.** The package has callable
+> **Current status: 0.3.2a1 alpha candidate merged to main; 0.3.1a1 remains the published PyPI release.** The package has callable
 > interfaces for all five modules, an integrated evaluator-driven loop, exact finite-set FLIS analysis and a second-order gradient/Hessian approximation with caller-supplied deterministic error bounds, plus reproducible synthetic and few-shot GNN benchmarks. It is not a production
 > autonomous intelligence system, and it has not been shown to outperform
 > established AI frameworks.
