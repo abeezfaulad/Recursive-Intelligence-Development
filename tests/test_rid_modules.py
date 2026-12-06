@@ -1,4 +1,18 @@
 import pytest
+
+
+def _positive(_candidate):
+    return {
+        "future_gains": [0.8, 0.9, 0.85, 0.88],
+        "old_task_damages": [0.0, 0.01, 0.0, 0.01],
+    }
+
+
+def _negative(_candidate):
+    return {
+        "future_gains": [-0.2, -0.1, -0.15, -0.12],
+        "old_task_damages": [0.0, 0.01, 0.0, 0.01],
+    }
 from rid.core.evaluation import Candidate,evaluate_candidate
 from rid.asse.selection import rank_candidates
 from rid.lkr.store import VersionedKnowledgeStore
