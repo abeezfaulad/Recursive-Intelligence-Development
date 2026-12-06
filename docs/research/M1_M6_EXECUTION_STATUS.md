@@ -222,3 +222,24 @@ complete.
 No chemistry-aware validation, full matched GOOD-PCBA policy experiment,
 multi-seed confirmatory OOD study, independent proof review, or RID
 superiority result has been completed.
+
+
+## Final-head CI evidence — 2026-12-07
+
+On PR revision 2cedb6c1f6a6975659d60605d8374815a36cb3f999ec04c877feb174f61fdb75,
+the following workflows completed successfully:
+
+- Core benchmark/unit tests: 429 passed, 14 skipped.
+- Package build, metadata checks, isolated wheel install, and GNN/OGB extras.
+- Optional GCN/GAT tests and synthetic lab.
+- GOOD-PCBA intervention adapter tests, including the bidirected-bond guard
+  and atomic audit behavior.
+- GOOD-PCBA pinned-archive CPU GINE smoke.
+- OGB MolHIV one-seed/one-epoch scaffold pipeline smoke.
+
+The full suite and these integration workflows establish engineering
+reproducibility for the tested paths. They do not establish chemistry-aware
+candidate validity, full RID-vs-control future-task benefit, population
+generalization, or scientific superiority. The multi-seed GOOD-PCBA
+intervention study, independent mathematical review, and release gates remain
+open.

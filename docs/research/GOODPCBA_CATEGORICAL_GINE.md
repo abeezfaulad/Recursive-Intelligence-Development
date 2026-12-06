@@ -63,3 +63,22 @@ backward pass, and the masked multi-label metrics execute. They do not
 establish a gain over a baseline: this was a one-epoch, small-subset smoke
 test without tuning, paired RID intervention comparison, or confirmatory
 inference.
+
+
+## Final-head CPU smoke rerun
+
+- Workflow run: 47696316631 (success)
+- PR branch revision: 2cedb6c1f6a6975659d60605d8374815a36cb3f999ec04c877feb174f61fdb75
+- Pinned archive snapshot: 29cf40c24604cefaf95f9bd8eb055608ad09da86
+- Archive SHA-256: fea58cf7450da618768bb739c381acd2d059aa49285257deecaa739800b0e234
+- CPU, seed 2026, one epoch, batch size 32
+- 256 training, 128 discovery, 128 validation graphs; 128 tasks
+- Train loss: 0.64210
+- Discovery masked BCE: 0.57233; macro AP: 0.11266 (60 evaluable tasks)
+- Validation masked BCE: 0.57273; macro AP: 0.10673 (46 evaluable tasks)
+- Scaffold groups: 83,440 train; 9,796 OOD-validation, split into 4,898 discovery and 4,898 validation groups.
+
+The loader did not load the official OOD test partition. The workflow confirms
+the pinned categorical/bond-aware GINE loads, trains, and evaluates on the
+declared small partitions. It is not a candidate-intervention experiment and
+does not establish RID benefit.

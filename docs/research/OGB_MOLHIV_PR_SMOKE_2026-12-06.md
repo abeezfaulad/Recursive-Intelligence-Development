@@ -47,3 +47,19 @@ single-episode gate did not authorize either tested edge-thinning candidate.
 
 The full machine-readable evidence is the workflow artifact
 `rid-ogb-molhiv-2e7b5cf293a0619228e4c8249ded426566ab1195335a041da4a2b4f52327f9`.
+
+
+## Final-head rerun
+
+- Workflow run: 47696316502 (success)
+- PR branch revision: 2cedb6c1f6a6975659d60605d8374815a36cb3f999ec04c877feb174f61fdb75
+- Runtime: 14.67 seconds; CPU; one seed; one epoch
+- Validation ROC-AUC: GCN 0.62867; GAT 0.52663
+- Test ROC-AUC: GCN 0.67544; GAT 0.45312
+- RID committed: no for both architectures; both retained no-change
+- Test ROC-AUC difference: 0.0 for both architectures
+
+The run completed successfully. These values repeat the same selected
+no-change model on the official test partition after the gate abstained; they
+are pipeline-smoke measurements, not a comparison demonstrating benefit.
+The official test set must not be reused as a fresh confirmatory holdout.
