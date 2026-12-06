@@ -1,9 +1,13 @@
 """Fixed-reference cumulative retention accounting.
 
-The ledger accumulates caller-supplied per-update upper bounds. Its guarantee
-is conditional: each entry must be a valid upper bound for incremental damage
-measured against the same fixed reference task set. This module does not
-calibrate confidence intervals or prove that supplied bounds are valid.
+The ledger accumulates caller-supplied upper bounds on consecutive risk
+increments. The reference_id identifies one fixed old-task evaluation
+distribution/dataset and metric protocol, not a fixed model snapshot. For
+commit t, the supplied samples must estimate J_old(S_t) - J_old(S_{t-1})
+using comparable episodes from that same fixed evaluation reference. Only
+then does summing the increments telescope to J_old(S_T) - J_old(S_0).
+This module cannot verify that measurement protocol, calibrate confidence
+intervals, or prove that supplied bounds are valid.
 """
 from __future__ import annotations
 
@@ -76,9 +80,16 @@ def append_retention_record(state: Mapping[str, Any], *, candidate_id: str,
                             budget: float, committed_version: int) -> dict[str, Any]:
     """Return copied state with one record, or raise if the budget is exceeded.
 
-    damage_upper_bound must bound incremental change in risk relative to one
-    fixed, unchanged retention reference. A sequence of valid simultaneous
-    bounds then bounds cumulative risk change by their sum (telescoping).
+    damage_upper_bound must upper-bound the consecutive increment
+    J_old(S_t) - J_old(S_{t-1}), measured on one unchanged old-task
+    evaluation distribution/dataset and metric protocol identified by
+    reference_id. The reference is the evaluation distribution, not a fixed
+    model snapshot. A sequence of valid simultaneous bounds then bounds
+    J_old(S_T) - J_old(S_0) by their sum (telescoping).
+
+    Measuring each S_t only against S_0 and summing those differences is
+    incorrect: those terms do not telescope. This function receives only a
+    scalar bound and metadata; it cannot verify the caller's measurements.
     """
     if not isinstance(state, Mapping):
         raise TypeError("knowledge state must be a mapping")
