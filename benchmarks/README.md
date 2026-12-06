@@ -11,9 +11,10 @@ production AI models and cannot establish that RID outperforms existing systems.
 
 - **No-change:** retain the current structure.
 - **Random:** choose a random candidate intervention or pair.
-- **Greedy:** choose the action with the highest support-set mean gain.
-- **Gradient proxy:** choose the single intervention with the highest support-set
-  mean gain. This is a simple single-change reference, not an autodiff gradient.
+- **Greedy:** choose the single intervention with the highest support-set mean gain.
+- **Gradient proxy:** estimate a linear response gradient from support-task features
+  and rewards, then choose the single intervention with the largest gradient norm.
+  This is a transparent linear proxy, not autodiff through a neural model.
 - **FLIS:** estimate pairwise interaction from joint and singleton support
   evaluations, then choose the best pair.
 - **RID conservative proxy:** split support tasks into discovery and validation
