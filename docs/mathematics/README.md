@@ -64,3 +64,12 @@ for the deterministic operator-norm bridge from adjacency perturbation to
 feature-matrix perturbation, which can be substituted into the existing
 ridge-readout few-shot stability theorem. It assumes shared features and fixed
 linear weights; it does not cover nonlinear trainable multi-layer GNNs.
+
+
+## Multi-layer fixed-weight GNN stability
+
+See [multi-layer fixed-weight ReLU graph stability](M4_MULTILAYER_GNN_STABILITY.md)
+for a deterministic perturbation theorem for shared fixed layer weights and
+1-Lipschitz zero-preserving activations. The implementation uses ReLU and a
+Frobenius-norm input certificate; it does not cover learned or graph-dependent
+weights.
