@@ -26,9 +26,13 @@ jobs:
         run: pytest -q
       - name: Run reproducible benchmark
         run: python -m rid.benchmarks.synthetic --seeds 20 --output-dir benchmark-results
+      - name: Run few-shot GNN benchmark
+        run: python -m rid.benchmarks.gnn_fewshot --seeds 100 --output-dir gnn-benchmark-results
       - name: Upload benchmark results
         uses: actions/upload-artifact@v4
         with:
           name: rid-benchmark-results
-          path: benchmark-results/
+          path: |
+            benchmark-results/
+            gnn-benchmark-results/
           if-no-files-found: error
