@@ -28,6 +28,7 @@ class PartitionIdentityAudit:
     cluster_count: int
     graph_identity_sha256: str
     cluster_identity_sha256: str
+    graph_cluster_assignment_sha256: str
 
 
 @dataclass(frozen=True)
@@ -120,17 +121,24 @@ def validate_episode_partition_integrity(
 
         graph_hash = _digest(graph_ids)
         cluster_hash = _digest(cluster_ids)
+        assignments = sorted(zip(graph_ids, cluster_ids))
+        assignment_payload = json.dumps(
+            assignments, separators=(",", ":"), ensure_ascii=True
+        )
+        assignment_hash = hashlib.sha256(assignment_payload.encode("utf-8")).hexdigest()
         audits.append(PartitionIdentityAudit(
             role=role,
             graph_count=len(graph_ids),
             cluster_count=len(role_clusters),
             graph_identity_sha256=graph_hash,
             cluster_identity_sha256=cluster_hash,
+            graph_cluster_assignment_sha256=assignment_hash,
         ))
         manifest_rows.append({
             "role": role,
             "graph_ids": sorted(graph_ids),
             "cluster_ids": sorted(cluster_ids),
+            "graph_cluster_assignments": assignments,
         })
 
     manifest = json.dumps(
