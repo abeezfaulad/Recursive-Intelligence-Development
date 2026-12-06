@@ -22,13 +22,15 @@ Each seed creates five disjoint graph collections:
 2. **Discovery:** 24 future-task graphs used to rank candidate interventions.
 3. **Validation:** 24 fresh future-task graphs used only to validate the single
    candidate selected on discovery.
-4. **Retention:** 24 old-task graphs used to measure damage in both stages.
-5. **Final query:** 48 untouched future-task graphs used only after the RID
+4. **Retention-discovery:** 24 old-task graphs used to measure damage during discovery.
+5. **Retention-validation:** 24 separately generated old-task graphs used only during validation.
+6. **Final query:** 48 untouched future-task graphs used only after the RID
    decision has been made.
 
 The same generated collections are paired across GCN/GAT candidate comparisons.
-The support set is shared by candidates. Discovery and validation graph seeds
-are separate, and the final query generator uses a separate seed range.
+The support set is shared by candidates. Discovery and validation future-task
+graphs are separate, retention graphs are separately generated for each gate,
+and the final query generator uses a separate seed range.
 
 ## Baselines and intervention
 
