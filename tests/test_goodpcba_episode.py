@@ -120,10 +120,14 @@ def test_default_transform_edits_each_graph_inside_a_pyg_batch():
     candidate = Candidate(
         "batch-edit", "paired edge",
         payload=json.dumps({"operations": [
-            {"operation_id": "f", "action": "add", "source": "0",
-             "target": "1", "relation": "edge_attr:[2,0]"},
-            {"operation_id": "r", "action": "add", "source": "1",
-             "target": "0", "relation": "edge_attr:[2,0]"},
+            {"operation_id": "f", "action": "update", "source": "0",
+             "target": "1", "relation": "edge_attr:[1,0]",
+             "replacement": {"source": "0", "target": "1",
+                             "relation": "edge_attr:[2,0]"}},
+            {"operation_id": "r", "action": "update", "source": "1",
+             "target": "0", "relation": "edge_attr:[1,0]",
+             "replacement": {"source": "1", "target": "0",
+                             "relation": "edge_attr:[2,0]"}},
         ]}),
     )
     # The callback's public query path exercises the default Batch transform.
