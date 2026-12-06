@@ -144,6 +144,25 @@ def goodpcba_data_to_structural_graph(data: Any) -> StructuralGraph:
     )
 
 
+def _validate_bidirected_bonds(graph: StructuralGraph) -> None:
+    """Require each molecular bond edge to have an equal reverse edge.
+
+    PyG molecular graphs represent an undirected chemical bond as two directed
+    message-passing edges. This check preserves that representation invariant;
+    it does not establish chemical valence or sanitization.
+    """
+    edges = {
+        (edge.source, edge.target): (edge.relation, edge.weight)
+        for edge in graph.relationships
+    }
+    for (source, target), attributes in edges.items():
+        reverse = edges.get((target, source))
+        if reverse != attributes:
+            raise ValueError(
+                "molecular bond edges must have a reverse edge with identical attributes"
+            )
+
+
 def _reject_unsupported_edge_attributes(data: Any) -> None:
     """Fail closed rather than leave non-edge_attr tensors misaligned."""
     is_edge_attr = getattr(data, "is_edge_attr", None)
@@ -176,7 +195,9 @@ def apply_goodpcba_intervention(
 
     _reject_unsupported_edge_attributes(data)
     original_graph = goodpcba_data_to_structural_graph(data)
+    _validate_bidirected_bonds(original_graph)
     result = apply_intervention(original_graph, intervention)
+    _validate_bidirected_bonds(result.graph)
     clone = data.clone()
     ordered_edges = result.graph.relationships
     if ordered_edges:
