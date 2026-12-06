@@ -106,7 +106,8 @@ def run_matched_structural_episode(
     clone the same initial learner, apply the candidate's actual structural
     operation, adapt on the same support examples, and return paired
     future-gain/old-task-damage samples. It is called on discovery for every
-    candidate and on validation for each method's selected candidate. It is
+    intervention candidate (the no-change control is excluded from RID
+    proposals) and on validation for each method's selected candidate. It is
     never passed query data.
 
     query_evaluator(candidate, support, query) must independently apply the
