@@ -4,7 +4,7 @@ import pytest
 def test_per_task_ap_ignores_missing_and_marks_single_class_tasks():
     pytest.importorskip("sklearn")
     from rid.benchmarks.gnn_lab.goodpcba_gnn import per_task_average_precision
-    y=np.array([[1,0,np.nan],[0,0,1],[1,0,np.nan],[0,0,0]],dtype=float)
+    y=np.array([[1,0,np.nan],[0,0,1],[1,0,np.nan],[0,0,1]],dtype=float)
     p=np.array([[.9,.8,.2],[.1,.7,.9],[.8,.6,.3],[.2,.5,.1]])
     result=per_task_average_precision(y,p)
     assert result[0] == pytest.approx(1.0)
