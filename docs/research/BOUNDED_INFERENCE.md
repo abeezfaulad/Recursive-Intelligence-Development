@@ -75,7 +75,9 @@ distribution is supported inside the caller-declared interval.
 
 For a confirmatory workflow, use evaluate_and_apply_validated with fresh,
 disjoint validation episodes. The engine records confidence_method and the
-per-bound confidence_alpha in each candidate evaluation.
+per-bound confidence_alpha in each candidate evaluation. The reported
+future_gain_se and old_task_damage_se remain descriptive sample standard
+errors in this mode; they are not used to compute the Hoeffding endpoints.
 
 ## Assumptions and limitations
 
