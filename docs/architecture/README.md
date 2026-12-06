@@ -28,10 +28,10 @@ model, or execute a candidate payload without an application-provided evaluator.
 ## API sketch
 
 ```python
-from rid import RELAVECTFramework
+from rid import RIDFramework
 from rid.sfs import Candidate
 
-framework = RELAVECTFramework({"knowledge_items": 3}, retention_budget=0.1)
+framework = RIDFramework({"knowledge_items": 3}, retention_budget=0.1)
 candidate = Candidate("candidate-1", "evaluate a possible relation")
 
 def evaluator(candidate):
