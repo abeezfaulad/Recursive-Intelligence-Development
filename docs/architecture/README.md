@@ -1,11 +1,58 @@
-# Architecture
+# RID architecture and current implementation
 
-RID is organized around a controlled research loop:
+RID is an experimental, evaluator-driven research loop. The current Python
+prototype is intentionally explicit: it does not invent task results, train a
+model, or execute a candidate payload without an application-provided evaluator.
 
-1. Propose a candidate structural intervention.
-2. Evaluate it on held-out future tasks.
-3. Estimate uncertainty, computational cost, and old-task retention risk.
-4. Apply only changes that pass independent validation and governance gates.
-5. Record provenance and retain a rollback path.
+## Execution loop
 
-The five module directories under `src/rid/` are scaffolds, not complete autonomous systems.
+1. **ASSE — proposal ranking:** order candidate evaluations by acceptance and
+   conservative net gain.
+2. **SFS — structural evaluation:** consume paired future-task gain and old-task
+   damage observations; calculate means, standard errors, and normal-approximation
+   lower/upper bounds.
+3. **Decision gate:** require a positive future-gain lower bound, old-task damage
+   upper bound within the retention budget, and positive conservative net gain.
+4. **LKR — version control:** apply an accepted metadata patch to a new in-memory
+   version; retain earlier versions and permit rollback.
+5. **SDPE — hypothesis registry:** store hypotheses with evidence references and
+   explicit researcher review. Registration does not imply truth.
+6. **CKEE — scenario comparison:** compare measured or simulated outcomes while
+   explicitly labelling the comparison descriptive, not causal.
+7. **FLIS — interaction analysis:** calculate exact finite-set Möbius interactions
+   and optional exact order variance from complete coalition measurements.
+
+## API sketch
+
+```python
+from rid import RIDFramework
+from rid.sfs import Candidate
+
+framework = RIDFramework({"knowledge_items": 3}, retention_budget=0.1)
+candidate = Candidate("candidate-1", "evaluate a possible relation")
+
+def evaluator(candidate):
+    # Return task-level paired measurements from the host application.
+    return {
+        "future_gains": [0.2, 0.3, 0.25],
+        "old_task_damages": [0.01, 0.02, 0.01],
+    }
+
+run = framework.evaluate_and_apply([candidate], evaluator)
+```
+
+The sample values above are illustrative. In real experiments, future tasks and
+retention tasks must be held out appropriately, task-level dependence must be
+accounted for, and confidence procedures must match the sampling design.
+
+## Safety and scientific boundaries
+
+- Candidate payloads are recorded as metadata; the engine does not execute them.
+- The LKR reference store is in-memory and not crash-durable.
+- Normal-approximation intervals can be miscalibrated for small, heavy-tailed,
+  or dependent samples.
+- The synthetic benchmark is a policy simulation, not a trained-model benchmark.
+- A supported hypothesis means a researcher marked it supported; RID does not
+  independently establish scientific truth.
+- Scenario differences are not causal effects without an appropriate causal design.
+- These modules are research components, not a production autonomous system.
