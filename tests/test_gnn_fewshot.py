@@ -1,0 +1,39 @@
+import numpy as np
+import pytest
+from rid.benchmarks.gnn_fewshot import make_graph, one_task, run_benchmark
+
+
+def test_graph_operators_are_symmetric_and_finite():
+    ac, ad = make_graph(12, 4, 0.55)
+    assert np.all(np.isfinite(ac))
+    assert np.all(np.isfinite(ad))
+    assert np.allclose(ac, ac.T)
+    assert np.allclose(ad, ad.T)
+
+
+def test_few_shot_parameter_stability_bound_holds():
+    result = one_task(5, n=24, features=5, support_size=6,
+                      steps=10, alpha=0.02, ridge=0.2, threshold=0.55)
+    assert result["parameter_distance"] <= result["finite_step_bound"] + 1e-8
+
+
+def test_contracting_stability_bound_when_applicable():
+    result = one_task(8, n=24, features=5, support_size=6,
+                      steps=5, alpha=0.001, ridge=0.2, threshold=0.55)
+    if result["contractive_bound_holds"] is not None:
+        assert result["contractive_bound_holds"]
+
+
+def test_benchmark_writes_reproducible_outputs(tmp_path):
+    a = run_benchmark(seeds=4, n=20, features=4, support_size=5,
+                      steps=5, alpha=0.001, output_dir=tmp_path / "a")
+    b = run_benchmark(seeds=4, n=20, features=4, support_size=5,
+                      steps=5, alpha=0.001, output_dir=tmp_path / "b")
+    assert a == b
+    assert (tmp_path / "a" / "runs.csv").exists()
+    assert (tmp_path / "a" / "summary.json").exists()
+
+
+def test_invalid_support_size_rejected(tmp_path):
+    with pytest.raises(ValueError, match="invalid benchmark dimensions"):
+        run_benchmark(seeds=2, n=10, support_size=10, output_dir=tmp_path)
