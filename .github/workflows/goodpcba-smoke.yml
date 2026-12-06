@@ -61,6 +61,10 @@ jobs:
             --seed "${{ inputs.seed || '2026' }}" \
             --train-graphs 256 --eval-graphs 128 --epochs 1 --batch-size 32
 
+      - name: Remove extracted graph tensors before uploading evidence
+        if: always()
+        run: rm -rf goodpcba-preflight-results/processed
+
       - name: Upload smoke evidence
         if: always()
         uses: actions/upload-artifact@v4
