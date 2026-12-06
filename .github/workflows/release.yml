@@ -34,9 +34,9 @@ jobs:
       - name: Install wheel in a clean environment
         run: |
           python -m venv /tmp/relavect-wheel-test
-          /tmp/rid-wheel-test/bin/python -m pip install --upgrade pip
-          /tmp/rid-wheel-test/bin/python -m pip install dist/*.whl
-          /tmp/rid-wheel-test/bin/python -c "import relavect, rid; assert relavect.__version__ == rid.__version__; print(relavect.__version__)"
+          /tmp/relavect-wheel-test/bin/python -m pip install --upgrade pip
+          /tmp/relavect-wheel-test/bin/python -m pip install dist/*.whl
+          /tmp/relavect-wheel-test/bin/python -c "import relavect, rid; assert relavect.__version__ == rid.__version__; print(relavect.__version__)"
       - name: Upload release distributions
         uses: actions/upload-artifact@v4
         with:
@@ -53,7 +53,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: rid-release-dists
+          name: relavect-release-dists
           path: dist/
       - name: Create GitHub Release with distributions
         uses: softprops/action-gh-release@v2
@@ -75,7 +75,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: rid-release-dists
+          name: relavect-release-dists
           path: dist/
       - name: Publish package distributions
         uses: pypa/gh-action-pypi-publish@release/v1
