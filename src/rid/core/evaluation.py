@@ -6,8 +6,8 @@ from typing import Sequence
 
 def _samples(values: Sequence[float], name: str) -> tuple[float, ...]:
     data = tuple(float(v) for v in values)
-    if not data or any(not math.isfinite(v) for v in data):
-        raise ValueError(f"{name} must contain finite observations")
+    if len(data) < 2 or any(not math.isfinite(v) for v in data):
+        raise ValueError(f"{name} must contain at least two finite observations")
     return data
 
 def _se(values):
