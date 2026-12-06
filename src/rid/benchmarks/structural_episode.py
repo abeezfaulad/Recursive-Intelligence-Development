@@ -1,8 +1,10 @@
 """Matched few-shot structural-selection episode orchestration.
 
 This runner is an adapter boundary: caller callbacks must actually execute each
-candidate's structural intervention. The RID engine itself stores candidate
-metadata; it does not mutate a graph or GNN.
+candidate's structural intervention during matched adaptation/evaluation. The
+RID engine remains metadata-only by default, but an explicitly configured
+candidate commit transform can materialize an accepted graph edit in versioned
+state after the validation gate.
 """
 from __future__ import annotations
 
