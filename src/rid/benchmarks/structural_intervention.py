@@ -10,7 +10,8 @@ import hashlib
 import json
 import math
 from dataclasses import dataclass
-from typing import Literal
+from collections.abc import Mapping
+from typing import Any, Literal
 
 
 @dataclass(frozen=True, order=True)
@@ -229,6 +230,150 @@ def reverse_intervention(result: InterventionResult) -> StructuralIntervention:
     )
 
 
+def intervention_from_candidate(candidate: Any) -> StructuralIntervention:
+    """Decode a Candidate JSON payload into a validated structural intervention.
+
+    The payload schema is intentionally small and strict. Its top-level object
+    contains only an operations array. Each operation has operation_id, action,
+    source, target, relation, optional weight, and optional replacement.
+    """
+    candidate_id = getattr(candidate, "candidate_id", None)
+    payload = getattr(candidate, "payload", None)
+    if not isinstance(candidate_id, str) or not candidate_id.strip():
+        raise ValueError("candidate must expose a non-empty candidate_id")
+    if not isinstance(payload, str) or not payload.strip():
+        raise ValueError("candidate.payload must contain intervention JSON")
+    try:
+        raw = json.loads(payload)
+    except json.JSONDecodeError as exc:
+        raise ValueError("candidate.payload must be valid JSON") from exc
+    if not isinstance(raw, dict) or set(raw) != {"operations"}:
+        raise ValueError("candidate payload must contain only an operations array")
+    if not isinstance(raw["operations"], list):
+        raise ValueError("candidate operations must be a JSON array")
+
+    def parse_relationship(value: Any) -> Relationship:
+        if not isinstance(value, dict):
+            raise ValueError("relationship payload must be an object")
+        if not {"source", "target", "relation"}.issubset(value):
+            raise ValueError("relationship payload is missing required fields")
+        if set(value) - {"source", "target", "relation", "weight"}:
+            raise ValueError("relationship payload contains unknown fields")
+        return Relationship(
+            value["source"], value["target"], value["relation"], value.get("weight", 1.0)
+        )
+
+    operations = []
+    for item in raw["operations"]:
+        if not isinstance(item, dict):
+            raise ValueError("each operation payload must be an object")
+        required = {"operation_id", "action", "source", "target", "relation"}
+        if not required.issubset(item):
+            raise ValueError("operation payload is missing required fields")
+        if set(item) - (required | {"weight", "replacement"}):
+            raise ValueError("operation payload contains unknown fields")
+        relationship = parse_relationship({
+            key: item[key]
+            for key in ("source", "target", "relation", "weight")
+            if key in item
+        })
+        replacement = (
+            parse_relationship(item["replacement"])
+            if "replacement" in item else None
+        )
+        operations.append(RelationshipOperation(
+            item["operation_id"], item["action"], relationship, replacement
+        ))
+    return StructuralIntervention(candidate_id, tuple(operations))
+
+
+def serialize_structural_graph(graph: StructuralGraph) -> dict[str, Any]:
+    """Return a deterministic JSON-compatible representation of a graph."""
+    if not isinstance(graph, StructuralGraph):
+        raise TypeError("graph must be a StructuralGraph")
+    return {
+        "nodes": list(graph.nodes),
+        "relationships": [
+            {
+                "source": edge.source,
+                "target": edge.target,
+                "relation": edge.relation,
+                "weight": edge.weight,
+            }
+            for edge in graph.relationships
+        ],
+    }
+
+
+def structural_graph_commit_transform(
+    *, graph_key: str = "graph", audit_key: str = "last_structural_intervention"
+):
+    """Build a pure RID commit transform that materializes candidate graph edits.
+
+    The configured state field must contain the JSON-compatible graph schema
+    emitted by serialize_structural_graph. Candidate payloads use the strict
+    operations schema accepted by intervention_from_candidate. The returned
+    patch contains the edited graph and whole-graph before/after hashes.
+    """
+    reserved = {
+        "last_applied_candidate",
+        "last_candidate_payload",
+        "_rid_cumulative_retention_ledger",
+    }
+    for name, value in (("graph_key", graph_key), ("audit_key", audit_key)):
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError(f"{name} must be a non-empty string")
+        if value in reserved:
+            raise ValueError(f"{name} conflicts with a reserved RID state key")
+    if graph_key == audit_key:
+        raise ValueError("graph_key and audit_key must be different")
+
+    def transform(candidate: Any, current_state: Mapping[str, Any]) -> dict[str, Any]:
+        if not isinstance(current_state, Mapping):
+            raise TypeError("current_state must be a mapping")
+        raw_graph = current_state.get(graph_key)
+        if not isinstance(raw_graph, Mapping) or set(raw_graph) != {"nodes", "relationships"}:
+            raise ValueError(
+                f"state[{graph_key!r}] must contain only nodes and relationships"
+            )
+        nodes = raw_graph["nodes"]
+        relationships = raw_graph["relationships"]
+        if isinstance(nodes, (str, bytes)) or not isinstance(nodes, (list, tuple)):
+            raise ValueError("serialized graph nodes must be a list or tuple")
+        if isinstance(relationships, (str, bytes)) or not isinstance(relationships, (list, tuple)):
+            raise ValueError("serialized graph relationships must be a list or tuple")
+        graph = StructuralGraph(
+            tuple(nodes),
+            tuple(
+                Relationship(
+                    item["source"], item["target"], item["relation"],
+                    item.get("weight", 1.0),
+                )
+                if isinstance(item, Mapping)
+                and set(item).issubset({"source", "target", "relation", "weight"})
+                and {"source", "target", "relation"}.issubset(item)
+                else (_ for _ in ()).throw(ValueError("invalid serialized relationship"))
+                for item in relationships
+            ),
+        )
+        intervention = intervention_from_candidate(candidate)
+        result = apply_intervention(graph, intervention)
+        return {
+            graph_key: serialize_structural_graph(result.graph),
+            audit_key: {
+                "candidate_id": result.candidate_id,
+                "intervention_sha256": result.intervention_hash,
+                "before_graph_sha256": result.before_hash,
+                "after_graph_sha256": result.after_hash,
+                "added_relationships": result.added,
+                "removed_relationships": result.removed,
+                "updated_relationships": result.updated,
+            },
+        }
+
+    return transform
+
+
 __all__ = [
     "InterventionResult",
     "Relationship",
@@ -236,5 +381,8 @@ __all__ = [
     "StructuralGraph",
     "StructuralIntervention",
     "apply_intervention",
+    "intervention_from_candidate",
     "reverse_intervention",
+    "serialize_structural_graph",
+    "structural_graph_commit_transform",
 ]
