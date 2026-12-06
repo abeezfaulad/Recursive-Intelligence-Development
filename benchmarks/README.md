@@ -101,7 +101,7 @@ Outputs are written to `benchmark-results/`:
 
 ## Few-shot GNN stability benchmark
 
-A second benchmark exercises a one-layer message-passing computation (`Z = A_norm @ X`) with a ridge-adapted linear readout. It compares weighted continuous graph propagation and thresholded discrete propagation on the same synthetic tasks and support/query node splits.
+A second benchmark exercises a one-layer message-passing computation (`Z = A_norm @ X`) with a ridge-adapted linear readout. It compares weighted continuous graph propagation and thresholded discrete propagation on paired synthetic tasks and support/query node splits. The teacher task generator is balanced: half the tasks use the continuous graph and half use the discrete graph, so the benchmark does not assume in advance that either representation is always correct.
 
 Run it with:
 
@@ -109,6 +109,6 @@ Run it with:
 python -m rid.benchmarks.gnn_fewshot --seeds 100
 ~~~
 
-It records graph/operator mismatch, support-feature mismatch, adapted parameter distance, the finite-step theorem bound, whether that bound holds per task, continuous/discrete query MSE, and paired across-seed query-MSE differences with an approximate normal 95% interval. This paired interval is descriptive; use robust inference and independent test generators for publication claims.
+It records graph/operator mismatch, support-feature mismatch, adapted parameter distance, the finite-step theorem bound, whether that bound holds per task, continuous/discrete query MSE, and paired query-MSE differences with approximate normal 95% intervals overall and by teacher type. This paired interval is descriptive; use robust inference and independent test generators for publication claims.
 
 This is a one-layer message-passing model with a ridge readout—not a deep GCN/GAT comparison. It tests a narrow stability theorem and does not by itself show that RID improves future-task learning.
