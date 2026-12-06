@@ -304,6 +304,8 @@ def test_rid_engine_can_commit_builtin_structural_graph_intervention():
     assert len(committed["graph"]["relationships"]) == 2
     assert committed["last_structural_intervention"]["added_relationships"] == 1
     assert len(initial["graph"]["relationships"]) == 1
+    restored = framework.knowledge.rollback(0)
+    assert restored.state == initial
 
 
 
