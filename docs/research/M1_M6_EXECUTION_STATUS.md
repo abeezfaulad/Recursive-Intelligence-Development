@@ -3,6 +3,8 @@
 **Snapshot:** 2026-12-06  
 **Purpose:** distinguish shipped implementation from scientific and release evidence.
 
+**Numbering note:** this file tracks the engineering execution milestones (data/adapter, experiments, module validation, proof review, reliability, release). The separate [M1–M6 mathematical specification](../mathematics/M1_M6_FORMAL_SPECIFICATION.md) uses a different numbering for formal foundations, FLIS, decision gates, few-shot stability, retention, and the integrated theorem.
+
 ## Executive status
 
 RID has a working research prototype with tested mathematical utilities,
@@ -81,6 +83,8 @@ episodes, and evidence that each module contributes useful future-task value.
 - Deterministic finite-query MSE stability inequality and numerical checker.
 - Independent-review packet with assumptions, proof checkpoints,
   counterexamples, and implementation references.
+- Consolidated M1–M6 mathematical specification with conditional results and
+  a completion ledger.
 
 **Still open:** an independent mathematician's written proof review, an
 independent literature/originality audit, and certification or defensible
