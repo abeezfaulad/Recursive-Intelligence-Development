@@ -55,6 +55,10 @@ It is not ready to be called a validated research framework v1.0.
   cluster generator; reports empirical interval coverage, coverage Monte Carlo
   standard error, and zero-exclusion rate (type-I error under the null or
   empirical power under a nonzero effect).
+- Experimental per-episode orchestration API for no-change, seeded random,
+  one-step discovery-greedy, and RID policies in
+  `rid.benchmarks.structural_episode`; query data is passed only after policy
+  selection and validation callbacks complete.
 - The inference and calibration additions were merged as PRs #36 and #38;
   all five CI workflows passed for each change.
 
@@ -65,6 +69,9 @@ It is not ready to be called a validated research framework v1.0.
 - Extend calibration simulations to the actual dependence structure, cluster
   sizes, missingness, and selection process expected in the study. The current
   normal hierarchical generator is only a baseline diagnostic.
+- Connect the runner to a real intervention executor that actually changes
+  graph/model structure and to the GOOD-PCBA adapter. The current runner is a
+  callback contract, not proof that structural edits are executed.
 - Run matched no-change, ordinary adaptation, greedy, random, and ablation
   baselines across multiple seeds.
 - Preserve a genuinely untouched confirmatory test source and report retention,
@@ -166,3 +173,15 @@ research prototype.
 A code-level audit is recorded in [STRUCTURAL_FUTURE_LEARNING_EXPERIMENT_AUDIT.md](STRUCTURAL_FUTURE_LEARNING_EXPERIMENT_AUDIT.md). It confirms that the GOOD-PCBA GCN adapter, generic RID candidate-selection engine, and synthetic few-shot stability benchmark remain separate components. The GNN adapter does not currently execute structural interventions, and the RID engine commits candidate metadata rather than changing a graph/model itself. Therefore no end-to-end RID structural-selection experiment has yet been run.
 
 The next engineering milestone is an explicit, tested intervention-executor and leakage-resistant episode contract connecting candidate actions to real adaptation. The audit specifies matched controls, support/discovery/validation/query boundaries, provenance requirements, and owner decisions. No confirmatory protocol is frozen; the official OOD test must remain unopened.
+
+
+## Structural episode runner — implementation boundary
+
+The experimental runner and its limitations are documented in
+[STRUCTURAL_EPISODE_RUNNER.md](STRUCTURAL_EPISODE_RUNNER.md). It has synthetic
+contract tests for matched policy orchestration and query-callback ordering.
+It does not implement graph edits, verify callback internals, prove partition
+independence, aggregate multiple episodes, or establish a GOOD-PCBA RID result.
+The separate [structural experiment audit](STRUCTURAL_FUTURE_LEARNING_EXPERIMENT_AUDIT.md)
+records the remaining integration work and the decisions that require owner
+approval. The confirmatory test source remains unopened.
