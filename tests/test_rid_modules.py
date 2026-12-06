@@ -63,3 +63,7 @@ def test_engine_handles_empty_candidate_set():
 def test_engine_validates_familywise_alpha():
     with pytest.raises(ValueError,match="familywise_alpha"):
         RIDFramework({},familywise_alpha=1.0)
+
+def test_evaluation_rejects_single_observation_for_confidence_bounds():
+    with pytest.raises(ValueError,match="at least two finite observations"):
+        evaluate_candidate(Candidate("single","one sample"),[0.5],[0.0])
