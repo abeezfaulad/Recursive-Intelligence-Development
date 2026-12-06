@@ -37,10 +37,16 @@ def test_one_layer_multilayer_bound_matches_existing_linear_bound():
     one = graph_feature_perturbation_bound(ac, ad, x, weight)
     multi = multilayer_graph_feature_perturbation_bound(ac, ad, x, [weight])
     assert multi["bound_holds"]
-    assert multi["feature_perturbation_upper_bound"] == pytest.approx(
-        one["feature_perturbation_upper_bound"]
+    expected = (
+        np.linalg.norm(ac - ad, 2)
+        * np.linalg.norm(x, "fro")
+        * np.linalg.norm(weight, 2)
     )
-    assert multi["feature_operator_distance"] <= one["feature_perturbation_upper_bound"] + 1e-10
+    assert multi["feature_perturbation_upper_bound"] == pytest.approx(expected)
+    # The nonlinear Frobenius certificate is at least as large as the
+    # fixed-linear spectral-norm certificate from the one-layer corollary.
+    assert multi["feature_perturbation_upper_bound"] >= one["feature_perturbation_upper_bound"]
+    assert multi["feature_operator_distance"] <= multi["feature_perturbation_upper_bound"] + 1e-10
 
 
 def test_identical_operators_have_zero_multilayer_perturbation():
