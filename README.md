@@ -1,8 +1,8 @@
-# RID — Recursive Intelligence Development
+# RELAVECT — Structural Intelligence Framework
 
-**Learn. Evolve. Discover.**
+**Understand relationships. Evolve intelligence.**
 
-RID is an experimental research framework exploring whether structured knowledge
+RELAVECT is an experimental research framework exploring whether structured knowledge
 representations can be evaluated and reorganized to improve learning on future,
 previously unseen tasks while controlling retention risk, uncertainty, and cost.
 
@@ -14,7 +14,7 @@ previously unseen tasks while controlling retention risk, uncertainty, and cost.
 
 ## Research objective
 
-RID focuses on future-task learning rather than only current training loss.
+RELAVECT focuses on future-task learning rather than only current training loss.
 Its central research question is whether a structural change improves adaptation
 on held-out tasks without damaging previously learned capabilities.
 
@@ -35,14 +35,14 @@ analysis through Möbius inversion and optional order-variance computation.
 ## Integrated API
 
 The application supplies paired future-task gain and old-task damage samples.
-RID calculates approximate confidence bounds, ranks proposals, and commits only
+RELAVECT calculates approximate confidence bounds, ranks proposals, and commits only
 a candidate that passes the configured gates.
 
 ```python
-from rid import RIDFramework
+from rid import RELAVECTFramework
 from rid.sfs import Candidate
 
-rid = RIDFramework({"knowledge_items": 3}, retention_budget=0.10)
+rid = RELAVECTFramework({"knowledge_items": 3}, retention_budget=0.10)
 candidate = Candidate(
     "add-relation",
     "Test a candidate relation",
@@ -68,21 +68,21 @@ run = rid.evaluate_and_apply_validated(
 print(run.selected, run.committed_version)
 ```
 
-RID does not fabricate evaluation data or execute candidate payloads. The
+RELAVECT does not fabricate evaluation data or execute candidate payloads. The
 example values above are not experimental results.
 
 ## Five-module research pipeline
 
-The `RIDPipeline` coordinator connects the initial module implementations:
+The `RELAVECTPipeline` coordinator connects the initial module implementations:
 register an evidence-referenced SDPE hypothesis, require explicit researcher
 review, evaluate candidates through ASSE/SFS, validate the selected candidate
 on caller-supplied independent episodes, and commit accepted state through LKR.
 CKEE scenario comparisons remain descriptive rather than causal.
 
 ```python
-from rid import Candidate, Hypothesis, RIDPipeline
+from rid import Candidate, Hypothesis, RELAVECTPipeline
 
-rid = RIDPipeline({"knowledge_version": "initial"})
+rid = RELAVECTPipeline({"knowledge_version": "initial"})
 rid.register_proposal(
     Candidate("relation-01", "test a structural relation"),
     Hypothesis("hypothesis-01", "the relation improves future-task utility"),
@@ -107,12 +107,14 @@ independent. See [integrated pipeline documentation](docs/architecture/PIPELINE.
 
 ## Public Python API
 
-RID is distributed as one package, `rid-framework`, with optional `dev`, `gnn`, and `ogb` extras. The five modules share one core framework and should remain version-aligned rather than becoming independently versioned packages. Common components are available from `rid.api`:
+RELAVECT currently preserves the established `rid` Python import namespace and `RIDFramework`/`RIDPipeline` API names for compatibility. The distribution remains `rid-framework` until a separate package-name availability and migration review is completed.
+
+RELAVECT is distributed as one package, `rid-framework`, with optional `dev`, `gnn`, and `ogb` extras. The five modules share one core framework and should remain version-aligned rather than becoming independently versioned packages. Common components are available from `rid.api`:
 
 ```python
 from rid.api import (
     Candidate,
-    RIDFramework,
+    RELAVECTFramework,
     SQLiteKnowledgeStore,
     Hypothesis,
     HypothesisRegistry,
@@ -150,15 +152,15 @@ python -m pip install -e ".[ogb]"
 rid-ogb-molhiv --seeds 3 --epochs 20
 ```
 
-It uses the official scaffold validation/test splits and archives run-level CSV/JSON evidence. The internal RID gate is confined to the official training partition. See the [OGB experiment protocol](docs/research/gnn-gat-lab-protocol.md). The real-data workflow is manual and must be run before claiming a real-data result.
+It uses the official scaffold validation/test splits and archives run-level CSV/JSON evidence. The internal RELAVECT gate is confined to the official training partition. See the [OGB experiment protocol](docs/research/gnn-gat-lab-protocol.md). The real-data workflow is manual and must be run before claiming a real-data result.
 
 For paired graph outcomes with dependent observations, use the [cluster-aware inference helper](docs/research/CLUSTER_AWARE_INFERENCE.md). The [preregistration template](docs/research/EXPERIMENT_PREREGISTRATION_TEMPLATE.md) must be completed and frozen before any future confirmatory test is accessed. The [second-dataset assessment](docs/research/second-dataset-assessment.md) selects OGB PPA as a candidate and records the species-split requirements; no PPA adapter or experiment is claimed complete. The [PPA species-metadata gate](docs/research/ppa-species-metadata-gate.md) documents why a verified graph-to-species mapping is required before a species-disjoint experiment can run. Neither helper is a substitute for validating the statistical design.
 
-See [the GCN/GAT lab protocol](docs/research/gnn-gat-lab-protocol.md) for the synthetic smoke test and real-data experiment design. Neither is evidence of RID superiority until independent analysis supports that conclusion.
+See [the GCN/GAT lab protocol](docs/research/gnn-gat-lab-protocol.md) for the synthetic smoke test and real-data experiment design. Neither is evidence of RELAVECT superiority until independent analysis supports that conclusion.
 
 ## Package and releases
 
-RID uses a standard `pyproject.toml` package build and produces both a wheel
+RELAVECT uses a standard `pyproject.toml` package build and produces both a wheel
 and source distribution. Current source checkout install:
 
 ```bash
@@ -185,7 +187,7 @@ The benchmark writes `runs.csv`, `summary.csv`, and `results.json` into
 The latest verified core workflow completed the automated test suite and the
 synthetic benchmark suite. The optional GCN/GAT workflow passed its model smoke
 tests and executed the synthetic few-shot runner on CPU. The OGB MolHIV adapter has now completed a one-seed/one-epoch real-data smoke
-run; RID abstained for both GCN and GAT. The official OGB test split is recorded
+run; RELAVECT abstained for both GCN and GAT. The official OGB test split is recorded
 as exposed and is not a future confirmatory holdout. The Python package build,
 Twine metadata check, isolated wheel installation, and release automation are
 verified on the research branch; the public release still requires PyPI
@@ -201,7 +203,7 @@ baseline on average. This negative result is part of the research record, not
 something to hide. The benchmark is synthetic and is not a comparison with
 trained foundation models or established AI frameworks.
 
-[View GitHub Actions](https://github.com/abeezfaulad/recursive-intelligence-development/actions)
+[View GitHub Actions](https://github.com/abeezfaulad/relavect/actions)
 
 ## Mathematical and research foundations
 
@@ -237,13 +239,13 @@ self-modification pathways.
 - [x] Formulate FLIS and conditional transfer/retention theorem directions.
 - [x] Implement exact finite-set FLIS analysis.
 - [x] Implement minimal interfaces for all five modules.
-- [x] Integrate an evaluator-driven RID research loop.
+- [x] Integrate an evaluator-driven RELAVECT research loop.
 - [x] Add a two-stage discovery/validation API that commits only after the validation gate passes (automated tests verified in CI).
 - [x] Implement and execute the first synthetic benchmark.
 - [x] Formalize the conditional few-shot representation-stability theorem and add a numerical audit protocol.
 - [x] Add a one-layer message-passing few-shot GNN benchmark comparing continuous and discrete graph representations.
 - [ ] Improve conservative-policy power without increasing false admissions.
-- [x] Add an optional two-layer GCN/GAT synthetic few-shot lab with a RID discovery/validation adapter.
+- [x] Add an optional two-layer GCN/GAT synthetic few-shot lab with a RELAVECT discovery/validation adapter.
 - [x] Run and archive the optional GCN/GAT synthetic workflow.
 - [x] Implement the OGB MolHIV official-scaffold-split experiment adapter and manual workflow.
 - [x] Execute the OGB MolHIV one-seed/one-epoch pipeline smoke test and archive the result (not confirmatory evidence).
