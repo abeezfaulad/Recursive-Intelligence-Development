@@ -39,7 +39,7 @@ V(A) = \\sum_{\\varnothing \\ne B \\subseteq A} \\Delta(B).
 
 ## Order sensitivity
 
-If each permutation pi of N has measured final loss L_pi, define:
+If each permutation pi of N applies every intervention exactly once from the same initial state, with identical intervention parameters and evaluation protocol, and has measured final loss L_pi, define:
 
 ~~~math
 O(N) = \\operatorname{Var}_{\\pi \\sim \\mathrm{Uniform}(\\Pi(N))}[L_\\pi].
@@ -95,7 +95,11 @@ A local approximation can be computed from the loss gradient and Hessian at
 the no-intervention baseline.
 
 Represent interventions by binary coordinates x in {0,1}^n, and let L(x) be
-the scalar loss. Let g = grad L(0) and H = Hessian L(0). The second-order
+a scalar continuous relaxation of the coalition loss. It must satisfy the
+corner-matching condition L(1_C) = L(C) for every coalition C; otherwise its
+derivatives need not approximate the finite-set FLIS table. Assume L is C^3
+on an open neighbourhood of the cube. Let g = grad L(0) and H = Hessian
+L(0). The second-order
 Taylor polynomial is
 
 ~~~math
@@ -114,9 +118,14 @@ a general nonlinear loss.
 
 ### Deterministic truncation bound
 
-Assume L is three-times continuously differentiable on the full intervention
-cube [0,1]^n and that the operator norm of its third derivative tensor is
-uniformly bounded:
+Assume the trilinear operator norm is defined by
+
+~~~math
+\\|D^3 L(x)\\|_{op} = \\sup_{\\|u\\|_2=\\|v\\|_2=\\|w\\|_2=1}
+|D^3L(x)[u,v,w]|,
+~~~
+
+and is uniformly bounded on the full intervention cube:
 
 ~~~math
 \\sup_{x \\in [0,1]^n} \\|D^3 L(x)\\|_{op} \\le M_3.
