@@ -194,3 +194,43 @@ os._exit(0)
         assert recovered.current.state == {"stable": True, "committed": True}
         assert recovered.verify_integrity()
         assert recovered._db.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+
+
+def test_sqlite_store_rejects_non_finite_json_state(tmp_path):
+    with SQLiteKnowledgeStore(tmp_path / "finite.sqlite", {"ok": True}) as store:
+        with pytest.raises(ValueError):
+            store.apply(_accepted(), {"bad": float("nan")})
+        assert store.current.version == 0
+
+
+def test_sqlite_store_detects_corrupt_current_version_before_apply(tmp_path):
+    with SQLiteKnowledgeStore(tmp_path / "corrupt.sqlite", {"stable": True}) as store:
+        store._db.execute(
+            "UPDATE versions SET state_json=? WHERE version=0", ('{"tampered":true}',)
+        )
+        with pytest.raises(RuntimeError, match="checksum mismatch"):
+            store.apply(_accepted(), {"new": True})
+        with pytest.raises(RuntimeError, match="checksum mismatch"):
+            store.verify_integrity()
+
+
+def test_sqlite_store_refuses_rollback_to_corrupt_version(tmp_path):
+    with SQLiteKnowledgeStore(tmp_path / "rollback-corrupt.sqlite", {"stable": True}) as store:
+        store.apply(_accepted(), {"next": True})
+        store._db.execute(
+            "UPDATE versions SET state_json=? WHERE version=0", ('{"tampered":true}',)
+        )
+        with pytest.raises(RuntimeError, match="checksum mismatch"):
+            store.rollback(0)
+        assert store.current.version == 1
+
+
+def test_sqlite_store_rejects_non_object_state_payload(tmp_path):
+    import hashlib
+    with SQLiteKnowledgeStore(tmp_path / "object.sqlite", {"stable": True}) as store:
+        store._db.execute(
+            "UPDATE versions SET state_json=?, checksum=? WHERE version=0",
+            ('[]', hashlib.sha256(b"[]").hexdigest()),
+        )
+        with pytest.raises(RuntimeError, match="not a JSON object"):
+            store.verify_integrity()
