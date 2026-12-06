@@ -43,6 +43,8 @@ class EpisodePartitionAudit:
 
 
 def _identity_list(value: object, *, role: str, name: str) -> tuple[str, ...]:
+    if hasattr(value, "tolist") and callable(value.tolist):
+        value = value.tolist()
     if isinstance(value, (str, bytes)) or not isinstance(value, Sequence):
         raise TypeError(f"{role}.{name} must be a sequence of non-empty strings")
     items = tuple(value)
