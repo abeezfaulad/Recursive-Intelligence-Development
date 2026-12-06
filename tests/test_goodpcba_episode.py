@@ -42,6 +42,7 @@ def test_callbacks_clone_initial_model_and_measure_paired_effects():
         no_change_candidate_id="no-change",
         adapt_fn=adapt,
         evaluate_losses_fn=losses,
+        cluster_id_fn=None,
         random_seed=19,
     )
     candidate = Candidate(
@@ -90,7 +91,7 @@ def test_callbacks_allow_different_future_and_retention_partition_sizes():
 
     callbacks = make_goodpcba_episode_callbacks(
         initial, no_change_candidate_id="none",
-        adapt_fn=adapt, evaluate_losses_fn=losses,
+        adapt_fn=adapt, evaluate_losses_fn=losses, cluster_id_fn=None,
     )
     candidate = Candidate("none", "no change")
     result = callbacks.measure_candidate(
@@ -113,6 +114,7 @@ def test_callbacks_restore_global_random_states():
         initial, no_change_candidate_id="none",
         adapt_fn=lambda model, support: model,
         evaluate_losses_fn=lambda model, partition: [0.2, 0.3],
+        cluster_id_fn=None,
     )
     callbacks.query_evaluator(Candidate("none", "no change"), [graph(0)], [graph(1), graph(2)])
     assert __import__("random").getstate() == python_before
@@ -191,6 +193,7 @@ def test_goodpcba_callbacks_run_through_matched_episode_runner_without_query_lea
         no_change_candidate_id="no-change",
         adapt_fn=adapt,
         evaluate_losses_fn=losses,
+        cluster_id_fn=None,
         random_seed=23,
     )
     no_change = Candidate("no-change", "unchanged graph")
@@ -248,6 +251,7 @@ def test_failed_multi_graph_intervention_does_not_commit_partial_audit_records()
         no_change_candidate_id="none",
         adapt_fn=lambda model, support: model,
         evaluate_losses_fn=lambda model, partition: [0.1, 0.2],
+        cluster_id_fn=None,
     )
     candidate = Candidate(
         "update-bond", "update bond features",
