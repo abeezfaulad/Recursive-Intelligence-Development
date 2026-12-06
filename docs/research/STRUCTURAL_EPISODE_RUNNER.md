@@ -9,7 +9,7 @@ The module rid.benchmarks.structural_episode provides a matched-episode harness 
 - **greedy:** a one-step baseline choosing the candidate with the highest discovery mean future gain (ties: lower cost, then candidate ID).
 - **rid:** the existing RID candidate evaluation, conservative ranking, acceptance/abstention, and validation gate.
 
-No-change is the ordinary adaptation control; it is not counted twice.
+No-change is the ordinary adaptation control. It is excluded from RID's intervention candidate set, so RID must either select a real intervention or abstain; it is not counted twice.
 
 ## What this runner does
 
