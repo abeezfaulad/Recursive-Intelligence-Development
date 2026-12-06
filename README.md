@@ -39,8 +39,8 @@ RELAVECT calculates approximate confidence bounds, ranks proposals, and commits 
 a candidate that passes the configured gates.
 
 ```python
-from rid import RIDFramework
-from rid.sfs import Candidate
+from relavect import RIDFramework
+from relavect.sfs import Candidate
 
 rid = RIDFramework({"knowledge_items": 3}, retention_budget=0.10)
 candidate = Candidate(
@@ -80,7 +80,7 @@ on caller-supplied independent episodes, and commit accepted state through LKR.
 CKEE scenario comparisons remain descriptive rather than causal.
 
 ```python
-from rid import Candidate, Hypothesis, RIDPipeline
+from relavect import Candidate, Hypothesis, RIDPipeline
 
 rid = RIDPipeline({"knowledge_version": "initial"})
 rid.register_proposal(
@@ -107,12 +107,12 @@ independent. See [integrated pipeline documentation](docs/architecture/PIPELINE.
 
 ## Public Python API
 
-RELAVECT currently preserves the established `rid` Python import namespace and `RIDFramework`/`RIDPipeline` API names for compatibility. The distribution remains `rid-framework` until a separate package-name availability and migration review is completed.
+RELAVECT provides the canonical `relavect` Python import namespace. The former `rid` namespace remains as a compatibility layer, and existing `RIDFramework`/`RIDPipeline` API names are preserved. The distribution name remains `rid-framework` for this migration because PyPI availability of the new distribution name has not been authoritatively confirmed.
 
-RELAVECT is distributed as one package, `rid-framework`, with optional `dev`, `gnn`, and `ogb` extras. The five modules share one core framework and should remain version-aligned rather than becoming independently versioned packages. Common components are available from `rid.api`:
+RELAVECT is distributed as one package, `rid-framework`, with optional `dev`, `gnn`, and `ogb` extras. The five modules share one core framework and should remain version-aligned rather than becoming independently versioned packages. Common components are available from `relavect.api`:
 
 ```python
-from rid.api import (
+from relavect.api import (
     Candidate,
     RIDFramework,
     SQLiteKnowledgeStore,
@@ -262,7 +262,7 @@ self-modification pathways.
 
 ## Repository layout
 
-- `src/rid/` — Python package, module interfaces, and integrated engine.
+- `src/relavect/` — canonical Python import facade; `src/rid/` — compatibility implementation and legacy imports.
 - `docs/` — architecture, mathematics, research, and governance.
 - `benchmarks/` — benchmark protocol.
 - `experiments/` — experiment records.
