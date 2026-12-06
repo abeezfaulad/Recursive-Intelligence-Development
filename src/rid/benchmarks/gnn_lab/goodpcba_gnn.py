@@ -141,3 +141,93 @@ def evaluate(model, loader, device="cpu"):
     return Evaluation(mean_loss, float(per_task[valid].mean()) if valid.any() else float("nan"),
                       tuple(float(x) for x in per_task), tuple(float(x) for x in graph_losses),
                       observed_count, int(valid.sum()))
+
+
+def _as_graph_batch(partition, device="cpu"):
+    """Collate a Data, Batch, or sequence of molecular graphs without labels leaking."""
+    torch, _, _, _, _ = _torch_stack()
+    try:
+        from torch_geometric.data import Batch, Data
+    except ImportError as exc:
+        raise ImportError('Install optional dependencies with "ridpy[gnn]".') from exc
+    if isinstance(partition, Batch):
+        batch = partition
+    elif isinstance(partition, Data):
+        batch = Batch.from_data_list([partition])
+    elif isinstance(partition, (tuple, list)):
+        if not partition or any(not isinstance(item, Data) for item in partition):
+            raise ValueError("partition must contain at least one PyG Data graph")
+        batch = Batch.from_data_list(list(partition))
+    else:
+        raise TypeError("partition must be a PyG Data, Batch, or sequence of Data")
+    return batch.to(device)
+
+
+def adapt_goodpcba_gnn(
+    model,
+    support,
+    *,
+    steps: int = 20,
+    learning_rate: float = 1e-3,
+    weight_decay: float = 1e-5,
+    device: str = "cpu",
+):
+    """Adapt a copied GOOD-PCBA GNN on the same few-shot support partition.
+
+    All support graphs are collated into one full batch per gradient step.
+    The caller controls the support examples and compute budget. This routine
+    does not sample, inspect discovery/validation/query labels, or change the
+    model architecture. The surrounding paired callback factory is responsible
+    for cloning and identically seeding each candidate/control learner.
+    """
+    import math
+    torch, _, _, _, _ = _torch_stack()
+    if isinstance(steps, bool) or not isinstance(steps, int) or steps < 1:
+        raise ValueError("steps must be a positive integer")
+    if not math.isfinite(float(learning_rate)) or learning_rate <= 0:
+        raise ValueError("learning_rate must be finite and positive")
+    if not math.isfinite(float(weight_decay)) or weight_decay < 0:
+        raise ValueError("weight_decay must be finite and non-negative")
+    model = model.to(device)
+    batch = _as_graph_batch(support, device=device)
+    targets = batch.y.float()
+    if targets.ndim == 1:
+        targets = targets.reshape(-1, 1)
+    if not bool(torch.isfinite(targets).any()):
+        raise ValueError("few-shot support contains no observed assay labels")
+    optimizer = torch.optim.Adam(
+        model.parameters(), lr=float(learning_rate), weight_decay=float(weight_decay)
+    )
+    for _ in range(steps):
+        model.train()
+        optimizer.zero_grad(set_to_none=True)
+        loss = masked_bce_with_logits(model(batch), targets)
+        if not bool(torch.isfinite(loss)):
+            raise FloatingPointError("few-shot adaptation produced a non-finite loss")
+        loss.backward()
+        optimizer.step()
+    return model
+
+
+def goodpcba_per_graph_losses(model, partition, *, device: str = "cpu") -> np.ndarray:
+    """Return finite observed-label mean BCE losses, one per evaluable graph.
+
+    Graphs with no observed assay labels are omitted. Since graph labels are
+    preserved by the intervention adapter, paired baseline/candidate calls
+    omit the same graph indices. These are losses for RID gate evaluation,
+    not average-precision benchmark metrics.
+    """
+    torch, _, _, _, _ = _torch_stack()
+    batch = _as_graph_batch(partition, device=device)
+    model = model.to(device)
+    model.eval()
+    with torch.no_grad():
+        targets = batch.y.float()
+        if targets.ndim == 1:
+            targets = targets.reshape(-1, 1)
+        logits = model(batch)
+        values = _graph_losses(logits, targets).detach().cpu().numpy().reshape(-1)
+    finite = np.isfinite(values)
+    if not finite.any():
+        raise ValueError("partition contains no graphs with observed assay labels")
+    return values[finite].astype(float, copy=False)
