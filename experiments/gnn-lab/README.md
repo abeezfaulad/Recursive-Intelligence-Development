@@ -36,3 +36,15 @@ short training schedule are not suitable for scientific inference. The run
 artifact is retained in GitHub Actions workflow run
 https://github.com/abeezfaulad/recursive-intelligence-development/actions/runs/47613511761
 .
+
+
+## Real-data OGB MolHIV smoke report
+
+The first real-data adapter run completed successfully on the official OGB
+scaffold split (one seed, one epoch). RID abstained for both GCN and GAT; the
+baseline and RID test scores were identical. The official OGB test split has
+now been exposed to a development smoke run and is not an untouched
+confirmatory test for future claims.
+
+See [the full smoke report](ogb-molhiv-smoke-report.md) and the archived
+[GitHub Actions run](https://github.com/abeezfaulad/recursive-intelligence-development/actions/runs/47614212983).
