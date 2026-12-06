@@ -189,7 +189,10 @@ class RIDFramework:
     ):
         """Commit only after discovery selection and a fresh validation pass.
 
-        Both evaluators return paired future_gains and old_task_damages.
+        Both evaluators return future_gains and old_task_damages vectors.
+        Each vector is paired internally between baseline and candidate
+        measurements; the two vectors may have different sample counts because
+        future and retention observations come from distinct partitions.
         Validation is called for at most one candidate: the highest-ranked
         candidate that passed discovery. Failed validation causes abstention.
 
