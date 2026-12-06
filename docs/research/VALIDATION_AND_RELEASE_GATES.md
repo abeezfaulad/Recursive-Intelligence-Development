@@ -166,11 +166,26 @@ Verified repository evidence available at this point:
 
 Not yet established:
 
-- Deep GCN/GAT comparison.
 - Real-world graph datasets and cross-dataset transfer.
+- Execution and CI verification of the newly added optional deep GCN/GAT synthetic lab (code and manual workflow committed; no run artifact yet).
 - Independent confirmation of a practical RID performance advantage.
 - Generalization of the theorem to deep/nonconvex GNNs.
 - Independent mathematical review or novelty assessment.
 - Complete module integration, production concurrency/fault recovery, or external security review.
 
 This section is a snapshot, not a claim that the outstanding work has since been completed.
+
+
+## 11. Optional GCN/GAT laboratory status update
+
+A two-layer graph-level GCN/GAT lab has been added on the research/gcn-gat-lab
+branch. It contains a synthetic graph generator, support-only training,
+separate discovery and validation graph collections, separate retention
+collections for each decision stage, an untouched final-query set, and a
+bounded edge-thinning intervention routed through RID's validated API.
+
+The lab is not yet a real-data benchmark. Its optional dependencies are
+isolated from the core install. The manual workflow and code must pass before
+the implementation is called software-verified; real public graph datasets,
+licence review, graph-level holdouts, cluster-aware inference, and independent
+confirmatory runs remain outstanding.
