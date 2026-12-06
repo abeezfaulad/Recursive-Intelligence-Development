@@ -1,14 +1,16 @@
 [build-system]
-requires = ["setuptools>=68", "wheel"]
+requires = ["setuptools>=77", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "rid-framework"
-version = "0.2.0"
+version = "0.3.0a1"
 description = "Experimental research framework for structural knowledge evolution and future-task learning"
+keywords = ["artificial intelligence", "graph learning", "few-shot learning", "research framework"]
 readme = "README.md"
 requires-python = ">=3.10"
-license = {file = "LICENSE"}
+license = "Apache-2.0"
+license-files = ["LICENSE"]
 authors = [{name = "RID contributors"}]
 classifiers = [
   "Development Status :: 2 - Pre-Alpha",
@@ -18,8 +20,21 @@ classifiers = [
   "Programming Language :: Python :: 3.12",
 ]
 
+[project.urls]
+Homepage = "https://github.com/abeezfaulad/recursive-intelligence-development"
+Repository = "https://github.com/abeezfaulad/recursive-intelligence-development"
+Issues = "https://github.com/abeezfaulad/recursive-intelligence-development/issues"
+Changelog = "https://github.com/abeezfaulad/recursive-intelligence-development/blob/main/CHANGELOG.md"
+
 [project.optional-dependencies]
-dev = ["pytest>=8", "ruff>=0.5", "numpy>=1.26"]
+dev = ["pytest>=8", "ruff>=0.5", "numpy>=1.26", "build>=1.2", "twine>=5"]
+gnn = ["numpy>=1.26", "torch>=2.2", "torch-geometric>=2.5"]
+ogb = ["numpy>=1.26", "torch>=2.2,<2.6", "torch-geometric>=2.5", "ogb>=1.3.6"]
+
+[project.scripts]
+rid-benchmark = "rid.benchmarks.synthetic:main"
+rid-gnn-lab = "rid.benchmarks.gnn_lab.synthetic:main"
+rid-ogb-molhiv = "rid.benchmarks.gnn_lab.ogb_molhiv:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

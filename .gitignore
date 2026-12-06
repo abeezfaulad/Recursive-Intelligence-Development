@@ -221,3 +221,10 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# RID local datasets and generated experiment outputs
+data/
+benchmark-results/
+gnn-benchmark-results/
+gnn-lab-results/
+ogb-molhiv-results/

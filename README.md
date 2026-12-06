@@ -6,7 +6,7 @@ RID is an experimental research framework exploring whether structured knowledge
 representations can be evaluated and reorganized to improve learning on future,
 previously unseen tasks while controlling retention risk, uncertainty, and cost.
 
-> **Current status: v0.2.0 research prototype.** The package has callable
+> **Current status: v0.3.0a1 pre-release research prototype.** The package has callable
 > interfaces for all five modules, an integrated evaluator-driven loop, exact
 > finite-set FLIS analysis, and reproducible synthetic and few-shot GNN benchmarks. It is not a production
 > autonomous intelligence system, and it has not been shown to outperform
@@ -83,15 +83,58 @@ pytest -q
 python -m rid.benchmarks.synthetic --seeds 20
 ```
 
+The optional deep GCN/GAT laboratory is separate from the lightweight core install:
+
+```bash
+python -m pip install -e ".[gnn]"
+rid-gnn-lab --seeds 3 --epochs 20
+```
+
+The optional OGB MolHIV experiment downloads the public OGB dataset on first run:
+
+```bash
+python -m pip install -e ".[ogb]"
+rid-ogb-molhiv --seeds 3 --epochs 20
+```
+
+It uses the official scaffold validation/test splits and archives run-level CSV/JSON evidence. The internal RID gate is confined to the official training partition. See the [OGB experiment protocol](docs/research/gnn-gat-lab-protocol.md). The real-data workflow is manual and must be run before claiming a real-data result.
+
+See [the GCN/GAT lab protocol](docs/research/gnn-gat-lab-protocol.md) for the synthetic smoke test and real-data experiment design. Neither is evidence of RID superiority until independent analysis supports that conclusion.
+
+## Package and releases
+
+RID uses a standard `pyproject.toml` package build and produces both a wheel
+and source distribution. Current source checkout install:
+
+```bash
+python -m pip install .
+```
+
+After a release is published, the intended installs are:
+
+```bash
+python -m pip install --pre rid-framework
+python -m pip install --pre "rid-framework[gnn]"
+python -m pip install --pre "rid-framework[ogb]"
+```
+
+Version `0.3.0a1` is a pre-release candidate, not yet a published PyPI
+release. See [CHANGELOG](CHANGELOG.md), [release checklist](RELEASE_CHECKLIST.md),
+and [package build workflow](.github/workflows/package.yml).
+
 The benchmark writes `runs.csv`, `summary.csv`, and `results.json` into
 `benchmark-results/`.
 
 ## Benchmark status
 
-The last verified GitHub Actions run completed **39 automated tests**, **840
-synthetic policy evaluations**, and **200 few-shot message-passing GNN task runs**.
-Four additional tests for the new independent-validation API have since been
-committed; they are not counted as passing until a workflow verifies them.
+The latest verified core workflow completed the automated test suite and the
+synthetic benchmark suite. The optional GCN/GAT workflow passed its model smoke
+tests and executed the synthetic few-shot runner on CPU. The OGB MolHIV adapter has now completed a one-seed/one-epoch real-data smoke
+run; RID abstained for both GCN and GAT. The official OGB test split is recorded
+as exposed and is not a future confirmatory holdout. The Python package build,
+Twine metadata check, isolated wheel installation, and release automation are
+verified on the research branch; the public release still requires PyPI
+Trusted Publishing setup and a version tag.
 The GNN experiment checks the conditional parameter-stability bounds and compares
 continuous and discrete graph propagation under balanced teacher-task modes. Its
 results show that performance depends on the task generator; neither representation
@@ -140,15 +183,22 @@ self-modification pathways.
 - [x] Implement exact finite-set FLIS analysis.
 - [x] Implement minimal interfaces for all five modules.
 - [x] Integrate an evaluator-driven RID research loop.
-- [x] Add a two-stage discovery/validation API that commits only after the validation gate passes (new tests committed; CI verification pending).
+- [x] Add a two-stage discovery/validation API that commits only after the validation gate passes (automated tests verified in CI).
 - [x] Implement and execute the first synthetic benchmark.
 - [x] Formalize the conditional few-shot representation-stability theorem and add a numerical audit protocol.
 - [x] Add a one-layer message-passing few-shot GNN benchmark comparing continuous and discrete graph representations.
 - [ ] Improve conservative-policy power without increasing false admissions.
-- [ ] Extend the GNN experiment to deeper GCN/GAT models and independent real-world graph datasets.
+- [x] Add an optional two-layer GCN/GAT synthetic few-shot lab with a RID discovery/validation adapter.
+- [x] Run and archive the optional GCN/GAT synthetic workflow.
+- [x] Implement the OGB MolHIV official-scaffold-split experiment adapter and manual workflow.
+- [x] Execute the OGB MolHIV one-seed/one-epoch pipeline smoke test and archive the result (not confirmatory evidence).
+- [ ] Run a preregistered multi-seed real-data experiment using a fresh independent test source.
+- [ ] Extend the GCN/GAT lab to a second independent graph-level dataset.
 - [x] Add a checksummed SQLite WAL persistence adapter with backup and rollback.
 - [ ] Validate concurrent writers, crash recovery under fault injection, and production database operations.
 - [ ] Add cluster-aware inference, robust paired confidence intervals, and multiplicity-aware reporting.
+- [x] Prepare package metadata, optional extras, console entry points, citation metadata, changelog, and tag-triggered release automation.
+- [ ] Verify package build on CI, confirm PyPI project-name availability, configure Trusted Publishing, and publish the first release.
 - [ ] Validate each module independently and obtain external mathematical review.
 - [ ] Complete security, performance, and production-readiness audits.
 
