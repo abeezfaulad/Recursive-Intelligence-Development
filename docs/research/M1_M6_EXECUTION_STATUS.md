@@ -88,8 +88,9 @@ is not ready to be called a validated research framework v1.0.
   generic structural executor and versioned commit hook now exist, but the
   GNN adaptation integration remains in draft PR #52 and the scientific
   episode population is not frozen.
-- Run matched no-change, ordinary adaptation, greedy, random, and ablation
-  baselines across multiple seeds.
+- Run matched no-change, random, greedy, RID, and ablation baselines across
+  multiple seeds. Do not count ordinary few-shot adaptation as a separate
+  baseline when it is exactly the no-change policy.
 - Preserve a genuinely untouched confirmatory test source and report retention,
   acceptance coverage, false-admission, abstention, and uncertainty intervals.
 
@@ -144,7 +145,8 @@ comprehensive independent literature/originality audit (a preliminary
 non-exhaustive overlap map is now included in the review packet), valid
 finite-sample/sequential statistical coverage, and certification or defensible
 estimation of the third-derivative bound. None of the current results proves
-population generalization, deep-GNN stability, RID utility, or novelty.
+population generalization, learned/structure-dependent deep-GNN stability,
+RID utility, or novelty.
 
 ## M5 — Reliability, security, and production hardening
 
@@ -183,13 +185,15 @@ or distributed database.
   the built wheel and optional GNN/OGB dependencies in a CPU environment.
 
 **Still open**
-- PR #30 merged 0.3.2a1 to main after package CI verified the built wheel,
-  optional GNN/OGB extras, version alignment, and console scripts.
 - Publish 0.3.2a1 only after owner approval, then rerun the clean public PyPI
   workflow; published 0.3.1a1 predates the scikit-learn dependency.
 - Owner approval before tagging/publishing 0.3.2a1.
 - All scientific, mathematical, module, and production gates required for
   validated RID v1.0.0.
+
+PR #30 has already merged the 0.3.2a1 release candidate to main after package
+CI verified the wheel, optional GNN/OGB extras, version alignment, and console
+scripts. It remains unpublished.
 
 ## Release decision
 
@@ -200,11 +204,26 @@ negative or inconclusive, publish that result and keep RID labelled as a
 research prototype.
 
 
-## Additional M2 integration audit — 2026-12-06
+## Additional M2 integration audit — 2026-12-06, updated 2026-12-07
 
-A code-level audit is recorded in [STRUCTURAL_FUTURE_LEARNING_EXPERIMENT_AUDIT.md](STRUCTURAL_FUTURE_LEARNING_EXPERIMENT_AUDIT.md). It confirms that the GOOD-PCBA GCN adapter, generic RID candidate-selection engine, and synthetic few-shot stability benchmark remain separate components. The GNN adapter does not currently execute structural interventions, and the RID engine commits candidate metadata rather than changing a graph/model itself. Therefore no end-to-end RID structural-selection experiment has yet been run.
+The original code-level audit is preserved in
+[STRUCTURAL_FUTURE_LEARNING_EXPERIMENT_AUDIT.md](STRUCTURAL_FUTURE_LEARNING_EXPERIMENT_AUDIT.md)
+as a snapshot of the earlier integration gap. Subsequent engineering closed
+several of those gaps:
 
-The next engineering milestone is an explicit, tested intervention-executor and leakage-resistant episode contract connecting candidate actions to real adaptation. The audit specifies matched controls, support/discovery/validation/query boundaries, provenance requirements, and owner decisions. No confirmatory protocol is frozen; the official OOD test must remain unopened.
+- PR #45 introduced the immutable structural intervention executor.
+- PR #50 added ordered per-graph GOOD-PCBA intervention provenance hashes.
+- PRs #53 and #55 added graph/scaffold identity checks and pairing-preserving
+  episode audit hashes.
+- PR #56 added an optional validated candidate commit transform that can apply
+  graph edits to versioned state after gate acceptance, and corrected the
+  independent sample-count and scaffold-clustering semantics.
+
+The remaining gap is not the absence of an executor. It is the end-to-end
+connection of the current GOOD-PCBA GNN, few-shot adaptation, matched controls,
+validated RID selection, and a predeclared query partition. The GINE and
+few-shot adaptation work remains in draft PRs #51 and #52; no confirmatory
+protocol is frozen, and the official OOD test must remain unopened.
 
 
 ## Structural episode runner — implementation boundary
