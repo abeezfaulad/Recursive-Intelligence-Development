@@ -34,8 +34,10 @@ analysis through Möbius inversion and optional order-variance computation.
 ## Integrated API
 
 The application supplies paired future-task gain and old-task damage samples.
-RID calculates approximate confidence bounds, ranks proposals, and commits only
-a candidate that passes the configured gates.
+RID supports normal-approximation confidence bounds by default and an optional
+finite-sample Hoeffding mode for independently sampled outcomes with valid
+caller-declared deterministic ranges. It ranks proposals and commits only a
+candidate that passes the configured gates.
 
 ```python
 from rid import RIDFramework
@@ -124,8 +126,10 @@ An optional fixed-reference cumulative retention ledger can be enabled with
 `RIDFramework`. It prevents commits whose accumulated supplied damage
 upper bounds exceed the configured budget. This is conditional on every
 upper bound being valid and measured against the same fixed old-task
-reference; the current normal-approximation evaluator does not provide
-time-uniform statistical coverage.
+reference. The normal-approximation evaluator is asymptotic; the optional
+Hoeffding evaluator requires independent, identically distributed outcomes
+inside valid deterministic ranges. Neither mode provides time-uniform
+statistical coverage across repeated adaptive rounds. See [bounded inference](docs/research/BOUNDED_INFERENCE.md).
 
 The `rid-record-run` command creates write-once manifests of the code
 revision, seed, configuration/data hashes, and software environment.
