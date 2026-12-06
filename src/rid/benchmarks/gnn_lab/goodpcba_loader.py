@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .goodpcba_preflight import ARCHIVE_SHA256, SELECTED_MEMBERS
+from .goodpcba_preflight import ARCHIVE_SHA256, SELECTED_MEMBERS, _graph_vector
 
 
 def _torch_stack():
@@ -56,6 +56,50 @@ def _sample_indices(indices, limit: int | None, rng: np.random.Generator):
     return values.astype(int).tolist()
 
 
+
+def _validate_scaffold_partitions(
+    train_group_ids,
+    validation_group_ids,
+    discovery_indices,
+    validation_indices,
+    declared_discovery_groups,
+    declared_validation_groups,
+):
+    """Recheck group integrity at the loader boundary before any training."""
+    train_groups = set(np.asarray(train_group_ids, dtype=np.int64).reshape(-1).tolist())
+    validation_groups = set(
+        np.asarray(validation_group_ids, dtype=np.int64).reshape(-1).tolist()
+    )
+    discovery_indices = [int(index) for index in discovery_indices]
+    validation_indices = [int(index) for index in validation_indices]
+    all_indices = discovery_indices + validation_indices
+    expected_indices = set(range(len(validation_group_ids)))
+    if len(all_indices) != len(set(all_indices)):
+        raise ValueError("discovery and validation graph indices overlap or repeat")
+    if set(all_indices) != expected_indices:
+        raise ValueError("discovery/validation indices do not partition the full split")
+    if train_groups.intersection(validation_groups):
+        raise ValueError("training and OOD-validation scaffold groups overlap")
+    actual_discovery_groups = {
+        int(validation_group_ids[index]) for index in discovery_indices
+    }
+    actual_validation_groups = {
+        int(validation_group_ids[index]) for index in validation_indices
+    }
+    if actual_discovery_groups.intersection(actual_validation_groups):
+        raise ValueError("discovery and validation scaffold groups overlap")
+    if actual_discovery_groups != set(map(int, declared_discovery_groups)):
+        raise ValueError("discovery indices do not match declared scaffold groups")
+    if actual_validation_groups != set(map(int, declared_validation_groups)):
+        raise ValueError("validation indices do not match declared scaffold groups")
+    return {
+        "train_scaffold_groups": len(train_groups),
+        "ood_validation_scaffold_groups": len(validation_groups),
+        "discovery_scaffold_groups": len(actual_discovery_groups),
+        "validation_scaffold_groups": len(actual_validation_groups),
+    }
+
+
 def build_goodpcba_loaders(
     preflight_dir: str | Path,
     *,
@@ -88,6 +132,10 @@ def build_goodpcba_loaders(
     validation = split.get("validation_graph_indices", [])
     if set(discovery).intersection(validation):
         raise ValueError("discovery and validation graph indices overlap")
+    declared_discovery_groups = split.get("discovery_group_ids", [])
+    declared_validation_groups = split.get("validation_group_ids", [])
+    if set(declared_discovery_groups).intersection(declared_validation_groups):
+        raise ValueError("declared discovery and validation scaffold groups overlap")
 
     processed = root / "processed"
     train_key = "GOODPCBA/scaffold/processed/covariate_train.pt"
@@ -109,6 +157,16 @@ def build_goodpcba_loaders(
     val_dataset = _load_collated_dataset(expected[val_key])
     if max(discovery + validation, default=-1) >= len(val_dataset):
         raise ValueError("validation indices exceed the processed validation split")
+    train_groups = _graph_vector(train_dataset.data, train_dataset.slices, "domain_id")
+    val_groups = _graph_vector(val_dataset.data, val_dataset.slices, "domain_id")
+    group_audit = _validate_scaffold_partitions(
+        train_groups,
+        val_groups,
+        discovery,
+        validation,
+        declared_discovery_groups,
+        declared_validation_groups,
+    )
     rng = np.random.default_rng(seed)
     train_indices = _sample_indices(range(len(train_dataset)), train_limit, rng)
     discovery_indices = _sample_indices(discovery, discovery_limit, rng)
@@ -134,6 +192,7 @@ def build_goodpcba_loaders(
             "validation": len(validation_subset),
         },
         "seed": int(seed),
+        "scaffold_group_audit": group_audit,
         "official_ood_test_opened": False,
     }
     return loaders, metadata
