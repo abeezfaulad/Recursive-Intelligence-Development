@@ -28,4 +28,11 @@
 - [ ] Record known limitations and any post-release fixes.
 
 ## Current release boundary
-The previous `relavect 0.3.0a1` release is historical and remains unchanged. RID `0.3.1a1` was published through the successful GitHub Actions Trusted Publishing workflow. The remaining post-release tasks are clean public installation, CLI verification, and artifact/checksum archival.
+The previous `relavect 0.3.0a1` release is historical and remains unchanged.
+RID `0.3.1a1` is the currently published PyPI release. The `0.3.2a1`
+candidate includes the GOOD-PCBA adapter/smoke path, FLIS query-loss bound,
+SQLite hardening, and research-process tooling. Do not tag or publish it until
+the release-candidate PR is merged, all checks pass, the optional GNN extra is
+verified against the candidate artifact, and the owner approves publication.
+This is an alpha research release, not RID v1.0.0.
+
