@@ -135,3 +135,91 @@ def test_default_transform_edits_each_graph_inside_a_pyg_batch():
     loss = callbacks.query_evaluator(candidate, [graph(0), graph(2)], batch)
     assert np.isfinite(loss)
     assert batch.edge_index.shape == (2, 4)
+
+
+
+def test_goodpcba_callbacks_run_through_matched_episode_runner_without_query_leakage():
+    from rid.benchmarks.structural_episode import (
+        StructuralEpisode,
+        run_matched_structural_episode,
+    )
+
+    initial = torch.nn.Linear(1, 1, bias=False)
+    with torch.no_grad():
+        initial.weight.fill_(0.0)
+    nonquery_evaluations = 0
+    query_evaluations = 0
+
+    def adapt(model, support):
+        values = [item.x.mean() for item in support]
+        with torch.no_grad():
+            model.weight.fill_(torch.stack(values).mean())
+        return model
+
+    def losses(model, partition):
+        nonlocal nonquery_evaluations, query_evaluations
+        is_query = any(bool(getattr(item, "is_query", False)) for item in partition)
+        if is_query:
+            # Discovery and all selected-method validation must have completed
+            # before the runner allows this callback to see query examples.
+            assert nonquery_evaluations >= 8
+            query_evaluations += 1
+        else:
+            nonquery_evaluations += 1
+        return [
+            float((model.weight.detach().item() - item.x.mean().item()) ** 2)
+            for item in partition
+        ]
+
+    callbacks = make_goodpcba_episode_callbacks(
+        initial,
+        no_change_candidate_id="no-change",
+        adapt_fn=adapt,
+        evaluate_losses_fn=losses,
+        random_seed=23,
+    )
+    no_change = Candidate("no-change", "unchanged graph")
+    edit = Candidate(
+        "bond-update", "update both directed bond features",
+        payload=json.dumps({"operations": [
+            {"operation_id": "forward", "action": "update", "source": "0",
+             "target": "1", "relation": "edge_attr:[1,0]",
+             "replacement": {"source": "0", "target": "1",
+                             "relation": "edge_attr:[2,0]"}},
+            {"operation_id": "reverse", "action": "update", "source": "1",
+             "target": "0", "relation": "edge_attr:[1,0]",
+             "replacement": {"source": "1", "target": "0",
+                             "relation": "edge_attr:[2,0]"}},
+        ]}),
+    )
+
+    def make_partition(values, *, query=False):
+        items = [graph(value) for value in values]
+        if query:
+            for item in items:
+                item.is_query = True
+        return items
+
+    episode = StructuralEpisode(
+        episode_id="episode-integration",
+        support=make_partition([0, 2]),
+        discovery=make_partition([1, 3]),
+        validation=make_partition([1, 3]),
+        query=make_partition([1, 2], query=True),
+        retention=make_partition([0, 2]),
+    )
+    result = run_matched_structural_episode(
+        episode,
+        [no_change, edit],
+        no_change_candidate_id="no-change",
+        measure_candidate=callbacks.measure_candidate,
+        query_evaluator=callbacks.query_evaluator,
+        random_seed=23,
+    )
+    assert result.outcome("no_change").abstained is False
+    assert result.outcome("random").candidate_id == "bond-update"
+    assert result.outcome("greedy").candidate_id == "bond-update"
+    assert result.outcome("rid").abstained is True
+    assert query_evaluations == 2
+    assert nonquery_evaluations >= 8
+    assert initial.weight.item() == 0.0
