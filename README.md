@@ -49,18 +49,21 @@ candidate = Candidate(
     payload="edge:a-b",
 )
 
-def evaluate_on_disjoint_episodes(candidate, split):
-    # Illustrative values only. Use separate, untouched task episodes
-    # for discovery and validation in real experiments.
+# Illustrative samples only; real experiments must use disjoint episodes.
+def discovery_evaluator(candidate):
     return {
         "future_gains": [0.40, 0.50, 0.45, 0.48],
         "old_task_damages": [0.01, 0.02, 0.01, 0.015],
     }
 
+def validation_evaluator(candidate):
+    return {
+        "future_gains": [0.38, 0.47, 0.44, 0.46],
+        "old_task_damages": [0.01, 0.015, 0.02, 0.01],
+    }
+
 run = rid.evaluate_and_apply_validated(
-    [candidate],
-    discovery_evaluator=lambda c: evaluate_on_disjoint_episodes(c, "discovery"),
-    validation_evaluator=lambda c: evaluate_on_disjoint_episodes(c, "validation"),
+    [candidate], discovery_evaluator, validation_evaluator
 )
 print(run.selected, run.committed_version)
 ```
