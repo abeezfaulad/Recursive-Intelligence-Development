@@ -2,7 +2,7 @@
 
 ## Verified execution
 
-- GitHub Actions run: [47611641276](https://github.com/abeezfaulad/recursive-intelligence-development/actions/runs/47611433364)
+- GitHub Actions run: [47611641276](https://github.com/abeezfaulad/recursive-intelligence-development/actions/runs/47611641276)
 - Automated tests: **30 passed**.
 - Benchmark: **840 policy evaluations completed** (7 scenarios × 20 seeds × 6 policies).
 - Outputs: `runs.csv`, `summary.csv`, and `results.json` uploaded as the `rid-benchmark-results` artifact (artifact ID 15971373100).
