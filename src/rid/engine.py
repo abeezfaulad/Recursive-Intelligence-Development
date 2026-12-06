@@ -1,0 +1,30 @@
+"""Integrated, evaluator-driven RID research loop."""
+from dataclasses import dataclass
+from rid.asse.selection import rank_candidates
+from rid.core.evaluation import Candidate,CandidateEvaluation,evaluate_candidate
+from rid.lkr.store import VersionedKnowledgeStore
+@dataclass(frozen=True)
+class RIDRun:
+    evaluations:tuple[CandidateEvaluation,...]
+    selected:CandidateEvaluation|None
+    committed_version:int|None
+class RIDFramework:
+    """Coordinates modules; caller supplies actual model/task evaluation samples."""
+    def __init__(self,initial_state,*,retention_weight=1.0,retention_budget=0.1,confidence_z=1.645):
+        self.knowledge=VersionedKnowledgeStore(initial_state)
+        self.retention_weight=retention_weight; self.retention_budget=retention_budget; self.confidence_z=confidence_z
+    def evaluate_and_apply(self,candidates,evaluator):
+        reports=[]
+        for candidate in candidates:
+            samples=evaluator(candidate)
+            reports.append(evaluate_candidate(candidate,samples["future_gains"],samples["old_task_damages"],
+                retention_weight=self.retention_weight,retention_budget=self.retention_budget,confidence_z=self.confidence_z))
+        ranked=rank_candidates(reports)
+        selected=next((x for x in ranked if x.accepted),None)
+        version=None
+        if selected:
+            patch={"last_applied_candidate":selected.candidate.candidate_id}
+            if selected.candidate.payload: patch["last_candidate_payload"]=selected.candidate.payload
+            version=self.knowledge.apply(selected,patch).version
+        return RIDRun(tuple(ranked),selected,version)
+__all__=["RIDFramework","RIDRun"]
