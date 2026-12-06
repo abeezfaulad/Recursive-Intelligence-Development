@@ -67,9 +67,9 @@ query_evaluator(candidate, support, query) must independently reproduce the same
 - The runner cannot inspect callback internals. It cannot prove that a callback really applies the candidate, clones the initial model, uses equal compute, or avoids hidden query-label access.
 - The caller must prove that support, discovery, validation, query, and retention partitions are disjoint at the correct graph/source/scaffold level.
 - The runner passes the original partition objects to callbacks; callbacks must treat them as read-only and clone learner/model state internally. Mutation of a shared partition could break matching between policies.
-- The existing RIDFramework stores selected candidate metadata; it does not itself mutate a GNN or graph. Actual structural changes must be implemented by the caller's intervention executor.
+- RIDFramework remains metadata-only by default. An explicitly configured candidate_commit_transform can materialize an accepted graph intervention in versioned state after the applicable gate; it does not train a GNN. The episode callbacks still need to apply the same intervention during candidate adaptation/evaluation.
 - Greedy is a one-step discovery-gain baseline, not sequential forward selection.
-- This is a per-episode orchestration primitive. Multi-seed aggregation, cluster-aware inference, compute accounting, immutable intervention artifacts, and dataset-specific GOOD-PCBA execution remain separate work.
+- This is a per-episode orchestration primitive. A multi-seed aggregation runner and cluster-aware inference helpers now exist, and the GOOD-PCBA callback can aggregate at scaffold level. A confirmatory GOOD-PCBA run, exact compute accounting, and persistent immutable experiment artifacts remain open.
 - Passing synthetic callback tests demonstrates orchestration behavior only. It is not evidence of RID's learning advantage.
 
 Do not use this runner to access the official GOOD-PCBA OOD test source during design or tuning. A confirmatory protocol still requires owner decisions and independent review.
