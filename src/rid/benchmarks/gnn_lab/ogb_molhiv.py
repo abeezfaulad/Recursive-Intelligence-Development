@@ -37,16 +37,18 @@ def stratified_partition(labels, sizes, *, seed=0):
     cursors = {label: 0 for label in classes}
     result = []
     for size in sizes:
+        remaining = {label: len(pools[label]) - cursors[label] for label in classes}
+        remaining_total = sum(remaining.values())
+        if size > remaining_total:
+            raise ValueError("not enough examples remain for requested partitions")
+        exact = {label: size * remaining[label] / remaining_total for label in classes}
+        target = {label: int(math.floor(exact[label])) for label in classes}
+        left = size - sum(target.values())
+        for label in sorted(classes, key=lambda key: exact[key] - target[key], reverse=True):
+            if left and target[label] < remaining[label]:
+                target[label] += 1
+                left -= 1
         chosen = []
-        # Allocate by the source class prevalence, then fill rounding leftovers.
-        target = {label: int(round(size * totals[label] / len(labels)))
-                  for label in classes}
-        while sum(target.values()) > size:
-            label = max(classes, key=lambda key: target[key])
-            target[label] -= 1
-        while sum(target.values()) < size:
-            label = max(classes, key=lambda key: totals[key] - cursors[key] - target[key])
-            target[label] += 1
         for label in classes:
             start = cursors[label]
             end = start + target[label]
@@ -317,9 +319,6 @@ def run_ogb_molhiv(*, seeds=2, epochs=20, root="data/ogb", output_dir="ogb-molhi
     output = Path(output_dir)
     output.mkdir(parents=True, exist_ok=True)
     (output / "results.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
-    (output / "results.csv").write_text(
-        __import__("csv").DictWriter.__name__ and "", encoding="utf-8"
-    ) if False else None
     import csv
     with (output / "results.csv").open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
