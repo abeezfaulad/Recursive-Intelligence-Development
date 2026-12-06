@@ -51,14 +51,14 @@ jobs:
           rid-goodpcba-preflight \
             --archive "$RUNNER_TEMP/GOODPCBA.zip" \
             --output-dir goodpcba-preflight-results \
-            --seed "${{ inputs.seed }}"
+            --seed "${{ inputs.seed || '2026' }}"
 
       - name: Run small CPU training and evaluation smoke
         run: |
           rid-goodpcba-smoke \
             --preflight-dir goodpcba-preflight-results \
             --output goodpcba-smoke-results \
-            --seed "${{ inputs.seed }}" \
+            --seed "${{ inputs.seed || '2026' }}" \
             --train-graphs 256 --eval-graphs 128 --epochs 1 --batch-size 32
 
       - name: Upload smoke evidence
