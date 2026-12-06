@@ -163,7 +163,8 @@ class RIDFramework:
     ):
         """Commit only after discovery selection and a fresh validation pass.
 
-        Both evaluators return paired future_gains and old_task_damages.
+        Both evaluators return separate future_gains and old_task_damages
+        samples; they estimate distinct populations and need not be paired.
         Validation is called for at most one candidate: the highest-ranked
         candidate that passed discovery. Failed validation causes abstention.
 
