@@ -356,6 +356,10 @@ def make_goodpcba_episode_callbacks(
             "query losses",
             minimum=1,
         )
+        if cluster_id_fn is not None:
+            losses = _cluster_mean_vector(
+                losses, cluster_id_fn(query), "query"
+            )
         return float(losses.mean())
 
     def get_intervention_audits() -> tuple[GraphInterventionAudit, ...]:
