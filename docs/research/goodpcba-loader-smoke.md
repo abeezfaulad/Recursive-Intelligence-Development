@@ -1,6 +1,6 @@
 # GOOD-PCBA loader and smoke test
 
-**Status:** split-preserving loader and small CPU smoke runner implemented; dataset-scale and confirmatory experiments remain pending.
+**Status:** split-preserving loader and CPU smoke runner implemented; the pinned-data one-epoch CPU smoke passed on 2026-12-06. Dataset-scale and confirmatory experiments remain pending.
 
 ## Loader
 
@@ -21,3 +21,22 @@ rid-goodpcba-smoke --preflight-dir goodpcba-preflight-results \
 ```
 
 The smoke run verifies data loading, a forward/backward training pass, and masked multi-label metrics. It is not a confirmatory experiment and must not be used to claim that RID improves performance. A preregistered multi-seed comparison against matched baselines is still required.
+
+
+## Executed smoke evidence
+
+GitHub Actions run [47642110528](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/47642110528)
+completed successfully. Seed 2026; CPU; one epoch; batch size 32; 256
+training graphs; 128 discovery graphs; 128 validation graphs; 9 input channels;
+128 assay tasks. Training loss was 0.6541. Discovery macro average precision
+was 0.1551 across 60 evaluable tasks; validation macro average precision was
+0.1214 across 46 evaluable tasks.
+
+This confirms that the pinned data can be loaded, a forward/backward pass can
+run, and masked metrics can be computed. These metrics are not a model
+comparison, not a RID intervention result, and not evidence of generalization.
+The official OOD test split was not loaded by the model loader or evaluated.
+
+The uploaded artifact is retained for 30 days. Subsequent workflow runs now
+remove extracted graph tensors before uploading metadata and smoke summaries,
+so raw processed datasets are not retained as workflow artifacts.
