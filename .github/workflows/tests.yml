@@ -1,4 +1,4 @@
-name: Tests
+name: RID Benchmark and Tests
 
 on:
   push:
@@ -7,11 +7,13 @@ on:
     branches: [main]
 
 jobs:
-  test:
+  benchmark-and-test:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out repository
+      - name: Check out main branch
         uses: actions/checkout@v4
+        with:
+          ref: main
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -20,5 +22,13 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install -e ".[dev]"
-      - name: Run tests
+      - name: Run automated tests
         run: pytest -q
+      - name: Run reproducible benchmark
+        run: python -m rid.benchmarks.synthetic --seeds 20 --output-dir benchmark-results
+      - name: Upload benchmark results
+        uses: actions/upload-artifact@v4
+        with:
+          name: rid-benchmark-results
+          path: benchmark-results/
+          if-no-files-found: error
