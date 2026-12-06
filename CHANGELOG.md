@@ -4,6 +4,9 @@ All notable changes to RID are documented here. RID is experimental research sof
 
 ## Unreleased
 
+### Added
+- Add a second-order gradient/Hessian approximation for finite-set FLIS interactions, with deterministic truncation-error bounds conditional on a caller-supplied uniform third-derivative bound.
+
 ## 0.3.1a1 — 2026-12-06 (RID pre-release)
 
 ### Changed

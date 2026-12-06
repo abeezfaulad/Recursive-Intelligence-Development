@@ -1,0 +1,203 @@
+"""Second-order Taylor approximation to finite-set FLIS interactions.
+
+The approximation is certified when the caller supplies a valid uniform
+operator-norm bound on the third derivative over the intervention cube.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from itertools import combinations
+from math import comb, fsum, isfinite
+from types import MappingProxyType
+from typing import Iterable, Mapping, Sequence
+
+
+@dataclass(frozen=True)
+class FLISApproximation:
+    """Second-order FLIS estimates and deterministic absolute-error bounds.
+
+    Keys are non-empty frozensets of zero-based intervention coordinates.
+    interval(subset) returns the certified interval implied by the supplied
+    third-derivative bound. The intervals are deterministic, not statistical.
+    """
+
+    dimension: int
+    interactions: Mapping[frozenset[int], float]
+    absolute_error_bounds: Mapping[frozenset[int], float]
+    third_derivative_bound: float
+    taylor_order: int = 2
+
+    def interval(self, subset: Iterable[int]) -> tuple[float, float]:
+        """Return estimate plus/minus its deterministic truncation-error bound."""
+        key = frozenset(subset)
+        if key not in self.interactions:
+            raise KeyError(f"interaction {sorted(key)!r} was not requested")
+        estimate = self.interactions[key]
+        error = self.absolute_error_bounds[key]
+        return estimate - error, estimate + error
+
+
+def _finite_float(value: float, name: str) -> float:
+    try:
+        result = float(value)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{name} must be a finite real number") from exc
+    if not isfinite(result):
+        raise ValueError(f"{name} must be a finite real number")
+    return result
+
+
+def _normalize_derivatives(
+    loss_gradient: Sequence[float],
+    loss_hessian: Sequence[Sequence[float]],
+    symmetry_tolerance: float,
+) -> tuple[tuple[float, ...], tuple[tuple[float, ...], ...]]:
+    gradient = tuple(_finite_float(value, "loss_gradient entry") for value in loss_gradient)
+    dimension = len(gradient)
+    if dimension == 0:
+        raise ValueError("at least one intervention coordinate is required")
+
+    rows = tuple(tuple(row) for row in loss_hessian)
+    if len(rows) != dimension or any(len(row) != dimension for row in rows):
+        raise ValueError("loss_hessian must be a square matrix matching loss_gradient")
+
+    hessian = tuple(
+        tuple(_finite_float(value, "loss_hessian entry") for value in row)
+        for row in rows
+    )
+    tolerance = _finite_float(symmetry_tolerance, "symmetry_tolerance")
+    if tolerance < 0:
+        raise ValueError("symmetry_tolerance must be non-negative")
+
+    for i in range(dimension):
+        for j in range(i + 1, dimension):
+            if abs(hessian[i][j] - hessian[j][i]) > tolerance:
+                raise ValueError("loss_hessian must be symmetric within symmetry_tolerance")
+
+    # Remove harmless floating-point asymmetry after validating it.
+    symmetric = tuple(
+        tuple(hessian[i][j] / 2.0 + hessian[j][i] / 2.0 for j in range(dimension))
+        for i in range(dimension)
+    )
+    return gradient, symmetric
+
+
+def _normalize_subsets(
+    subsets: Iterable[Iterable[int]] | None,
+    dimension: int,
+) -> tuple[frozenset[int], ...]:
+    if subsets is None:
+        return tuple(
+            frozenset(group)
+            for order in (1, 2)
+            for group in combinations(range(dimension), order)
+        )
+
+    normalized: list[frozenset[int]] = []
+    seen: set[frozenset[int]] = set()
+    for raw_subset in subsets:
+        members = tuple(raw_subset)
+        if not members:
+            raise ValueError("requested interactions must be non-empty")
+        if any(
+            isinstance(index, bool) or not isinstance(index, int)
+            for index in members
+        ):
+            raise ValueError("intervention indices must be integers")
+        subset = frozenset(members)
+        if len(subset) != len(members):
+            raise ValueError("requested interaction contains duplicate indices")
+        if any(index < 0 or index >= dimension for index in subset):
+            raise ValueError("requested interaction contains an out-of-range index")
+        if subset in seen:
+            raise ValueError("requested interactions must be unique")
+        seen.add(subset)
+        normalized.append(subset)
+    return tuple(normalized)
+
+
+def _interaction_error_bound(order: int, third_derivative_bound: float) -> float:
+    """Bound the alternating sum of Taylor remainders at all subset corners."""
+    if third_derivative_bound == 0.0:
+        return 0.0
+    try:
+        corner_norm_sum = fsum(
+            comb(order, size) * (size ** 1.5)
+            for size in range(1, order + 1)
+        )
+        bound = third_derivative_bound * corner_norm_sum / 6.0
+    except OverflowError as exc:
+        raise ValueError("requested interaction order exceeds finite bound range") from exc
+    if not isfinite(bound):
+        raise ValueError("requested interaction order exceeds finite bound range")
+    return bound
+
+
+def approximate_flis_from_loss_derivatives(
+    loss_gradient: Sequence[float],
+    loss_hessian: Sequence[Sequence[float]],
+    *,
+    third_derivative_bound: float,
+    subsets: Iterable[Iterable[int]] | None = None,
+    symmetry_tolerance: float = 1e-8,
+) -> FLISApproximation:
+    """Approximate loss-based FLIS interactions with a certified Taylor bound.
+
+    Derivatives are evaluated at the no-intervention baseline x=0. Each
+    intervention is represented by a binary coordinate x_i in {0, 1}.
+    third_derivative_bound must be a valid upper bound M3 on the operator
+    norm of D^3 L(x), uniformly for every x in [0, 1]^dimension.
+
+    The second-order Taylor polynomial gives the following improvement
+    interactions (where improvement is baseline loss minus coalition loss):
+
+    * singleton {i}: -gradient[i] - 0.5 * hessian[i][i]
+    * pair {i,j}: -hessian[i][j]
+    * order three or higher: 0
+
+    For a requested subset B of size k, the absolute truncation error is at
+    most (M3/6) * sum_{m=1}^k binom(k,m) * m^(3/2). This follows by applying
+    the multivariate Taylor remainder bound at every Boolean corner 1_S,
+    S subseteq B, and summing the absolute Mobius coefficients. The bound is
+    deterministic and can be conservative.
+
+    This routine does not estimate derivatives or certify M3. The caller must
+    obtain derivatives and a valid uniform third-derivative bound from the
+    model/analysis. Uncertified point estimates do not make the output bound
+    rigorous.
+    """
+    gradient, hessian = _normalize_derivatives(
+        loss_gradient, loss_hessian, symmetry_tolerance
+    )
+    dimension = len(gradient)
+    m3 = _finite_float(third_derivative_bound, "third_derivative_bound")
+    if m3 < 0:
+        raise ValueError("third_derivative_bound must be non-negative")
+
+    requested = _normalize_subsets(subsets, dimension)
+    estimates: dict[frozenset[int], float] = {}
+    bounds: dict[frozenset[int], float] = {}
+
+    for subset in requested:
+        members = tuple(sorted(subset))
+        if len(members) == 1:
+            index = members[0]
+            estimate = -gradient[index] - 0.5 * hessian[index][index]
+        elif len(members) == 2:
+            left, right = members
+            estimate = -hessian[left][right]
+        else:
+            estimate = 0.0
+
+        estimates[subset] = estimate
+        bounds[subset] = _interaction_error_bound(len(subset), m3)
+
+    return FLISApproximation(
+        dimension=dimension,
+        interactions=MappingProxyType(estimates),
+        absolute_error_bounds=MappingProxyType(bounds),
+        third_derivative_bound=m3,
+    )
+
+
+__all__ = ["FLISApproximation", "approximate_flis_from_loss_derivatives"]
