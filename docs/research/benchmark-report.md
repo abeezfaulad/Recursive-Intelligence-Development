@@ -3,7 +3,9 @@
 ## Run identity and scope
 
 - Benchmark: RID synthetic future-task policy benchmark.
-- Source run: GitHub Actions run 47610810000? (check verified successful run below)
+- Verified GitHub Actions run: [47611273853](https://github.com/abeezfaulad/recursive-intelligence-development/actions/runs/47611273853).
+- Automated tests: 22 passed.
+- Benchmark: 840 policy evaluations completed; CSV and JSON outputs uploaded as the `rid-benchmark-results` workflow artifact.
 - Scenario families: 7.
 - Policies: 6.
 - Independent seeds per scenario: 20.
