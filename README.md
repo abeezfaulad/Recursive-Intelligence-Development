@@ -87,8 +87,17 @@ The optional deep GCN/GAT laboratory is separate from the lightweight core insta
 
 ```bash
 python -m pip install -e ".[gnn]"
-python -m rid.benchmarks.gnn_lab.synthetic --seeds 3 --epochs 20
+rid-gnn-lab --seeds 3 --epochs 20
 ```
+
+The optional OGB MolHIV experiment downloads the public OGB dataset on first run:
+
+```bash
+python -m pip install -e ".[ogb]"
+rid-ogb-molhiv --seeds 3 --epochs 20
+```
+
+It uses the official scaffold validation/test splits and archives run-level CSV/JSON evidence. The internal RID gate is confined to the official training partition. See the [OGB experiment protocol](docs/research/gnn-gat-lab-protocol.md). The real-data workflow is manual and must be run before claiming a real-data result.
 
 See [the GCN/GAT lab protocol](docs/research/gnn-gat-lab-protocol.md). Its initial
 runner uses generated graph-classification tasks; it is a software smoke test,
@@ -99,12 +108,11 @@ The benchmark writes `runs.csv`, `summary.csv`, and `results.json` into
 
 ## Benchmark status
 
-The latest core GitHub Actions workflow passed the automated test suite,
-including the independent-validation API tests, and completed **840 synthetic
-policy evaluations** and **200 few-shot message-passing GNN task runs**. The
-optional GCN/GAT workflow also passed its two model smoke tests and executed
-the synthetic few-shot runner on CPU. The final protocol/experiment-note update
-has its own workflow checks running.
+The latest verified core workflow completed the automated test suite and the
+synthetic benchmark suite. The optional GCN/GAT workflow passed its model smoke
+tests and executed the synthetic few-shot runner on CPU. The OGB MolHIV adapter,
+package metadata, and release automation are now implemented on the research
+branch; the real-data workflow and release build still require execution.
 The GNN experiment checks the conditional parameter-stability bounds and compares
 continuous and discrete graph propagation under balanced teacher-task modes. Its
 results show that performance depends on the task generator; neither representation
@@ -159,11 +167,15 @@ self-modification pathways.
 - [x] Add a one-layer message-passing few-shot GNN benchmark comparing continuous and discrete graph representations.
 - [ ] Improve conservative-policy power without increasing false admissions.
 - [x] Add an optional two-layer GCN/GAT synthetic few-shot lab with a RID discovery/validation adapter.
-- [ ] Run and archive the optional GCN/GAT workflow.
-- [ ] Extend the GCN/GAT lab to independently sourced real-world graph datasets.
+- [x] Run and archive the optional GCN/GAT synthetic workflow.
+- [x] Implement the OGB MolHIV official-scaffold-split experiment adapter and manual workflow.
+- [ ] Execute and independently review the OGB MolHIV experiment artifact.
+- [ ] Extend the GCN/GAT lab to a second independent graph-level dataset.
 - [x] Add a checksummed SQLite WAL persistence adapter with backup and rollback.
 - [ ] Validate concurrent writers, crash recovery under fault injection, and production database operations.
 - [ ] Add cluster-aware inference, robust paired confidence intervals, and multiplicity-aware reporting.
+- [x] Prepare package metadata, optional extras, console entry points, citation metadata, changelog, and tag-triggered release automation.
+- [ ] Verify package build on CI, confirm PyPI project-name availability, configure Trusted Publishing, and publish the first release.
 - [ ] Validate each module independently and obtain external mathematical review.
 - [ ] Complete security, performance, and production-readiness audits.
 
