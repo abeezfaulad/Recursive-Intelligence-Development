@@ -28,7 +28,10 @@ The smoke run verifies data loading, a forward/backward training pass, and maske
 GitHub Actions run [47642110528](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/47642110528)
 completed successfully. A second run [47643303672](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/47643303672)
 repeated the smoke and verified that artifacts contain only summaries and
-split indices, not extracted graph tensors. Seed 2026; CPU; one epoch; batch size 32; 256
+split indices, not extracted graph tensors. After loader-level scaffold-group
+revalidation merged, run [47644978583](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/47644978583)
+passed again and recorded 83,440 training scaffold groups, 9,796 OOD-validation
+groups, and disjoint 4,898-group discovery and validation partitions. Seed 2026; CPU; one epoch; batch size 32; 256
 training graphs; 128 discovery graphs; 128 validation graphs; 9 input channels;
 128 assay tasks. Training loss was 0.6541. Discovery macro average precision
 was 0.1551 across 60 evaluable tasks; validation macro average precision was
