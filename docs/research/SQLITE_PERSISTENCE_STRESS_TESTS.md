@@ -8,13 +8,15 @@ The SQLite adapter uses WAL mode, FULL synchronous commits, and BEGIN IMMEDIATE 
 
 1. **Concurrent writer serialization:** six independent SQLite connections are opened against one database and synchronized before applying updates. The test checks that SQLite serializes the write transactions, version numbers remain unique and contiguous, each version has a valid parent, the final state contains all updates, and integrity verification passes.
 2. **Injected transactional failure:** a SQLite trigger aborts the version insert after the write transaction begins. The test checks that the transaction rolls back without leaving a partial version or changing the current-version pointer, then verifies a later valid commit succeeds.
-3. Existing tests cover reopen/persistence, version history, rollback, rejection of failed evaluations, backup, and engine integration.
+3. **Abrupt process exit before commit:** a child process begins a write transaction, inserts a version and changes the current pointer, then exits via os._exit before COMMIT. Reopening the store must recover the prior committed version, with SQLite integrity and application checksums intact.
+4. **Abrupt process exit after commit:** a child process calls the real store apply method, then exits via os._exit without closing the connection. Reopening must retain the committed version and pass integrity checks.
+5. Existing tests cover reopen/persistence, version history, rollback, rejection of failed evaluations, backup, and engine integration.
 
-These are process-local concurrency and SQL-level failure-injection tests. They do not simulate abrupt process termination, operating-system crash, power loss, filesystem corruption, storage-controller behavior, network filesystems, or simultaneous processes on separate hosts.
+These tests exercise process termination and SQLite recovery on the CI filesystem. They do not simulate operating-system crash, power loss, filesystem corruption, storage-controller behavior, network filesystems, or simultaneous processes on separate hosts.
 
 ## Required before production use
 
-- Add subprocess termination tests at controlled points around commit and restart/recovery checks.
+- Test backup restoration after an interrupted write and verify both SQLite integrity and application-level checksums.
 - Test backup restoration after an interrupted write and verify both SQLite integrity and application-level checksums.
 - Exercise multiple processes, lock contention, busy-timeout behavior, and read/write contention.
 - Test disk-full and I/O-error behavior where a safe test filesystem is available.
