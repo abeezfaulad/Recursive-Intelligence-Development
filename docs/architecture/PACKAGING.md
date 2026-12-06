@@ -1,8 +1,8 @@
-# RID Python packages and installation
+# RELAVECT Python packages and installation
 
 ## Distribution strategy
 
-RID is published as one Python distribution, **`rid-framework`**, with the import
+RELAVECT is published as one Python distribution, **`rid-framework`**, with the import
 package **`rid`**. The five research modules are components of one framework,
 not five independent products. Keeping them in one distribution preserves a
 single compatible version of the shared state, evaluation, provenance, and
@@ -54,7 +54,7 @@ Use the stable API facade for common research components:
 ```python
 from rid.api import (
     Candidate,
-    RIDFramework,
+    RELAVECTFramework,
     SQLiteKnowledgeStore,
     Hypothesis,
     HypothesisRegistry,
