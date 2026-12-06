@@ -12,17 +12,18 @@ from .goodpcba_preflight import ARCHIVE_SHA256, SELECTED_MEMBERS
 def _torch_stack():
     try:
         import torch
+        from torch.utils.data import Subset
         from torch_geometric.data import InMemoryDataset
         from torch_geometric.loader import DataLoader
     except ImportError as exc:
         raise ImportError(
             'Install optional dependencies with python -m pip install "ridpy[gnn]".'
         ) from exc
-    return torch, InMemoryDataset, DataLoader
+    return torch, InMemoryDataset, DataLoader, Subset
 
 
 def _load_collated_dataset(path: Path):
-    torch, InMemoryDataset, _ = _torch_stack()
+    torch, InMemoryDataset, _, _ = _torch_stack()
     try:
         payload = torch.load(path, map_location="cpu", weights_only=False)
     except TypeError:
@@ -69,7 +70,7 @@ def build_goodpcba_loaders(
     The official OOD test file is deliberately never opened by this function.
     Limits are useful for smoke tests; use None for the complete split.
     """
-    torch, _, DataLoader = _torch_stack()
+    torch, _, DataLoader, Subset = _torch_stack()
     root = Path(preflight_dir)
     summary_path = root / "preflight-summary.json"
     split_path = root / "discovery-validation-groups.json"
@@ -113,9 +114,9 @@ def build_goodpcba_loaders(
     discovery_indices = _sample_indices(discovery, discovery_limit, rng)
     validation_indices = _sample_indices(validation, validation_limit, rng)
 
-    train_subset = train_dataset.index_select(train_indices)
-    discovery_subset = val_dataset.index_select(discovery_indices)
-    validation_subset = val_dataset.index_select(validation_indices)
+    train_subset = Subset(train_dataset, train_indices)
+    discovery_subset = Subset(val_dataset, discovery_indices)
+    validation_subset = Subset(val_dataset, validation_indices)
     generator = torch.Generator().manual_seed(seed)
     loaders = {
         "train": DataLoader(train_subset, batch_size=batch_size, shuffle=True,
