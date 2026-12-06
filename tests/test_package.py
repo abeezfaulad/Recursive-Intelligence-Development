@@ -1,11 +1,10 @@
-import relavect
 import rid
 
 
 def test_package_has_version():
-    assert relavect.__version__ == "0.3.0a1"
-    assert rid.__version__ == relavect.__version__
+    assert rid.__version__ == "0.3.1a1"
 
 
-def test_legacy_and_canonical_api_share_class_identity():
-    assert rid.RIDFramework is relavect.RIDFramework
+def test_public_api_is_exported():
+    assert rid.RIDFramework is not None
+    assert rid.RIDPipeline is not None

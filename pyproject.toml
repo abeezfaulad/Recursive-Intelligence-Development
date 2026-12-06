@@ -3,15 +3,15 @@ requires = ["setuptools>=77", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "relavect"
-version = "0.3.0a1"
-description = "RELAVECT: experimental framework for structural knowledge evolution and future-task learning"
+name = "ridpy"
+version = "0.3.1a1"
+description = "RID: experimental framework for structural knowledge evolution and future-task learning"
 keywords = ["artificial intelligence", "graph learning", "few-shot learning", "research framework"]
 readme = "README.md"
 requires-python = ">=3.10"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
-authors = [{name = "RELAVECT contributors"}]
+authors = [{name = "RID contributors"}]
 classifiers = [
   "Development Status :: 2 - Pre-Alpha",
   "Programming Language :: Python :: 3",
@@ -21,10 +21,10 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/abeezfaulad/relavect"
-Repository = "https://github.com/abeezfaulad/relavect"
-Issues = "https://github.com/abeezfaulad/relavect/issues"
-Changelog = "https://github.com/abeezfaulad/relavect/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/abeezfaulad/Recursive-Intelligence-Development"
+Repository = "https://github.com/abeezfaulad/Recursive-Intelligence-Development"
+Issues = "https://github.com/abeezfaulad/Recursive-Intelligence-Development/issues"
+Changelog = "https://github.com/abeezfaulad/Recursive-Intelligence-Development/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.5", "numpy>=1.26", "build>=1.2", "twine>=5"]
@@ -32,10 +32,6 @@ gnn = ["numpy>=1.26", "torch>=2.2", "torch-geometric>=2.5"]
 ogb = ["numpy>=1.26", "torch>=2.2,<2.6", "torch-geometric>=2.5", "ogb>=1.3.6"]
 
 [project.scripts]
-relavect-benchmark = "relavect.benchmarks.synthetic:main"
-relavect-gnn-lab = "relavect.benchmarks.gnn_lab.synthetic:main"
-relavect-ogb-molhiv = "relavect.benchmarks.gnn_lab.ogb_molhiv:main"
-# Legacy command aliases retained for existing installations.
 rid-benchmark = "rid.benchmarks.synthetic:main"
 rid-gnn-lab = "rid.benchmarks.gnn_lab.synthetic:main"
 rid-ogb-molhiv = "rid.benchmarks.gnn_lab.ogb_molhiv:main"

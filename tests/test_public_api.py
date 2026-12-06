@@ -1,8 +1,8 @@
-"""The public API is available under relavect and remains compatible with rid."""
+"""The public API is available from the canonical rid namespace."""
 
 
-def test_relavect_public_api_exports_core_framework_and_modules():
-    from relavect import (
+def test_rid_public_api_exports_core_framework_and_modules():
+    from rid import (
         Candidate,
         FLISResult,
         HypothesisRegistry,
@@ -25,18 +25,10 @@ def test_relavect_public_api_exports_core_framework_and_modules():
     assert callable(compute_flis)
 
 
-def test_relavect_submodule_imports_share_legacy_implementations():
-    from relavect.api import RIDFramework as ApiFramework
-    from relavect.engine import RIDFramework
-    from rid import RIDFramework as LegacyFramework
+def test_rid_submodule_imports_share_public_implementations():
+    from rid import RIDFramework as RootFramework
+    from rid.api import RIDFramework as ApiFramework
+    from rid.engine import RIDFramework as EngineFramework
 
-    assert ApiFramework is LegacyFramework
-    assert RIDFramework is LegacyFramework
-
-
-def test_legacy_import_remains_available():
-    import rid
-    import relavect
-
-    assert relavect.RIDFramework is rid.RIDFramework
-    assert relavect.__version__ == rid.__version__
+    assert RootFramework is ApiFramework
+    assert ApiFramework is EngineFramework
