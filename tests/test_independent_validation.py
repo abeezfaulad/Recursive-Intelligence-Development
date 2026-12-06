@@ -1,0 +1,51 @@
+from rid import RIDFramework
+from rid.core.evaluation import Candidate
+
+
+def _good(_candidate):
+    return {"future_gains": [0.8, 0.9, 0.85, 0.88],
+            "old_task_damages": [0.0, 0.01, 0.0, 0.01]}
+
+
+def _bad(_candidate):
+    return {"future_gains": [-0.2, -0.1, -0.15, -0.12],
+            "old_task_damages": [0.0, 0.01, 0.0, 0.01]}
+
+
+def test_validated_api_commits_only_after_validation_passes():
+    rid = RIDFramework({"version": "initial"}, retention_budget=0.1)
+    candidate = Candidate("candidate-1", "test candidate")
+    run = rid.evaluate_and_apply_validated([candidate], _good, _good)
+    assert run.selected is not None
+    assert run.committed_version == 1
+    assert rid.knowledge.current.state["last_applied_candidate"] == "candidate-1"
+
+
+def test_validated_api_abstains_when_validation_fails():
+    rid = RIDFramework({"version": "initial"}, retention_budget=0.1)
+    candidate = Candidate("candidate-1", "test candidate")
+    run = rid.evaluate_and_apply_validated([candidate], _good, _bad)
+    assert run.selected is None
+    assert run.committed_version is None
+    assert rid.knowledge.current.version == 0
+
+
+def test_validation_is_not_run_when_discovery_rejects_all_candidates():
+    rid = RIDFramework({"version": "initial"}, retention_budget=0.1)
+    candidate = Candidate("candidate-1", "test candidate")
+    called = []
+    def validation(_candidate):
+        called.append(True)
+        return _good(_candidate)
+    run = rid.evaluate_and_apply_validated([candidate], _bad, validation)
+    assert run.selected is None
+    assert called == []
+    assert rid.knowledge.current.version == 0
+
+
+def test_empty_candidate_set_does_not_call_evaluators():
+    rid = RIDFramework({"version": "initial"})
+    run = rid.evaluate_and_apply_validated([], _good, _good)
+    assert run.evaluations == ()
+    assert run.selected is None
+    assert run.committed_version is None
