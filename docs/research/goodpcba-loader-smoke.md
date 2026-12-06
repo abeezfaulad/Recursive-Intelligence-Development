@@ -4,7 +4,7 @@
 
 ## Loader
 
-`build_goodpcba_loaders` consumes the extracted processed training and OOD-validation files plus the JSON outputs from `rid-goodpcba-preflight`. It checks the pinned archive identity, expected processed file sizes, expected validation source, and non-overlap of discovery/validation indices. It constructs three loaders:
+`build_goodpcba_loaders` consumes the extracted processed training and OOD-validation files plus the JSON outputs from `rid-goodpcba-preflight`. It checks the pinned archive identity, expected processed file sizes, expected validation source, complete non-overlapping discovery/validation indices, actual scaffold-group IDs, and train-versus-validation group disjointness. It constructs three loaders:
 
 - training: official scaffold/covariate training split;
 - discovery: first half of OOD-validation scaffold groups from the deterministic preflight partition;
