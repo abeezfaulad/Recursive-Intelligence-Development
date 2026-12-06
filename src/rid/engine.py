@@ -1,4 +1,5 @@
 """Integrated, evaluator-driven RID research loop."""
+from copy import deepcopy
 from dataclasses import dataclass, replace
 from math import isfinite
 from statistics import NormalDist
@@ -50,6 +51,7 @@ class RIDFramework:
         knowledge_store=None,
         cumulative_retention_budget=None,
         retention_reference_id=None,
+        candidate_commit_transform=None,
     ):
         if not 0 < familywise_alpha < 1:
             raise ValueError("familywise_alpha must be between zero and one")
@@ -72,6 +74,9 @@ class RIDFramework:
         self.confidence_method = confidence_method
         self.future_gain_bounds = future_gain_bounds
         self.old_task_damage_bounds = old_task_damage_bounds
+        if candidate_commit_transform is not None and not callable(candidate_commit_transform):
+            raise TypeError("candidate_commit_transform must be callable")
+        self.candidate_commit_transform = candidate_commit_transform
         if cumulative_retention_budget is None:
             if retention_reference_id is not None:
                 raise ValueError("retention_reference_id requires cumulative_retention_budget")
@@ -112,11 +117,27 @@ class RIDFramework:
             )
         return tuple(rank_candidates(reports))
 
-    @staticmethod
-    def _patch_for(evaluation):
+    def _patch_for(self, evaluation):
+        """Build a commit patch; optional executor runs only after gate acceptance."""
         patch = {"last_applied_candidate": evaluation.candidate.candidate_id}
         if evaluation.candidate.payload:
             patch["last_candidate_payload"] = evaluation.candidate.payload
+        if self.candidate_commit_transform is not None:
+            current_state = deepcopy(dict(self.knowledge.current.state))
+            transformed = self.candidate_commit_transform(
+                evaluation.candidate, current_state
+            )
+            if not isinstance(transformed, dict):
+                raise TypeError("candidate_commit_transform must return a mapping")
+            reserved = set(transformed).intersection(patch)
+            if reserved:
+                raise ValueError(
+                    "candidate_commit_transform cannot overwrite reserved commit keys: "
+                    + ", ".join(sorted(reserved))
+                )
+            if LEDGER_KEY in transformed:
+                raise ValueError("candidate_commit_transform cannot overwrite the retention ledger")
+            patch.update(deepcopy(transformed))
         return patch
 
     def _commit(self, evaluation):
