@@ -241,6 +241,8 @@ self-modification pathways.
 - [x] Establish the initial mathematical research direction.
 - [x] Formulate FLIS and conditional transfer/retention theorem directions.
 - [x] Implement exact finite-set FLIS analysis.
+- [x] Implement a second-order gradient/Hessian FLIS approximation with deterministic truncation bounds conditional on a caller-supplied uniform third-derivative bound.
+- [ ] Add model-specific derivative extraction and a defensible procedure for obtaining/certifying the third-derivative bound.
 - [x] Implement minimal interfaces for all five modules.
 - [x] Integrate an evaluator-driven RID research loop.
 - [x] Add a two-stage discovery/validation API that commits only after the validation gate passes (automated tests verified in CI).
@@ -253,7 +255,9 @@ self-modification pathways.
 - [x] Implement the OGB MolHIV official-scaffold-split experiment adapter and manual workflow.
 - [x] Execute the OGB MolHIV one-seed/one-epoch pipeline smoke test and archive the result (not confirmatory evidence).
 - [ ] Run a preregistered multi-seed real-data experiment using a fresh independent test source.
-- [ ] Extend the GCN/GAT lab to a second independent graph-level dataset.
+- [x] Audit GOOD-PCBA as the next graph-level dataset candidate and document its pinned archive provenance, scaffold-domain metadata, and split semantics.
+- [ ] Download and verify the pinned GOOD-PCBA archive; implement a minimal independent metadata/split preflight and CPU smoke workflow.
+- [ ] Extend the GCN/GAT lab to a second graph-level dataset.
 - [x] Add a checksummed SQLite WAL persistence adapter with backup and rollback.
 - [x] Add automated tests for concurrent SQLite writers, injected transaction failure, and process-exit recovery.
 - [ ] Complete production database operations review, including multi-process contention, disk/I/O failure behavior, schema migrations, backup/restore drills, and external reliability review.
