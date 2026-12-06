@@ -79,7 +79,7 @@ def test_callbacks_clone_initial_model_and_measure_paired_effects():
     assert initial.weight.item() == 0.0
 
 
-def test_callbacks_reject_unpaired_future_and_retention_partitions():
+def test_callbacks_allow_different_future_and_retention_partition_sizes():
     initial = torch.nn.Linear(1, 1, bias=False)
 
     def adapt(model, support):
@@ -93,8 +93,14 @@ def test_callbacks_reject_unpaired_future_and_retention_partitions():
         adapt_fn=adapt, evaluate_losses_fn=losses,
     )
     candidate = Candidate("none", "no change")
-    with pytest.raises(ValueError, match="equal paired observation counts"):
-        callbacks.measure_candidate(candidate, [graph(0)], [graph(1), graph(2), graph(3)], [graph(0), graph(1)])
+    result = callbacks.measure_candidate(
+        candidate,
+        [graph(0)],
+        [graph(1), graph(2), graph(3)],
+        [graph(0), graph(1)],
+    )
+    assert len(result["future_gains"]) == 3
+    assert len(result["old_task_damages"]) == 2
 
 
 def test_callbacks_restore_global_random_states():
