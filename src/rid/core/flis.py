@@ -40,6 +40,9 @@ class _FrozenDict(dict):
         memo[id(self)] = copied
         return copied
 
+    def __reduce__(self):
+        return type(self), (dict(self),)
+
 
 def _finite_number(value: float, label: str) -> float:
     try:
