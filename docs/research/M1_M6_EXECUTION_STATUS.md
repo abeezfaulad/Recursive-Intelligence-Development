@@ -1,0 +1,130 @@
+# RID M1–M6 execution status
+
+**Snapshot:** 2026-12-06  
+**Purpose:** distinguish shipped implementation from scientific and release evidence.
+
+## Executive status
+
+RID has a working research prototype with tested mathematical utilities,
+five named module interfaces, local persistence, a GOOD-PCBA data adapter,
+and reproducible CI. It does not yet have a confirmatory experiment showing
+that RID-selected structural evolution improves few-shot future-task learning.
+It is not ready to be called a validated research framework v1.0.
+
+## M1 — Real-data adapter and execution path
+
+**Implemented and smoke-tested**
+- GOOD-PCBA archive and scaffold-domain metadata preflight.
+- Masked multi-label GCN adapter; missing assay labels are ignored.
+- Per-task average precision and observed-label-weighted evaluation loss.
+- Split-preserving train/discovery/validation loader; the model loader never
+  opens the official OOD test file.
+- CPU smoke workflow with deterministic subset selection and retained summary.
+- All-missing training batches are skipped before optimizer steps.
+
+**Evidence**
+- Pinned-data CPU smoke passed: seed 2026, one epoch, 256 training graphs,
+  128 discovery graphs, 128 validation graphs, 128 assay tasks.
+- Training loss 0.6541; discovery macro AP 0.1551 over 60 evaluable tasks;
+  validation macro AP 0.1214 over 46 evaluable tasks.
+- Workflow run: https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/47643303672
+
+**Still open**
+- Full-split resource/performance profiling.
+- Independent PCBA provenance, licensing, and attribution review.
+- A GOOD-PCBA task-adaptation path that actually invokes RID structural
+  selection and compares it to matched controls. The current smoke is a static
+  GNN execution check, not an RID intervention experiment.
+
+## M2 — Preregistered multi-seed evaluation
+
+**Implemented**
+- Study preregistration template.
+- Write-once protocol SHA-256 and full Git-revision manifest helper.
+- Cluster-aware paired inference utilities and explicit no-leakage gates.
+
+**Still open**
+- Choose and freeze the actual future-task episode definition and primary
+  estimand for the real-data benchmark.
+- Complete the study-specific preregistration and independent protocol review.
+- Run matched no-change, ordinary adaptation, greedy, random, and ablation
+  baselines across multiple seeds.
+- Preserve a genuinely untouched confirmatory test source and report retention,
+  acceptance coverage, false-admission, abstention, and uncertainty intervals.
+
+The current template is not frozen. The manifest's unopened-test field is an
+author attestation, not proof of non-access.
+
+## M3 — Five-module validation
+
+The modules and integration flow exist:
+- ASSE — Autonomous Structural Self-Evolution
+- SDPE — Scientific Discovery Possibility Engine
+- SFS — Structural Future Simulator
+- LKR — Lifelong Knowledge Reorganization
+- CKEE — Counterfactual Knowledge Evolution Engine
+
+Recent hardening protects SDPE review state from alias mutation, distinguishes
+observed from simulated CKEE outcomes, and strengthens LKR persistence.
+
+**Still open:** module-by-module independent validation against the criteria in
+VALIDATION_AND_RELEASE_GATES.md, cross-module integration tests on real task
+episodes, and evidence that each module contributes useful future-task value.
+
+## M4 — Mathematical proof and originality audit
+
+**Implemented**
+- Exact finite-set FLIS via Möbius inversion.
+- Second-order gradient/Hessian FLIS approximation with a conditional
+  third-derivative truncation bound.
+- Conditional few-step ridge-readout stability theorem.
+- Deterministic finite-query MSE stability inequality and numerical checker.
+- Independent-review packet with assumptions, proof checkpoints,
+  counterexamples, and implementation references.
+
+**Still open:** an independent mathematician's written proof review, an
+independent literature/originality audit, and certification or defensible
+estimation of the third-derivative bound. None of the current results proves
+population generalization, deep-GNN stability, RID utility, or novelty.
+
+## M5 — Reliability, security, and production hardening
+
+**Implemented**
+- SQLite WAL/FULL synchronous versioned state, checksums, transactional
+  rollback, integrity verification, backup, and fault-injection tests.
+- Configurable 64 MiB default per-version state limit.
+- Strict finite JSON values and string-only nested mapping keys.
+- Backup path cannot overwrite the live database.
+- Engineering threat model covering trust boundaries and residual risks.
+
+**Still open:** external security/reliability review, backup restore drills,
+disk-full and I/O failure testing, stronger multi-process/multi-host
+operational evidence, authentication/authorization, quotas for model/data
+inputs, SBOM and dependency policy, and incident response. This is not a
+security certification or distributed database.
+
+## M6 — Release candidate and v1.0 gate
+
+**Implemented**
+- PyPI Trusted Publishing for ridpy.
+- Clean public PyPI 0.3.1a1 base install and core CLI verification.
+- Public OGB extra verification.
+- Version consistency checks across pyproject, import package, and citation.
+- Release candidate PR #30 prepares ridpy 0.3.2a1; package CI now verifies
+  the built wheel and optional GNN/OGB dependencies in a CPU environment.
+
+**Still open**
+- Complete PR #30 CI and merge the candidate.
+- Verify the published GNN extra after 0.3.2a1 publication; published 0.3.1a1
+  predates the scikit-learn dependency.
+- Owner approval before tagging/publishing 0.3.2a1.
+- All scientific, mathematical, module, and production gates required for
+  validated RID v1.0.0.
+
+## Release decision
+
+The 0.3.2a1 candidate is an alpha research release, not v1.0.0. Do not
+reinterpret passing software tests, a one-epoch smoke, or a package build as
+evidence of scientific superiority. If the future confirmatory result is
+negative or inconclusive, publish that result and keep RID labelled as a
+research prototype.
