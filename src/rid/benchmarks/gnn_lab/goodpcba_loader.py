@@ -32,7 +32,13 @@ def _load_collated_dataset(path: Path):
     data, slices = payload
     if not isinstance(slices, dict):
         raise ValueError(f"invalid PyG slice metadata: {path}")
-    return InMemoryDataset(data=data, slices=slices)
+    class _LoadedDataset(InMemoryDataset):
+        def __init__(self, collated_data, collated_slices):
+            super().__init__(root=None)
+            self.data = collated_data
+            self.slices = collated_slices
+
+    return _LoadedDataset(data, slices)
 
 
 def _sample_indices(indices, limit: int | None, rng: np.random.Generator):
