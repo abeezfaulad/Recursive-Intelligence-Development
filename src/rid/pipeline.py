@@ -29,15 +29,18 @@ class PipelineRun:
 class RIDPipeline:
     """Connect SDPE evidence records, ASSE/SFS selection, and LKR commits.
 
-    CKEE comparisons are exposed as a separate descriptive operation because
-    counterfactual scenario summaries are not automatically causal evidence.
-    A hypothesis remains 'proposed' until a researcher explicitly reviews it.
+    CKEE comparisons are separate descriptive operations, not causal evidence.
+    Every hypothesis must receive an explicit researcher-supported review
+    before the pipeline will evaluate its candidate.
     """
 
     def __init__(self, initial_state: Mapping, *, framework=None,
                  hypothesis_registry=None):
-        self.framework = framework or RIDFramework(initial_state)
-        self.hypotheses = hypothesis_registry or HypothesisRegistry()
+        self.framework = framework if framework is not None else RIDFramework(initial_state)
+        self.hypotheses = (
+            hypothesis_registry if hypothesis_registry is not None
+            else HypothesisRegistry()
+        )
         self._proposals: dict[str, RegisteredProposal] = {}
 
     def register_proposal(self, candidate: Candidate, hypothesis: Hypothesis,
@@ -46,15 +49,14 @@ class RIDPipeline:
             raise TypeError("candidate must be a rid Candidate")
         if not isinstance(hypothesis, Hypothesis):
             raise TypeError("hypothesis must be an SDPE Hypothesis")
-        refs = tuple(dict.fromkeys(str(ref).strip() for ref in evidence_refs))
-        if not refs or any(not ref for ref in refs):
-            raise ValueError("at least one non-empty evidence reference is required")
+        raw_refs = tuple(evidence_refs)
+        if not raw_refs or any(not isinstance(ref, str) or not ref.strip() for ref in raw_refs):
+            raise ValueError("at least one non-empty string evidence reference is required")
+        refs = tuple(dict.fromkeys(ref.strip() for ref in raw_refs))
         if candidate.candidate_id in self._proposals:
             raise ValueError("candidate_id is already registered")
         if hypothesis.hypothesis_id in {h.hypothesis_id for h in self.hypotheses.list()}:
             raise ValueError("hypothesis_id is already registered")
-        # Store a fresh record so callers cannot mutate the registry through
-        # the original list object after registration.
         record = Hypothesis(hypothesis.hypothesis_id, hypothesis.statement)
         self.hypotheses.add(record)
         for ref in refs:
@@ -70,12 +72,22 @@ class RIDPipeline:
 
     def run_validated(self, discovery_evaluator: Callable,
                       validation_evaluator: Callable) -> PipelineRun:
-        """Evaluate registered proposals and commit only after validation.
+        """Evaluate proposals only after explicit evidence review.
 
         The caller is responsible for pre-registering a protocol and ensuring
         discovery and validation episodes are disjoint and untouched by tuning.
         """
         proposals = tuple(self._proposals.values())
+        for proposal in proposals:
+            hypothesis = next(
+                h for h in self.hypotheses.list()
+                if h.hypothesis_id == proposal.hypothesis_id
+            )
+            if hypothesis.status != "supported":
+                raise ValueError(
+                    f"hypothesis {hypothesis.hypothesis_id!r} requires explicit "
+                    "researcher-supported review before evaluation"
+                )
         candidates = [proposal.candidate for proposal in proposals]
         engine_run = self.framework.evaluate_and_apply_validated(
             candidates, discovery_evaluator, validation_evaluator
