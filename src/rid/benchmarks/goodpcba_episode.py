@@ -25,6 +25,20 @@ LossFunction = Callable[[Any, Any], Sequence[float] | np.ndarray]
 TransformFunction = Callable[[Candidate, Any], Any]
 
 
+@dataclass(frozen=True)
+class GraphInterventionAudit:
+    sequence_index: int
+    candidate_id: str
+    partition_role: str
+    graph_index: int
+    intervention_sha256: str
+    before_graph_sha256: str
+    after_graph_sha256: str
+    added_relationships: int
+    removed_relationships: int
+    updated_relationships: int
+
+
 def _model_digest(model: Any) -> str:
     try:
         import torch
@@ -73,9 +87,49 @@ def _clone(value: Any) -> Any:
         raise TypeError("episode partitions must be safely deepcopy-able") from exc
 
 
-def _default_transform(candidate: Candidate, partition: Any, no_change_id: str) -> Any:
+def _default_transform(
+    candidate: Candidate,
+    partition: Any,
+    no_change_id: str,
+    *,
+    partition_role: str,
+    audit_sink: list[GraphInterventionAudit],
+) -> Any:
     if candidate.candidate_id == no_change_id:
         return _clone(partition)
+
+    pending_audits: list[GraphInterventionAudit] = []
+
+    def apply_one(graph: Any, graph_index: int) -> Any:
+        edited, audit = apply_goodpcba_candidate(graph, candidate)
+        pending_audits.append(GraphInterventionAudit(
+            sequence_index=-1,
+            candidate_id=audit.candidate_id,
+            partition_role=partition_role,
+            graph_index=graph_index,
+            intervention_sha256=audit.intervention_hash,
+            before_graph_sha256=audit.before_hash,
+            after_graph_sha256=audit.after_hash,
+            added_relationships=audit.added,
+            removed_relationships=audit.removed,
+            updated_relationships=audit.updated,
+        ))
+        return edited
+
+    def commit_audits() -> None:
+        for record in pending_audits:
+            audit_sink.append(GraphInterventionAudit(
+                sequence_index=len(audit_sink),
+                candidate_id=record.candidate_id,
+                partition_role=record.partition_role,
+                graph_index=record.graph_index,
+                intervention_sha256=record.intervention_sha256,
+                before_graph_sha256=record.before_graph_sha256,
+                after_graph_sha256=record.after_graph_sha256,
+                added_relationships=record.added_relationships,
+                removed_relationships=record.removed_relationships,
+                updated_relationships=record.updated_relationships,
+            ))
     try:
         from torch_geometric.data import Batch, Data
     except ImportError as exc:
@@ -83,12 +137,17 @@ def _default_transform(candidate: Candidate, partition: Any, no_change_id: str) 
 
     if isinstance(partition, Batch):
         graphs = partition.to_data_list()
-        edited = [apply_goodpcba_candidate(graph, candidate)[0] for graph in graphs]
-        return Batch.from_data_list(edited)
+        edited = [apply_one(graph, index) for index, graph in enumerate(graphs)]
+        result = Batch.from_data_list(edited)
+        commit_audits()
+        return result
     if isinstance(partition, Data):
-        return apply_goodpcba_candidate(partition, candidate)[0]
+        result = apply_one(partition, 0)
+        commit_audits()
+        return result
     if isinstance(partition, (tuple, list)):
-        edited = [apply_goodpcba_candidate(graph, candidate)[0] for graph in partition]
+        edited = [apply_one(graph, index) for index, graph in enumerate(partition)]
+        commit_audits()
         return tuple(edited) if isinstance(partition, tuple) else edited
     raise TypeError(
         "default transform expects a PyG Data, Batch, or sequence of Data; "
@@ -112,6 +171,7 @@ class GoodPCBACallbacks:
     initial_model_sha256: str
     random_seed: int
     no_change_candidate_id: str
+    get_intervention_audits: Callable[[], tuple[GraphInterventionAudit, ...]]
 
 
 def make_goodpcba_episode_callbacks(
@@ -151,19 +211,23 @@ def make_goodpcba_episode_callbacks(
     frozen_initial_model = _clone(initial_model)
     initial_digest = _model_digest(frozen_initial_model)
     seed = int(random_seed)
+    audit_sink: list[GraphInterventionAudit] = []
 
-    def transform(candidate: Candidate, partition: Any) -> Any:
+    def transform(candidate: Candidate, partition: Any, role: str) -> Any:
         if candidate.candidate_id == no_change_candidate_id:
             return _clone(partition)
         source = _clone(partition)
         if transform_fn is not None:
             return transform_fn(candidate, source)
-        return _default_transform(candidate, source, no_change_candidate_id)
+        return _default_transform(
+            candidate, source, no_change_candidate_id,
+            partition_role=role, audit_sink=audit_sink,
+        )
 
     def adapted(candidate: Candidate, support: Any):
         model = _clone(frozen_initial_model)
         with _seeded(seed):
-            result = adapt_fn(model, transform(candidate, support))
+            result = adapt_fn(model, transform(candidate, support, "support"))
         return model if result is None else result
 
     def measure_candidate(
@@ -178,7 +242,7 @@ def make_goodpcba_episode_callbacks(
             "baseline future losses",
         )
         candidate_future = _loss_vector(
-            evaluate_losses_fn(changed, transform(candidate, future_partition)),
+            evaluate_losses_fn(changed, transform(candidate, future_partition, "future")),
             "candidate future losses",
         )
         baseline_retention = _loss_vector(
@@ -207,11 +271,14 @@ def make_goodpcba_episode_callbacks(
     def query_evaluator(candidate: Candidate, support: Any, query: Any) -> float:
         model = adapted(candidate, support)
         losses = _loss_vector(
-            evaluate_losses_fn(model, transform(candidate, query)),
+            evaluate_losses_fn(model, transform(candidate, query, "query")),
             "query losses",
             minimum=1,
         )
         return float(losses.mean())
+
+    def get_intervention_audits() -> tuple[GraphInterventionAudit, ...]:
+        return tuple(audit_sink)
 
     return GoodPCBACallbacks(
         measure_candidate=measure_candidate,
@@ -219,7 +286,12 @@ def make_goodpcba_episode_callbacks(
         initial_model_sha256=initial_digest,
         random_seed=seed,
         no_change_candidate_id=no_change_candidate_id,
+        get_intervention_audits=get_intervention_audits,
     )
 
 
-__all__ = ["GoodPCBACallbacks", "make_goodpcba_episode_callbacks"]
+__all__ = [
+    "GoodPCBACallbacks",
+    "GraphInterventionAudit",
+    "make_goodpcba_episode_callbacks",
+]

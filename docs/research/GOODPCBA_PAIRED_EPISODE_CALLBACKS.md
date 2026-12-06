@@ -64,3 +64,21 @@ result = run_matched_structural_episode(
 This composes the immutable intervention adapter, paired model-copy callbacks,
 and the existing no-change/random/greedy/RID orchestration. The example is an
 API wiring pattern, not a preregistered protocol or a reported experiment.
+
+
+## Intervention provenance
+
+For the default PyG transform, the callback object exposes
+`get_intervention_audits()`. It returns an immutable snapshot of ordered
+per-graph records containing candidate ID, partition role (support/future/query),
+graph index, candidate payload hash, before/after graph hashes, and operation
+counts. This makes the actual graph edits auditable after a run. The log is
+local to the callback factory instance and records the order in which the
+synchronous callbacks applied edits. Entries for a partition are committed
+only after every graph in that partition transforms successfully, so a failed
+multi-graph transform does not leave a misleading partial audit batch.
+
+When a custom transform function is supplied, this default audit log cannot
+inspect its internal edits; the custom transform must provide its own
+provenance records. The audit log does not by itself certify chemical validity
+or prove that the caller's evaluation callbacks are leakage-free.
