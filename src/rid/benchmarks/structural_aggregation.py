@@ -180,15 +180,22 @@ def aggregate_structural_episode_runs(
 
         interval = None
         if len(cluster_means) >= 2:
-            samples = [
+            samples = sorted(
                 sum(rng.choices(cluster_means, k=len(cluster_means)))
                 / len(cluster_means)
                 for _ in range(int(bootstrap_replicates))
-            ]
-            interval = [
-                float(sorted(samples)[max(0, math.floor((alpha / 2) * len(samples)))]),
-                float(sorted(samples)[min(len(samples) - 1, math.ceil((1 - alpha / 2) * len(samples)) - 1)]),
-            ]
+            )
+
+            def percentile(probability: float) -> float:
+                position = probability * (len(samples) - 1)
+                lower = math.floor(position)
+                upper = math.ceil(position)
+                fraction = position - lower
+                return float(
+                    samples[lower] * (1.0 - fraction) + samples[upper] * fraction
+                )
+
+            interval = [percentile(alpha / 2), percentile(1 - alpha / 2)]
 
         comparisons[f"{method}_vs_{baseline_method}"] = {
             "direction": "positive favors comparison method (lower query loss)",
