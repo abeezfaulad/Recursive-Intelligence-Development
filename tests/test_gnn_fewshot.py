@@ -52,3 +52,25 @@ def test_benchmark_balances_teacher_modes(tmp_path):
     assert result["tasks"] == 6
     assert result["teacher_modes"]["continuous"]["tasks"] == 3
     assert result["teacher_modes"]["discrete"]["tasks"] == 3
+
+
+def test_query_mse_stability_bound_holds_for_random_finite_inputs():
+    from rid.benchmarks.gnn_fewshot import query_mse_stability_bound
+
+    rng = np.random.default_rng(123)
+    xc = rng.normal(size=(17, 5))
+    xd = xc + 0.03 * rng.normal(size=(17, 5))
+    wc = rng.normal(size=5)
+    wd = wc + 0.02 * rng.normal(size=5)
+    y = rng.normal(size=17)
+    result = query_mse_stability_bound(xc, xd, wc, wd, y)
+    assert result["bound_holds"]
+    assert result["observed_absolute_query_mse_difference"] <= result["query_mse_difference_upper_bound"] + 1e-10
+
+
+def test_query_mse_stability_bound_rejects_invalid_shapes():
+    from rid.benchmarks.gnn_fewshot import query_mse_stability_bound
+
+    with pytest.raises(ValueError, match="identical 2D shapes"):
+        query_mse_stability_bound(np.ones((2, 2)), np.ones((3, 2)),
+                                  np.ones(2), np.ones(2), np.ones(2))
