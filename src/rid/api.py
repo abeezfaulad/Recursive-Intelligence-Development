@@ -8,7 +8,12 @@ from rid.core import (
     FLISApproximation,
     FLISResult,
     approximate_flis_from_loss_derivatives,
+    append_retention_record,
+    audit_flis_approximation,
     compute_flis,
+    explain_candidate_evaluation,
+    validate_retention_ledger,
+    RetentionBudgetExceeded,
 )
 from rid.core.evaluation import Candidate, CandidateEvaluation, evaluate_candidate
 from rid.engine import RIDFramework, RIDRun
@@ -19,7 +24,9 @@ from rid.sfs import evaluate_candidate as evaluate_structural_candidate
 
 __all__ = [
     "Candidate", "CandidateEvaluation", "FLISApproximation", "FLISResult",
-    "approximate_flis_from_loss_derivatives", "Hypothesis",
+    "approximate_flis_from_loss_derivatives", "append_retention_record",
+    "audit_flis_approximation", "explain_candidate_evaluation",
+    "validate_retention_ledger", "RetentionBudgetExceeded", "Hypothesis",
     "HypothesisRegistry", "KnowledgeVersion", "PipelineRun", "RIDFramework",
     "RIDPipeline", "RIDRun", "RegisteredProposal", "SQLiteKnowledgeStore",
     "ScenarioComparison", "ScenarioOutcome", "VersionedKnowledgeStore",

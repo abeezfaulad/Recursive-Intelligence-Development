@@ -1,6 +1,11 @@
 ## Unreleased
 
-_No changes yet._
+### Added
+- Decision explanations that check recorded candidate-gate arithmetic and rejection reasons.
+- FLIS approximation structural audit that recomputes conditional Taylor remainder formulas.
+- Optional fixed-reference cumulative retention ledger enforced before in-memory or SQLite-backed commits.
+- Write-once run-provenance manifests recording source revision, seed, configuration/data hashes, and environment metadata.
+- Tests and documentation for audit boundaries, cumulative retention assumptions, and experiment reproduction.
 
 ## 0.3.2a1 — 2026-12-06 (RID research alpha)
 

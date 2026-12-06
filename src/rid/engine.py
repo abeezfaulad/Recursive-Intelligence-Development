@@ -1,10 +1,16 @@
 """Integrated, evaluator-driven RID research loop."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from math import isfinite
 from statistics import NormalDist
 
 from rid.asse.selection import rank_candidates
 from rid.core.evaluation import CandidateEvaluation, evaluate_candidate
 from rid.lkr.store import VersionedKnowledgeStore
+from rid.core.retention import (
+    LEDGER_KEY,
+    RetentionBudgetExceeded,
+    append_retention_record,
+)
 
 
 @dataclass(frozen=True)
@@ -32,6 +38,8 @@ class RIDFramework:
         confidence_z=1.645,
         familywise_alpha=0.05,
         knowledge_store=None,
+        cumulative_retention_budget=None,
+        retention_reference_id=None,
     ):
         if not 0 < familywise_alpha < 1:
             raise ValueError("familywise_alpha must be between zero and one")
@@ -44,6 +52,19 @@ class RIDFramework:
         self.retention_budget = retention_budget
         self.confidence_z = confidence_z
         self.familywise_alpha = familywise_alpha
+        if cumulative_retention_budget is None:
+            if retention_reference_id is not None:
+                raise ValueError("retention_reference_id requires cumulative_retention_budget")
+            self.cumulative_retention_budget = None
+            self.retention_reference_id = None
+        else:
+            budget = float(cumulative_retention_budget)
+            if not isfinite(budget) or budget < 0:
+                raise ValueError("cumulative_retention_budget must be finite and non-negative")
+            if not isinstance(retention_reference_id, str) or not retention_reference_id.strip():
+                raise ValueError("retention_reference_id is required with a cumulative budget")
+            self.cumulative_retention_budget = budget
+            self.retention_reference_id = retention_reference_id.strip()
 
     def _evaluate(self, candidates, evaluator):
         if not candidates:
@@ -74,15 +95,43 @@ class RIDFramework:
             patch["last_candidate_payload"] = evaluation.candidate.payload
         return patch
 
+    def _commit(self, evaluation):
+        """Commit one accepted evaluation, enforcing the optional cumulative ledger."""
+        patch = self._patch_for(evaluation)
+        if self.cumulative_retention_budget is not None:
+            next_version = max(item.version for item in self.knowledge.history) + 1
+            try:
+                updated_state = append_retention_record(
+                    self.knowledge.current.state,
+                    candidate_id=evaluation.candidate.candidate_id,
+                    damage_upper_bound=evaluation.old_task_damage_ucb,
+                    reference_id=self.retention_reference_id,
+                    budget=self.cumulative_retention_budget,
+                    committed_version=next_version,
+                )
+            except RetentionBudgetExceeded:
+                return replace(
+                    evaluation,
+                    accepted=False,
+                    reasons=(*evaluation.reasons, "cumulative_retention_budget_exceeded"),
+                ), None
+            patch[LEDGER_KEY] = updated_state[LEDGER_KEY]
+        version = self.knowledge.apply(evaluation, patch).version
+        return evaluation, version
+
     def evaluate_and_apply(self, candidates, evaluator):
         """One-stage exploratory selection; not independent confirmation."""
         reports = self._evaluate(candidates, evaluator)
         selected = next((item for item in reports if item.accepted), None)
         version = None
         if selected is not None:
-            version = self.knowledge.apply(
-                selected, self._patch_for(selected)
-            ).version
+            selected, version = self._commit(selected)
+            if version is None:
+                reports = tuple(
+                    selected if item.candidate.candidate_id == selected.candidate.candidate_id else item
+                    for item in reports
+                )
+                selected = None
         return RIDRun(reports, selected, version)
 
     def evaluate_and_apply_validated(
@@ -118,9 +167,10 @@ class RIDFramework:
         if not validation.accepted:
             return RIDRun(reports, None, None)
 
-        version = self.knowledge.apply(
-            validation, self._patch_for(validation)
-        ).version
+        validation, version = self._commit(validation)
+        if version is None:
+            reports = discovery_reports + (validation,)
+            return RIDRun(reports, None, None)
         return RIDRun(reports, validation, version)
 
 

@@ -1,0 +1,147 @@
+"""Explain and structurally audit RID decisions and FLIS approximations.
+
+Audits check internal consistency of recorded values. They cannot certify
+sample independence, statistical coverage, model derivatives, a third-
+derivative bound, or the truth of external evidence.
+"""
+from __future__ import annotations
+
+from math import comb, isclose, isfinite
+from typing import Any
+
+from rid.core.evaluation import CandidateEvaluation
+from rid.core.flis_approx import FLISApproximation
+
+
+def explain_candidate_evaluation(evaluation: CandidateEvaluation, *,
+                                retention_weight: float,
+                                retention_budget: float,
+                                cumulative_retention_budget: float | None = None,
+                                prior_cumulative_damage: float = 0.0,
+                                tolerance: float = 1e-9) -> dict[str, Any]:
+    """Return a human-readable, internally checked explanation of a decision."""
+    if not isinstance(evaluation, CandidateEvaluation):
+        raise TypeError("evaluation must be a CandidateEvaluation")
+    weight, budget, tol = float(retention_weight), float(retention_budget), float(tolerance)
+    if not isfinite(weight) or weight < 0:
+        raise ValueError("retention_weight must be finite and non-negative")
+    if budget < 0 or budget != budget:
+        raise ValueError("retention_budget must be non-negative")
+    if not isfinite(tol) or tol < 0:
+        raise ValueError("tolerance must be finite and non-negative")
+    expected_net = (evaluation.future_gain_lcb
+                    - weight * evaluation.old_task_damage_ucb
+                    - evaluation.candidate.cost)
+    if not isclose(expected_net, evaluation.conservative_net_gain,
+                   rel_tol=tol, abs_tol=tol):
+        raise ValueError("recorded conservative_net_gain is internally inconsistent")
+    prior = float(prior_cumulative_damage)
+    if not isfinite(prior):
+        raise ValueError("prior_cumulative_damage must be finite")
+    cumulative_exceeded = False
+    cumulative_budget = None
+    if cumulative_retention_budget is not None:
+        cumulative_budget = float(cumulative_retention_budget)
+        if not isfinite(cumulative_budget) or cumulative_budget < 0:
+            raise ValueError("cumulative_retention_budget must be finite and non-negative")
+        cumulative_exceeded = prior + evaluation.old_task_damage_ucb > cumulative_budget
+
+    reasons: list[str] = []
+    if evaluation.future_gain_lcb <= 0:
+        reasons.append("future_gain_not_confidently_positive")
+    if evaluation.old_task_damage_ucb > budget:
+        reasons.append("retention_budget_exceeded")
+    if expected_net <= 0:
+        reasons.append("conservative_net_gain_not_positive")
+    if cumulative_exceeded:
+        reasons.append("cumulative_retention_budget_exceeded")
+    if tuple(reasons) != evaluation.reasons:
+        raise ValueError("recorded rejection reasons do not match the supplied policy")
+    if evaluation.accepted != (not reasons):
+        raise ValueError("accepted flag does not match the supplied policy")
+    checks = {"future_gain_positive": evaluation.future_gain_lcb > 0,
+              "retention_within_budget": evaluation.old_task_damage_ucb <= budget,
+              "net_gain_positive": expected_net > 0}
+    if cumulative_budget is not None:
+        checks["cumulative_retention_within_budget"] = not cumulative_exceeded
+    return {
+        "candidate_id": evaluation.candidate.candidate_id,
+        "decision": "accept" if evaluation.accepted else "abstain",
+        "checks": checks,
+        "metrics": {
+            "observations": evaluation.observations,
+            "mean_future_gain": evaluation.mean_future_gain,
+            "future_gain_lower_bound": evaluation.future_gain_lcb,
+            "mean_old_task_damage": evaluation.mean_old_task_damage,
+            "old_task_damage_upper_bound": evaluation.old_task_damage_ucb,
+            "conservative_net_gain": expected_net,
+            "candidate_cost": evaluation.candidate.cost,
+        },
+        "policy": {
+            "retention_weight": weight,
+            "retention_budget": budget,
+            "cumulative_retention_budget": cumulative_budget,
+            "prior_cumulative_damage": prior,
+        },
+        "reasons": list(reasons),
+        "limitations": [
+            "This checks recorded decision consistency, not statistical coverage.",
+            "Normal-approximation bounds require study-specific calibration.",
+            "Raw observations are not retained, so this audit cannot recompute them.",
+        ],
+    }
+
+
+def audit_flis_approximation(approximation: FLISApproximation, *,
+                             tolerance: float = 1e-9) -> dict[str, Any]:
+    """Check estimate/bound structure and recompute the stated Taylor remainder.
+
+    A successful audit does not establish that the caller-supplied third
+    derivative bound is valid over the full intervention cube.
+    """
+    if not isinstance(approximation, FLISApproximation):
+        raise TypeError("approximation must be a FLISApproximation")
+    tol = float(tolerance)
+    if not isfinite(tol) or tol < 0:
+        raise ValueError("tolerance must be finite and non-negative")
+    if (isinstance(approximation.dimension, bool)
+            or not isinstance(approximation.dimension, int)
+            or approximation.dimension < 1):
+        raise ValueError("dimension must be a positive integer")
+    m3 = float(approximation.third_derivative_bound)
+    if not isfinite(m3) or m3 < 0:
+        raise ValueError("third_derivative_bound must be finite and non-negative")
+    if set(approximation.interactions) != set(approximation.absolute_error_bounds):
+        raise ValueError("interaction and error-bound keys differ")
+    checked = 0
+    for subset, estimate in approximation.interactions.items():
+        if not isinstance(subset, frozenset) or not subset or any(
+            isinstance(index, bool) or not isinstance(index, int)
+            or index < 0 or index >= approximation.dimension for index in subset
+        ):
+            raise ValueError("interaction contains invalid coordinates")
+        estimate_value = float(estimate)
+        bound_value = float(approximation.absolute_error_bounds[subset])
+        if not isfinite(estimate_value) or not isfinite(bound_value) or bound_value < 0:
+            raise ValueError("interaction estimates and bounds must be finite; bounds non-negative")
+        order = len(subset)
+        corner_sum = sum(comb(order, size) * size ** 1.5
+                         for size in range(1, order + 1))
+        expected = m3 * corner_sum / 6.0
+        if not isclose(bound_value, expected, rel_tol=tol, abs_tol=tol):
+            raise ValueError(f"incorrect Taylor error bound for interaction {sorted(subset)}")
+        checked += 1
+    return {
+        "valid_internal_structure": True,
+        "dimension": approximation.dimension,
+        "interactions_checked": checked,
+        "third_derivative_bound": m3,
+        "taylor_order": approximation.taylor_order,
+        "certified_bound_warning": (
+            "The audit recomputes the formula but cannot certify that the caller-supplied "
+            "third-derivative bound holds uniformly over the intervention cube."
+        ),
+    }
+
+
+__all__ = ["audit_flis_approximation", "explain_candidate_evaluation"]

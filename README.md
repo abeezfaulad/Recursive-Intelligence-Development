@@ -111,6 +111,27 @@ print(run.engine_run.committed_version)
 The API cannot verify evidence truth or prove that evaluation sets are
 independent. See [integrated pipeline documentation](docs/architecture/PIPELINE.md).
 
+## Decision auditing, cumulative retention, and reproducibility
+
+RID exposes decision-explanation and FLIS-approximation audit helpers:
+`explain_candidate_evaluation` checks that a recorded decision agrees with
+the supplied per-update policy, while `audit_flis_approximation` recomputes
+the stated Taylor remainder formula. Neither helper certifies statistical
+coverage or the caller-supplied third-derivative bound.
+
+An optional fixed-reference cumulative retention ledger can be enabled with
+`cumulative_retention_budget` and `retention_reference_id` on
+`RIDFramework`. It prevents commits whose accumulated supplied damage
+upper bounds exceed the configured budget. This is conditional on every
+upper bound being valid and measured against the same fixed old-task
+reference; the current normal-approximation evaluator does not provide
+time-uniform statistical coverage.
+
+The `rid-record-run` command creates write-once manifests of the code
+revision, seed, configuration/data hashes, and software environment.
+See [decision auditing and retention](docs/research/DECISION_AUDIT_AND_RETENTION.md)
+and [experiment reproducibility](docs/research/REPRODUCIBILITY.md).
+
 ## Public Python API
 
 RID provides the canonical `rid` Python import namespace. The public API exposes `RIDFramework` and `RIDPipeline` from the canonical `rid` namespace. The PyPI distribution name is `ridpy`; install it with `python -m pip install ridpy`. The previously published `relavect` distribution remains separate and unchanged.
@@ -268,6 +289,10 @@ self-modification pathways.
 - [ ] Complete production database operations review, including multi-process contention, disk/I/O failure behavior, schema migrations, backup/restore drills, and external reliability review.
 - [x] Add a cluster-bootstrap paired-inference helper with Bonferroni-adjusted intervals and tests; validate coverage for the eventual study design before confirmatory use.
 - [x] Add a preregistration template and a write-once SHA-256/code-revision freeze-and-verify helper for future independent experiments.
+- [x] Add an optional fixed-reference cumulative retention ledger that blocks commits exceeding the configured sum of supplied per-update upper bounds.
+- [x] Add candidate decision explanations and FLIS approximation internal-consistency audits.
+- [x] Add write-once run-provenance manifests for source revision, configuration/data hashes, seed, and environment metadata.
+- [ ] Establish time-uniform or otherwise simultaneously valid statistical bounds for sequential retention accounting.
 - [x] Prepare package metadata, optional extras, console entry points, citation metadata, changelog, and tag-triggered release automation.
 - [x] Verify package build on CI, configure PyPI Trusted Publishing, and publish RID `0.3.1a1` through the successful tag-triggered release workflow.
 - [x] Verify clean public PyPI base installation, core import, and `rid-benchmark --help` in an isolated Python 3.11 environment.
