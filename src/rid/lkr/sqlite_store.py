@@ -93,6 +93,7 @@ class SQLiteKnowledgeStore:
         if item is None: raise RuntimeError("current version metadata points to a missing version")
         parent,change_id,payload,digest=item
         if _checksum(payload)!=digest: raise RuntimeError(f"checksum mismatch for version {version}")
+        self._check_payload_size(payload)
         return KnowledgeVersion(version,json.loads(payload),parent,change_id)
 
     @property
@@ -100,6 +101,7 @@ class SQLiteKnowledgeStore:
         items=[]
         for version,parent,change_id,payload,digest in self._db.execute("SELECT version,parent_version,change_id,state_json,checksum FROM versions ORDER BY version"):
             if _checksum(payload)!=digest: raise RuntimeError(f"checksum mismatch for version {version}")
+            self._check_payload_size(payload)
             items.append(KnowledgeVersion(version,json.loads(payload),parent,change_id))
         return tuple(items)
 
