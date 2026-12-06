@@ -88,3 +88,39 @@ When a custom transform function is supplied, this default audit log cannot
 inspect its internal edits; the custom transform must provide its own
 provenance records. The audit log does not by itself certify chemical validity
 or prove that the caller's evaluation callbacks are leakage-free.
+
+
+## Scaffold-cluster aggregation
+
+Graph-level molecules may share a scaffold and therefore should not
+automatically be treated as independent observations for confidence bounds.
+The callback factory accepts an optional `cluster_id_fn`. When supplied, it
+averages paired per-graph future gains within each scaffold and independently
+averages retention damages within each retention scaffold. The resulting
+vectors can have different lengths because the two partitions contain
+different numbers of scaffold groups.
+
+For the pinned GOOD-PCBA loader, use
+`goodpcba_scaffold_cluster_ids`. It reads each graph's scalar `domain_id`
+(scaffold-group ID) and omits graphs with no observed assay labels, matching
+the finite per-graph loss vector:
+
+```python
+from rid.benchmarks.goodpcba_episode import (
+    make_goodpcba_episode_callbacks,
+    goodpcba_scaffold_cluster_ids,
+)
+
+callbacks = make_goodpcba_episode_callbacks(
+    pretrained_model,
+    no_change_candidate_id="no-change",
+    adapt_fn=adapt_fn,
+    evaluate_losses_fn=per_graph_losses,
+    cluster_id_fn=goodpcba_scaffold_cluster_ids,
+)
+```
+
+This changes the within-episode gate sample unit from molecule to scaffold
+cluster and gives each represented scaffold equal weight. The caller must
+still justify scaffold groups as the independent sampling unit; grouping does
+not itself prove statistical independence or representativeness.
