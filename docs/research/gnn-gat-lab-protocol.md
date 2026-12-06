@@ -55,7 +55,10 @@ five-module integration.
 - Per-architecture and per-seed results.
 - Training epochs and device are recorded.
 
-The CLI writes runs.json and summary.json. The included 95% normal interval
+The CLI writes runs.json, runs.csv, summary.json, and environment.json. Run-level
+query correctness is retained for later paired/cluster-aware analysis; environment
+metadata records Python, PyTorch, PyG, NumPy, platform, device, and commit SHA when
+provided by CI. The included 95% normal interval
 across seeds is descriptive only. Small seed counts are underpowered; use
 paired task-level and graph-cluster-aware inference for confirmatory work.
 
