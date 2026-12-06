@@ -92,6 +92,22 @@ def goodpcba_data_to_structural_graph(data: Any) -> StructuralGraph:
     )
 
 
+def _reject_unsupported_edge_attributes(data: Any) -> None:
+    """Fail closed rather than leave non-edge_attr tensors misaligned."""
+    is_edge_attr = getattr(data, "is_edge_attr", None)
+    keys = getattr(data, "keys", None)
+    if not callable(is_edge_attr) or not callable(keys):
+        return
+    for key in keys():
+        if key in {"edge_index", "edge_attr"}:
+            continue
+        if is_edge_attr(key):
+            raise ValueError(
+                f"additional edge-level attribute {key!r} is unsupported; "
+                "only edge_attr can currently be remapped by interventions"
+            )
+
+
 def apply_goodpcba_intervention(
     data: Any, intervention: StructuralIntervention
 ) -> tuple[Any, InterventionResult]:
@@ -106,6 +122,7 @@ def apply_goodpcba_intervention(
     except ImportError as exc:
         raise ImportError('Install optional dependencies with "ridpy[gnn]".') from exc
 
+    _reject_unsupported_edge_attributes(data)
     original_graph = goodpcba_data_to_structural_graph(data)
     result = apply_intervention(original_graph, intervention)
     clone = data.clone()
