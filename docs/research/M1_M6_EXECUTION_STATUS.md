@@ -1,6 +1,6 @@
 # RID M1–M6 execution status
 
-**Snapshot:** 2026-12-06  
+**Snapshot:** 2026-12-07  
 **Purpose:** distinguish shipped implementation from scientific and release evidence.
 
 **Numbering note:** this file tracks the engineering execution milestones (data/adapter, experiments, module validation, proof review, reliability, release). The separate [M1–M6 mathematical specification](../mathematics/M1_M6_FORMAL_SPECIFICATION.md) uses a different numbering for formal foundations, FLIS, decision gates, few-shot stability, retention, and the integrated theorem.
@@ -8,10 +8,11 @@
 ## Executive status
 
 RID has a working research prototype with tested mathematical utilities,
-five named module interfaces, local persistence, a GOOD-PCBA data adapter,
-and reproducible CI. It does not yet have a confirmatory experiment showing
-that RID-selected structural evolution improves few-shot future-task learning.
-It is not ready to be called a validated research framework v1.0.
+five named module interfaces, local persistence, a graph-intervention executor,
+a configurable validated graph-state commit boundary, a GOOD-PCBA data adapter,
+and reproducible CI. It still has no confirmatory experiment showing that
+RID-selected structural evolution improves few-shot future-task learning. It
+is not ready to be called a validated research framework v1.0.
 
 ## M1 — Real-data adapter and execution path
 
@@ -34,13 +35,25 @@ It is not ready to be called a validated research framework v1.0.
 - Training loss 0.6541; discovery macro AP 0.1551 over 60 evaluable tasks;
   validation macro AP 0.1214 over 46 evaluable tasks.
 - Workflow run: https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/47644978583
+- Draft GINE smoke in PR #51 (not merged): one epoch on 256 train / 128
+  discovery / 128 validation graphs and 128 tasks; training loss 0.6421,
+  discovery loss 0.5723 with macro AP 0.1127 (60 evaluable tasks), and
+  validation loss 0.5727 with macro AP 0.1067 (46 evaluable tasks). This
+  verifies categorical atom/bond loading and training only; it is not a
+  benchmark or RID performance result. The official GOOD-PCBA OOD test was
+  not loaded or evaluated by the model loader; preflight inspected metadata
+  for integrity only.
 
 **Still open**
 - Full-split resource/performance profiling.
 - Independent PCBA provenance, licensing, and attribution review.
-- A GOOD-PCBA task-adaptation path that actually invokes RID structural
-  selection and compares it to matched controls. The current smoke is a static
-  GNN execution check, not an RID intervention experiment.
+- A merged, end-to-end GOOD-PCBA few-shot adaptation path using the current
+  categorical bond-aware GINE proposal. PR #51 (GINE) and PR #52 (few-shot
+  adaptation) are still draft, although their CI suites passed. PR #52 needs to
+  be reconciled with the GINE architecture before it can be considered ready.
+- A real-data RID intervention experiment with matched controls. The current
+  GOOD-PCBA smoke remains a static GNN execution check, not evidence of RID
+  benefit or a confirmatory experiment.
 
 ## M2 — Preregistered multi-seed evaluation
 
@@ -59,6 +72,15 @@ It is not ready to be called a validated research framework v1.0.
   one-step discovery-greedy, and RID policies in
   `rid.benchmarks.structural_episode`; query data is passed only after policy
   selection and validation callbacks complete.
+- Multi-seed episode aggregation that preserves observation-weighted and
+  equal-cluster estimands, reports selection/abstention coverage, and avoids
+  treating seeds as independent data samples (PR #47).
+- Fail-closed episode graph/scaffold identity validation, with graph-to-cluster
+  assignment hashes carried into matched episode results (PRs #53 and #55).
+- Separate future-gain and retention-damage sample counts. The two outcome
+  vectors are paired internally against their own baseline partitions, not
+  cross-paired with each other. GOOD-PCBA callbacks aggregate graph differences
+  to equal-scaffold means by default (PR #56).
 - The inference and calibration additions were merged as PRs #36 and #38;
   all five CI workflows passed for each change.
 
@@ -69,11 +91,19 @@ It is not ready to be called a validated research framework v1.0.
 - Extend calibration simulations to the actual dependence structure, cluster
   sizes, missingness, and selection process expected in the study. The current
   normal hierarchical generator is only a baseline diagnostic.
-- Connect the runner to a real intervention executor that actually changes
-  graph/model structure and to the GOOD-PCBA adapter. The current runner is a
-  callback contract, not proof that structural edits are executed.
-- Run matched no-change, ordinary adaptation, greedy, random, and ablation
-  baselines across multiple seeds.
+- The exploratory OGB MolHIV GCN/GAT smoke in draft PR #51 showed identical
+  baseline and RID ROC-AUC values and a zero RID commit rate. Its internal
+  gate partitions were random stratified subsets of training data rather than
+  scaffold-disjoint, and seed intervals were descriptive. Treat this as a
+  useful no-benefit/abstention smoke result, not confirmatory evidence.
+- Connect the matched episode runner, validated commit boundary, few-shot
+  GNN adaptation, and real GOOD-PCBA episode data in one end-to-end run. The
+  generic structural executor and versioned commit hook now exist, but the
+  GNN adaptation integration remains in draft PR #52 and the scientific
+  episode population is not frozen.
+- Run matched no-change, random, greedy, RID, and ablation baselines across
+  multiple seeds. Do not count ordinary few-shot adaptation as a separate
+  baseline when it is exactly the no-change policy.
 - Preserve a genuinely untouched confirmatory test source and report retention,
   acceptance coverage, false-admission, abstention, and uncertainty intervals.
 
@@ -93,6 +123,12 @@ The modules and integration flow exist:
 Recent hardening protects SDPE review state from alias mutation, distinguishes
 observed from simulated CKEE outcomes, and strengthens LKR persistence.
 
+**Additional engineering now merged:** the engine can optionally run a
+caller-supplied candidate commit transform after its evaluation gates pass.
+The canonical structural graph transform applies add/remove/update operations
+and commits the new graph plus before/after hashes as one versioned state
+change (PR #56). Default behavior remains metadata-only unless configured.
+
 **Still open:** module-by-module independent validation against the criteria in
 VALIDATION_AND_RELEASE_GATES.md, cross-module integration tests on real task
 episodes, and evidence that each module contributes useful future-task value.
@@ -105,6 +141,11 @@ episodes, and evidence that each module contributes useful future-task value.
   third-derivative truncation bound.
 - Conditional few-step ridge-readout stability theorem.
 - Deterministic finite-query MSE stability inequality and numerical checker.
+- One-layer graph-operator feature perturbation corollary and a multi-layer
+  fixed-weight ReLU GNN stability theorem, with seeded numerical checks (PR
+  #48). These results do not cover jointly trained or graph-dependent weights.
+- Exact FLIS outputs are read-only snapshots while retaining deepcopy,
+  dataclasses.asdict, and pickle compatibility (PRs #54 and #57).
 - Independent-review packet with assumptions, proof checkpoints,
   counterexamples, and implementation references.
 - Consolidated M1–M6 mathematical specification with conditional results and
@@ -117,7 +158,8 @@ comprehensive independent literature/originality audit (a preliminary
 non-exhaustive overlap map is now included in the review packet), valid
 finite-sample/sequential statistical coverage, and certification or defensible
 estimation of the third-derivative bound. None of the current results proves
-population generalization, deep-GNN stability, RID utility, or novelty.
+population generalization, learned/structure-dependent deep-GNN stability,
+RID utility, or novelty.
 
 ## M5 — Reliability, security, and production hardening
 
@@ -129,6 +171,11 @@ population generalization, deep-GNN stability, RID utility, or novelty.
 - Backup path cannot overwrite the live database.
 - Optional fixed-reference cumulative retention ledger enforced before commits.
 - Decision explanation and FLIS approximation internal-consistency audit helpers.
+- Per-graph GOOD-PCBA intervention provenance records, including candidate
+  payload hash, before/after graph hashes, partition role, and operation counts
+  (PR #50).
+- Optional validated structural graph-state commit transform with rollback and
+  SQLite persistence tests (PR #56).
 - Engineering threat model covering trust boundaries and residual risks.
 
 **Still open:** external security/reliability review, backup restore drills,
@@ -151,13 +198,15 @@ or distributed database.
   the built wheel and optional GNN/OGB dependencies in a CPU environment.
 
 **Still open**
-- PR #30 merged 0.3.2a1 to main after package CI verified the built wheel,
-  optional GNN/OGB extras, version alignment, and console scripts.
 - Publish 0.3.2a1 only after owner approval, then rerun the clean public PyPI
   workflow; published 0.3.1a1 predates the scikit-learn dependency.
 - Owner approval before tagging/publishing 0.3.2a1.
 - All scientific, mathematical, module, and production gates required for
   validated RID v1.0.0.
+
+PR #30 has already merged the 0.3.2a1 release candidate to main after package
+CI verified the wheel, optional GNN/OGB extras, version alignment, and console
+scripts. It remains unpublished.
 
 ## Release decision
 
@@ -168,11 +217,26 @@ negative or inconclusive, publish that result and keep RID labelled as a
 research prototype.
 
 
-## Additional M2 integration audit — 2026-12-06
+## Additional M2 integration audit — 2026-12-06, updated 2026-12-07
 
-A code-level audit is recorded in [STRUCTURAL_FUTURE_LEARNING_EXPERIMENT_AUDIT.md](STRUCTURAL_FUTURE_LEARNING_EXPERIMENT_AUDIT.md). It confirms that the GOOD-PCBA GCN adapter, generic RID candidate-selection engine, and synthetic few-shot stability benchmark remain separate components. The GNN adapter does not currently execute structural interventions, and the RID engine commits candidate metadata rather than changing a graph/model itself. Therefore no end-to-end RID structural-selection experiment has yet been run.
+The original code-level audit is preserved in
+[STRUCTURAL_FUTURE_LEARNING_EXPERIMENT_AUDIT.md](STRUCTURAL_FUTURE_LEARNING_EXPERIMENT_AUDIT.md)
+as a snapshot of the earlier integration gap. Subsequent engineering closed
+several of those gaps:
 
-The next engineering milestone is an explicit, tested intervention-executor and leakage-resistant episode contract connecting candidate actions to real adaptation. The audit specifies matched controls, support/discovery/validation/query boundaries, provenance requirements, and owner decisions. No confirmatory protocol is frozen; the official OOD test must remain unopened.
+- PR #45 introduced the immutable structural intervention executor.
+- PR #50 added ordered per-graph GOOD-PCBA intervention provenance hashes.
+- PRs #53 and #55 added graph/scaffold identity checks and pairing-preserving
+  episode audit hashes.
+- PR #56 added an optional validated candidate commit transform that can apply
+  graph edits to versioned state after gate acceptance, and corrected the
+  independent sample-count and scaffold-clustering semantics.
+
+The remaining gap is not the absence of an executor. It is the end-to-end
+connection of the current GOOD-PCBA GNN, few-shot adaptation, matched controls,
+validated RID selection, and a predeclared query partition. The GINE and
+few-shot adaptation work remains in draft PRs #51 and #52; no confirmatory
+protocol is frozen, and the official OOD test must remain unopened.
 
 
 ## Structural episode runner — implementation boundary
@@ -180,8 +244,11 @@ The next engineering milestone is an explicit, tested intervention-executor and 
 The experimental runner and its limitations are documented in
 [STRUCTURAL_EPISODE_RUNNER.md](STRUCTURAL_EPISODE_RUNNER.md). It has synthetic
 contract tests for matched policy orchestration and query-callback ordering.
-It does not implement graph edits, verify callback internals, prove partition
-independence, aggregate multiple episodes, or establish a GOOD-PCBA RID result.
+The canonical graph executor and optional versioned commit transform now
+materialize accepted edits, and the runner can retain a hashed partition
+identity audit. The runner still cannot inspect arbitrary callback internals
+or prove statistical independence. Multi-seed aggregation and cluster-aware
+inference helpers exist, but no GOOD-PCBA RID result has been established.
 The separate [structural experiment audit](STRUCTURAL_FUTURE_LEARNING_EXPERIMENT_AUDIT.md)
 records the remaining integration work and the decisions that require owner
 approval. The confirmatory test source remains unopened.
