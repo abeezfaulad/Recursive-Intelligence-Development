@@ -62,6 +62,15 @@ provided by CI. The included 95% normal interval
 across seeds is descriptive only. Small seed counts are underpowered; use
 paired task-level and graph-cluster-aware inference for confirmatory work.
 
+## Cluster-aware inference helper
+
+The RID package includes a paired percentile cluster-bootstrap helper in
+rid.benchmarks.paired_inference. It resamples independent clusters rather than
+individual observations and can widen intervals with a predeclared Bonferroni
+family size. See [the statistical-method notes](CLUSTER_AWARE_INFERENCE.md).
+This helper is not yet validated for the eventual graph sampling design; check
+coverage and power by simulation before using it for confirmatory inference.
+
 ## Run
 
 Install the optional graph stack:
@@ -113,7 +122,6 @@ the code path, not for a scientific performance claim.
 Do not claim RID outperforms GCN, GAT, PyTorch Geometric, or other AI systems
 from the synthetic smoke harness.
 
-
 ## Dataset source notes (preliminary, not a licence clearance)
 
 - PyG documents Cora, CiteSeer, and PubMed as Planetoid citation networks with
@@ -137,7 +145,6 @@ Sources:
 - PyG TUDataset: https://pytorch-geometric.readthedocs.io/en/stable/generated/torch_geometric.datasets.TUDataset.html
 - OGB node-property datasets (ogbn-arxiv): https://ogb.stanford.edu/docs/nodeprop/
 
-
 ### First real-data candidate: OGB ogbg-molhiv
 
 The first licence-cleared candidate to investigate is OGB's graph-level
@@ -154,14 +161,19 @@ scaffold-disjoint adaptation/support, discovery, validation, and retention
 partitions only within the permitted development pool; reserve the official
 test split for the final untouched evaluation. Use a categorical atom-feature
 encoder rather than treating integer category IDs as continuous measurements.
-The optional real-data adapter is implemented at `rid.benchmarks.gnn_lab.ogb_molhiv`; it is not considered executed until the manual workflow completes and its artifact is reviewed.
+The optional real-data adapter is implemented at
+rid.benchmarks.gnn_lab.ogb_molhiv; it is not considered executed until the
+manual workflow completes and its artifact is reviewed.
 
 Official source: https://ogb.stanford.edu/docs/graphprop/
 
-
 ## OGB MolHIV implementation and execution
 
-Install and run locally (the dataset is downloaded by OGB on first use). The `ogb` extra currently constrains PyTorch to below 2.6 because OGB 1.3.6's cached PyG dataset loader calls `torch.load` without explicitly setting `weights_only`; PyTorch 2.6 changed that default. The project avoids unsafe global deserialization overrides and pins a compatible version instead:
+Install and run locally (the dataset is downloaded by OGB on first use). The
+ogb extra currently constrains PyTorch to below 2.6 because OGB 1.3.6's cached
+PyG dataset loader calls torch.load without explicitly setting weights_only;
+PyTorch 2.6 changed that default. The project avoids unsafe global
+deserialization overrides and pins a compatible version instead:
 
 ~~~bash
 python -m pip install -e ".[ogb]"
@@ -185,13 +197,12 @@ known limitation. The intervention is stochastic edge thinning during
 training, so it tests one narrow regularization action rather than general
 knowledge-structure evolution.
 
-
 ## First OGB MolHIV smoke execution (2026-12-06)
 
 GitHub Actions run:
 https://github.com/abeezfaulad/recursive-intelligence-development/actions/runs/47614212983
 
-Artifact: `rid-ogb-molhiv-7ac29ae4756b15e77da2a7c8606b9cd9969871031ec2449df867b62162169177`.
+Artifact: rid-ogb-molhiv-7ac29ae4756b15e77da2a7c8606b9cd9969871031ec2449df867b62162169177.
 
 This was one seed, one training epoch, CPU-only, with 64 support graphs,
 256 discovery graphs, 256 validation graphs, and 256 retention graphs per gate.
