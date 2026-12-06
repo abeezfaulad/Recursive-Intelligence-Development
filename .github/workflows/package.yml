@@ -1,0 +1,44 @@
+name: RID Package Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configure Git SHA-256 object format
+        run: git config --global init.defaultObjectFormat sha256
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install build and test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+      - name: Run test suite
+        run: pytest -q
+      - name: Build source and wheel distributions
+        run: python -m build
+      - name: Check distribution metadata
+        run: python -m twine check dist/*
+      - name: Install built wheel in isolated environment
+        run: |
+          python -m venv /tmp/rid-package-test
+          /tmp/rid-package-test/bin/python -m pip install --upgrade pip
+          /tmp/rid-package-test/bin/python -m pip install dist/*.whl
+          /tmp/rid-package-test/bin/python -c "import rid; print(rid.__version__)"
+          /tmp/rid-package-test/bin/rid-benchmark --help
+      - name: Upload package artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: rid-package-build
+          path: dist/
+          if-no-files-found: error
