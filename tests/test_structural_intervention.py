@@ -155,3 +155,16 @@ def test_structural_graph_commit_transform_rejects_reserved_keys_and_bad_state()
     transform = structural_graph_commit_transform()
     with pytest.raises(ValueError, match="nodes and relationships"):
         transform(object(), {"graph": {"nodes": ["a"]}})
+
+
+
+def test_candidate_payload_parser_rejects_duplicate_json_object_keys():
+    from rid.core.evaluation import Candidate
+    from rid.benchmarks.structural_intervention import intervention_from_candidate
+
+    payload = (
+        '{"operations":[{"operation_id":"x","action":"add","action":"remove",'
+        '"source":"a","target":"b","relation":"bond"}]}'
+    )
+    with pytest.raises(ValueError, match="duplicate JSON key"):
+        intervention_from_candidate(Candidate("duplicate-json", "duplicate", payload=payload))
