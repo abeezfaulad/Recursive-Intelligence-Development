@@ -154,6 +154,33 @@ scaffold-disjoint adaptation/support, discovery, validation, and retention
 partitions only within the permitted development pool; reserve the official
 test split for the final untouched evaluation. Use a categorical atom-feature
 encoder rather than treating integer category IDs as continuous measurements.
-The current synthetic GNN runner does not yet implement this dataset adapter.
+The optional real-data adapter is implemented at `rid.benchmarks.gnn_lab.ogb_molhiv`; it is not considered executed until the manual workflow completes and its artifact is reviewed.
 
 Official source: https://ogb.stanford.edu/docs/graphprop/
+
+
+## OGB MolHIV implementation and execution
+
+Install and run locally (the dataset is downloaded by OGB on first use):
+
+~~~bash
+python -m pip install -e ".[ogb]"
+rid-ogb-molhiv --seeds 3 --epochs 20 --output-dir ogb-molhiv-results
+~~~
+
+Or run the manual GitHub Actions workflow named **RID OGB MolHIV Real-Data
+Experiment**. It installs CPU PyTorch, runs the test suite, executes the
+experiment, and archives CSV/JSON results. This workflow has not been run
+merely by adding it to the repository; its completion and artifact review are
+required before reporting a real-data result.
+
+The adapter uses OGB's categorical atom and bond feature vocabularies, a
+two-layer GCN or edge-aware GAT, binary cross-entropy training, and OGB's
+ROC-AUC evaluator. It takes support/discovery/validation/retention samples only
+from OGB's official training indices. The official scaffold validation and test
+splits are never passed to the RID selection gate. The official test split is
+evaluated only after the decision. Internal partitions are stratified random
+subsets of official train, not scaffold-disjoint from each other; this is a
+known limitation. The intervention is stochastic edge thinning during
+training, so it tests one narrow regularization action rather than general
+knowledge-structure evolution.
