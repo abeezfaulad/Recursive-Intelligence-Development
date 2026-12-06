@@ -24,7 +24,62 @@ The research architecture is organized into five candidate modules:
 | LKR | Lifelong Knowledge Reorganization | Reorganize knowledge while measuring retention of prior capabilities. |
 | CKEE | Counterfactual Knowledge Evolution Engine | Compare alternative structural histories and clearly label simulated counterfactuals. |
 
-These are proposed responsibilities, not claims that all five modules are fully implemented.
+The repository now includes minimal callable research components for all five modules. They are experimental building blocks, not autonomous or production-grade implementations.
+
+
+## Runnable research prototype (v0.2.0)
+
+The Python package exposes an evaluator-driven loop. The application supplies
+paired future-task gain and old-task damage observations; RID computes
+normal-approximation bounds, ranks candidates, and commits only an accepted
+candidate to an in-memory version store.
+
+```python
+from rid import RIDFramework
+from rid.sfs import Candidate
+
+rid = RIDFramework({"knowledge_items": 3}, retention_budget=0.10)
+candidate = Candidate("add-relation", "Test a candidate relation", payload="edge:a-b")
+
+def evaluate(candidate):
+    # Replace these illustrative values with actual held-out task evaluations.
+    return {
+        "future_gains": [0.40, 0.50, 0.45],
+        "old_task_damages": [0.01, 0.02, 0.01],
+    }
+
+run = rid.evaluate_and_apply([candidate], evaluate)
+print(run.selected, run.committed_version)
+```
+
+The example values are illustrative only; they are not benchmark results.
+
+### Implemented module interfaces
+
+- **ASSE:** ranks candidate evaluations by acceptance and conservative net gain.
+- **SDPE:** stores hypotheses, evidence references, and explicit researcher review.
+- **SFS:** evaluates paired future-gain and old-task-damage samples with approximate bounds.
+- **LKR:** keeps isolated in-memory knowledge versions and supports rollback.
+- **CKEE:** compares labelled scenario outcomes without claiming causal identification.
+- **Core:** exact finite-set FLIS analysis and candidate evaluation primitives.
+
+### Known limitations
+
+- The five modules are functional minimal interfaces, not autonomous AI agents.
+- The LKR store is in-memory; it is not yet a production durable database adapter.
+- Confidence bounds currently use a normal approximation and are not distribution-free.
+- The engine requires an external evaluator and does not train a neural model itself.
+- The benchmark is synthetic and cannot establish superiority over existing AI frameworks.
+- Security, multi-user access control, large-scale performance, and independent
+  scientific validation remain open work.
+
+## Development
+
+```bash
+python -m pip install -e ".[dev]"
+pytest -q
+python -m rid.benchmarks.synthetic --seeds 20
+```
 
 ## Core research concepts
 
