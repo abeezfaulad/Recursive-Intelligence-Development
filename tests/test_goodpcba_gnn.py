@@ -34,3 +34,28 @@ def test_masked_loss_rejects_non_binary_observed_labels():
     from rid.benchmarks.gnn_lab.goodpcba_gnn import masked_bce_with_logits
     with pytest.raises(ValueError,match="binary"):
         masked_bce_with_logits(torch.zeros(1,1),torch.tensor([[2.]]))
+
+
+def test_train_epoch_skips_all_missing_batches_without_weight_decay():
+    torch = pytest.importorskip("torch")
+    pytest.importorskip("torch_geometric")
+    from rid.benchmarks.gnn_lab.goodpcba_gnn import train_epoch
+
+    class Batch:
+        y = torch.full((2, 1), float("nan"))
+        def to(self, device):
+            return self
+
+    class Model(torch.nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.weight = torch.nn.Parameter(torch.tensor([2.0]))
+        def forward(self, batch):
+            return self.weight.expand_as(batch.y)
+
+    model = Model()
+    optimizer = torch.optim.Adam(model.parameters(), lr=0.1, weight_decay=0.5)
+    before = model.weight.detach().clone()
+    with pytest.raises(ValueError, match="observed labels"):
+        train_epoch(model, [Batch()], optimizer)
+    assert torch.equal(model.weight.detach(), before)
