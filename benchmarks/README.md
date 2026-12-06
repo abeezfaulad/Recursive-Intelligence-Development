@@ -18,9 +18,9 @@ production AI models and cannot establish that RID outperforms existing systems.
 - **FLIS:** estimate pairwise interaction from joint and singleton support
   evaluations, then choose the best pair.
 - **RID conservative proxy:** split support tasks into discovery and validation
-  subsets; shortlist candidates on discovery data, then require a positive
-  one-sided lower confidence bound, a retention budget pass, and positive
-  estimated net utility on the untouched validation subset.
+  subsets; select one candidate on discovery data using estimated net utility,
+  then validate that single preselected candidate on untouched validation data.
+  This avoids repeated candidate testing on the validation subset.
 
 The RID policy is explicitly a **proxy**. In this synthetic environment,
 retention damage is known by construction; a real system must estimate it from
@@ -90,8 +90,9 @@ Outputs are written to `benchmark-results/`:
   forms of non-stationarity.
 - Retention cost is known in the simulator, unlike real systems.
 - The confidence bound is a simple normal-approximation lower bound. Heavy tails
-  and dependence can invalidate its nominal coverage. Treat the RID gate as an
-  experimental policy, not a validated safety guarantee.
+  and dependence can invalidate its nominal coverage. The validation split
+  reduces selection leakage but does not make the bound distribution-free.
+  Treat the RID gate as an experimental policy, not a validated safety guarantee.
 - The benchmark does not yet test discovery recall, calibration, runtime scaling,
   or full module autonomy.
 - No performance result is asserted until the harness is run and outputs are
