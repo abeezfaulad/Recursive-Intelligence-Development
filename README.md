@@ -6,7 +6,7 @@ RID is an experimental research framework exploring whether structured knowledge
 representations can be evaluated and reorganized to improve learning on future,
 previously unseen tasks while controlling retention risk, uncertainty, and cost.
 
-> **Current status: v0.3.0a1 pre-release research prototype.** The package has callable
+> **Current status: v0.3.1a1 pre-release research prototype.** The package has callable
 > interfaces for all five modules, an integrated evaluator-driven loop, exact
 > finite-set FLIS analysis, and reproducible synthetic and few-shot GNN benchmarks. It is not a production
 > autonomous intelligence system, and it has not been shown to outperform
@@ -107,9 +107,9 @@ independent. See [integrated pipeline documentation](docs/architecture/PIPELINE.
 
 ## Public Python API
 
-RID provides the canonical `rid` Python import namespace. The former `rid` namespace remains as a compatibility layer, and existing `RIDFramework`/`RIDPipeline` API names are preserved. The PyPI distribution name is `ridpy`; install it with `python -m pip install ridpy`. The historical `rid` import namespace and `rid-*` console commands remain available as compatibility aliases.
+RID provides the canonical `rid` Python import namespace. The public API exposes `RIDFramework` and `RIDPipeline` from the canonical `rid` namespace. The PyPI distribution name is `ridpy`; install it with `python -m pip install ridpy`. The previously published `relavect` distribution remains separate and unchanged.
 
-RID is distributed as one package, `rid`, with optional `dev`, `gnn`, and `ogb` extras. The five modules share one core framework and should remain version-aligned rather than becoming independently versioned packages. Common components are available from `rid.api`:
+RID is distributed as one package, `ridpy`, with optional `dev`, `gnn`, and `ogb` extras. The five modules share one core framework and should remain version-aligned rather than becoming independently versioned packages. Common components are available from `rid.api`:
 
 ```python
 from rid.api import (
@@ -261,7 +261,7 @@ self-modification pathways.
 
 ## Repository layout
 
-- `src/rid/` — canonical Python import facade; `src/rid/` — canonical implementation and public import namespace.
+- `src/rid/` — canonical Python implementation and public import namespace.
 - `docs/` — architecture, mathematics, research, and governance.
 - `benchmarks/` — benchmark protocol.
 - `experiments/` — experiment records.
