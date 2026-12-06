@@ -36,7 +36,8 @@ jobs:
           /tmp/rid-package-test/bin/python -m pip install dist/*.whl
           /tmp/rid-package-test/bin/python -c "import rid; print(rid.__version__)"
           /tmp/rid-package-test/bin/rid-benchmark --help
-          /tmp/rid-package-test/bin/rid-benchmark --help
+          /tmp/rid-package-test/bin/rid-gnn-lab --help
+          /tmp/rid-package-test/bin/rid-ogb-molhiv --help
       - name: Upload package artifacts
         uses: actions/upload-artifact@v4
         with:
