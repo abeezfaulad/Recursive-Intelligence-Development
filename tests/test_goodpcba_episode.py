@@ -277,6 +277,7 @@ def test_real_gnn_callbacks_execute_topology_intervention_and_fewshot_adaptation
     from rid.benchmarks.gnn_lab.goodpcba_gnn import (
         GoodPCBAGNN, adapt_goodpcba_gnn, goodpcba_per_graph_losses,
     )
+    from rid.benchmarks.goodpcba_episode import _model_digest
 
     def molecular_graph(offset, labels):
         return Data(
@@ -343,4 +344,4 @@ def test_real_gnn_callbacks_execute_topology_intervention_and_fewshot_adaptation
     assert np.isfinite(query_loss)
     assert sum(item.partition_role == "query"
                for item in callbacks.get_intervention_audits()) == 2
-    assert _model_weights_equal(initial, callbacks)
+    assert _model_digest(initial) == callbacks.initial_model_sha256
