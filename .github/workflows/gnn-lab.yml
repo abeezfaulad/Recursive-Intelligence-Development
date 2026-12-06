@@ -1,6 +1,8 @@
 name: RID Optional GCN-GAT Lab
 
 on:
+  pull_request:
+    branches: [main]
   workflow_dispatch:
     inputs:
       seeds:
