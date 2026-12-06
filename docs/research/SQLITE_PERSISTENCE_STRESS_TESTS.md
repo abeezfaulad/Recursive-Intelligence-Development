@@ -17,7 +17,6 @@ These tests exercise process termination and SQLite recovery on the CI filesyste
 ## Required before production use
 
 - Test backup restoration after an interrupted write and verify both SQLite integrity and application-level checksums.
-- Test backup restoration after an interrupted write and verify both SQLite integrity and application-level checksums.
 - Exercise multiple processes, lock contention, busy-timeout behavior, and read/write contention.
 - Test disk-full and I/O-error behavior where a safe test filesystem is available.
 - Define migration/versioning policy for schema changes.
