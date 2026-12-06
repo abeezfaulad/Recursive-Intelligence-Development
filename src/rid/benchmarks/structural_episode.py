@@ -94,6 +94,7 @@ class StructuralEpisodeResult:
     discovery_evaluations: tuple[CandidateEvaluation, ...]
     rid_run: RIDRun
     random_seed: int
+    partition_audit: EpisodePartitionAudit | None = None
 
     def outcome(self, method: str) -> MethodOutcome:
         for item in self.outcomes:
@@ -251,7 +252,7 @@ def run_matched_structural_episode(
 
     return StructuralEpisodeResult(
         episode.episode_id, tuple(outcomes), tuple(discovery_evaluations),
-        rid_run, int(random_seed),
+        rid_run, int(random_seed), episode.partition_audit,
     )
 
 
