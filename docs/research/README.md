@@ -12,6 +12,8 @@ Use this directory for literature reviews, originality audits, research question
 - [Bounded finite-sample inference](BOUNDED_INFERENCE.md): optional Hoeffding bounds for independent bounded episode outcomes with per-call Bonferroni allocation.
 - [Preliminary originality audit](ORIGINALITY_AUDIT_2026-12-06.md): targeted prior-art map for FLIS, continual graph learning, few-shot stability, and scientific-discovery workflows; not a systematic review.
 - [Experiment reproducibility](REPRODUCIBILITY.md): write-once run manifests and input verification.
+- [Structural experiment integration audit](STRUCTURAL_FUTURE_LEARNING_EXPERIMENT_AUDIT.md): identifies the missing bridge between RID decisions and real graph interventions.
+- [Matched structural episode runner](STRUCTURAL_EPISODE_RUNNER.md): experimental no-change/random/greedy/RID orchestration with callback and leakage limitations.
 - [Independent mathematical review packet](../mathematics/INDEPENDENT_REVIEW_PACKET.md): conditional proof checkpoints, counterexamples, and a preliminary non-exhaustive literature overlap map.
 - [Internal adversarial proof review](../mathematics/INTERNAL_PROOF_REVIEW_2026-12-06.md): M1–M6 proof dispositions, two material findings, the validation fix, and remaining statistical assumptions.
 
