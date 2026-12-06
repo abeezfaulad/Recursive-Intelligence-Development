@@ -116,6 +116,8 @@ def test_candidate_evaluation_accepts_distinct_future_and_retention_sample_sizes
         old_task_damage_samples=[0.01, 0.02],
         retention_budget=0.2,
     )
-    assert result.observations == 2
+    assert result.observations == 4
+    assert result.future_observations == 4
+    assert result.retention_observations == 2
     assert result.mean_future_gain == pytest.approx(0.55)
     assert result.mean_old_task_damage == pytest.approx(0.015)
