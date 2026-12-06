@@ -189,17 +189,28 @@ def _policy_actions(tasks, world, cfg, rng):
     # Require a positive one-sided lower confidence bound on validation gain,
     # and an upper retention-damage estimate within budget. Penalize cost.
     split = max(1, len(tasks) // 2)
-    validation = tasks[split:]
+    discovery, validation = tasks[:split], tasks[split:]
+    discovery_means = {
+        action: _mean([task[1][action] for task in discovery])
+        for action in actions
+    }
+    # Shortlist a small number of non-empty candidates on discovery data;
+    # estimate conservative scores only on the untouched validation half.
+    shortlist = sorted(
+        (action for action in actions if action),
+        key=lambda action: discovery_means[action],
+        reverse=True,
+    )[: min(5, len(actions) - 1)]
     validation_means = {
         action: _mean([task[1][action] for task in validation])
-        for action in actions
+        for action in shortlist
     }
     validation_errors = {
         action: _stderr([task[1][action] for task in validation])
-        for action in actions
+        for action in shortlist
     }
     admitted = []
-    for action in actions:
+    for action in shortlist:
         if not action:
             continue
         damage_est, cost_est = _action_damage(action, damage, costs)
