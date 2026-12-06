@@ -1,0 +1,55 @@
+import pytest
+from rid.core.evaluation import Candidate,evaluate_candidate
+from rid.asse.selection import rank_candidates
+from rid.lkr.store import VersionedKnowledgeStore
+from rid.sdpe.registry import Hypothesis,HypothesisRegistry
+from rid.ckee.comparison import ScenarioOutcome,compare_scenarios
+from rid.engine import RIDFramework
+
+def test_evaluation_accepts_good_candidate():
+    r=evaluate_candidate(Candidate("a","good"),[.4,.5,.45],[.01,.02,.01],retention_budget=.1)
+    assert r.accepted
+
+def test_evaluation_rejects_retention_violation():
+    r=evaluate_candidate(Candidate("a","bad"),[.5,.6],[.2,.3],retention_budget=.1)
+    assert not r.accepted and "retention_budget_exceeded" in r.reasons
+
+def test_samples_must_be_paired():
+    with pytest.raises(ValueError,match="paired"): evaluate_candidate(Candidate("a","x"),[.1],[.1,.2])
+
+def test_asse_ranks_accepted_first():
+    good=evaluate_candidate(Candidate("good","x"),[.5,.6],[0,0])
+    bad=evaluate_candidate(Candidate("bad","x"),[-.5,-.6],[0,0])
+    assert rank_candidates([bad,good])[0].candidate.candidate_id=="good"
+
+def test_lkr_apply_and_rollback():
+    store=VersionedKnowledgeStore({"nodes":2})
+    report=evaluate_candidate(Candidate("a","x"),[.5,.6],[0,0])
+    assert store.apply(report,{"nodes":3}).version==1
+    assert store.rollback(0).state["nodes"]==2
+
+def test_lkr_rejects_unsafe_commit():
+    store=VersionedKnowledgeStore({})
+    report=evaluate_candidate(Candidate("a","x"),[-.5,-.6],[0,0])
+    with pytest.raises(ValueError,match="failed evaluation"): store.apply(report,{})
+
+def test_sdpe_requires_evidence_and_explicit_review():
+    reg=HypothesisRegistry(); reg.add(Hypothesis("h1","possible relation"))
+    with pytest.raises(ValueError,match="without evidence"): reg.review("h1",accepted=True,note="reviewed")
+    reg.attach_evidence("h1","dataset:trial")
+    assert reg.review("h1",accepted=True,note="human reviewed").status=="supported"
+
+def test_ckee_is_descriptive_not_causal():
+    c=compare_scenarios(ScenarioOutcome("base","baseline",.2),ScenarioOutcome("alt","simulated",.4))
+    assert c.utility_difference==pytest.approx(.2)
+    assert "not a causal estimate" in c.interpretation
+
+def test_full_engine_evaluates_ranks_and_commits():
+    rid=RIDFramework({"items":3},retention_budget=.1)
+    cs=[Candidate("good","good",payload="edge:a-b"),Candidate("bad","bad")]
+    def evaluator(c):
+        return {"future_gains":[.4,.5,.45],"old_task_damages":[.01,.02,.01]} if c.candidate_id=="good" else {"future_gains":[-.3,-.2,-.4],"old_task_damages":[0,0,0]}
+    result=rid.evaluate_and_apply(cs,evaluator)
+    assert result.selected.candidate.candidate_id=="good"
+    assert result.committed_version==1
+    assert rid.knowledge.current.state["last_applied_candidate"]=="good"
