@@ -63,6 +63,7 @@ class CandidateEvaluation:
     reasons: tuple[str, ...]
     confidence_method: str = "normal"
     confidence_alpha: float = 0.05
+    retention_observations: int = 0
 
 
 def evaluate_candidate(
@@ -147,4 +148,5 @@ def evaluate_candidate(
         reasons=tuple(reasons),
         confidence_method=confidence_method,
         confidence_alpha=confidence_alpha,
+        retention_observations=len(damage),
     )
