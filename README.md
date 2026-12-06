@@ -80,7 +80,7 @@ The benchmark writes `runs.csv`, `summary.csv`, and `results.json` into
 
 ## Benchmark status
 
-GitHub Actions has successfully completed **37 automated tests**, **840
+GitHub Actions has successfully completed **39 automated tests**, **840
 synthetic policy evaluations**, and **200 few-shot message-passing GNN task runs**.
 The GNN experiment checks the conditional parameter-stability bounds and compares
 continuous and discrete graph propagation under balanced teacher-task modes. Its
