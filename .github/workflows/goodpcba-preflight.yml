@@ -49,6 +49,10 @@ jobs:
             --output-dir goodpcba-preflight-results \
             --seed "${{ inputs.seed }}"
 
+      - name: Remove extracted graph tensors before uploading metadata evidence
+        if: always()
+        run: rm -rf goodpcba-preflight-results/processed
+
       - name: Upload preflight evidence
         if: always()
         uses: actions/upload-artifact@v4
