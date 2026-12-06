@@ -39,8 +39,8 @@ RELAVECT calculates approximate confidence bounds, ranks proposals, and commits 
 a candidate that passes the configured gates.
 
 ```python
-from rid import RIDFramework
-from rid.sfs import Candidate
+from relavect import RIDFramework
+from relavect.sfs import Candidate
 
 rid = RIDFramework({"knowledge_items": 3}, retention_budget=0.10)
 candidate = Candidate(
@@ -80,7 +80,7 @@ on caller-supplied independent episodes, and commit accepted state through LKR.
 CKEE scenario comparisons remain descriptive rather than causal.
 
 ```python
-from rid import Candidate, Hypothesis, RIDPipeline
+from relavect import Candidate, Hypothesis, RIDPipeline
 
 rid = RIDPipeline({"knowledge_version": "initial"})
 rid.register_proposal(
@@ -107,12 +107,12 @@ independent. See [integrated pipeline documentation](docs/architecture/PIPELINE.
 
 ## Public Python API
 
-RELAVECT currently preserves the established `rid` Python import namespace and `RIDFramework`/`RIDPipeline` API names for compatibility. The distribution remains `rid-framework` until a separate package-name availability and migration review is completed.
+RELAVECT provides the canonical `relavect` Python import namespace. The former `rid` namespace remains as a compatibility layer, and existing `RIDFramework`/`RIDPipeline` API names are preserved. The intended PyPI distribution name is `relavect`. The historical `rid` import namespace and `rid-*` console commands remain available as compatibility aliases.
 
-RELAVECT is distributed as one package, `rid-framework`, with optional `dev`, `gnn`, and `ogb` extras. The five modules share one core framework and should remain version-aligned rather than becoming independently versioned packages. Common components are available from `rid.api`:
+RELAVECT is distributed as one package, `relavect`, with optional `dev`, `gnn`, and `ogb` extras. The five modules share one core framework and should remain version-aligned rather than becoming independently versioned packages. Common components are available from `relavect.api`:
 
 ```python
-from rid.api import (
+from relavect.api import (
     Candidate,
     RIDFramework,
     SQLiteKnowledgeStore,
@@ -135,21 +135,21 @@ python -m venv .venv
 source .venv/bin/activate
 python -m pip install -e ".[dev]"
 pytest -q
-python -m rid.benchmarks.synthetic --seeds 20
+python -m relavect.benchmarks.synthetic --seeds 20
 ```
 
 The optional deep GCN/GAT laboratory is separate from the lightweight core install:
 
 ```bash
 python -m pip install -e ".[gnn]"
-rid-gnn-lab --seeds 3 --epochs 20
+relavect-gnn-lab --seeds 3 --epochs 20
 ```
 
 The optional OGB MolHIV experiment downloads the public OGB dataset on first run:
 
 ```bash
 python -m pip install -e ".[ogb]"
-rid-ogb-molhiv --seeds 3 --epochs 20
+relavect-ogb-molhiv --seeds 3 --epochs 20
 ```
 
 It uses the official scaffold validation/test splits and archives run-level CSV/JSON evidence. The internal RELAVECT gate is confined to the official training partition. See the [OGB experiment protocol](docs/research/gnn-gat-lab-protocol.md). The real-data workflow is manual and must be run before claiming a real-data result.
@@ -170,9 +170,9 @@ python -m pip install .
 After a release is published, the intended installs are:
 
 ```bash
-python -m pip install --pre rid-framework
-python -m pip install --pre "rid-framework[gnn]"
-python -m pip install --pre "rid-framework[ogb]"
+python -m pip install --pre relavect
+python -m pip install --pre "relavect[gnn]"
+python -m pip install --pre "relavect[ogb]"
 ```
 
 Version `0.3.0a1` is a pre-release candidate, not yet a published PyPI
@@ -262,7 +262,7 @@ self-modification pathways.
 
 ## Repository layout
 
-- `src/rid/` — Python package, module interfaces, and integrated engine.
+- `src/relavect/` — canonical Python import facade; `src/rid/` — compatibility implementation and legacy imports.
 - `docs/` — architecture, mathematics, research, and governance.
 - `benchmarks/` — benchmark protocol.
 - `experiments/` — experiment records.

@@ -3,7 +3,7 @@ requires = ["setuptools>=77", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "rid-framework"
+name = "relavect"
 version = "0.3.0a1"
 description = "RELAVECT: experimental framework for structural knowledge evolution and future-task learning"
 keywords = ["artificial intelligence", "graph learning", "few-shot learning", "research framework"]
@@ -32,6 +32,10 @@ gnn = ["numpy>=1.26", "torch>=2.2", "torch-geometric>=2.5"]
 ogb = ["numpy>=1.26", "torch>=2.2,<2.6", "torch-geometric>=2.5", "ogb>=1.3.6"]
 
 [project.scripts]
+relavect-benchmark = "relavect.benchmarks.synthetic:main"
+relavect-gnn-lab = "relavect.benchmarks.gnn_lab.synthetic:main"
+relavect-ogb-molhiv = "relavect.benchmarks.gnn_lab.ogb_molhiv:main"
+# Legacy command aliases retained for existing installations.
 rid-benchmark = "rid.benchmarks.synthetic:main"
 rid-gnn-lab = "rid.benchmarks.gnn_lab.synthetic:main"
 rid-ogb-molhiv = "rid.benchmarks.gnn_lab.ogb_molhiv:main"
