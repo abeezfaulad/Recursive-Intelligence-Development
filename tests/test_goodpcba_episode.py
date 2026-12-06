@@ -63,10 +63,19 @@ def test_callbacks_clone_initial_model_and_measure_paired_effects():
     result = callbacks.measure_candidate(candidate, support, future, retention)
     assert len(result["future_gains"]) == 2
     assert len(result["old_task_damages"]) == 2
+    audit_records = callbacks.get_intervention_audits()
+    assert len(audit_records) == 4
+    assert {record.partition_role for record in audit_records} == {"support", "future"}
+    assert [record.sequence_index for record in audit_records] == list(range(4))
+    assert all(record.before_graph_sha256 != record.after_graph_sha256 for record in audit_records)
+    assert len({record.intervention_sha256 for record in audit_records}) == 1
     assert np.allclose(result["future_gains"], [0.0, 0.0])
     assert np.allclose(result["old_task_damages"], [0.0, 0.0])
     query_loss = callbacks.query_evaluator(candidate, support, [graph(1), graph(2)])
     assert np.isfinite(query_loss)
+    audit_records = callbacks.get_intervention_audits()
+    assert len(audit_records) == 8
+    assert sum(record.partition_role == "query" for record in audit_records) == 2
     assert initial.weight.item() == 0.0
 
 
