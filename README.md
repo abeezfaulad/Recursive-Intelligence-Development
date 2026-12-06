@@ -80,7 +80,7 @@ The benchmark writes `runs.csv`, `summary.csv`, and `results.json` into
 
 ## Benchmark status
 
-GitHub Actions has successfully completed **24 automated tests** and **840
+GitHub Actions has successfully completed **30 automated tests** and **840
 synthetic policy evaluations** across seven scenarios, 20 seeds, and six
 policies. The run is reproducible and its results are retained as a workflow
 artifact.
