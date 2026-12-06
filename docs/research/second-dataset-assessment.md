@@ -1,55 +1,79 @@
 # Second graph-level dataset assessment
 
-**Status:** dataset candidate selected for adapter design; no experiment has been run and no licence review has been independently signed off.
+**Status:** GOOD-PCBA selected for a metadata/provenance preflight. No RID adapter or experiment is complete. No confirmatory run has been performed.
 
-## Recommendation: OGB ogbg-ppa
+## Recommendation: GOOD-PCBA, covariate shift, scaffold domain
 
-Use OGB's graph-property dataset ogbg-ppa as the next graph-level dataset candidate, subject to pinning the OGB release and verifying the downloaded package's current terms before execution.
+GOOD-PCBA is the next candidate because it is a graph-level multi-label molecular property task derived from MoleculeNet PCBA, distinct from the previously explored HIV task. It is not a different graph domain: both are molecular graphs, so success here would be cross-dataset evidence within molecular property prediction, not broad cross-domain replication.
 
-The official OGB graph-property documentation describes:
+The GOOD benchmark documentation describes GOOD-PCBA as graph-level prediction with Average Precision, and supports scaffold and size domain selections with covariate and concept shifts. The released GOOD-PCBA archive includes explicit processed split files for train, OOD validation, OOD test, ID validation, and ID test.
 
-- 158,100 protein-association neighborhood graphs.
-- Approximately 243 nodes and 2,266 edges per graph on average.
-- A 37-class graph-level classification task.
-- A species split: validation and test graphs come from species not present in training, while retaining the same broad taxonomic classes.
-- Seven-dimensional edge features describing confidence across association evidence types.
-- CC0 licence as stated in the official OGB documentation.
+Use the **covariate shift with scaffold domain** for the first adapter. Do not use concept shift for the initial study because its split-generation procedure uses label-dependent statistics to construct environments.
 
-Official source: https://ogb.stanford.edu/docs/graphprop/
+## Provenance and size
 
-## Why it is a useful second dataset
+The pinned GOOD mirror snapshot is:
 
-It differs materially from ogbg-molhiv:
+- Dataset repository: `citrinegui/GOOD`
+- Snapshot: `29cf40c24604cefaf95f9bd8eb055608ad09da86`
+- Archive: `GOODPCBA.zip`
+- Compressed size: 437,884,944 bytes
+- Uncompressed archive size: 12,591,427,498 bytes
+- SHA-256: `fea58cf7450da618768bb739c381acd2d059aa49285257deecaa739800b0e234`
 
-| Dimension | ogbg-molhiv | ogbg-ppa |
-|---|---|---|
-| Domain | Molecular compounds | Protein-association neighborhoods |
-| Prediction | Binary graph classification | 37-class graph classification |
-| Split | Molecular scaffold | Species |
-| Main metric | ROC-AUC | Accuracy |
-| Edge information | Categorical bond features | Seven-dimensional continuous edge features |
+The archive is large. A preflight should download and hash the complete archive, then extract only the required scaffold/covariate processed files rather than expanding the entire archive. The required selected split files are materially smaller than the full 12.6 GB archive expansion.
 
-This is a distinct graph-level task and data source, not a second split of MolHIV. It can test whether any RID effect transfers beyond molecular property prediction. It is still an OGB benchmark, so it should not be described as fully independent external replication by itself.
+The Hugging Face dataset card identifies the mirror dataset as MIT-licensed, while the GOOD repository identifies its loader code as GPL-3.0 and the datasets as MIT. RID must consume the data artifacts without importing, copying, or vendoring GOOD's GPL-licensed implementation. Verify the underlying PCBA source terms and attribution requirements before redistributing data or making a release.
 
-## Required adapter design
+## Group metadata and split semantics
 
-The current MolHIV adapter cannot be reused unchanged: it assumes binary labels and categorical atom/bond embeddings. The PPA adapter must be a separate implementation with:
+The upstream GOOD-PCBA preprocessing source documents the following procedure:
 
-1. A graph-level 37-class output head and cross-entropy objective.
-2. Correct handling of PPA node features and its seven-dimensional continuous edge features.
-3. Matched GCN and edge-aware GAT baselines, with clearly documented treatment of edge attributes in each architecture.
-4. A deterministic, species-aware split inside the official training pool for support, discovery, validation, and retention. Do not randomly split individual graphs if this lets the same species leak across decision partitions.
-5. Official validation and test indices held outside RID selection. The official test is evaluated only after code, model, thresholds, and analysis are frozen.
-6. Episode-level paired outputs and the correct cluster identifier (species, not graph row) for inference.
-7. A CPU smoke configuration and a separately scheduled longer run; graph sizes make the PPA run materially more expensive than MolHIV.
-8. Dataset release/version, split indices, licence terms, exact commit, package versions, hardware, and all failed/abstained runs archived.
+1. Read each molecule's SMILES string.
+2. Compute a Bemis-Murcko scaffold using RDKit.
+3. Sort examples by the selected domain value.
+4. Assign an explicit integer `domain_id` to each distinct scaffold.
+5. For the covariate split, advance the train/OOD-validation/OOD-test partition only when the scaffold domain changes.
 
-## Blocking issue: species metadata
+Therefore, the scaffold group identifier is an explicit field in the processed graph objects, generated deterministically from molecular structure; RID must read and validate that field, not infer groups from row order, labels, or filenames.
 
-Before implementing the split helper, inspect the pinned OGB release and confirm how the dataset exposes species membership for each graph. The official train/validation/test index lists alone are not sufficient to construct species-disjoint discovery and validation partitions inside training. If species identifiers cannot be recovered from documented metadata, do not claim internal species-disjoint validation; instead redesign the experiment around the strongest documented grouping available and state the limitation.
+The intended upstream semantics are:
 
-## Confirmatory status
+- `covariate_train`: training-side scaffold groups.
+- `covariate_val`: held-out OOD validation scaffold groups.
+- `covariate_test`: held-out OOD test scaffold groups.
+- `covariate_id_val` and `covariate_id_test`: random ID subsets drawn from the training-side pool; these are not guaranteed to be scaffold-disjoint from `covariate_train`.
 
-The OGB MolHIV official test split has already been exposed by the one-epoch development smoke run. Do not reuse it for confirmatory inference. The PPA official test split has not been run by RID in this repository at the time of this assessment, but it must remain untouched until the PPA adapter, preregistration, and analysis are frozen. Opening its metrics for development makes it exploratory thereafter.
+The adapter must independently verify that scaffold IDs are disjoint across train, OOD validation, and OOD test. It must not incorrectly describe the ID validation/test subsets as scaffold-disjoint.
 
-A successful adapter smoke test would verify data plumbing only. It would not establish RID performance, superiority, or novelty.
+## RID experiment design
+
+1. Freeze the GOOD mirror snapshot, archive SHA-256, selected files, loader versions, and dataset license/attribution record.
+2. Load the processed PyG objects without importing GOOD's Python package.
+3. Validate graph counts, label dimensions, missing-label masks, scaffold IDs, and split coverage.
+4. Within `covariate_train`, make a deterministic scaffold-group-disjoint partition for few-shot support and old-task retention.
+5. Split `covariate_val` by scaffold ID into disjoint discovery and validation groups. The same scaffold must never appear in both.
+6. Keep `covariate_test` untouched until the code, model, thresholds, task metric, and analysis are frozen.
+7. Implement multi-label loss with an explicit missing-label mask. Do not treat missing labels as negative labels.
+8. Predeclare macro average-precision handling for tasks with no positive or no negative labels in a partition. Report the number of evaluable tasks and use the same task set for paired comparisons.
+9. Report paired per-graph losses for RID's decision gate, retention degradation, acceptance coverage, abstention rate, and false-admission rate. Report task-level average precision separately.
+10. Include a small CPU data/model smoke workflow and a separately scheduled full experiment. A smoke test proves data plumbing only.
+
+Because the dataset is multi-label, the binary MolHIV adapter cannot be reused unchanged. The new adapter needs a multi-output head, masked binary-cross-entropy training, and a predeclared average-precision evaluator.
+
+## Non-goals and limitations
+
+- Do not claim that GOOD-PCBA proves transfer to non-molecular graph domains.
+- Do not reuse the already exposed OGB MolHIV test split for confirmatory inference.
+- Do not claim GOOD-PCBA results before the archive, split metadata, and loader pass preflight.
+- Do not import GOOD's GPL-3.0 code into the Apache-2.0 RID runtime.
+- Do not tune on `covariate_test`; if test results are inspected during development, they become exploratory.
+
+The earlier OGB ogbg-ppa candidate remains blocked for species-disjoint evaluation because the required per-graph species metadata has not been verified. Its metadata gate is retained separately as an audit record.
+
+## Evidence sources
+
+- GOOD project and dataset documentation: https://github.com/divelab/GOOD
+- GOOD-PCBA source documentation: https://good.readthedocs.io/en/latest/_modules/GOOD/data/good_datasets/good_pcba.html
+- Pinned dataset manifest: https://huggingface.co/datasets/citrinegui/GOOD/blob/29cf40c24604cefaf95f9bd8eb055608ad09da86/dataset-manifest.json
+- GOOD NeurIPS 2022 paper: https://papers.nips.cc/paper_files/paper/2022/hash/0dc91de822b71c66a7f54fa121d8cbb9-Abstract-Datasets_and_Benchmarks.html
