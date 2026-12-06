@@ -78,7 +78,10 @@ def evaluate_candidate(
     future_gain_bounds: tuple[float, float] | None = None,
     old_task_damage_bounds: tuple[float, float] | None = None,
 ) -> CandidateEvaluation:
-    """Evaluate a candidate with normal-approximation or bounded Hoeffding bounds.
+    """Evaluate a candidate with separate future and retention samples.
+
+    The two vectors estimate distinct population quantities and need not have
+    equal lengths or be paired observation-by-observation.
 
     The normal method preserves RID's original asymptotic approximation.
     The Hoeffding method gives finite-sample, distribution-free one-sided
@@ -90,8 +93,6 @@ def evaluate_candidate(
     """
     gains = _samples(future_gain_samples, "future gains")
     damage = _samples(old_task_damage_samples, "old-task damages")
-    if len(gains) != len(damage):
-        raise ValueError("future gains and old-task damages must be paired")
     if not math.isfinite(retention_weight) or retention_weight < 0:
         raise ValueError("invalid retention_weight")
     if math.isnan(retention_budget) or retention_budget < 0:
