@@ -96,6 +96,9 @@ def one_task(seed: int, *, n: int, features: int, support_size: int,
     )
 
     actual_distance = float(np.linalg.norm(wc - wd))
+    query_stability = query_mse_stability_bound(
+        zc[query], zd[query], wc, wd, y[query]
+    )
     return {
         "seed": seed,
         "teacher_mode": teacher_mode,
@@ -111,10 +114,64 @@ def one_task(seed: int, *, n: int, features: int, support_size: int,
         ),
         "continuous_query_mse": float(np.mean((zc[query] @ wc - y[query]) ** 2)),
         "discrete_query_mse": float(np.mean((zd[query] @ wd - y[query]) ** 2)),
+        "query_mse_stability_bound": query_stability["query_mse_difference_upper_bound"],
+        "query_mse_stability_bound_holds": query_stability["bound_holds"],
         "support_size": support_size,
         "steps": steps,
         "continuous_q": qc,
         "discrete_smoothness": ld,
+    }
+
+
+
+def query_mse_stability_bound(
+    query_features_continuous: np.ndarray,
+    query_features_discrete: np.ndarray,
+    weights_continuous: np.ndarray,
+    weights_discrete: np.ndarray,
+    query_labels: np.ndarray,
+) -> dict[str, float]:
+    """Bound the paired query-MSE gap from parameter and query-feature gaps.
+
+    This is a deterministic finite-query inequality. Query labels are used
+    only to evaluate residual norms after adaptation; they must not be used
+    for support adaptation, proposal generation, or model selection.
+    """
+    xc = np.asarray(query_features_continuous, dtype=float)
+    xd = np.asarray(query_features_discrete, dtype=float)
+    wc = np.asarray(weights_continuous, dtype=float).reshape(-1)
+    wd = np.asarray(weights_discrete, dtype=float).reshape(-1)
+    y = np.asarray(query_labels, dtype=float).reshape(-1)
+    if xc.ndim != 2 or xd.ndim != 2 or xc.shape != xd.shape:
+        raise ValueError("query feature matrices must have identical 2D shapes")
+    if xc.shape[0] != y.size or xc.shape[1] != wc.size or wc.shape != wd.shape:
+        raise ValueError("query labels and weight dimensions must match feature matrices")
+    if y.size == 0:
+        raise ValueError("at least one query example is required")
+    if not all(np.all(np.isfinite(v)) for v in (xc, xd, wc, wd, y)):
+        raise ValueError("query inputs must all be finite")
+    prediction_c = xc @ wc
+    prediction_d = xd @ wd
+    residual_c = prediction_c - y
+    residual_d = prediction_d - y
+    parameter_gap = float(np.linalg.norm(wc - wd))
+    feature_gap = float(np.linalg.norm(xc - xd, 2))
+    feature_norm = float(np.linalg.norm(xc, 2))
+    prediction_gap_bound = feature_norm * parameter_gap + feature_gap * float(np.linalg.norm(wd))
+    mse_gap_bound = (
+        (float(np.linalg.norm(residual_c)) + float(np.linalg.norm(residual_d)))
+        / y.size
+        * prediction_gap_bound
+    )
+    mse_gap = abs(float(np.mean(residual_c ** 2) - np.mean(residual_d ** 2)))
+    return {
+        "parameter_distance": parameter_gap,
+        "query_feature_operator_distance": feature_gap,
+        "continuous_query_feature_operator_norm": feature_norm,
+        "prediction_difference_upper_bound": prediction_gap_bound,
+        "query_mse_difference_upper_bound": mse_gap_bound,
+        "observed_absolute_query_mse_difference": mse_gap,
+        "bound_holds": bool(mse_gap <= mse_gap_bound + 1e-10),
     }
 
 
