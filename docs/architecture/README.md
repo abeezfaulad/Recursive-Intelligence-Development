@@ -1,63 +1,98 @@
-# RELAVECT architecture and current implementation
+# RID architecture and current implementation
 
-RELAVECT is an experimental, evaluator-driven research loop. The current Python
-prototype is intentionally explicit: it does not invent task results, train a
-model, or execute a candidate payload without an application-provided evaluator.
+RID (Recursive Intelligence Development) is an experimental, evaluator-driven
+research framework for testing whether controlled structural changes improve
+future-task learning while preserving previously learned capabilities.
 
-## Execution loop
+The core coordinator does not invent task results or execute candidate payloads.
+A host application supplies the evaluator, data partitions, and candidate
+representations. The five modules have callable interfaces and a guarded
+integration path, but their independent scientific validation is incomplete.
 
-1. **ASSE — proposal ranking:** order candidate evaluations by acceptance and
-   conservative net gain.
-2. **SFS — structural evaluation:** consume paired future-task gain and old-task
-   damage observations; calculate means, standard errors, and normal-approximation
-   lower/upper bounds. At least two paired observations are required; the engine
-   applies a Bonferroni correction across both decision bounds and all submitted
-   candidates. These are still normal-approximation bounds, not distribution-free guarantees.
-3. **Decision gate:** require a positive future-gain lower bound, old-task damage
-   upper bound within the retention budget, and positive conservative net gain.
-4. **LKR — version control:** apply an accepted metadata patch to a new version; retain earlier versions and
-   permit rollback. Both an in-memory reference store and a checksummed SQLite
-   WAL adapter are available.
-5. **SDPE — hypothesis registry:** store hypotheses with evidence references and
-   explicit researcher review. Registration does not imply truth.
-6. **CKEE — scenario comparison:** compare measured or simulated outcomes while
-   explicitly labelling the comparison descriptive, not causal.
-7. **FLIS — interaction analysis:** calculate exact finite-set Möbius interactions
-   and optional exact order variance from complete coalition measurements.
+## Research execution loop
 
-## API sketch
+1. **SDPE — hypothesis registration.** Register a structural hypothesis with
+   evidence references. A reference is a provenance pointer, not proof.
+2. **Researcher review.** A hypothesis must pass explicit human review before
+   entering candidate evaluation.
+3. **ASSE/SFS — proposal and evaluation.** Rank candidate proposals and evaluate
+   paired future-task gains and old-task retention damage using caller-supplied
+   discovery episodes.
+4. **Independent validation gate.** Evaluate the selected proposal on a separate
+   validation set. A failed or inconclusive gate abstains.
+5. **LKR — guarded state commit.** Commit only accepted changes to a versioned
+   in-memory or SQLite store. Earlier versions remain available for rollback.
+6. **CKEE — scenario comparison.** Compare measured or simulated scenarios as
+   descriptive evidence; do not interpret the difference as causal without a
+   valid causal design.
+7. **FLIS — interaction analysis.** Compute exact finite-set Möbius interactions
+   from complete coalition measurements, or use the second-order
+   gradient/Hessian approximation with a caller-supplied uniform
+   third-derivative bound. The approximation's deterministic error interval is
+   valid only if that bound is valid over the full intervention cube.
+
+## Public API example
 
 ```python
 from rid import RIDFramework
 from rid.sfs import Candidate
 
-framework = RIDFramework({"knowledge_items": 3}, retention_budget=0.1)
+framework = RIDFramework(
+    {"knowledge_items": 3},
+    retention_budget=0.1,
+)
 candidate = Candidate("candidate-1", "evaluate a possible relation")
 
-def evaluator(candidate):
-    # Return task-level paired measurements from the host application.
+def discovery_evaluator(_candidate):
     return {
-        "future_gains": [0.2, 0.3, 0.25],
-        "old_task_damages": [0.01, 0.02, 0.01],
+        "future_gains": [0.20, 0.24, 0.22, 0.21],
+        "old_task_damages": [0.01, 0.00, 0.01, 0.02],
     }
 
-run = framework.evaluate_and_apply([candidate], evaluator)
+def validation_evaluator(_candidate):
+    return {
+        "future_gains": [0.19, 0.23, 0.22, 0.20],
+        "old_task_damages": [0.01, 0.01, 0.01, 0.02],
+    }
+
+run = framework.evaluate_and_apply_validated(
+    [candidate],
+    discovery_evaluator,
+    validation_evaluator,
+)
 ```
 
-The sample values above are illustrative. In real experiments, future tasks and
-retention tasks must be held out appropriately, task-level dependence must be
-accounted for, and confidence procedures must match the sampling design.
+The sample values are illustrative only. Real discovery and validation
+episodes must be genuinely independent, use predeclared sampling units, and
+keep query labels out of proposal generation and tuning.
 
-## Safety and scientific boundaries
+## Current implementation boundaries
 
 - Candidate payloads are recorded as metadata; the engine does not execute them.
-- The in-memory LKR store is not crash-durable. The SQLite adapter uses WAL,
-  FULL synchronous commits, checksums, and backup support, but still needs
-  concurrent-writer and fault-injection validation before production use.
-- Normal-approximation intervals can be miscalibrated for small, heavy-tailed,
-  or dependent samples.
-- The synthetic benchmark is a policy simulation, not a trained-model benchmark.
-- A supported hypothesis means a researcher marked it supported; RELAVECT does not
-  independently establish scientific truth.
-- Scenario differences are not causal effects without an appropriate causal design.
-- These modules are research components, not a production autonomous system.
+- The statistical decision bounds use normal approximations. They are not
+  distribution-free guarantees and require calibration for dependent,
+  heavy-tailed, small, or shifted samples.
+- The few-shot transfer theorem is a conditional stability result for
+  regularized linear-readout adaptation. It does not prove query generalization,
+  deep-GNN stability, RID utility, or novelty.
+- The GCN/GAT and OGB MolHIV workflows are software/pipeline checks. The
+  one-seed/one-epoch OGB run is not confirmatory performance evidence.
+- SQLite has automated tests for concurrent writers, injected transaction
+  failure, and process-exit recovery. Broader production operations,
+  multi-process contention, disk/I/O failures, backup/restore drills, and
+  external reliability review remain open.
+- The GOOD-PCBA scaffold/covariate dataset is the next candidate for a metadata
+  and data-loading preflight; no adapter or experiment is complete.
+- RID is a research framework, not a production autonomous intelligence
+  system. It has not been shown to outperform established AI frameworks.
+
+## Scientific and governance boundaries
+
+- Every claim must be tied to an artifact, test, proof, or experiment.
+- A successful CI run establishes software behavior for the tested cases, not
+  scientific validity.
+- Human review is a gate, not an automated truth detector.
+- Structural changes must remain inspectable, versioned, and reversible.
+- High-impact, irreversible, privacy-sensitive, or externally consequential
+  changes require human approval and controls outside ordinary self-modification
+  pathways.
