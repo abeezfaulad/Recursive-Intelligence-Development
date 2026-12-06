@@ -1,0 +1,138 @@
+"""Safe, split-preserving loader for the pinned GOOD-PCBA preflight outputs."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import numpy as np
+
+from .goodpcba_preflight import ARCHIVE_SHA256, SELECTED_MEMBERS
+
+
+def _torch_stack():
+    try:
+        import torch
+        from torch_geometric.data import InMemoryDataset
+        from torch_geometric.loader import DataLoader
+    except ImportError as exc:
+        raise ImportError(
+            'Install optional dependencies with python -m pip install "ridpy[gnn]".'
+        ) from exc
+    return torch, InMemoryDataset, DataLoader
+
+
+def _load_collated_dataset(path: Path):
+    torch, InMemoryDataset, _ = _torch_stack()
+    try:
+        payload = torch.load(path, map_location="cpu", weights_only=False)
+    except TypeError:
+        payload = torch.load(path, map_location="cpu")
+    if not isinstance(payload, tuple) or len(payload) != 2:
+        raise ValueError(f"unexpected PyG collated dataset format: {path}")
+    data, slices = payload
+    if not isinstance(slices, dict):
+        raise ValueError(f"invalid PyG slice metadata: {path}")
+    class _LoadedDataset(InMemoryDataset):
+        def __init__(self, collated_data, collated_slices):
+            super().__init__(root=None)
+            self.data = collated_data
+            self.slices = collated_slices
+
+    return _LoadedDataset(data, slices)
+
+
+def _sample_indices(indices, limit: int | None, rng: np.random.Generator):
+    values = np.asarray(indices, dtype=np.int64)
+    if values.ndim != 1 or values.size == 0:
+        raise ValueError("each selected split must contain at least one graph")
+    if np.any(values < 0):
+        raise ValueError("graph indices must be non-negative")
+    if limit is not None:
+        if limit < 1:
+            raise ValueError("graph limits must be positive")
+        if values.size > limit:
+            values = np.sort(rng.choice(values, size=limit, replace=False))
+    return values.astype(int).tolist()
+
+
+def build_goodpcba_loaders(
+    preflight_dir: str | Path,
+    *,
+    batch_size: int = 32,
+    train_limit: int | None = None,
+    discovery_limit: int | None = None,
+    validation_limit: int | None = None,
+    seed: int = 2026,
+):
+    """Load train plus group-disjoint discovery/validation subsets.
+
+    The official OOD test file is deliberately never opened by this function.
+    Limits are useful for smoke tests; use None for the complete split.
+    """
+    torch, _, DataLoader = _torch_stack()
+    root = Path(preflight_dir)
+    summary_path = root / "preflight-summary.json"
+    split_path = root / "discovery-validation-groups.json"
+    if not summary_path.is_file() or not split_path.is_file():
+        raise FileNotFoundError("preflight summary and split-index JSON are required")
+    summary = json.loads(summary_path.read_text(encoding="utf-8"))
+    if summary.get("status") != "metadata_preflight_passed_not_an_experiment":
+        raise ValueError("unrecognized or incomplete GOOD-PCBA preflight status")
+    if summary.get("archive_sha256") != ARCHIVE_SHA256:
+        raise ValueError("preflight archive hash does not match the pinned dataset")
+    split = json.loads(split_path.read_text(encoding="utf-8"))
+    if split.get("source_split") != "GOODPCBA scaffold covariate OOD validation":
+        raise ValueError("discovery/validation indices have an unexpected source")
+    discovery = split.get("discovery_graph_indices", [])
+    validation = split.get("validation_graph_indices", [])
+    if set(discovery).intersection(validation):
+        raise ValueError("discovery and validation graph indices overlap")
+
+    processed = root / "processed"
+    train_key = "GOODPCBA/scaffold/processed/covariate_train.pt"
+    val_key = "GOODPCBA/scaffold/processed/covariate_val.pt"
+    expected = {
+        train_key: processed / "covariate_train.pt",
+        val_key: processed / "covariate_val.pt",
+    }
+    for key, path in expected.items():
+        if key not in summary.get("selected_processed_files", {}):
+            raise ValueError(f"preflight summary is missing {key}")
+        if not path.is_file():
+            raise FileNotFoundError(path)
+        expected_size = SELECTED_MEMBERS[key][0]
+        if path.stat().st_size != expected_size:
+            raise ValueError(f"processed file size mismatch: {path}")
+
+    train_dataset = _load_collated_dataset(expected[train_key])
+    val_dataset = _load_collated_dataset(expected[val_key])
+    if max(discovery + validation, default=-1) >= len(val_dataset):
+        raise ValueError("validation indices exceed the processed validation split")
+    rng = np.random.default_rng(seed)
+    train_indices = _sample_indices(range(len(train_dataset)), train_limit, rng)
+    discovery_indices = _sample_indices(discovery, discovery_limit, rng)
+    validation_indices = _sample_indices(validation, validation_limit, rng)
+
+    train_subset = train_dataset.index_select(train_indices)
+    discovery_subset = val_dataset.index_select(discovery_indices)
+    validation_subset = val_dataset.index_select(validation_indices)
+    generator = torch.Generator().manual_seed(seed)
+    loaders = {
+        "train": DataLoader(train_subset, batch_size=batch_size, shuffle=True,
+                            generator=generator),
+        "discovery": DataLoader(discovery_subset, batch_size=batch_size, shuffle=False),
+        "validation": DataLoader(validation_subset, batch_size=batch_size, shuffle=False),
+    }
+    sample = train_dataset[train_indices[0]]
+    metadata = {
+        "input_channels": int(sample.x.shape[-1]),
+        "num_tasks": int(sample.y.reshape(1, -1).shape[-1]),
+        "selected_graph_counts": {
+            "train": len(train_subset),
+            "discovery": len(discovery_subset),
+            "validation": len(validation_subset),
+        },
+        "seed": int(seed),
+        "official_ood_test_opened": False,
+    }
+    return loaders, metadata
