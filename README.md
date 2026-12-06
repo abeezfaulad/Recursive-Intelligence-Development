@@ -6,7 +6,7 @@ RID is an experimental research framework exploring whether structured knowledge
 representations can be evaluated and reorganized to improve learning on future,
 previously unseen tasks while controlling retention risk, uncertainty, and cost.
 
-> **Current status: v0.2.0 research prototype.** The package has callable
+> **Current status: v0.3.0a1 pre-release research prototype.** The package has callable
 > interfaces for all five modules, an integrated evaluator-driven loop, exact
 > finite-set FLIS analysis, and reproducible synthetic and few-shot GNN benchmarks. It is not a production
 > autonomous intelligence system, and it has not been shown to outperform
@@ -99,9 +99,28 @@ rid-ogb-molhiv --seeds 3 --epochs 20
 
 It uses the official scaffold validation/test splits and archives run-level CSV/JSON evidence. The internal RID gate is confined to the official training partition. See the [OGB experiment protocol](docs/research/gnn-gat-lab-protocol.md). The real-data workflow is manual and must be run before claiming a real-data result.
 
-See [the GCN/GAT lab protocol](docs/research/gnn-gat-lab-protocol.md). Its initial
-runner uses generated graph-classification tasks; it is a software smoke test,
-not real-world evidence or a performance claim.
+See [the GCN/GAT lab protocol](docs/research/gnn-gat-lab-protocol.md) for the synthetic smoke test and real-data experiment design. Neither is evidence of RID superiority until independent analysis supports that conclusion.
+
+## Package and releases
+
+RID uses a standard `pyproject.toml` package build and produces both a wheel
+and source distribution. Current source checkout install:
+
+```bash
+python -m pip install .
+```
+
+After a release is published, the intended installs are:
+
+```bash
+python -m pip install rid-framework
+python -m pip install "rid-framework[gnn]"
+python -m pip install "rid-framework[ogb]"
+```
+
+Version `0.3.0a1` is a pre-release candidate, not yet a published PyPI
+release. See [CHANGELOG](CHANGELOG.md), [release checklist](RELEASE_CHECKLIST.md),
+and [package build workflow](.github/workflows/package.yml).
 
 The benchmark writes `runs.csv`, `summary.csv`, and `results.json` into
 `benchmark-results/`.
