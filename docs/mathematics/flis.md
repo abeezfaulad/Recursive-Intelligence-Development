@@ -97,7 +97,10 @@ the no-intervention baseline.
 Represent interventions by binary coordinates x in {0,1}^n, and let L(x) be
 a scalar continuous relaxation of the coalition loss. It must satisfy the
 corner-matching condition L(1_C) = L(C) for every coalition C; otherwise its
-derivatives need not approximate the finite-set FLIS table. Assume L is C^3
+derivatives need not approximate the finite-set FLIS table. The corner values
+do not uniquely determine a smooth extension, so the extension construction
+must be declared and the approximation is specific to that construction.
+Assume L is C^3
 on an open neighbourhood of the cube. Let g = grad L(0) and H = Hessian
 L(0). The second-order
 Taylor polynomial is
