@@ -266,7 +266,7 @@ def multilayer_graph_feature_perturbation_bound(
     adjacency_c_norm = float(np.linalg.norm(ac, 2))
     adjacency_d_norm = float(np.linalg.norm(ad, 2))
     adjacency_delta = float(np.linalg.norm(ac - ad, 2))
-    feature_norm = float(np.linalg.norm(x, 2))
+    feature_norm = float(np.linalg.norm(x, "fro"))
     weight_norms = [float(np.linalg.norm(weight, 2)) for weight in weights]
 
     h_continuous = x.copy()
