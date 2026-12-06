@@ -26,7 +26,7 @@ jobs:
           python -m twine check dist/*
       - uses: actions/upload-artifact@v4
         with:
-          name: rid-testpypi-dists
+          name: relavect-testpypi-dists
           path: dist/
           if-no-files-found: error
 
