@@ -63,7 +63,7 @@ def test_train_epoch_skips_all_missing_batches_without_weight_decay():
 
 def test_categorical_bond_aware_gine_forward_and_unknown_categories():
     torch = pytest.importorskip("torch")
-    pyg = pytest.importorskip("torch_geometric")
+    pytest.importorskip("torch_geometric")
     from torch_geometric.data import Data, Batch
     from rid.benchmarks.gnn_lab.goodpcba_gnn import GoodPCBAGNN
 
