@@ -209,7 +209,7 @@ This is the population variance over the complete finite permutation set, not a 
 
 ## 2.4 Second-order derivative approximation
 
-Let \(L\) be a continuous relaxation defined and three-times continuously differentiable on an open neighbourhood of \([0,1]^n\). Require its Boolean corners to reproduce the coalition-loss table: \(L(x_C)=L(C)\) for every \(C\subseteq N\). This interpolation consistency is an additional modelling assumption; without it, derivatives of \(L\) need not approximate the exact finite-set FLIS coefficients. At the baseline, let \(g=\nabla L(0)\), \(H=\nabla^2L(0)\). The second-order Taylor polynomial is
+Let \(L\) be a continuous relaxation defined and three-times continuously differentiable on an open neighbourhood of \([0,1]^n\). Require its Boolean corners to reproduce the coalition-loss table: \(L(x_C)=L(C)\) for every \(C\subseteq N\). This interpolation consistency is an additional modelling assumption; without it, derivatives of \(L\) need not approximate the exact finite-set FLIS coefficients. The corner values do not uniquely determine a smooth interpolation: different admissible relaxations can have different gradients and Hessians at zero. Therefore the relaxation construction must be declared as part of the method, and derivative-based FLIS estimates are specific to that construction. At the baseline, let \(g=\nabla L(0)\), \(H=\nabla^2L(0)\). The second-order Taylor polynomial is
 
 \[
 P_2(x)=L(0)+g^\top x+\tfrac12x^\top Hx.
