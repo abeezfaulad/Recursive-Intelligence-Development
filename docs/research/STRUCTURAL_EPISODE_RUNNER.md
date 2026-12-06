@@ -102,6 +102,8 @@ five-role graph-ID/scaffold-ID mapping accepted by
 `validate_episode_partition_integrity`. The episode constructor then rejects
 cross-role graph reuse and scaffold overlap before the matched runner starts,
 and stores only the resulting hashed/count audit as `episode.partition_audit`.
+The matched `StructuralEpisodeResult` carries the same audit so it remains
+available with the experiment output.
 For list/tuple and common PyG partitions, it also checks identity counts
 against the supplied graph count. For opaque custom partition types, the
 caller remains responsible for aligning the identity lists with the data.
