@@ -1,11 +1,21 @@
 ## Unreleased
 
 ### Added
+- Optional finite-sample Hoeffding bounds for bounded independent episode outcomes, with caller-declared support ranges and per-call Bonferroni allocation; normal approximation remains the default.
+- Seeded numerical stress tests for FLIS Taylor remainders, ridge adaptation stability, and finite-query MSE bounds.
+- Preliminary literature/originality audit covering interaction transforms, continual graph learning, few-shot stability, and scientific-discovery systems.
+- Post-review research note recording cluster-bootstrap calibration diagnostics and remaining scientific gates.
 - Decision explanations that check recorded candidate-gate arithmetic and rejection reasons.
 - FLIS approximation structural audit that recomputes conditional Taylor remainder formulas.
 - Optional fixed-reference cumulative retention ledger enforced before in-memory or SQLite-backed commits.
 - Write-once run-provenance manifests recording source revision, seed, configuration/data hashes, and environment metadata.
 - Tests and documentation for audit boundaries, cumulative retention assumptions, and experiment reproduction.
+
+### Verification and limitations
+- The bounded-inference implementation, numerical stress tests, package build, and all five PR #42 CI workflows passed.
+- The percentile cluster-bootstrap diagnostic showed undercoverage in selected small/medium-cluster null simulations; calibrate against the actual study design before confirmatory use.
+- Hoeffding coverage depends on genuinely valid deterministic outcome ranges and independent, identically distributed episodes. The API checks observed values only and does not provide sequential error control across repeated adaptive rounds.
+- No independent mathematical sign-off, systematic novelty review, or confirmatory real-data superiority result is claimed.
 
 ## 0.3.2a1 — 2026-12-06 (RID research alpha)
 
