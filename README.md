@@ -73,6 +73,10 @@ The example values are illustrative only; they are not benchmark results.
 - Security, multi-user access control, large-scale performance, and independent
   scientific validation remain open work.
 
+## Benchmark findings
+
+The initial synthetic benchmark has been executed. It includes important negative results: the current conservative policy abstains too often and did not outperform the no-change baseline on average. Read the [full benchmark report](docs/research/benchmark-report.md) before interpreting the results.
+
 ## Development
 
 ```bash
