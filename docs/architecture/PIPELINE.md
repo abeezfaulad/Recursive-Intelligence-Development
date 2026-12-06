@@ -23,7 +23,7 @@ The five initial RID modules now have a single research-workflow coordinator,
 ## Minimal example
 
 ```python
-from relavect import Candidate, Hypothesis, RIDPipeline
+from rid import Candidate, Hypothesis, RIDPipeline
 
 rid = RIDPipeline({"knowledge_version": "initial"})
 rid.register_proposal(
@@ -50,7 +50,6 @@ def validation_evaluator(_candidate):
 # Demonstration only: real discovery and validation episodes must be disjoint.
 run = rid.run_validated(discovery_evaluator, validation_evaluator)
 print(run.engine_run.committed_version)
-print(run.engine_run.committed_version)
 ```
 
 Real experiments must provide genuinely disjoint discovery and validation
@@ -69,3 +68,27 @@ conditions.
 - The default confidence bounds use a normal approximation and require
   additional calibration for small, dependent, heavy-tailed, or shifted data.
 - RID is a research orchestrator, not an autonomous self-modifying AI.
+
+
+## Optional cumulative retention budget
+
+A fixed-reference ledger can be enabled on the framework used by the pipeline:
+
+```python
+from rid import RIDFramework, RIDPipeline
+
+framework = RIDFramework(
+    {"knowledge_version": "initial"},
+    cumulative_retention_budget=0.05,
+    retention_reference_id="old-tasks-v1",
+)
+rid = RIDPipeline({"knowledge_version": "initial"}, framework=framework)
+```
+
+Every committed update records its supplied old-task-damage upper bound.
+The caller must measure every update against the same fixed old-task
+reference. Bounds must be valid simultaneously across the sequence for the
+sum to bound cumulative risk. The built-in normal approximation is not a
+time-uniform confidence sequence. This ledger is an arithmetic commit gate,
+not a statistical certification. See
+[decision audit and retention](../research/DECISION_AUDIT_AND_RETENTION.md).

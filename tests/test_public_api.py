@@ -7,6 +7,10 @@ def test_rid_public_api_exports_core_framework_and_modules():
         FLISApproximation,
         FLISResult,
         approximate_flis_from_loss_derivatives,
+        audit_flis_approximation,
+        explain_candidate_evaluation,
+        append_retention_record,
+        RetentionBudgetExceeded,
         HypothesisRegistry,
         RIDFramework,
         SQLiteKnowledgeStore,
@@ -20,6 +24,10 @@ def test_rid_public_api_exports_core_framework_and_modules():
     assert FLISApproximation is not None
     assert FLISResult is not None
     assert callable(approximate_flis_from_loss_derivatives)
+    assert callable(audit_flis_approximation)
+    assert callable(explain_candidate_evaluation)
+    assert callable(append_retention_record)
+    assert RetentionBudgetExceeded is not None
     assert HypothesisRegistry is not None
     assert RIDFramework is not None
     assert SQLiteKnowledgeStore is not None

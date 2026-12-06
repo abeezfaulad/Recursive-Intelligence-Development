@@ -47,6 +47,7 @@ It is not ready to be called a validated research framework v1.0.
 **Implemented**
 - Study preregistration template.
 - Write-once protocol SHA-256 and full Git-revision manifest helper; it rejects placeholders, missing sections, and empty sections.
+- Write-once run-provenance manifests for code revision, config/data hashes, seed, and software environment.
 - Cluster-aware paired inference utilities and explicit no-leakage gates.
 
 **Still open**
@@ -90,10 +91,12 @@ episodes, and evidence that each module contributes useful future-task value.
 - Consolidated M1–M6 mathematical specification with conditional results and
   a completion ledger.
 
-**Still open:** an independent mathematician's written proof review, an
-independent literature/originality audit, and certification or defensible
-estimation of the third-derivative bound. None of the current results proves
-population generalization, deep-GNN stability, RID utility, or novelty.
+**Still open:** an independent mathematician's written proof review, a
+comprehensive independent literature/originality audit (a preliminary
+non-exhaustive overlap map is now included in the review packet), and
+certification or defensible estimation of the third-derivative bound. None of
+the current results proves population generalization, deep-GNN stability, RID
+utility, or novelty.
 
 ## M5 — Reliability, security, and production hardening
 
@@ -103,13 +106,18 @@ population generalization, deep-GNN stability, RID utility, or novelty.
 - Configurable 64 MiB default per-version state limit.
 - Strict finite JSON values and string-only nested mapping keys.
 - Backup path cannot overwrite the live database.
+- Optional fixed-reference cumulative retention ledger enforced before commits.
+- Decision explanation and FLIS approximation internal-consistency audit helpers.
 - Engineering threat model covering trust boundaries and residual risks.
 
 **Still open:** external security/reliability review, backup restore drills,
 disk-full and I/O failure testing, stronger multi-process/multi-host
 operational evidence, authentication/authorization, quotas for model/data
-inputs, SBOM and dependency policy, and incident response. This is not a
-security certification or distributed database.
+inputs, SBOM and dependency policy, and incident response. The cumulative
+ledger is arithmetic accounting only: the caller must provide valid
+simultaneous per-update upper bounds against the same fixed reference. It is
+not a time-uniform statistical guarantee. This is not a security certification
+or distributed database.
 
 ## M6 — Release candidate and v1.0 gate
 

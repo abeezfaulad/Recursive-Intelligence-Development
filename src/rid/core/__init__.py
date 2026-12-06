@@ -1,5 +1,19 @@
-"""Core FLIS and candidate evaluation APIs."""
-from .flis import FLISResult,compute_flis
-from .flis_approx import FLISApproximation,approximate_flis_from_loss_derivatives
-from .evaluation import Candidate,CandidateEvaluation,evaluate_candidate
-__all__=["FLISResult","compute_flis","FLISApproximation","approximate_flis_from_loss_derivatives","Candidate","CandidateEvaluation","evaluate_candidate"]
+"""Core FLIS, evaluation, audit, and retention APIs."""
+from .decision_audit import audit_flis_approximation, explain_candidate_evaluation
+from .evaluation import Candidate, CandidateEvaluation, evaluate_candidate
+from .flis import FLISResult, compute_flis
+from .flis_approx import FLISApproximation, approximate_flis_from_loss_derivatives
+from .retention import (
+    LEDGER_KEY,
+    RetentionBudgetExceeded,
+    append_retention_record,
+    validate_retention_ledger,
+)
+
+__all__ = [
+    "Candidate", "CandidateEvaluation", "FLISApproximation", "FLISResult",
+    "LEDGER_KEY", "RetentionBudgetExceeded", "append_retention_record",
+    "approximate_flis_from_loss_derivatives", "audit_flis_approximation",
+    "compute_flis", "evaluate_candidate", "explain_candidate_evaluation",
+    "validate_retention_ledger",
+]

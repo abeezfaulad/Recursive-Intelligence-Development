@@ -500,7 +500,7 @@ If the stronger condition \(r_t\le0\) holds at every update, old-task risk never
 
 A per-candidate budget \(r_t\le b\) therefore permits cumulative degradation as large as \(Tb\). It does not imply a fixed global budget \(b\) after \(T\) updates.
 
-**Implementation boundary:** RID's current evaluator checks sampled old-task damage for each candidate relative to the supplied evaluation baseline. It does not maintain a certified, fixed-reference cumulative retention ledger over an unbounded sequence. The proposition specifies what a global guarantee would require.
+**Implementation boundary:** RID now provides an opt-in fixed-reference cumulative retention ledger. On each commit it records the supplied per-update old-task-damage upper bound and blocks a commit when their sum exceeds a configured budget. This enforces arithmetic accounting only. It is a valid cumulative risk bound only when every increment is measured against the same fixed retention reference and the supplied upper bounds hold simultaneously across the sequence. The current normal-approximation evaluator does not provide time-uniform or distribution-free coverage.
 
 ## 5.2 Version-store invariants
 
@@ -529,9 +529,9 @@ This result does not apply to RID merely because it has an acceptance score. The
 
 ## 5.4 M5 status
 
-**Implemented:** version history, guarded commits, rollback, checksums, SQLite transactions/WAL, backup functionality, size limits, and tests for several failure modes.
+**Implemented:** version history, guarded commits, rollback, checksums, SQLite transactions/WAL, backup functionality, size limits, tests for several failure modes, and an opt-in fixed-reference cumulative retention ledger stored in versioned state.
 
-**Open:** global fixed-reference retention accounting; external side-effect rollback; multi-process and disk-failure reliability; verified backup/restore drills; a mathematically justified monotone potential or other convergence conditions for repeated evolution.
+**Open:** statistical calibration and simultaneous/time-uniform validity of per-update bounds; external side-effect rollback; multi-process and disk-failure reliability; verified backup/restore drills; a mathematically justified monotone potential or other convergence conditions for repeated evolution.
 
 ---
 
@@ -587,7 +587,7 @@ If, in addition, every committed transition is measured against the same fixed o
 J_O(S_T)-J_O(S_0)\le\sum_{t=1}^{T}b_t.
 \]
 
-A fixed global retention budget \(B\) requires an explicit ledger or a per-round allocation satisfying \(\sum_{t=1}^{T}b_t\le B\). The current implementation does not yet enforce that global ledger.
+A fixed global retention budget \(B\) can be enforced arithmetically by the opt-in RID ledger, which requires a stable reference identifier and stores the cumulative sum of supplied per-update upper bounds. The ledger rejects a commit if that sum exceeds \(B\). This implies the desired risk bound only if those per-update bounds are valid simultaneously and each measures incremental risk relative to the same fixed old-task reference. The normal-approximation evaluator is not a time-uniform confidence sequence, so the statistical premise remains an open requirement.
 
 ## 6.4 What M6 does not prove
 
@@ -613,7 +613,7 @@ Those are separate empirical, mathematical, and engineering questions.
 | M2 FLIS | Exact Möbius identity, order variance, second-order approximation and conditional error bound | Certified \(M_3\), derivative uncertainty, scalable approximation |
 | M3 Evolution | Explicit acceptance rule and conditional soundness proposition | Calibrated intervals, distribution-shift checks, module validation |
 | M4 Few-shot transfer | Gradient perturbation, finite-step and contractive bounds, minimiser stability, finite-query MSE bridge | Independent proof review; extension to deep/nonconvex learners; population task bound |
-| M5 Retention/convergence | Cumulative-retention telescoping proposition, version invariants, finite-state strict-potential termination | Global retention ledger, external rollback, reliability testing, actual monotone potential |
+| M5 Retention/convergence | Cumulative-retention telescoping proposition, version invariants, finite-state strict-potential termination, optional arithmetic retention ledger | Simultaneous statistical validity, external rollback, reliability testing, actual monotone potential |
 | M6 Unified theory | Conditional validated-commit theorem and composition with cumulative retention | Valid statistical coverage, protocol enforcement, independent review and real-data evidence |
 
 ## Research conclusions
@@ -622,7 +622,7 @@ Those are separate empirical, mathematical, and engineering questions.
 2. The second-order FLIS error bound is deterministic only when the uniform third-derivative bound is valid on the full intervention cube.
 3. The few-shot stability result is a valid conditional result for ridge-regularised linear adaptation under its boundedness assumptions; it is not a general deep-GNN or population theorem.
 4. The current evolution gate is a normal-approximation decision rule, not a distribution-free certificate.
-5. Per-update retention checks do not imply a fixed cumulative forgetting bound.
+5. RID now has an opt-in arithmetic cumulative-retention ledger; it becomes a statistical risk guarantee only under valid simultaneous per-update bounds against one fixed reference.
 6. A finite-state strict-potential condition gives termination, but the current RID implementation has not established that condition.
 7. The integrated theorem states what follows if the required mathematical and statistical certificates are valid. It does not establish that the current software automatically supplies those certificates.
 

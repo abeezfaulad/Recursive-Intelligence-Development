@@ -202,3 +202,58 @@ reasoning, and automated scientific discovery systems.
 
 Do not mark M4 independently complete until an independent reviewer supplies
 a written assessment and any requested corrections are resolved.
+
+
+## I. Preliminary literature overlap map (non-exhaustive)
+
+A preliminary web literature scan was conducted on 2026-12-06. This is
+orientation for an independent novelty audit, not a systematic review and
+not evidence that RID is novel.
+
+| RID element | Existing related work | Consequence for novelty claims |
+|---|---|---|
+| Finite-set higher-order interactions | Möbius transforms, Shapley interaction indices, Shapley-Taylor and related interaction indices are established cooperative-game / explainability tools. The shapiq interaction-index documentation gives the Boolean-lattice Möbius formula and places it alongside established interaction indices. | FLIS's finite Möbius transform is not new by itself. A contribution would need to come from a distinct definition, use, guarantee, or validated integration—not renaming the transform. |
+| Continual structural learning and retention | Continual-learning reviews already study sequential adaptation, transfer, and catastrophic forgetting. DyGRAIN addresses incremental learning on dynamic graphs, including changing receptive fields and forgetting. | Lifelong structural change and retention are established problem areas. RID must compare its actual update policy against these methods. |
+| Continual knowledge-graph evolution | PS-CKGE studies pattern shifts in continual knowledge-graph embedding and evaluates adaptation and forgetting under graph-pattern changes. | Knowledge-structure evolution under pattern shift is not an untouched problem. |
+| Knowledge graph construction/refinement/evolution | A broad ACM survey covers knowledge-graph construction, refinement, and evolution across hundreds of methods. | The module names and broad knowledge-evolution framing are not evidence of originality. |
+| Integrated future-task decision policy | The scan did not establish whether RID's exact combination of intervention-coalition FLIS, few-shot future-task evaluation, explicit retention accounting, and validated commit gates is novel. | This remains a focused research question for a database-level search, method-by-method comparison, and independent review. |
+
+### Selected references
+
+1. Qinwen Yang, Liyuan Wang, Joerg Wicker, and Gillian Dobbie.
+   "Continual learning: A systematic literature review." *Neural Networks*
+   195 (2026), Article 108226. DOI:
+   https://doi.org/10.1016/j.neunet.2025.108226
+2. Seoyoon Kim, Seongjun Yun, and Jaewoo Kang. "DyGRAIN: An Incremental
+   Learning Framework for Dynamic Graphs." *IJCAI 2022*, pp. 3157–3163.
+   https://doi.org/10.24963/ijcai.2022/438
+3. Tianzhe Zhao et al. "Rethinking Continual Knowledge Graph Embedding:
+   Benchmarks and Analysis." *SIGIR 2025*, pp. 138–147.
+   https://doi.org/10.1145/3726302.3730073
+4. "A Comprehensive Survey on Automatic Knowledge Graph Construction."
+   *ACM Computing Surveys* (2023), Article 94.
+   https://doi.org/10.1145/3618295
+5. shapiq documentation, "A Tour of the Interaction Indices" (accessed
+   2026-12-06), which describes the Möbius transform and established
+   Shapley/Banzhaf interaction indices:
+   https://shapiq.readthedocs.io/en/latest/auto_examples/exact_computation/plot_interaction_indices.html
+
+### Preliminary conclusion
+
+RID currently combines established mathematical tools and established
+research problems in a particular software architecture. The exact
+contribution has **not** been established. The most defensible candidate
+research question is whether an intervention-level FLIS signal, combined
+with a predeclared future-task/retention evaluation protocol, can select
+structural updates that outperform matched continual-graph-learning and
+no-change baselines on untouched future tasks at comparable compute cost.
+
+A valid novelty claim requires:
+- a systematic search across scholarly databases and cited-by networks;
+- a comparison table of actual equations, algorithms, assumptions, and
+  evaluation protocols from the closest methods;
+- a precise statement of the delta beyond each closest method;
+- independent reviewer assessment;
+- confirmatory experiments that test the claimed delta.
+
+**Status:** preliminary scan only; no novelty conclusion authorized.

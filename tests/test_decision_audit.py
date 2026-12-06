@@ -1,0 +1,97 @@
+from dataclasses import replace
+
+import pytest
+
+from rid import (
+    Candidate,
+    approximate_flis_from_loss_derivatives,
+    audit_flis_approximation,
+    evaluate_candidate,
+    explain_candidate_evaluation,
+)
+
+
+def test_candidate_explanation_reconstructs_accepted_gate():
+    result = evaluate_candidate(
+        Candidate("candidate-1", "add relation", cost=0.01),
+        [0.5, 0.5, 0.5],
+        [0.02, 0.02, 0.02],
+        retention_weight=1.0,
+        retention_budget=0.1,
+        confidence_z=1.645,
+    )
+    report = explain_candidate_evaluation(
+        result, retention_weight=1.0, retention_budget=0.1
+    )
+    assert report["decision"] == "accept"
+    assert all(report["checks"].values())
+
+
+def test_candidate_explanation_rejects_policy_or_record_tampering():
+    result = evaluate_candidate(
+        Candidate("candidate-2", "unsafe"),
+        [-0.2, -0.2],
+        [0.2, 0.2],
+        retention_budget=0.1,
+    )
+    with pytest.raises(ValueError, match="rejection reasons"):
+        explain_candidate_evaluation(
+            result, retention_weight=1.0, retention_budget=0.5
+        )
+    forged = replace(result, conservative_net_gain=999.0)
+    with pytest.raises(ValueError, match="internally inconsistent"):
+        explain_candidate_evaluation(
+            forged, retention_weight=1.0, retention_budget=0.1
+        )
+
+
+def test_flis_audit_recomputes_conditional_taylor_bound():
+    approximation = approximate_flis_from_loss_derivatives(
+        [-1.0, -2.0],
+        [[2.0, -0.5], [-0.5, 3.0]],
+        third_derivative_bound=0.7,
+    )
+    report = audit_flis_approximation(approximation)
+    assert report["valid_internal_structure"] is True
+    assert report["interactions_checked"] == 3
+    assert "cannot certify" in report["certified_bound_warning"]
+
+
+def test_flis_audit_rejects_forged_error_bound():
+    from rid.core.flis_approx import FLISApproximation
+    from types import MappingProxyType
+
+    forged = FLISApproximation(
+        dimension=1,
+        interactions=MappingProxyType({frozenset({0}): 1.0}),
+        absolute_error_bounds=MappingProxyType({frozenset({0}): 42.0}),
+        third_derivative_bound=0.0,
+    )
+    with pytest.raises(ValueError, match="incorrect Taylor error bound"):
+        audit_flis_approximation(forged)
+
+
+
+def test_candidate_explanation_reports_cumulative_retention_block():
+    from dataclasses import replace
+
+    result = evaluate_candidate(
+        Candidate("candidate-3", "another update"),
+        [0.5, 0.5],
+        [0.04, 0.04],
+        retention_budget=0.1,
+    )
+    blocked = replace(
+        result,
+        accepted=False,
+        reasons=(*result.reasons, "cumulative_retention_budget_exceeded"),
+    )
+    report = explain_candidate_evaluation(
+        blocked,
+        retention_weight=1.0,
+        retention_budget=0.1,
+        cumulative_retention_budget=0.05,
+        prior_cumulative_damage=0.02,
+    )
+    assert report["decision"] == "abstain"
+    assert report["checks"]["cumulative_retention_within_budget"] is False
