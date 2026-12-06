@@ -120,6 +120,7 @@ def test_sqlite_store_recovers_after_process_exit_with_uncommitted_write(tmp_pat
     import os
     import subprocess
     import sys
+    from pathlib import Path
 
     path = tmp_path / "crash-uncommitted.sqlite"
     with SQLiteKnowledgeStore(path, {"stable": True}):
@@ -133,14 +134,14 @@ db = sqlite3.connect(sys.argv[1], isolation_level=None)
 db.execute("PRAGMA synchronous=FULL")
 db.execute("BEGIN IMMEDIATE")
 db.execute(
-    "INSERT INTO versions VALUES(1,0,'interrupted',?,?,?)",
+    "INSERT INTO versions VALUES(1,0,'interrupted',?,?)",
     ('{"crashed":true}', sys.argv[2])
 )
 db.execute("UPDATE metadata SET value='1' WHERE key='current_version'")
 os._exit(23)
 """
     env = os.environ.copy()
-    src = str(tmp_path.parents[1] / "src")
+    src = str(Path(__file__).resolve().parents[1] / "src")
     env["PYTHONPATH"] = src + os.pathsep + env.get("PYTHONPATH", "")
     result = subprocess.run(
         [sys.executable, "-c", child, str(path), digest],
@@ -162,6 +163,7 @@ def test_sqlite_store_keeps_committed_state_after_process_exit(tmp_path):
     import os
     import subprocess
     import sys
+    from pathlib import Path
 
     path = tmp_path / "crash-after-commit.sqlite"
     with SQLiteKnowledgeStore(path, {"stable": True}):
@@ -177,7 +179,7 @@ store.apply(accepted, {"committed": True})
 os._exit(0)
 """
     env = os.environ.copy()
-    src = str(tmp_path.parents[1] / "src")
+    src = str(Path(__file__).resolve().parents[1] / "src")
     env["PYTHONPATH"] = src + os.pathsep + env.get("PYTHONPATH", "")
     result = subprocess.run(
         [sys.executable, "-c", child, str(path)],
