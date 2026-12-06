@@ -1,4 +1,4 @@
-name: RID Package Build
+name: RELAVECT Package Build
 
 on:
   push:
@@ -34,7 +34,8 @@ jobs:
           python -m venv /tmp/rid-package-test
           /tmp/rid-package-test/bin/python -m pip install --upgrade pip
           /tmp/rid-package-test/bin/python -m pip install dist/*.whl
-          /tmp/rid-package-test/bin/python -c "import rid; print(rid.__version__)"
+          /tmp/rid-package-test/bin/python -c "import relavect, rid; assert relavect.__version__ == rid.__version__; print(relavect.__version__)"
+          /tmp/rid-package-test/bin/relavect-benchmark --help
           /tmp/rid-package-test/bin/rid-benchmark --help
       - name: Upload package artifacts
         uses: actions/upload-artifact@v4
