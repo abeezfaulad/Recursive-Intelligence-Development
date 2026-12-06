@@ -113,3 +113,82 @@ def test_sqlite_store_rolls_back_injected_mid_transaction_failure(tmp_path):
         store._db.execute("DROP TRIGGER injected_insert_failure")
         assert store.apply(_accepted(), {"items": 2}).version == 1
         assert store.current.state == {"items": 2}
+
+
+def test_sqlite_store_recovers_after_process_exit_with_uncommitted_write(tmp_path):
+    import hashlib
+    import os
+    import subprocess
+    import sys
+
+    path = tmp_path / "crash-uncommitted.sqlite"
+    with SQLiteKnowledgeStore(path, {"stable": True}):
+        pass
+
+    payload = '{"crashed":true}'
+    digest = hashlib.sha256(payload.encode("utf-8")).hexdigest()
+    child = """
+import os, sqlite3, sys
+db = sqlite3.connect(sys.argv[1], isolation_level=None)
+db.execute("PRAGMA synchronous=FULL")
+db.execute("BEGIN IMMEDIATE")
+db.execute(
+    "INSERT INTO versions VALUES(1,0,'interrupted',?,?,?)",
+    ('{"crashed":true}', sys.argv[2])
+)
+db.execute("UPDATE metadata SET value='1' WHERE key='current_version'")
+os._exit(23)
+"""
+    env = os.environ.copy()
+    src = str(tmp_path.parents[1] / "src")
+    env["PYTHONPATH"] = src + os.pathsep + env.get("PYTHONPATH", "")
+    result = subprocess.run(
+        [sys.executable, "-c", child, str(path), digest],
+        env=env,
+        check=False,
+        timeout=20,
+    )
+    assert result.returncode == 23
+
+    with SQLiteKnowledgeStore(path) as recovered:
+        assert recovered.current.version == 0
+        assert recovered.current.state == {"stable": True}
+        assert len(recovered.history) == 1
+        assert recovered.verify_integrity()
+        assert recovered._db.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+
+
+def test_sqlite_store_keeps_committed_state_after_process_exit(tmp_path):
+    import os
+    import subprocess
+    import sys
+
+    path = tmp_path / "crash-after-commit.sqlite"
+    with SQLiteKnowledgeStore(path, {"stable": True}):
+        pass
+
+    child = """
+import os, sys
+from rid.core.evaluation import Candidate, evaluate_candidate
+from rid.lkr.sqlite_store import SQLiteKnowledgeStore
+store = SQLiteKnowledgeStore(sys.argv[1])
+accepted = evaluate_candidate(Candidate("child", "child update"), [0.5, 0.6], [0.0, 0.0])
+store.apply(accepted, {"committed": True})
+os._exit(0)
+"""
+    env = os.environ.copy()
+    src = str(tmp_path.parents[1] / "src")
+    env["PYTHONPATH"] = src + os.pathsep + env.get("PYTHONPATH", "")
+    result = subprocess.run(
+        [sys.executable, "-c", child, str(path)],
+        env=env,
+        check=False,
+        timeout=20,
+    )
+    assert result.returncode == 0
+
+    with SQLiteKnowledgeStore(path) as recovered:
+        assert recovered.current.version == 1
+        assert recovered.current.state == {"stable": True, "committed": True}
+        assert recovered.verify_integrity()
+        assert recovered._db.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
