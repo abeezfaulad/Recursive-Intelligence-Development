@@ -10,7 +10,9 @@ model, or execute a candidate payload without an application-provided evaluator.
    conservative net gain.
 2. **SFS — structural evaluation:** consume paired future-task gain and old-task
    damage observations; calculate means, standard errors, and normal-approximation
-   lower/upper bounds.
+   lower/upper bounds. At least two paired observations are required; the engine
+   applies a Bonferroni correction across both decision bounds and all submitted
+   candidates. These are still normal-approximation bounds, not distribution-free guarantees.
 3. **Decision gate:** require a positive future-gain lower bound, old-task damage
    upper bound within the retention budget, and positive conservative net gain.
 4. **LKR — version control:** apply an accepted metadata patch to a new version; retain earlier versions and
