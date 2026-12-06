@@ -44,6 +44,23 @@ def test_bonferroni_family_widens_interval():
     assert many["upper"] >= one["upper"]
 
 
+def test_cluster_weighting_gives_each_cluster_equal_weight():
+    # Cluster A has three observations with mean 0; cluster B has one with mean 1.
+    # Observation weighting gives 0.25, while cluster weighting gives 0.50.
+    args = dict(
+        differences=[0.0, 0.0, 0.0, 1.0],
+        cluster_ids=["a", "a", "a", "b"],
+        n_resamples=2000,
+        seed=19,
+    )
+    observation = cluster_bootstrap_mean(**args, weighting="observation")
+    cluster = cluster_bootstrap_mean(**args, weighting="cluster")
+    assert observation["estimate"] == pytest.approx(0.25)
+    assert cluster["estimate"] == pytest.approx(0.5)
+    assert cluster["weighting"] == "cluster"
+    assert cluster["estimand"].startswith("cluster_weighted")
+
+
 @pytest.mark.parametrize(
     "kwargs",
     [
@@ -54,6 +71,8 @@ def test_bonferroni_family_widens_interval():
         {"differences": [1.0, 2.0], "cluster_ids": ["a", "b"], "confidence": 1.0},
         {"differences": [1.0, 2.0], "cluster_ids": ["a", "b"], "n_resamples": 99},
         {"differences": [1.0, 2.0], "cluster_ids": ["a", "b"], "family_size": 0},
+        {"differences": [1.0, 2.0], "cluster_ids": ["a", "b"], "seed": -1},
+        {"differences": [1.0, 2.0], "cluster_ids": ["a", "b"], "weighting": "unknown"},
     ],
 )
 def test_invalid_inputs_are_rejected(kwargs):
