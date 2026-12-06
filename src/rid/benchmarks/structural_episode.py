@@ -82,8 +82,6 @@ def _sample_means(samples: Mapping[str, Sequence[float]]) -> tuple[float, float]
         raise ValueError("each measurement partition needs at least two observations")
     if not all(isfinite(value) for value in (*gains, *damages)):
         raise ValueError("candidate measurements must be finite")
-    if len(gains) != len(damages):
-        raise ValueError("future gains and old-task damages must be paired")
     return fsum(gains) / len(gains), fsum(damages) / len(damages)
 
 
@@ -104,8 +102,9 @@ def run_matched_structural_episode(
 
     measure_candidate(candidate, support, future_partition, retention) must
     clone the same initial learner, apply the candidate's actual structural
-    operation, adapt on the same support examples, and return paired
-    future-gain/old-task-damage samples. It is called on discovery for every
+    operation, adapt on the same support examples, and return separate
+    future-gain and old-task-damage samples. The two vectors estimate
+    different populations and need not have equal lengths. It is called on discovery for every
     intervention candidate (the no-change control is excluded from RID
     proposals) and on validation for each method's selected candidate. It is
     never passed query data.
