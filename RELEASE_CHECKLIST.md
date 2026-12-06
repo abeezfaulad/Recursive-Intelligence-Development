@@ -22,10 +22,15 @@
 - [x] Verify the GitHub Release contains source and wheel distributions.
 - [x] PyPI Trusted Publishing job completed successfully for `ridpy==0.3.1a1`.
 - [x] Run the [clean public PyPI installation workflow](.github/workflows/pypi-clean-install.yml): `ridpy==0.3.1a1` installed in an isolated Python 3.11 virtual environment; core import and `rid-benchmark --help` passed.
-- [ ] Verify `pip install --pre "ridpy[gnn]"` and `pip install --pre "ridpy[ogb]"` from clean environments.
+- [x] Verify public PyPI `ridpy[ogb]` extra in an isolated Python 3.11 CPU environment (workflow run 47642681350).
+- [ ] Verify public PyPI `ridpy[gnn]` extra after publishing 0.3.2a1. The currently published 0.3.1a1 GNN extra lacks `scikit-learn`, which the new GOOD-PCBA adapter requires; the 0.3.2a1 candidate metadata includes it, and package CI now tests the built wheel with both extras.
 - [x] Verify the published core CLI (`rid-benchmark --help`); optional-extra CLI checks remain pending.
 - [ ] Archive release artifacts, checksums, CI run, and commit SHA.
 - [ ] Record known limitations and any post-release fixes.
 
 ## Current release boundary
-The previous `relavect 0.3.0a1` release is historical and remains unchanged. RID `0.3.1a1` was published through the successful GitHub Actions Trusted Publishing workflow. The remaining post-release tasks are clean public installation, CLI verification, and artifact/checksum archival.
+The previous `relavect 0.3.0a1` release is historical and remains unchanged.
+RID `0.3.1a1` is the currently published PyPI release. PR #27 prepares
+`ridpy 0.3.2a1` from current main, but it has not been merged, tagged, or
+published. It is an alpha research release, not RID v1.0.0. Do not publish
+until all CI and optional-extra checks pass and the owner approves.
