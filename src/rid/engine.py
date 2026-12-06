@@ -130,6 +130,8 @@ class RIDFramework:
             )
             if not isinstance(transformed, Mapping):
                 raise TypeError("candidate_commit_transform must return a mapping")
+            if any(not isinstance(key, str) for key in transformed):
+                raise ValueError("candidate_commit_transform keys must be strings")
             reserved = set(transformed).intersection(patch)
             if reserved:
                 raise ValueError(
@@ -138,7 +140,7 @@ class RIDFramework:
                 )
             if LEDGER_KEY in transformed:
                 raise ValueError("candidate_commit_transform cannot overwrite the retention ledger")
-            patch.update(deepcopy(transformed))
+            patch.update(deepcopy(dict(transformed)))
         return patch
 
     def _commit(self, evaluation):
