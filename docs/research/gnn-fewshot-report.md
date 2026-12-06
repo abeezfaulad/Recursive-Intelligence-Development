@@ -2,11 +2,11 @@
 
 ## Verified execution
 
-- GitHub Actions run: [47612153441](https://github.com/abeezfaulad/recursive-intelligence-development/actions/runs/47612153441)
-- Automated tests: **37 passed**.
+- GitHub Actions run: [47612298591](https://github.com/abeezfaulad/recursive-intelligence-development/actions/runs/47612153441)
+- Automated tests: **39 passed**.
 - Synthetic policy benchmark: **840 evaluations** completed.
 - Few-shot graph benchmark: **200 task runs** (100 seeds × 2 balanced teacher modes).
-- Result artifact: `rid-benchmark-results`, artifact ID `15972051639`.
+- Result artifact: `rid-benchmark-results`, artifact ID `15972215424`.
 
 ## Protocol
 
