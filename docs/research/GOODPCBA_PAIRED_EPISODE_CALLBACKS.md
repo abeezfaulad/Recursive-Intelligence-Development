@@ -11,11 +11,17 @@ the same initial model. Python, NumPy, and Torch random states are temporarily
 set to the same seed for each adaptation and restored afterward. The helper
 records a SHA-256 digest of the initial model state.
 
-The returned paired measurements are:
+The returned measurements are two separate vectors:
 
 `future_gain = baseline_future_loss - candidate_future_loss`
 
 `old_task_damage = candidate_retention_loss - baseline_retention_loss`
+
+Each vector is paired internally because the baseline and candidate are
+evaluated on the same examples within that partition. Future-task and retention
+partitions are distinct populations and may have different sample counts;
+they are not paired against each other. The engine computes separate marginal
+confidence bounds and applies multiplicity correction to their joint gate.
 
 Candidate transforms apply to support and future partitions. Retention data is
 left structurally unchanged to measure interference on old tasks. Query
