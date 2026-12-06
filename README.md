@@ -160,7 +160,7 @@ rid-ogb-molhiv --seeds 3 --epochs 20
 
 It uses the official scaffold validation/test splits and archives run-level CSV/JSON evidence. The internal RID gate is confined to the official training partition. See the [OGB experiment protocol](docs/research/gnn-gat-lab-protocol.md). The real-data workflow is manual and must be run before claiming a real-data result.
 
-For paired graph outcomes with dependent observations, use the [cluster-aware inference helper](docs/research/CLUSTER_AWARE_INFERENCE.md). The [preregistration template](docs/research/EXPERIMENT_PREREGISTRATION_TEMPLATE.md) must be completed and frozen before any future confirmatory test is accessed. The [second-dataset assessment](docs/research/second-dataset-assessment.md) selects GOOD-PCBA as the next candidate and records its scaffold-group provenance, split semantics, and multi-label requirements; no GOOD-PCBA adapter or experiment is claimed complete. The [PPA species-metadata gate](docs/research/ppa-species-metadata-gate.md) retains the earlier OGB PPA blocker because per-graph species metadata was not verified. Neither assessment is a substitute for validating the statistical design.
+For paired graph outcomes with dependent observations, use the [cluster-aware inference helper](docs/research/CLUSTER_AWARE_INFERENCE.md). The [preregistration template](docs/research/EXPERIMENT_PREREGISTRATION_TEMPLATE.md) must be completed and frozen before any future confirmatory test is accessed. The [second-dataset assessment](docs/research/second-dataset-assessment.md) selects GOOD-PCBA as the next candidate and records its scaffold-group provenance, split semantics, and multi-label requirements. A manual archive/metadata preflight tool is implemented but not yet run; no GOOD-PCBA GNN adapter or experiment is claimed complete. See the [preflight procedure](docs/research/goodpcba-preflight.md). The [PPA species-metadata gate](docs/research/ppa-species-metadata-gate.md) retains the earlier OGB PPA blocker because per-graph species metadata was not verified. Neither assessment is a substitute for validating the statistical design.
 
 See [the GCN/GAT lab protocol](docs/research/gnn-gat-lab-protocol.md) for the synthetic smoke test and real-data experiment design. Neither is evidence of RID superiority until independent analysis supports that conclusion.
 
@@ -256,7 +256,8 @@ self-modification pathways.
 - [x] Execute the OGB MolHIV one-seed/one-epoch pipeline smoke test and archive the result (not confirmatory evidence).
 - [ ] Run a preregistered multi-seed real-data experiment using a fresh independent test source.
 - [x] Audit GOOD-PCBA as the next graph-level dataset candidate and document its pinned archive provenance, scaffold-domain metadata, and split semantics.
-- [ ] Download and verify the pinned GOOD-PCBA archive; implement a minimal independent metadata/split preflight and CPU smoke workflow.
+- [x] Implement an independent GOOD-PCBA archive/metadata preflight tool and manual workflow (actual archive run pending).
+- [ ] Execute and review the pinned archive preflight, complete the data-license/attribution review, then implement a multi-label GNN adapter and CPU model smoke workflow.
 - [ ] Extend the GCN/GAT lab to a second graph-level dataset.
 - [x] Add a checksummed SQLite WAL persistence adapter with backup and rollback.
 - [x] Add automated tests for concurrent SQLite writers, injected transaction failure, and process-exit recovery.

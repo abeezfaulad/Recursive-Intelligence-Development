@@ -46,6 +46,12 @@ The intended upstream semantics are:
 
 The adapter must independently verify that scaffold IDs are disjoint across train, OOD validation, and OOD test. It must not incorrectly describe the ID validation/test subsets as scaffold-disjoint.
 
+## Preflight implementation status
+
+A standalone metadata preflight command and manual GitHub Actions workflow have been added in `src/rid/benchmarks/gnn_lab/goodpcba_preflight.py` and `.github/workflows/goodpcba-preflight.yml`. They verify the pinned archive SHA-256, selectively extract the three scaffold/covariate split files, validate label/domain metadata, check group disjointness, and partition the OOD validation scaffold groups into discovery and validation sets. See [the preflight procedure](goodpcba-preflight.md).
+
+**The archive preflight has not yet been executed.** Do not mark the metadata gate complete until the manual workflow passes and its artifact is reviewed. This is not a model adapter or performance experiment.
+
 ## RID experiment design
 
 1. Freeze the GOOD mirror snapshot, archive SHA-256, selected files, loader versions, and dataset license/attribution record.
