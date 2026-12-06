@@ -38,10 +38,11 @@ is not ready to be called a validated research framework v1.0.
 - Draft GINE smoke in PR #51 (not merged): one epoch on 256 train / 128
   discovery / 128 validation graphs and 128 tasks; training loss 0.6421,
   discovery loss 0.5723 with macro AP 0.1127 (60 evaluable tasks), and
-  validation loss 0.5727 with macro AP 0.1067 (46 evaluable tasks. This
+  validation loss 0.5727 with macro AP 0.1067 (46 evaluable tasks). This
   verifies categorical atom/bond loading and training only; it is not a
-  benchmark or RID performance result. The official GOOD-PCBA OOD test
-  remains unopened.
+  benchmark or RID performance result. The official GOOD-PCBA OOD test was
+  not loaded or evaluated by the model loader; preflight inspected metadata
+  for integrity only.
 
 **Still open**
 - Full-split resource/performance profiling.
