@@ -14,8 +14,10 @@ def test_evaluation_rejects_retention_violation():
     r=evaluate_candidate(Candidate("a","bad"),[.5,.6],[.2,.3],retention_budget=.1)
     assert not r.accepted and "retention_budget_exceeded" in r.reasons
 
-def test_samples_must_be_paired():
-    with pytest.raises(ValueError,match="paired"): evaluate_candidate(Candidate("a","x"),[.1,.2],[.1,.2,.3])
+def test_future_and_retention_samples_need_not_be_paired():
+    result = evaluate_candidate(Candidate("a","x"),[.1,.2],[.1,.2,.3])
+    assert result.future_observations == 2
+    assert result.retention_observations == 3
 
 def test_asse_ranks_accepted_first():
     good=evaluate_candidate(Candidate("good","x"),[.5,.6],[0,0])
