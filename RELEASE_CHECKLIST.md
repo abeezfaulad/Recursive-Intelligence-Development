@@ -4,6 +4,7 @@
 - [ ] Review and merge the release-preparation pull request only after required CI checks pass.
 - [ ] Confirm package name `rid-framework` is available on PyPI or choose an available name before publishing.
 - [ ] Confirm the project owner controls the PyPI project and configure Trusted Publishing.
+- [ ] Optionally configure a separate TestPyPI Trusted Publisher for workflow `test-pypi.yml` and GitHub environment `testpypi`; run the staging workflow before the production release.
 - [ ] Configure a GitHub Actions environment named `pypi`; require manual approval.
 - [ ] In PyPI Trusted Publishers, register owner `abeezfaulad`, repository `recursive-intelligence-development`, workflow `release.yml`, environment `pypi`.
 - [ ] Review the package contents, licence, dependency extras, changelog, citation metadata, and README links.
