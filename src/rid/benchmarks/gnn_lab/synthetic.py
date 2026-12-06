@@ -7,9 +7,15 @@ and final-query graph sets are generated independently.
 from __future__ import annotations
 
 import argparse
+import csv
+import importlib.metadata
 import json
 import math
+import os
+import platform
 import random
+import sys
+import time
 from pathlib import Path
 
 import numpy as np
@@ -111,6 +117,7 @@ def _evaluate_candidate(kind, candidate, support, future, retention, *,
 def run_lab(*, seeds: int = 3, epochs: int = 20, output_dir: str = "gnn-lab-results",
             device: str | None = None):
     """Run paired GCN/GAT episodes and a two-stage RID structural gate."""
+    started = time.perf_counter()
     torch, _, _ = _require_optional()
     from rid import RIDFramework
     from rid.sfs import Candidate
@@ -194,6 +201,8 @@ def run_lab(*, seeds: int = 3, epochs: int = 20, output_dir: str = "gnn-lab-resu
                 "query_accuracy_baseline": float(base_query.mean()),
                 "query_accuracy_rid": float(selected_query.mean()),
                 "paired_query_accuracy_difference": float((selected_query - base_query).mean()),
+                "query_baseline_correct": base_query.tolist(),
+                "query_rid_correct": selected_query.tolist(),
                 "query_graphs": len(query), "discovery_observations": len(discovery),
                 "validation_observations": len(validation), "retention_discovery_graphs": len(retention_discovery), "retention_validation_graphs": len(retention_validation),
                 "epochs": epochs,
@@ -216,10 +225,42 @@ def run_lab(*, seeds: int = 3, epochs: int = 20, output_dir: str = "gnn-lab-resu
     output = Path(output_dir)
     output.mkdir(parents=True, exist_ok=True)
     (output / "runs.json").write_text(json.dumps(rows, indent=2), encoding="utf-8")
+    csv_rows = []
+    for row in rows:
+        csv_rows.append({
+            key: json.dumps(value) if isinstance(value, (list, dict)) else value
+            for key, value in row.items()
+        })
+    with (output / "runs.csv").open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(csv_rows[0]))
+        writer.writeheader()
+        writer.writerows(csv_rows)
+    try:
+        pyg_version = importlib.metadata.version("torch-geometric")
+    except importlib.metadata.PackageNotFoundError:
+        pyg_version = "unknown"
+    environment = {
+        "python": sys.version,
+        "platform": platform.platform(),
+        "torch": torch.__version__,
+        "torch_geometric": pyg_version,
+        "numpy": np.__version__,
+        "cuda_available": torch.cuda.is_available(),
+        "device": str(device_obj),
+        "git_sha": os.environ.get("GITHUB_SHA") or os.environ.get("RID_COMMIT_SHA") or "not-provided",
+    }
+    (output / "environment.json").write_text(
+        json.dumps(environment, indent=2), encoding="utf-8"
+    )
     result = {
         "protocol": "synthetic_graph_classification_fewshot_v1",
         "status": "synthetic_smoke_evidence_not_real_world_validation",
         "seeds": seeds, "epochs": epochs, "device": str(device_obj),
+        "elapsed_seconds": time.perf_counter() - started,
+        "environment": environment,
+        "configuration": {"support_graphs": 12, "discovery_graphs": 24,
+                          "validation_graphs": 24, "retention_graphs_per_stage": 24,
+                          "final_query_graphs": 48, "candidate_edge_keep_probabilities": [0.9, 0.75]},
         "summary": summary, "runs": len(rows),
         "limitations": [
             "Synthetic graph generator only; no public real-world graph dataset was evaluated.",
