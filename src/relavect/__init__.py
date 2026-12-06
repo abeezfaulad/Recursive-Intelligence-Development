@@ -10,11 +10,10 @@ import sys
 import rid as _legacy
 
 __version__ = _legacy.__version__
-__all__ = list(_legacy.__all__)
-
+_api = import_module("rid.api")
+__all__ = list(_api.__all__)
 for _name in __all__:
-    if _name != "__version__":
-        globals()[_name] = getattr(_legacy, _name)
+    globals()[_name] = getattr(_api, _name)
 
 # Expose the implementation package tree for submodule imports.
 __path__ = _legacy.__path__
@@ -30,4 +29,4 @@ for _module_name in _MODULES:
     _module = import_module(f"rid.{_module_name}")
     sys.modules[f"{__name__}.{_module_name}"] = _module
 
-del _name, _module_name, _module, _legacy, _MODULES, import_module, sys
+del _name, _module_name, _module, _legacy, _api, _MODULES, import_module, sys
