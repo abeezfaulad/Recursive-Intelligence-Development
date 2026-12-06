@@ -27,6 +27,19 @@ jobs:
           python -m pip install -e ".[dev]"
       - name: Run test suite
         run: pytest -q
+      - name: Verify package, import, and citation versions match
+        run: |
+          python - <<'PY'
+          import re
+          import tomllib
+          from pathlib import Path
+          import rid
+
+          project = tomllib.loads(Path("pyproject.toml").read_text())["project"]["version"]
+          citation = re.search(r"(?m)^version:\\s*(.+)$", Path("CITATION.cff").read_text()).group(1).strip()
+          assert project == rid.__version__ == citation, (project, rid.__version__, citation)
+          print("Version metadata aligned:", project)
+          PY
       - name: Build wheel and source distribution
         run: python -m build
       - name: Validate distribution metadata
