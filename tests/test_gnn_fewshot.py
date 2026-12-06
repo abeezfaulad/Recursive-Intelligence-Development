@@ -37,3 +37,18 @@ def test_benchmark_writes_reproducible_outputs(tmp_path):
 def test_invalid_support_size_rejected(tmp_path):
     with pytest.raises(ValueError, match="invalid benchmark dimensions"):
         run_benchmark(seeds=2, n=10, support_size=10, output_dir=tmp_path)
+
+def test_discrete_teacher_mode_is_supported():
+    result = one_task(12, n=20, features=4, support_size=5,
+                      steps=5, alpha=0.001, ridge=0.2,
+                      threshold=0.55, teacher_mode="discrete")
+    assert result["teacher_mode"] == "discrete"
+    assert result["finite_step_bound_holds"]
+
+
+def test_benchmark_balances_teacher_modes(tmp_path):
+    result = run_benchmark(seeds=3, n=16, features=3, support_size=4,
+                           steps=3, alpha=0.001, output_dir=tmp_path)
+    assert result["tasks"] == 6
+    assert result["teacher_modes"]["continuous"]["tasks"] == 3
+    assert result["teacher_modes"]["discrete"]["tasks"] == 3
