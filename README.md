@@ -256,7 +256,8 @@ self-modification pathways.
 - [ ] Run a preregistered multi-seed real-data experiment using a fresh independent test source.
 - [ ] Extend the GCN/GAT lab to a second independent graph-level dataset.
 - [x] Add a checksummed SQLite WAL persistence adapter with backup and rollback.
-- [ ] Validate concurrent writers, crash recovery under fault injection, and production database operations.
+- [x] Add automated tests for concurrent SQLite writers, injected transaction failure, and process-exit recovery.
+- [ ] Complete production database operations review, including multi-process contention, disk/I/O failure behavior, schema migrations, backup/restore drills, and external reliability review.
 - [x] Add a cluster-bootstrap paired-inference helper with Bonferroni-adjusted intervals and tests; validate coverage for the eventual study design before confirmatory use.
 - [x] Add a preregistration template for a future independent graph-transfer experiment.
 - [x] Prepare package metadata, optional extras, console entry points, citation metadata, changelog, and tag-triggered release automation.
