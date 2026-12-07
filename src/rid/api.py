@@ -14,6 +14,7 @@ from rid.core import (
     explain_candidate_evaluation,
     validate_retention_ledger,
     RetentionBudgetExceeded,
+    sequential_hoeffding_bounds,
 )
 from rid.core.evaluation import Candidate, CandidateEvaluation, evaluate_candidate
 from rid.engine import RIDFramework, RIDRun
@@ -31,5 +32,6 @@ __all__ = [
     "RIDPipeline", "RIDRun", "RegisteredProposal", "SQLiteKnowledgeStore",
     "ScenarioComparison", "ScenarioOutcome", "VersionedKnowledgeStore",
     "compare_scenarios", "compute_flis", "evaluate_candidate",
+    "sequential_hoeffding_bounds",
     "evaluate_structural_candidate", "rank_candidates",
 ]
