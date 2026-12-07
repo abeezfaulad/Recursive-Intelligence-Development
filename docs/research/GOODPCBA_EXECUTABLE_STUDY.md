@@ -157,10 +157,11 @@ independent when scaffold groups are the sampling unit.
   grid driver defaults to a total budget of 2,048 coalition evaluations.
 - The current callback contract expects caller-supplied, correctly paired
   support/discovery/validation/retention/query partitions.
-- The official OOD test firewall is a protocol/data-access responsibility and
-  is not implemented as a separate permissioned test-data service yet.
+- The grid runner defers all query callbacks until every seed-budget cell has
+  completed discovery and fresh validation. It is not a separate permissioned
+  test-data service; the caller still controls which query partition is passed.
 - The confirmatory run remains blocked pending complete candidate generation,
   chemical validity checks, batch/compute feasibility for all support budgets,
-  frozen manifests, full-run aggregation, and CI verification.
+  frozen manifests, and final CI verification on the latest commit.
 
 No dataset archive or graph tensors are bundled by this module.
