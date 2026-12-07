@@ -36,9 +36,10 @@ class RIDTorchModel:
             raise RuntimeError("CUDA was requested but is not available in this PyTorch installation")
         self.input_dim, self.output_dim = input_dim, output_dim
         self.hidden_dims, self.task, self.seed, self.device = dims, task, int(seed), device
-        # Isolate initialization from the caller's global PyTorch RNG state.
-        with torch.random.fork_rng(devices=[]):
-            torch.random.default_generator.manual_seed(self.seed)
+        # Isolate initialization from the caller's CPU and (when selected) CUDA RNG states.
+        rng_devices = list(range(torch.cuda.device_count())) if device.startswith("cuda") else []
+        with torch.random.fork_rng(devices=rng_devices):
+            torch.manual_seed(self.seed)
             layers = []
             previous = input_dim
             for width in dims:
