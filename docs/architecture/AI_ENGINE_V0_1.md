@@ -2,69 +2,78 @@
 
 ## Purpose
 
-RIDPy 1.0.0 provides research coordination, structural candidate evaluation,
-FLIS analysis, and knowledge-versioning APIs. The AI Engine adds a first
-trainable model and a backend contract that lets RID grow without binding its
-public API to one tensor library.
+RIDPy adds a trainable model API and a backend contract that lets RID grow
+without binding its public API to one tensor library.
 
-## Create and train a model
+## Create and train models
+
+The same factory selects the backend while keeping the training interface
+consistent:
 
 ```python
 from rid import create_model
 
-model = create_model(backend="numpy", input_dim=2, output_dim=2, hidden_dims=(32, 16), seed=7)
-model.fit(X_train, y_train, epochs=40, batch_size=32, learning_rate=0.03)
+model = create_model(
+    backend="torch",  # or "numpy"
+    input_dim=10,
+    output_dim=2,
+    hidden_dims=(64, 32),
+)
+model.fit(X_train, y_train, epochs=40, batch_size=32, learning_rate=0.01)
 metrics = model.evaluate(X_test, y_test)
 predictions = model.predict(X_test)
 model.save("classifier.rid")
 ```
 
-The direct class import also remains available: `from rid import RIDModel` or
-`from rid.nn import RIDModel`.
+Install only the NumPy implementation with `pip install "ridpy[nn]"`, or
+install the PyTorch backend with `pip install "ridpy[torch]"`. The base package
+does not require either framework. The direct class imports are also available:
+`from rid import RIDModel` and `from rid import RIDTorchModel`.
 
 ## Backend contract
 
 The registry exposes `ModelBackend`, `BackendCapabilities`,
-`register_backend`, `get_backend`, `available_backends`, and `create_model`.
-A backend supplies a stable name, declared capabilities, and a
-`create_model(**kwargs)` factory. Third-party backends can be registered
-without changing the public model-creation call.
+`register_backend`, `get_backend`, `available_backends`, and
+`create_model`. A backend supplies a stable name, declared capabilities, and
+a `create_model(**kwargs)` factory. Third-party backends can register without
+changing the public model-creation call.
 
-Capability flags are declarations, not proof of performance or correctness.
-Backends must test device support, numerical behavior, persistence, and
-determinism independently.
+The built-in `numpy` backend is a CPU MLP with explicit backpropagation. The
+built-in `torch` backend is an MLP using PyTorch autograd and supports CPU or
+CUDA device selection (`device="auto"`, `"cpu"`, or `"cuda"`). CUDA works
+only when the installed PyTorch build and machine provide it. Capability flags
+are declarations of backend support, not evidence that a particular device is
+available or that performance is competitive.
 
-The built-in `numpy` backend is a CPU multilayer perceptron with dense hidden
-layers and ReLU activations; softmax cross-entropy classification; mean
-squared-error regression; mini-batch SGD; explicit backpropagation; and
-pickle-free parameter persistence. NumPy remains optional and is imported
-only when a model is instantiated.
-
-Install it with `python -m pip install "ridpy[nn]"`.
+Both built-in implementations provide classification and regression, SGD
+training, prediction, evaluation, and model persistence. PyTorch checkpoints
+store configuration and state dictionaries; loading requests PyTorch's
+restricted `weights_only` loader.
 
 ## Deliberate boundaries
 
-This is a correctness-oriented CPU reference implementation, not a
-replacement for PyTorch or TensorFlow. It does not yet provide GPU kernels,
-automatic differentiation, convolution, recurrent/attention layers,
-distributed training, mixed precision, data loaders, or compiler/runtime
-optimizations. The registry is an extension point; a PyTorch adapter is not
-included yet.
+This is an early, correctness-oriented MLP engine, not a replacement for
+PyTorch or TensorFlow. It does not yet provide RID-native tensor/autodiff
+primitives, convolution, recurrent/attention layers, distributed training,
+mixed precision, data loaders as a public API, graph compilers, or runtime
+optimizations. The PyTorch adapter is a backend implementation, not a claim
+that RID has recreated PyTorch.
 
-The model still learns by ordinary gradient-based optimization. It is not
-yet an implementation of RID's proposed structural-learning advantage.
-Integration with RID's candidate/validation/retention loop must preserve
-held-out validation and rollback guarantees.
+Neither MLP currently implements RID's proposed structural-learning advantage.
+Integration with RID's candidate/validation/retention loop is subsequent work
+and must preserve independent held-out validation and rollback guarantees.
 
-## Required next milestones
+## Next milestones
 
-1. Add and validate a PyTorch adapter using the backend contract.
-2. Define a common model-state/parameter interface for structural interventions.
+1. Test backend parity, determinism, numerical behavior, and persistence over
+   supported Python/PyTorch versions and CPU/CUDA environments.
+2. Define a backend-neutral model-state/parameter interface for structural
+   interventions.
 3. Connect parameter, architecture, and knowledge interventions to RID
    candidate evaluation with independent discovery and validation data.
 4. Benchmark adaptation, retention, memory, and runtime against matched
    baselines; publish negative as well as positive results.
-5. Add GPU and scalable tensor execution only after the backend contract and
-   benchmark requirements are stable.
+5. Add RID-native tensor and scalable execution layers only after interfaces
+   and benchmarks are stable.
 
 No performance or superiority claim follows from this implementation alone.
