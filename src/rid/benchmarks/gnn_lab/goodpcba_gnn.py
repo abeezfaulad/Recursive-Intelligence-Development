@@ -2,7 +2,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from itertools import combinations
 import numpy as np
+
+from rid.structure import RIDStructure
 
 
 def _torch_stack():
@@ -90,6 +93,8 @@ class GoodPCBAGNN:
         num_tasks: int,
         hidden_channels: int = 64,
         dropout: float = 0.2,
+        rid_structure: RIDStructure | None = None,
+        include_relationship_interactions: bool = True,
     ):
         torch, nn, F, GINEConv, global_mean_pool = _torch_stack()
         if not atom_feature_cardinalities or any(int(x) < 1 for x in atom_feature_cardinalities):
@@ -98,6 +103,15 @@ class GoodPCBAGNN:
             raise ValueError("bond feature cardinalities must be positive")
         if num_tasks < 1 or hidden_channels < 4:
             raise ValueError("num_tasks must be positive and hidden_channels at least four")
+        if rid_structure is not None and not isinstance(rid_structure, RIDStructure):
+            raise TypeError("rid_structure must be a RIDStructure or None")
+        if not isinstance(include_relationship_interactions, bool):
+            raise TypeError("include_relationship_interactions must be a bool")
+        if rid_structure is not None and len(rid_structure.nodes) != hidden_channels:
+            raise ValueError("rid_structure node count must equal hidden_channels")
+        if rid_structure is None and not include_relationship_interactions:
+            # Harmless no-op, but keep the public option type-checked.
+            include_relationship_interactions = False
 
         class Model(nn.Module):
             def __init__(self):
@@ -123,7 +137,23 @@ class GoodPCBAGNN:
                 self.norm1 = nn.LayerNorm(hidden_channels)
                 self.norm2 = nn.LayerNorm(hidden_channels)
                 self.dropout = float(dropout)
-                self.head = nn.Linear(hidden_channels, num_tasks)
+                self.rid_structure = rid_structure
+                self.include_relationship_interactions = include_relationship_interactions
+                if rid_structure is None:
+                    self.rid_relationship_specs = ()
+                else:
+                    node_index = {name: index for index, name in enumerate(rid_structure.nodes)}
+                    self.rid_relationship_specs = tuple(
+                        (node_index[item.source], node_index[item.target], float(item.weight))
+                        for item in rid_structure.relationships
+                    )
+                relationship_count = len(self.rid_relationship_specs)
+                interaction_count = (
+                    relationship_count * (relationship_count - 1) // 2
+                    if include_relationship_interactions else 0
+                )
+                self.rid_structural_feature_dim = hidden_channels + relationship_count + interaction_count
+                self.head = nn.Linear(self.rid_structural_feature_dim, num_tasks)
 
             def _sum_embeddings(self, values, embeddings, cardinalities):
                 encoded = _encode_categories(values, cardinalities)
@@ -144,7 +174,23 @@ class GoodPCBAGNN:
                 x = F.relu(self.norm1(self.conv1(x, edge_index, edge_attr=edge)))
                 x = F.dropout(x, p=self.dropout, training=self.training)
                 x = F.relu(self.norm2(self.conv2(x, edge_index, edge_attr=edge)))
-                return self.head(global_mean_pool(x, batch.batch))
+                pooled = global_mean_pool(x, batch.batch)
+                if self.rid_relationship_specs:
+                    relationship_features = torch.stack(
+                        [weight * pooled[:, source] * pooled[:, target]
+                         for source, target, weight in self.rid_relationship_specs],
+                        dim=1,
+                    )
+                    feature_parts = [pooled, relationship_features]
+                    if self.include_relationship_interactions and relationship_features.shape[1] > 1:
+                        interaction_features = torch.stack(
+                            [relationship_features[:, left] * relationship_features[:, right]
+                             for left, right in combinations(range(relationship_features.shape[1]), 2)],
+                            dim=1,
+                        )
+                        feature_parts.append(interaction_features)
+                    pooled = torch.cat(feature_parts, dim=1)
+                return self.head(pooled)
 
         return Model()
 
