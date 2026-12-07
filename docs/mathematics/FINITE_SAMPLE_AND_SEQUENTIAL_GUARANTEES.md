@@ -307,50 +307,50 @@ The spectral norm is no greater than the Frobenius norm. Substituting this suppo
 
 The earlier FLIS Taylor theorem requires a uniform bound on the third derivative of the scalar loss over the entire intervention cube. A derivative bound at the baseline is not enough. For a structure-dependent ridge adaptation, the implicit-function theorem supplies a route to such a bound.
 
-Let (ain[0,1]^n) denote continuous intervention coordinates. Let (R(a,w)) be a scalar adaptation objective, and define its stationarity map
+Let \(a\in[0,1]^n\) denote continuous intervention coordinates. Let \(R(a,w)\) be a scalar adaptation objective, and define its stationarity map
 
-[
+\[
 F(a,w)=\nabla_w R(a,w).
-]
+\]
 
 Assume:
 
-1. (F) is three-times continuously differentiable on an open neighbourhood of the relevant set.
-2. For every (ain[0,1]^n), a unique minimiser (w(a)) exists in a declared compact set and satisfies (F(a,w(a))=0).
-3. The Hessian is uniformly positive definite:
-   [
-   F_w(a,w(a))=\nabla^2_{ww}R(a,w(a))\succeq\lambda I,qquad\lambda>0.
-   ]
-4. The following derivative operator norms, taken uniformly over the relevant set, are finite:
-   [
+1. \(F\) is three-times continuously differentiable on an open neighbourhood of the relevant set.
+2. For every \(a\in[0,1]^n\), a unique unconstrained (or interior) minimiser \(w(a)\) exists in a declared compact set and satisfies \(F(a,w(a))=0\).
+3. The Hessian is uniformly positive definite along the solution graph:
+   \[
+   F_w(a,w(a))=\nabla^2_{ww}R(a,w(a))\succeq\lambda I,\qquad\lambda>0.
+   \]
+4. The following derivative operator norms, taken uniformly along the solution graph, are finite:
+   \[
    A_1=\sup\|F_a\|,\quad A_2=\sup\|F_{aa}\|,\quad A_3=\sup\|F_{aaa}\|,
-   ]
-   [
+   \]
+   \[
    B_1=\sup\|F_{aw}\|,\quad B_2=\sup\|F_{aaw}\|,
-   ]
-   [
+   \]
+   \[
    C_2=\sup\|F_{ww}\|,\quad C_3=\sup\|F_{aww}\|,\quad
    D_3=\sup\|F_{www}\|.
-   ]
+   \]
 
 The derivative norms are induced multilinear operator norms, with Euclidean norms on intervention and parameter directions.
 
 ### Theorem 6.1 — Uniform derivatives of the ridge solution map
 
-The solution map (w(a)) is (C^3), and its first three derivatives satisfy
+The solution map \(w(a)\) is \(C^3\), and its first three derivatives satisfy
 
-[
+\[
 K_1:=\sup\|Dw\|\le\frac{A_1}{\lambda},
-]
+\]
 
-[
+\[
 K_2:=\sup\|D^2w\|
 \le\frac{A_2+2B_1K_1+C_2K_1^2}{\lambda},
-]
+\]
 
 and
 
-[
+\[
 \boxed{
 K_3:=\sup\|D^3w\|
 \le\frac{
@@ -358,82 +358,91 @@ A_3+3B_2K_1+3C_3K_1^2+D_3K_1^3
 +3B_1K_2+3C_2K_1K_2
 }{\lambda}.
 }
-]
+\]
 
-**Proof.** Since (F_w\succeq\lambda I), it is invertible and
-(|F_w^{-1}|_2\le1/\lambda). The implicit-function theorem gives a
-(C^3) solution map locally; uniqueness makes these local maps agree on
-overlaps, yielding a (C^3) map on the intervention domain.
+**Proof.** Since \(F_w\succeq\lambda I\), it is invertible and
+\(\|F_w^{-1}\|_2\le1/\lambda\). The implicit-function theorem gives a
+\(C^3\) solution map locally; uniqueness makes these local maps agree on
+overlaps, yielding a \(C^3\) map on the intervention domain.
 
-Differentiate (F(a,w(a))=0) once in direction (h):
+Differentiate \(F(a,w(a))=0\) once in direction \(h\):
 
-[
+\[
 F_a[h]+F_w[Dw[h]]=0.
-]
+\]
 
-Thus (|Dw|\le A_1/\lambda=K_1).
+Thus \(\|Dw\|\le A_1/\lambda=K_1\).
 
-Differentiate twice in directions (h,k):
+Differentiate twice in directions \(h,k\):
 
-[
-egin{aligned}
+\[
+\begin{aligned}
 0={}&F_{aa}[h,k]+F_{aw}[h,Dw[k]]
-+F_{aw}[k,Dw[h]]\
++F_{aw}[k,Dw[h]]\\
 &+F_{ww}[Dw[h],Dw[k]]+F_w[D^2w[h,k]].
-end{aligned}
-]
+\end{aligned}
+\]
 
-Multiplying by (F_w^{-1}), taking operator norms, and using the (K_1)
-bound gives the stated (K_2).
+Multiplying by \(F_w^{-1}\), taking operator norms, and using the \(K_1\)
+bound gives the stated \(K_2\).
 
-Differentiate a third time in directions (h,k,l). The terms not containing
-(D^3w) are: one (F_{aaa}) term; three permutations of (F_{aaw},Dw);
-three permutations of (F_{aww}(Dw,Dw)); one (F_{www}(Dw,Dw,Dw));
-three permutations of (F_{aw},D^2w); and three permutations of
-(F_{ww}(D^2w,Dw)). The remaining term is (F_w[D^3w[h,k,l]]).
+Differentiate a third time in directions \(h,k,l\). The terms not containing
+\(D^3w\) are: one \(F_{aaa}\) term; three permutations of \(F_{aaw}\,Dw\);
+three permutations of \(F_{aww}(Dw,Dw)\); one \(F_{www}(Dw,Dw,Dw)\);
+three permutations of \(F_{aw}\,D^2w\); and three permutations of
+\(F_{ww}(D^2w,Dw)\). The remaining term is \(F_w[D^3w[h,k,l]]\).
 Applying the corresponding uniform bounds and
-(|F_w^{-1}|_2\le1/\lambda) gives the displayed (K_3) inequality.
+\(\|F_w^{-1}\|_2\le1/\lambda\) gives the displayed \(K_3\) inequality.
 \(\square\)
 
 ### Corollary 6.2 — Certified third derivative of the adapted query loss
 
 Let the scalar query loss be
-[
+
+\[
 L(a)=\ell(a,w(a)),
-]
-where (ell) is (C^3) on the relevant joint domain. Equip the product
+\]
+
+where \(\ell\) is \(C^3\) on the relevant joint domain. Equip the product
 space with the norm
-[
+
+\[
 \|(a,w)\|_\oplus=\|a\|_2+\|w\|_2.
-]
+\]
+
 Let
-[
-M_{\ell,j}=\sup\|D^j\ell\|_{\oplus},qquad j=1,2,3.
-]
+
+\[
+M_{\ell,j}=\sup\|D^j\ell\|_\oplus,\qquad j=1,2,3.
+\]
+
 Then
-[
-oxed{
+
+\[
+\boxed{
 \sup_{a\in[0,1]^n}\|D^3L(a)\|_{\rm op}
 \le
 M_{\ell,3}(1+K_1)^3
 +3M_{\ell,2}(1+K_1)K_2
 +M_{\ell,1}K_3.
 }
-]
+\]
 
-**Proof.** Define (q(a)=(a,w(a))). Under the sum product norm,
-(|Dq|\le1+K_1), (|D^2q|\le K_2), and
-(|D^3q|\le K_3). The third-order chain rule gives
-[
+**Proof.** Define \(q(a)=(a,w(a))\). Under the sum product norm,
+\(\|Dq\|\le1+K_1\), \(\|D^2q\|\le K_2\), and
+\(\|D^3q\|\le K_3\). The third-order chain rule gives
+
+\[
 D^3(\ell\circ q)
 =D^3\ell[Dq,Dq,Dq]
 +3D^2\ell[D^2q,Dq]
 +D\ell[D^3q],
-]
+\]
+
 where the middle term denotes the three permutations. Taking operator norms
 proves the bound. \(\square\)
 
-The resulting right-hand side is a valid (M_3) for the FLIS Taylor
+The resulting right-hand side is a valid \(M_3\) for the FLIS Taylor
 remainder, provided every derivative bound is certified uniformly over the
 full intervention cube and the continuous relaxation matches the exact
 Boolean-coalition losses at every corner.
@@ -443,7 +452,7 @@ for the current GOOD-PCBA/GINE pipeline. To instantiate it, one must derive
 the constants for the actual encoder, adaptation objective, regulariser,
 query loss, and parameter domain. A graph-dependent learned encoder or a
 non-smooth objective requires a separate argument. If the adaptation
-objective is not uniformly strongly convex in (w), the inverse-Hessian
+objective is not uniformly strongly convex in \(w\), the inverse-Hessian
 bound used here is unavailable.
 
 ## 7. Bounded-potential evolution and a finite-commit corollary
