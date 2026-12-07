@@ -376,9 +376,71 @@ def make_goodpcba_episode_callbacks(
     )
 
 
+def make_goodpcba_coalition_loss_callback(
+    initial_model: Any,
+    *,
+    adapt_fn: AdaptFunction,
+    evaluate_losses_fn: LossFunction,
+    random_seed: int = 2026,
+    transform_fn: TransformFunction | None = None,
+    cluster_id_fn: ClusterIdFunction | None = goodpcba_scaffold_cluster_ids,
+) -> Callable[[tuple[Candidate, ...], Any, Any], float]:
+    """Build the exact-FLIS coalition loss callback using discovery only.
+
+    Each coalition starts from a fresh copy of the same initial model and
+    adapts on the same support examples. The same coalition is applied to
+    support and discovery. The returned scalar is the equal-scaffold-weighted
+    mean per-graph loss when scaffold IDs are available. The callback never
+    receives validation or query partitions.
+    """
+    if not callable(adapt_fn) or not callable(evaluate_losses_fn):
+        raise TypeError("adapt_fn and evaluate_losses_fn must be callable")
+    if transform_fn is not None and not callable(transform_fn):
+        raise TypeError("transform_fn must be callable")
+    if cluster_id_fn is not None and not callable(cluster_id_fn):
+        raise TypeError("cluster_id_fn must be callable")
+    if isinstance(random_seed, bool) or not isinstance(random_seed, int) or random_seed < 0:
+        raise ValueError("random_seed must be a non-negative integer")
+    frozen_initial_model = _clone(initial_model)
+    seed = int(random_seed)
+
+    def coalition_loss(coalition, support, discovery) -> float:
+        model = _clone(frozen_initial_model)
+        edited_support = _clone(support)
+        edited_discovery = _clone(discovery)
+        for candidate in coalition:
+            if transform_fn is None:
+                edited_support = _default_transform(
+                    candidate, edited_support, "__no_change__",
+                    partition_role="support", audit_sink=[],
+                )
+                edited_discovery = _default_transform(
+                    candidate, edited_discovery, "__no_change__",
+                    partition_role="discovery", audit_sink=[],
+                )
+            else:
+                edited_support = transform_fn(candidate, edited_support)
+                edited_discovery = transform_fn(candidate, edited_discovery)
+        with _seeded(seed):
+            adapted_model = adapt_fn(model, edited_support)
+        if adapted_model is None:
+            adapted_model = model
+        losses = _loss_vector(
+            evaluate_losses_fn(adapted_model, edited_discovery),
+            "coalition discovery losses",
+        )
+        if cluster_id_fn is not None:
+            losses = _cluster_mean_vector(
+                losses, cluster_id_fn(discovery), "coalition discovery"
+            )
+        return float(losses.mean())
+
+    return coalition_loss
+
+
 __all__ = [
     "GoodPCBACallbacks",
     "GraphInterventionAudit",
     "goodpcba_scaffold_cluster_ids",
-    "make_goodpcba_episode_callbacks",
+    "make_goodpcba_episode_callbacks",\n    "make_goodpcba_coalition_loss_callback",
 ]
