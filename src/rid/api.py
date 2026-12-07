@@ -14,6 +14,7 @@ from rid.core import (
     explain_candidate_evaluation,
     validate_retention_ledger,
     RetentionBudgetExceeded,
+    sequential_hoeffding_bounds,
 )
 from rid.core.evaluation import Candidate, CandidateEvaluation, evaluate_candidate
 from rid.engine import RIDFramework, RIDRun
