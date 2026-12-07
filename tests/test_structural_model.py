@@ -1,4 +1,6 @@
 """Tests for model-facing RID structural feature integration."""
+import builtins
+
 import pytest
 
 from rid.structure import RIDStructure, Relationship
@@ -97,10 +99,14 @@ def test_wrapper_delegates_prediction_evaluation_and_state():
 
 def test_wrapper_without_neural_extra_fails_lazily_with_guidance(monkeypatch):
     # The wrapper's module import itself must not load optional NN dependencies.
-    def missing(_name):
-        raise ImportError("optional neural module missing")
+    real_import = builtins.__import__
 
-    monkeypatch.setattr("builtins.__import__", missing)
+    def missing(name, *args, **kwargs):
+        if name == "rid.nn":
+            raise ImportError("optional neural module missing")
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", missing)
     with pytest.raises(ImportError, match="optional RID neural engine"):
         RIDStructuralModel(_structure(), 2)
 
