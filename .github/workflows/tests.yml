@@ -31,6 +31,14 @@ jobs:
         run: python -m rid.benchmarks.synthetic --seeds 20 --output-dir benchmark-results
       - name: Run few-shot structural transfer simulation
         run: python -m rid.benchmarks.structural_transfer --seeds 20 --output-dir structural-results
+      - name: Run exact-versus-approximate FLIS scaling audit
+        run: python -m rid.benchmarks.flis_scaling --max-interventions 10 --output-dir flis-scaling-results
+      - name: Upload FLIS scaling results
+        uses: actions/upload-artifact@v4
+        with:
+          name: rid-flis-scaling-results
+          path: flis-scaling-results/
+          if-no-files-found: error
       - name: Upload synthetic benchmark results
         uses: actions/upload-artifact@v4
         with:
