@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add discovery-tuned polynomial ridge and RBF kernel-ridge baselines to the structural-transfer simulation. Each receives a 16-configuration budget selected on discovery episodes only; validation episodes remain held out.
+
 - Add a model-facing structural feature wrapper and bounded deterministic relationship-addition proposals. The wrapper accepts a model factory and keeps neural backends optional at core import time.
 
 
