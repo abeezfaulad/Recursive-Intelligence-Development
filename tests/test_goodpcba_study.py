@@ -59,8 +59,8 @@ def test_five_arm_runner_uses_exact_flis_and_validates_before_query():
             value -= 0.08
         if "add-c" in ids:
             value -= 0.06
-        if {"add-a", "add-b"} <= ids:
-            value -= 0.08
+        if {"add-b", "add-c"} <= ids:
+            value -= 0.20
         return value
 
     def query(candidate, support, heldout):
