@@ -471,8 +471,11 @@ def holm_adjust(p_values: Mapping[str, float]) -> dict[str, float]:
 
 __all__ = [
     "GoodPCBAMethodOutcome",
-    "GoodPCBAStudyEpisodeResult",\n    "GoodPCBAGridCell",\n    "GoodPCBAGridResult",
+    "GoodPCBAStudyEpisodeResult",
+    "GoodPCBAGridCell",
+    "GoodPCBAGridResult",
     "METHODS",
     "holm_adjust",
-    "run_goodpcba_five_arm_episode",\n    "run_goodpcba_preregistered_grid",
+    "run_goodpcba_five_arm_episode",
+    "run_goodpcba_preregistered_grid",
 ]
