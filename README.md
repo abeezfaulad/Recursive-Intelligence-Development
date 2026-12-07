@@ -4,7 +4,7 @@
 
 The backend-neutral factory is available as `from rid import create_model`; built-in backends are `numpy` and optional `torch` (registered when PyTorch is installed). Third-party backends can register through `rid.nn.register_backend`.
 
-The optional `ridpy[nn]` extra provides a NumPy MLP; `ridpy[torch]` provides a PyTorch MLP using autograd and CPU/CUDA when available. Both support classification, regression, mini-batch SGD, prediction, evaluation, persistence, and portable model-state transfer. Install either backend with:
+The optional `ridpy[nn]` extra provides a NumPy MLP; `ridpy[torch]` provides a PyTorch MLP using autograd and CPU/CUDA when available. Both support classification, regression, mini-batch SGD, prediction, evaluation, persistence, portable model-state transfer, and exact FLIS analysis over model-state interventions. Install either backend with:
 
 ```bash
 python -m pip install "ridpy[nn]"  # NumPy backend
