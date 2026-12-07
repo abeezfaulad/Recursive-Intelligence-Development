@@ -641,7 +641,7 @@ This proposition is an assume-guarantee composition theorem. It does not prove t
 |---|---|---|
 | Uniform finite-sample FLIS concentration | Proved under independent bounded task sampling | Not integrated into core FLIS API |
 | FLIS truncation lower bound | Proved if a valid omitted-tail bound exists | Tail certificate not implemented |
-| Sequential fresh-validation alpha spending | Proved for fresh conditional independent samples | Not integrated; current normal-approximation gate is not time-uniform |
+| Sequential fresh-validation alpha spending | Proved for fresh conditional independent samples | Standalone `sequential_hoeffding_bounds` helper exists; not wired into the evaluator/commit path, and freshness is not verified |
 | Distribution-drift adjustment | Proved if a valid TV bound is supplied | TV estimator/certificate not implemented |
 | Bounded-potential theorem | Proved under true positive utility and bounded risk | No verified true potential in current engine |
 | Five-module assume-guarantee contract | Formal abstract interface | Current components are minimal research implementations; evidence and sampling premises remain caller-supplied |
