@@ -898,6 +898,7 @@ __all__ = [
     "GoodPCBAGridResult",
     "METHODS",
     "holm_adjust",
-    "run_goodpcba_five_arm_episode",\n    "evaluate_goodpcba_episode_queries",
+    "run_goodpcba_five_arm_episode",
+    "evaluate_goodpcba_episode_queries",
     "run_goodpcba_preregistered_grid",
 ]
