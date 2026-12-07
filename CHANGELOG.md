@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Add a model-facing structural feature wrapper and bounded deterministic relationship-addition proposals. The wrapper accepts a model factory and keeps neural backends optional at core import time.
+
+
 ## Unreleased — RID structural learning milestone
 
 ### Added
