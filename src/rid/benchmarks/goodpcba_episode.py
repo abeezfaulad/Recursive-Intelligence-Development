@@ -254,6 +254,7 @@ def make_goodpcba_episode_callbacks(
     evaluate_losses_fn: LossFunction,
     random_seed: int = 2026,
     transform_fn: TransformFunction | None = None,
+    candidate_model_transform_fn: Callable[[Any, Candidate], Any] | None = None,
     cluster_id_fn: ClusterIdFunction | None = goodpcba_scaffold_cluster_ids,
 ) -> GoodPCBACallbacks:
     """Build callbacks accepted by run_matched_structural_episode.
@@ -286,6 +287,8 @@ def make_goodpcba_episode_callbacks(
         raise TypeError("adapt_fn and evaluate_losses_fn must be callable")
     if transform_fn is not None and not callable(transform_fn):
         raise TypeError("transform_fn must be callable")
+    if candidate_model_transform_fn is not None and not callable(candidate_model_transform_fn):
+        raise TypeError("candidate_model_transform_fn must be callable")
     if cluster_id_fn is not None and not callable(cluster_id_fn):
         raise TypeError("cluster_id_fn must be callable")
     frozen_initial_model = _clone(initial_model)
@@ -299,6 +302,9 @@ def make_goodpcba_episode_callbacks(
         source = _clone(partition)
         if transform_fn is not None:
             return transform_fn(candidate, source)
+        if candidate_model_transform_fn is not None:
+            # Model/RID-state interventions leave the molecule graph unchanged.
+            return source
         return _default_transform(
             candidate, source, no_change_candidate_id,
             partition_role=role, audit_sink=audit_sink,
@@ -307,6 +313,13 @@ def make_goodpcba_episode_callbacks(
     def adapted(candidate: Candidate, support: Any):
         model = _clone(frozen_initial_model)
         with _seeded(seed):
+            if (
+                candidate.candidate_id != no_change_candidate_id
+                and candidate_model_transform_fn is not None
+            ):
+                transformed_model = candidate_model_transform_fn(model, candidate)
+                if transformed_model is not None:
+                    model = transformed_model
             result = adapt_fn(model, transform(candidate, support, "support"))
         return model if result is None else result
 
