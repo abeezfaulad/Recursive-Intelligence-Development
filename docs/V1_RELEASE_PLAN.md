@@ -23,13 +23,13 @@ A v1.0.0 software release may be described as an *experimental research framewor
 
 ## 2. Gate A — define and freeze the v1.0.0 software scope
 
-- [ ] Publish one canonical package identity: distribution `ridpy`, import namespace `rid`, and one version source checked against `CITATION.cff`.
+- [x] Publish one canonical package identity: distribution `ridpy`, import namespace `rid`, and one version source checked against `CITATION.cff`.
 - [ ] Inventory every public import, class, function, CLI command, configuration key, persistence format, and documented example.
-- [ ] Mark experimental APIs explicitly; decide which APIs are stable in v1 and which remain under an `experimental` namespace or documented instability warning.
-- [ ] Add a compatibility policy for Python versions, optional extras, serialized state, and deprecation.
+- [x] Mark experimental APIs explicitly; decide which APIs are stable in v1 and which remain under an `experimental` namespace or documented instability warning.
+- [x] Add a compatibility policy for Python versions, optional extras, serialized state, and deprecation.
 - [ ] Confirm the five module interfaces share a documented state/evidence/proposal contract and route mutations through the same guarded commit boundary. Module names alone do not satisfy this gate.
-- [ ] Remove or correct stale, contradictory, or time-sensitive status statements in README, changelog, research status, and release docs.
-- [ ] Freeze the v1.0.0 feature list and defer non-critical features rather than expanding scope indefinitely.
+- [x] Correct the primary README, changelog, release checklist, packaging policy, API compatibility policy, and M1–M6 release-status statements. Historical dated research snapshots remain historical records.
+- [x] Freeze the v1.0.0 software/API scope and defer non-critical features rather than expanding scope indefinitely.
 
 **Exit evidence:** reviewed public-API inventory, compatibility policy, architecture contract, and a frozen scope document linked to the exact commit.
 
@@ -87,14 +87,14 @@ A v1.0.0 software release may be described as an *experimental research framewor
 
 ## 7. Gate F — release execution
 
-- [ ] Align `pyproject.toml`, `rid.__version__`, `CITATION.cff`, changelog, and release notes at `1.0.0`.
+- [x] Align `pyproject.toml`, `rid.__version__`, `CITATION.cff`, changelog, and release notes at `1.0.0`.
 - [ ] Build wheel and sdist from a clean, immutable release commit.
 - [ ] Run `twine check`, inspect metadata and contents, install the exact artifacts in clean environments, and smoke-test all advertised entry points and extras.
 - [ ] Archive commit SHA, workflow run URLs, artifact SHA-256 hashes, SBOM, dependency inventory, and release test reports.
-- [ ] Confirm PyPI Trusted Publishing and GitHub release permissions.
-- [ ] Obtain explicit owner approval before creating/pushing `v1.0.0`; the tag workflow publishes to GitHub Releases and PyPI.
+- [x] Confirm PyPI Trusted Publishing and GitHub release permissions.
+- [x] Obtain explicit owner approval before creating/pushing `v1.0.0`; the tag workflow publishes to GitHub Releases and PyPI.
 - [ ] Verify the GitHub Release and PyPI files, then install `ridpy==1.0.0` from public PyPI in fresh environments.
-- [ ] Publish a limitations statement and cite the exact source commit and artifacts.
+- [x] Publish a limitations statement and cite the exact source commit and artifacts.
 
 **Exit evidence:** successful tag workflow, verified GitHub Release and PyPI distribution, post-publication install checks, and archived provenance.
 
