@@ -447,6 +447,85 @@ remainder, provided every derivative bound is certified uniformly over the
 full intervention cube and the continuous relaxation matches the exact
 Boolean-coalition losses at every corner.
 
+### Corollary 6.3 — Explicit derivative constants for a ridge support objective
+
+Consider the concrete support objective
+
+\[
+R(a,w)=\frac{1}{2s}\|Z(a)w-y\|_2^2+\frac{\lambda}{2}\|w\|_2^2,
+\qquad \lambda>0,
+\]
+
+where \(Z(a)\in\mathbb R^{s\times p}\) is \(C^3\) on the intervention cube. Assume
+
+\[
+\sup_a\|Z(a)\|_2\le B_0,\qquad
+\sup_a\|D^jZ(a)\|_{\rm op}\le z_j,\quad j=1,2,3,
+\]
+
+\[
+\|y\|_2\le Y,\qquad \sup_a\|w(a)\|_2\le W.
+\]
+
+Here \(D^jZ\) is measured as a multilinear map from \(j\) Euclidean intervention directions to the spectral norm of the resulting matrix.
+
+For this objective, the constants in Theorem 6.1 may be chosen as
+
+\[
+A_1=\frac{z_1(2B_0W+Y)}{s},
+\]
+
+\[
+A_2=\frac{z_2(2B_0W+Y)+2z_1^2W}{s},
+\]
+
+\[
+A_3=\frac{z_3(2B_0W+Y)+6z_1z_2W}{s},
+\]
+
+\[
+B_1=\frac{2B_0z_1}{s},\qquad
+B_2=\frac{2B_0z_2+2z_1^2}{s},
+\]
+
+and
+
+\[
+C_2=C_3=D_3=0.
+\]
+
+Thus the \(K_1,K_2,K_3\) formulas in Theorem 6.1 become explicit functions of
+\(B_0,z_1,z_2,z_3,Y,W,s,\lambda\).
+
+**Proof.** Write
+
+\[
+M(a)=\frac{Z(a)^\top Z(a)}s+\lambda I,\qquad
+b(a)=\frac{Z(a)^\top y}s,
+\]
+
+so \(F(a,w)=M(a)w-b(a)\) and \(F_w=M(a)\succeq\lambda I\). The product rule gives
+
+\[
+\|DM\|\le\frac{2B_0z_1}{s},\qquad
+\|D^2M\|\le\frac{2B_0z_2+2z_1^2}{s},
+\]
+
+\[
+\|D^3M\|\le\frac{2B_0z_3+6z_1z_2}{s}.
+\]
+
+Also \(\|D^jb\|\le z_jY/s\) for \(j=1,2,3\). Since
+\(F_a=D M\,w-D b\), \(F_{aa}=D^2M\,w-D^2b\), and
+\(F_{aaa}=D^3M\,w-D^3b\), the stated \(A_j\) bounds follow. Since
+\(F_{aw}=DM\) and \(F_{aaw}=D^2M\), the \(B_j\) bounds follow. Finally,
+\(F\) is affine in \(w\), so \(F_{ww}=F_{aww}=F_{www}=0\). \(\square\)
+
+This corollary makes the certificate computationally actionable if the
+encoder's first three intervention derivatives can themselves be bounded.
+It still requires a uniform \(W\) bound for the ridge solution and uniform
+\(z_j\) bounds over the full intervention cube.
+
 **Practical boundary.** This is a proof route, not a numerical certificate
 for the current GOOD-PCBA/GINE pipeline. To instantiate it, one must derive
 the constants for the actual encoder, adaptation objective, regulariser,
