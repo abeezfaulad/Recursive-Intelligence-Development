@@ -418,15 +418,20 @@ def run_goodpcba_preregistered_grid(
                     f"support partition has {support_count} graphs, expected budget {budget}"
                 )
             fixed_roles = ("discovery", "validation", "query", "retention")
-            signatures = {
-                role: (
-                    episode.partition_audit.for_role(role).graph_identity_sha256,
-                    episode.partition_audit.for_role(role).cluster_identity_sha256,
-                    episode.partition_audit.for_role(role).graph_cluster_assignment_sha256,
-                    episode.partition_audit.for_role(role).graph_order_sha256,
+            signatures = {}
+            for role in fixed_roles:
+                audit = episode.partition_audit.for_role(role)
+                if len(audit.graph_order_sha256) != 64:
+                    raise ValueError(
+                        "episode partition audit lacks order-sensitive graph hashes; "
+                        "rebuild it with the current episode_integrity validator"
+                    )
+                signatures[role] = (
+                    audit.graph_identity_sha256,
+                    audit.cluster_identity_sha256,
+                    audit.graph_cluster_assignment_sha256,
+                    audit.graph_order_sha256,
                 )
-                for role in fixed_roles
-            }
             if fixed_partition_signatures is None:
                 fixed_partition_signatures = signatures
             elif signatures != fixed_partition_signatures:
