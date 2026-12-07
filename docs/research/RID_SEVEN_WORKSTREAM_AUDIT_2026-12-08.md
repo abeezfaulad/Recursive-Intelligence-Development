@@ -8,8 +8,8 @@ This is an implementation audit, not a claim that RID is complete or scientifica
 ## 1. Recheck structural bridge PR and CI
 
 - PR #78 remains open and mergeable.
-- Its original head passed seven workflows: core tests/benchmark, Python compatibility, optional GCN-GAT, OGB MolHIV, GOOD-PCBA CPU smoke, package build, and GOOD-PCBA adapter tests.
-- The updated head adds the structural model wrapper, tuned baselines, and FLIS scaling audit. Its latest seven workflows are queued; their final status must be checked before merge.
+- Code head `3a9bb736` passed all seven workflows: core tests/benchmark, Python 3.10–3.13 compatibility, optional GCN-GAT, OGB MolHIV, GOOD-PCBA CPU smoke, package build, and GOOD-PCBA adapter tests. This included the structural model wrapper, tuned-baseline implementation before its compact-basis correction, FLIS scaling audit, and initial GINE state-intervention tests.
+- The latest code head `907803bb` adds the compact square-free polynomial basis and direct differentiable RID latent-relationship features/gates inside GINE. Its seven workflows have been triggered but remain queued/in progress; the final status must be checked before merge.
 
 ## 2. Connect structural features to a trainable model
 
