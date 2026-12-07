@@ -78,3 +78,10 @@ The seven workstreams are partially implemented as above. The remaining hard blo
 5. complete the independent mathematical/originality review.
 
 RID remains experimental research software. No result in this audit establishes superiority over PyTorch, TensorFlow, GNNs, kernels, or other learning systems.
+
+
+The first ten-intervention CI profile completed successfully: exact coalition
+counts reached 1,024 at (k=10), the synthetic objective's observed
+approximation error remained 0.002, and all requested errors were below their
+analytic bounds. The largest reported bound was 4.0035, so the certificate is
+valid but very conservative at larger (k).
