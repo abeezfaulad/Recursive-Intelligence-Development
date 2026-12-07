@@ -42,6 +42,7 @@ rid-ogb-molhiv = "rid.benchmarks.gnn_lab.ogb_molhiv:main"
 rid-goodpcba-preflight = "rid.benchmarks.gnn_lab.goodpcba_preflight:main"
 rid-goodpcba-smoke = "rid.benchmarks.gnn_lab.goodpcba_smoke:main"
 rid-structural-transfer = "rid.benchmarks.structural_transfer:main"
+rid-flis-scaling = "rid.benchmarks.flis_scaling:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
