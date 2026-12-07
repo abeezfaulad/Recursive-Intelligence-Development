@@ -47,6 +47,7 @@ implementation, manifests, and commit are frozen.
 
 ```python
 from rid.core.evaluation import Candidate
+from rid.core.evaluation import Candidate
 from rid.benchmarks.gnn_lab.goodpcba_gnn import (
     adapt_goodpcba_gnn,
     goodpcba_per_graph_losses,
@@ -254,11 +255,12 @@ from rid.benchmarks.goodpcba_episode import (
 )
 from rid.benchmarks.goodpcba_study import run_goodpcba_five_arm_episode
 
-candidates, model_state_transform = propose_goodpcba_gine_state_interventions(
+interventions, model_state_transform = propose_goodpcba_gine_state_interventions(
     initial_model,
     scales=(0.9, 1.1),
     max_candidates=8,
 )
+candidates = (Candidate("no-change", "common few-shot adaptation"), *interventions)
 
 def adapt_fn(model, support):
     return adapt_goodpcba_gnn(
@@ -285,7 +287,6 @@ coalition_loss = make_goodpcba_coalition_loss_callback(
     random_seed=2026,
 )
 
-# Add the no-change control candidate to the returned intervention candidates.
 # Construct the audited StructuralEpisode and run the five-arm study only
 # after the protocol, episode population, candidate pool and manifests freeze.
 ```
