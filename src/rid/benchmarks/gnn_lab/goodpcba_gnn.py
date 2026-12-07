@@ -678,6 +678,11 @@ def propose_goodpcba_rid_relationship_gate_interventions(
             raise TypeError("candidate model is missing RID relationship gate state")
         if len(candidate_structure.relationships) != len(structure.relationships):
             raise ValueError("candidate model RIDStructure does not match proposal structure")
+        if any(
+            actual.key != expected.key
+            for actual, expected in zip(candidate_structure.relationships, structure.relationships)
+        ):
+            raise ValueError("candidate model RID relationship ordering does not match proposal structure")
         index, value = specifications[candidate_id]
         if index >= candidate_gates.numel():
             raise ValueError("candidate model relationship gate index is out of range")
