@@ -150,6 +150,28 @@ existing `rid.benchmarks.paired_inference.cluster_bootstrap_mean` remains
 available for standalone paired analyses. Do not treat graph rows as
 independent when scaffold groups are the sampling unit.
 
+## Molecular intervention validity: hard research gate
+
+GOOD-PCBA is a molecular graph benchmark whose labels are measured assay
+outcomes for the original molecules. Editing a molecule's atoms or bonds while
+keeping its original assay labels can invalidate the target, even if the
+edited graph remains chemically sanitizable. Chemical validity is not the
+same as label validity.
+
+For a confirmatory RID claim, candidate interventions must either update RID's
+internal structural/relationship state while leaving the molecular graph
+unchanged, be independently justified as representation-only and
+label-preserving, or have assay labels re-derived for each transformed
+molecule. The current low-level PyG adapter only enforces graph representation
+invariants such as bidirected bonds; it does not establish valence, molecule
+identity, or assay-label validity. A graph-edit candidate pool is therefore
+not ready for confirmatory use.
+
+The callback architecture permits a custom `transform_fn`, but that hook is
+not itself a scientific justification. The candidate semantics, mapping from
+candidate to per-example action, and label-validity evidence must be specified
+and tested before confirmatory test access.
+
 ## Current implementation limits
 
 - The 10-seed × 3-support-budget grid driver is implemented with an exact-FLIS
