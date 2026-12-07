@@ -14,14 +14,14 @@ from rid.pipeline import PipelineRun, RegisteredProposal, RIDPipeline
 from rid.sdpe import Hypothesis, HypothesisRegistry
 from rid.sfs import evaluate_candidate as evaluate_structural_candidate
 from rid.nn import (
-    BackendCapabilities, ModelBackend, RIDModel, available_backends,
+    BackendCapabilities, ModelBackend, RIDModel, RIDTorchModel, available_backends,
     create_model, get_backend, register_backend,
 )
 
 __all__ = [
     "BackendCapabilities", "Candidate", "CandidateEvaluation",
     "FLISApproximation", "FLISResult", "ModelBackend",
-    "RetentionBudgetExceeded", "Hypothesis", "HypothesisRegistry",
+    "RetentionBudgetExceeded", "Hypothesis", "HypothesisRegistry", "RIDTorchModel",
     "KnowledgeVersion", "PipelineRun", "RIDFramework", "RIDModel",
     "RIDPipeline", "RIDRun", "RegisteredProposal", "SQLiteKnowledgeStore",
     "ScenarioComparison", "ScenarioOutcome", "VersionedKnowledgeStore",
