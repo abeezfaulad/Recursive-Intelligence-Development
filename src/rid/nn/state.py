@@ -56,6 +56,8 @@ class ModelState:
     def __post_init__(self) -> None:
         if self.schema_version != 1:
             raise ValueError("unsupported model-state schema version")
+        if not isinstance(self.hidden_dims, tuple) or not isinstance(self.layers, tuple):
+            raise TypeError("hidden_dims and layers must be immutable tuples")
         if self.input_dim < 1 or self.output_dim < 1:
             raise ValueError("model dimensions must be positive")
         if self.task not in {"classification", "regression"}:
