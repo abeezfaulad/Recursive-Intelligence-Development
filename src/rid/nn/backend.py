@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from importlib.util import find_spec
 from threading import RLock
 from typing import Any, Protocol, runtime_checkable
 
@@ -55,7 +56,7 @@ def _ensure_builtin_backends() -> None:
                     from .model import RIDModel
                     return RIDModel(**kwargs)
             _REGISTRY["numpy"] = NumpyBackend()
-        if "torch" not in _REGISTRY:
+        if "torch" not in _REGISTRY and find_spec("torch") is not None:
             class TorchBackend:
                 name = "torch"
                 capabilities = BackendCapabilities(
@@ -83,6 +84,8 @@ def get_backend(name: str = "numpy") -> ModelBackend:
         try:
             return _REGISTRY[name]
         except KeyError as exc:
+            if name == "torch":
+                raise ImportError('Install the PyTorch backend with: pip install "ridpy[torch]"') from exc
             choices = ", ".join(sorted(_REGISTRY))
             raise ValueError(f"unknown backend {name!r}; available: {choices}") from exc
 
