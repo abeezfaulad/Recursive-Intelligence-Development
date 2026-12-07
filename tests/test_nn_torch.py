@@ -44,3 +44,17 @@ def test_torch_backend_regression():
     before = model.evaluate(X, y)["mse"]
     model.fit(X, y, epochs=40, batch_size=15, learning_rate=0.03)
     assert model.evaluate(X, y)["mse"] < before
+
+def test_torch_model_initialization_does_not_mutate_global_rng():
+    before = torch.random.get_rng_state().clone()
+    first = create_model(backend="torch", input_dim=2, output_dim=2, hidden_dims=(5,), seed=91)
+    after = torch.random.get_rng_state()
+    assert torch.equal(before, after)
+    second = create_model(backend="torch", input_dim=2, output_dim=2, hidden_dims=(5,), seed=91)
+    for left, right in zip(first.network.parameters(), second.network.parameters()):
+        assert torch.equal(left, right)
+
+
+def test_torch_backend_rejects_invalid_device():
+    with pytest.raises(ValueError, match="device must be"):
+        create_model(backend="torch", input_dim=2, output_dim=2, device="tpu")
