@@ -1,6 +1,6 @@
 # RID M1–M6 execution status
 
-**Snapshot:** 2026-12-07  
+**Snapshot:** 2026-12-08  
 **Purpose:** distinguish shipped implementation from scientific and release evidence.
 
 **Numbering note:** this file tracks the engineering execution milestones (data/adapter, experiments, module validation, proof review, reliability, release). The separate [M1–M6 mathematical specification](../mathematics/M1_M6_FORMAL_SPECIFICATION.md) uses a different numbering for formal foundations, FLIS, decision gates, few-shot stability, retention, and the integrated theorem.
@@ -49,8 +49,8 @@ is not ready to be called a validated research framework v1.0.
 - Independent PCBA provenance, licensing, and attribution review.
 - A merged, end-to-end GOOD-PCBA few-shot adaptation path using the current
   categorical bond-aware GINE proposal. PR #51 (GINE) and PR #52 (few-shot
-  adaptation) are still draft, although their CI suites passed. PR #52 needs to
-  be reconciled with the GINE architecture before it can be considered ready.
+  adaptation) were closed without merging; their code is not part of `main`.
+  Revisit the designs before attempting a new integrated implementation.
 - A real-data RID intervention experiment with matched controls. The current
   GOOD-PCBA smoke remains a static GNN execution check, not evidence of RID
   benefit or a confirmatory experiment.
@@ -91,16 +91,17 @@ is not ready to be called a validated research framework v1.0.
 - Extend calibration simulations to the actual dependence structure, cluster
   sizes, missingness, and selection process expected in the study. The current
   normal hierarchical generator is only a baseline diagnostic.
-- The exploratory OGB MolHIV GCN/GAT smoke in draft PR #51 showed identical
-  baseline and RID ROC-AUC values and a zero RID commit rate. Its internal
-  gate partitions were random stratified subsets of training data rather than
-  scaffold-disjoint, and seed intervals were descriptive. Treat this as a
-  useful no-benefit/abstention smoke result, not confirmatory evidence.
+- The exploratory OGB MolHIV GCN/GAT smoke associated with the now-closed,
+  unmerged PR #51 showed identical baseline and RID ROC-AUC values and a zero
+  RID commit rate. Its internal gate partitions were random stratified subsets
+  of training data rather than scaffold-disjoint, and seed intervals were
+  descriptive. Treat this as a no-benefit/abstention smoke result, not
+  confirmatory evidence.
 - Connect the matched episode runner, validated commit boundary, few-shot
   GNN adaptation, and real GOOD-PCBA episode data in one end-to-end run. The
   generic structural executor and versioned commit hook now exist, but the
-  GNN adaptation integration remains in draft PR #52 and the scientific
-  episode population is not frozen.
+  GNN adaptation integration from PR #52 was closed without merge, and the
+  scientific episode population is not frozen.
 - Run matched no-change, random, greedy, RID, and ablation baselines across
   multiple seeds. Do not count ordinary few-shot adaptation as a separate
   baseline when it is exactly the no-change policy.
@@ -187,34 +188,38 @@ simultaneous per-update upper bounds against the same fixed reference. It is
 not a time-uniform statistical guarantee. This is not a security certification
 or distributed database.
 
-## M6 — Release candidate and v1.0 gate
+## M6 — Software release and scientific v1 gate
 
-**Implemented**
-- PyPI Trusted Publishing for ridpy.
-- Clean public PyPI 0.3.1a1 base install and core CLI verification.
-- Public OGB extra verification.
-- Version consistency checks across pyproject, import package, and citation.
-- Release candidate PR #30 prepares ridpy 0.3.2a1; package CI now verifies
-  the built wheel and optional GNN/OGB dependencies in a CPU environment.
+**Software release completed**
+- RIDPy 1.0.0 is tagged as `v1.0.0` at commit
+  `6b3e169dcb3a778f4e1dda1406272ed20704c578d968431bb353467a4b02d283`.
+- Release workflow [47892466404](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/47892466404)
+  completed successfully: full tests, metadata alignment, wheel/sdist build,
+  Twine validation, exact-wheel clean installation, combined GNN/OGB extra
+  installation, advertised CLI checks, GitHub Release creation, and PyPI
+  Trusted Publishing upload.
+- GitHub Release assets are the wheel
+  `ridpy-1.0.0-py3-none-any.whl` and source distribution
+  `ridpy-1.0.0.tar.gz`.
+- The supported public API and 1.x compatibility policy are documented.
 
 **Still open**
-- Publish 0.3.2a1 only after owner approval, then rerun the clean public PyPI
-  workflow; published 0.3.1a1 predates the scikit-learn dependency.
-- Owner approval before tagging/publishing 0.3.2a1.
-- All scientific, mathematical, module, and production gates required for
-  validated RID v1.0.0.
+- Record a separate clean installation from the public PyPI index and verify
+  installed metadata, `import rid`, and core CLI behavior.
+- Complete the confirmatory GOOD-PCBA study, independent mathematical and
+  originality review, full five-module validation, and external security/
+  reliability review.
+- Complete production database operations and licensing/attribution review.
 
-PR #30 has already merged the 0.3.2a1 release candidate to main after package
-CI verified the wheel, optional GNN/OGB extras, version alignment, and console
-scripts. It remains unpublished.
+The release is a stable software/API release of an experimental research
+framework. It is not a validated scientific theory or evidence of superiority.
 
 ## Release decision
 
-The 0.3.2a1 candidate is an alpha research release, not v1.0.0. Do not
-reinterpret passing software tests, a one-epoch smoke, or a package build as
-evidence of scientific superiority. If the future confirmatory result is
-negative or inconclusive, publish that result and keep RID labelled as a
-research prototype.
+RIDPy 1.0.0 is released as experimental research software. Do not reinterpret
+passing software tests, a one-epoch smoke, or a package build as evidence of
+scientific superiority. If the future confirmatory result is negative or
+inconclusive, publish that result and retain RID's experimental research status.
 
 
 ## Additional M2 integration audit — 2026-12-06, updated 2026-12-07
