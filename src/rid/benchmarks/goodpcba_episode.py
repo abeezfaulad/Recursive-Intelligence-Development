@@ -240,7 +240,7 @@ class GoodPCBACallbacks:
     measure_candidate: Callable[[Candidate, Any, Any, Any], Mapping[str, Sequence[float]]]
     query_evaluator: Callable[[Candidate, Any, Any], float]
     query_loss_vector_evaluator: Callable[[Candidate, Any, Any], tuple[Sequence[float], Sequence[str]]]
-    initial_model_sha256
+    initial_model_sha256: str
     random_seed: int
     no_change_candidate_id: str
     get_intervention_audits: Callable[[], tuple[GraphInterventionAudit, ...]]
