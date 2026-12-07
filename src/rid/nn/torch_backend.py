@@ -30,6 +30,8 @@ class RIDTorchModel:
             raise ValueError("hidden_dims must contain positive integers")
         if device == "auto":
             device = "cuda" if torch.cuda.is_available() else "cpu"
+        if not isinstance(device, str) or not (device == "cpu" or device == "cuda" or device.startswith("cuda:")):
+            raise ValueError("device must be 'auto', 'cpu', 'cuda', or a CUDA device such as 'cuda:0'")
         if device.startswith("cuda") and not torch.cuda.is_available():
             raise RuntimeError("CUDA was requested but is not available in this PyTorch installation")
         self.input_dim, self.output_dim = input_dim, output_dim
@@ -93,8 +95,8 @@ class RIDTorchModel:
             raise ValueError("epochs must be a positive integer")
         if not isinstance(batch_size, int) or batch_size < 1:
             raise ValueError("batch_size must be a positive integer")
-        if learning_rate <= 0:
-            raise ValueError("learning_rate must be positive")
+        if learning_rate <= 0 or not torch.isfinite(torch.tensor(float(learning_rate))):
+            raise ValueError("learning_rate must be finite and positive")
         x = self._inputs(X)
         target = self._targets(y, len(x))
         dataset = torch.utils.data.TensorDataset(x, target)
@@ -168,10 +170,9 @@ class RIDTorchModel:
     @classmethod
     def load(cls, path: str | Path, *, device: str = "auto") -> "RIDTorchModel":
         torch = cls._torch()
-        try:
-            payload = torch.load(Path(path), map_location="cpu", weights_only=True)
-        except TypeError:  # Compatibility with older supported torch releases.
-            payload = torch.load(Path(path), map_location="cpu")
+        # PyTorch >=2.2 is required by the optional extra; keep restricted
+        # deserialization enabled rather than falling back to pickle loading.
+        payload = torch.load(Path(path), map_location="cpu", weights_only=True)
         model = cls(**{**payload["config"], "device": device})
         model.network.load_state_dict(payload["state_dict"], strict=True)
         return model
