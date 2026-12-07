@@ -207,7 +207,7 @@ python -m pip install --pre "ridpy[ogb]"
 ```
 
 Version `0.3.1a1` is the current published RID alpha release on PyPI; the previously published `relavect` project remains separate and unchanged. See [CHANGELOG](CHANGELOG.md), [release checklist](RELEASE_CHECKLIST.md),
-and [package build workflow](.github/workflows/package.yml).
+[the v1.0.0 software release plan](docs/V1_RELEASE_PLAN.md), and [package build workflow](.github/workflows/package.yml).
 
 The benchmark writes `runs.csv`, `summary.csv`, and `results.json` into
 `benchmark-results/`.
