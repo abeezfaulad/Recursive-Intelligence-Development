@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Integrate the differentiable RID relationship and pair-interaction feature map into GOOD-PCBA GINE pooled representations, with persistent latent relationship gates and bounded gate-activation candidates for fixed-dimension FLIS coalitions.
+
 - Add bounded label-preserving GOOD-PCBA GINE model-state intervention candidates for bond-embedding and message-MLP parameters. The adapter applies interventions to fresh model copies and leaves molecular graphs/assay labels unchanged; it is not a semantic graph editor.
 
 - Add an exact-versus-Hessian FLIS scaling audit, deterministic synthetic derivative certificate, CLI, and CI artifact. The benchmark profiles exponential coalition counts and verifies approximation errors against a supplied analytically valid third-derivative bound.
