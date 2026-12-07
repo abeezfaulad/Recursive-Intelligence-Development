@@ -236,22 +236,30 @@ The same result applies to retention damage with its own reference/validation di
 
 The existing multi-layer fixed-weight GNN theorem bounds the encoder output perturbation. The existing ridge theorem bounds adaptation when support feature matrices are close. These can be composed under a shared fixed encoder and a Lipschitz graph-level readout.
 
-Let \(A_c,A_d\) be the two graph propagation operators, \(\delta_A=\|A_c-A_d\|_2\), \(a_c=\|A_c\|_2\), \(a_d=\|A_d\|_2\), and let \(W_1,\ldots,W_L\) be shared fixed layer weights with \(w_\ell=\|W_\ell\|_2\). Use the same feature matrix \(X_j\) for support graph \(j\), and the same 1-Lipschitz, zero-preserving activation at every layer. Define
+For each support graph \(j\in\{1,\ldots,s\}\), let \(A_{c,j},A_{d,j}\) be its two propagation operators, with
 
 \[
-K_L=
-\delta_A
+\delta_{A,j}=\|A_{c,j}-A_{d,j}\|_2,\quad
+a_{c,j}=\|A_{c,j}\|_2,\quad
+a_{d,j}=\|A_{d,j}\|_2.
+\]
+
+Let \(W_1,\ldots,W_L\) be shared fixed layer weights and \(w_\ell=\|W_\ell\|_2\). Use the same feature matrix \(X_j\) for the two versions of support graph \(j\), and the same 1-Lipschitz, zero-preserving activation at every layer. Define
+
+\[
+K_{L,j}=
+\delta_{A,j}
 \sum_{r=1}^{L}
-\left(\prod_{k=1}^{r-1}a_dw_k\right)
+\left(\prod_{k=1}^{r-1}a_{d,j}w_k\right)
 w_r
-\left(\prod_{k=r+1}^{L}a_cw_k\right).
+\left(\prod_{k=r+1}^{L}a_{c,j}w_k\right).
 \]
 
 Let \(\Pi\) be a shared graph-level readout that is 1-Lipschitz from Frobenius norm to Euclidean norm, and let \(z_{c,j},z_{d,j}\) be the two graph embeddings. Then the multi-layer stability theorem gives
 
 \[
 \|z_{c,j}-z_{d,j}\|_2
-\le K_L\|X_j\|_F.
+\le K_{L,j}\|X_j\|_F.
 \]
 
 Stack the embeddings of \(s\) support graphs as rows of \(Z_c,Z_d\in\mathbb R^{s\times p}\).
@@ -264,7 +272,8 @@ Under the shared-encoder and readout assumptions above,
 \boxed{
 \|Z_c-Z_d\|_2
 \le \|Z_c-Z_d\|_F
-\le K_L\left(\sum_{j=1}^{s}\|X_j\|_F^2\right)^{1/2}
+\le
+\left(\sum_{j=1}^{s}K_{L,j}^2\|X_j\|_F^2\right)^{1/2}
 =:\delta_Z.
 }
 \]
@@ -282,12 +291,12 @@ ridge minimiser bounded by \(W\), then
 }
 \]
 
-**Proof.** For each support graph, the fixed-weight multi-layer graph stability theorem bounds the hidden-state Frobenius perturbation by \(K_L\|X_j\|_F\). The 1-Lipschitz readout cannot increase this bound. Squaring the row-wise bounds and summing gives
+**Proof.** For each support graph, the fixed-weight multi-layer graph stability theorem bounds the hidden-state Frobenius perturbation by \(K_{L,j}\|X_j\|_F\). The 1-Lipschitz readout cannot increase this bound. Squaring the row-wise bounds and summing gives
 
 \[
 \|Z_c-Z_d\|_F^2
 =\sum_{j=1}^{s}\|z_{c,j}-z_{d,j}\|_2^2
-\le K_L^2\sum_{j=1}^{s}\|X_j\|_F^2.
+\le\sum_{j=1}^{s}K_{L,j}^2\|X_j\|_F^2.
 \]
 
 The spectral norm is no greater than the Frobenius norm. Substituting this support-design mismatch into the existing ridge minimiser-stability theorem proves the second inequality. \(\square\)
