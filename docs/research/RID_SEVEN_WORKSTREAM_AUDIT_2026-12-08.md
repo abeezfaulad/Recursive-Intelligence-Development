@@ -66,7 +66,7 @@ This verifies the implementation and conditional approximation certificate on a 
 
 The repository already contains the GOOD-PCBA loader, categorical GINE adapter, matched episode callbacks, five-arm FLIS study runner, scaffold identity checks, retention samples, and preregistration draft.
 
-The confirmatory experiment remains blocked. The current graph-edit adapter does not establish chemical validity, preservation of molecule identity, or preservation/re-derivation of assay labels. A chemically sanitized graph edit is not automatically label-preserving. The study must use scientifically admissible interventions (for example, validated internal RID-state interventions that leave the molecular input unchanged) or independently re-derived labels. Freeze the candidate pool and protocol before opening any official query/test source. Do not access or report the official OOD test.
+A label-preserving GINE model-state intervention path is now implemented: a bounded candidate generator proposes parameter-state edits to bond-embedding/message-MLP weights, and a transform applies each edit to a fresh model copy while leaving molecular graphs and assay labels unchanged. The callbacks already support this model-state path for matched discovery, validation, query, retention, and exact-FLIS coalitions. This is not a semantic graph edit and does not establish that a parameter path has scientific relationship meaning. The older graph-edit adapter still does not establish chemical validity or assay-label preservation. The confirmatory experiment still requires a frozen candidate pool, episode population, protocol, manifests, and independent review before opening any official query/test source. Do not access or report the official OOD test.
 
 ## Decision
 
@@ -74,7 +74,7 @@ The seven workstreams are partially implemented as above. The remaining hard blo
 1. complete and inspect CI on the latest PR #78 head;
 2. integrate and test `RIDStructuralModel` against the concrete RID neural backend;
 3. run a matched GNN comparison under the same frozen episode protocol;
-4. obtain valid, label-preserving real-data intervention semantics and execute the preregistered study;
+4. freeze and independently review the new label-preserving GINE state-intervention protocol, then execute the preregistered study;
 5. complete the independent mathematical/originality review.
 
 RID remains experimental research software. No result in this audit establishes superiority over PyTorch, TensorFlow, GNNs, kernels, or other learning systems.
