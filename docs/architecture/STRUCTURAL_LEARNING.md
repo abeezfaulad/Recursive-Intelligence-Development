@@ -27,8 +27,12 @@ For two relationships e_i and e_j, RID can additionally construct
 z_{ij}(x)=z_{e_i}(x)z_{e_j}(x).
 \]
 This explicitly exposes pairwise interaction between knowledge relationships
-to a downstream learner. The feature map is a modeling choice, not a causal
-claim: an edge does not prove that its endpoints cause one another.
+to a downstream learner. In this scalar feature map, the product is symmetric
+in its endpoints: source/target direction is preserved in relationship identity
+and serialization, but is not yet encoded in the numeric relation feature.
+A future directed message-passing encoder must add directional semantics.
+The feature map is a modeling choice, not a causal claim: an edge does not
+prove that its endpoints cause one another.
 
 With E relationships, the number of pairwise relationship-interaction features
 is E(E-1)/2. The API therefore has a configurable feature-count limit.
