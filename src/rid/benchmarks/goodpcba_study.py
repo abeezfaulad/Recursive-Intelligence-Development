@@ -1,0 +1,318 @@
+"""Executable five-arm GOOD-PCBA few-shot study orchestration.
+
+This module connects exact finite-set FLIS to matched candidate selection.
+It deliberately accepts caller-owned model/data callbacks: it does not load
+any dataset split and therefore cannot silently access the official test set.
+"""
+from __future__ import annotations
+
+import itertools
+import random
+from dataclasses import dataclass
+from math import isfinite
+from statistics import NormalDist
+from typing import Any, Callable, Mapping, Sequence
+
+from rid.core.evaluation import Candidate, CandidateEvaluation, evaluate_candidate
+from rid.core.flis import FLISResult, compute_flis
+from rid.benchmarks.structural_episode import StructuralEpisode
+
+
+MeasureCandidate = Callable[[Candidate, Any, Any, Any], Mapping[str, Sequence[float]]]
+QueryEvaluator = Callable[[Candidate, Any, Any], float]
+CoalitionLossEvaluator = Callable[[tuple[Candidate, ...], Any, Any], float]
+
+METHODS = ("no_change", "random", "greedy", "rid_flis", "flis_ablation")
+
+
+@dataclass(frozen=True)
+class GoodPCBAMethodOutcome:
+    method: str
+    candidate_id: str | None
+    query_loss: float | None
+    validation_accepted: bool
+    abstained: bool
+    reason: str | None = None
+
+
+@dataclass(frozen=True)
+class GoodPCBAStudyEpisodeResult:
+    episode_id: str
+    outcomes: tuple[GoodPCBAMethodOutcome, ...]
+    discovery_evaluations: tuple[CandidateEvaluation, ...]
+    validation_evaluations: tuple[CandidateEvaluation, ...]
+    flis: FLISResult
+    random_seed: int
+    coalition_evaluations: int
+
+    def outcome(self, method: str) -> GoodPCBAMethodOutcome:
+        for item in self.outcomes:
+            if item.method == method:
+                return item
+        raise KeyError(method)
+
+
+def _validated_samples(result: Mapping[str, Sequence[float]], candidate_id: str):
+    if not isinstance(result, Mapping) or set(result) != {
+        "future_gains", "old_task_damages"
+    }:
+        raise ValueError(
+            f"{candidate_id}: measurement must contain only future_gains and old_task_damages"
+        )
+    normalized = {}
+    for key in ("future_gains", "old_task_damages"):
+        values = tuple(float(value) for value in result[key])
+        if len(values) < 2 or not all(isfinite(value) for value in values):
+            raise ValueError(f"{candidate_id}: {key} needs at least two finite observations")
+        normalized[key] = values
+    return normalized
+
+
+def _flis_scores(result: FLISResult):
+    """Return exact Shapley allocations and singleton-only FLIS ablation scores."""
+    shapley = {item: 0.0 for item in result.interventions}
+    singleton = {}
+    for coalition, interaction in result.interactions.items():
+        for item in coalition:
+            shapley[item] += interaction / len(coalition)
+    for item in result.interventions:
+        singleton[item] = result.interactions[frozenset((item,))]
+    return shapley, singleton
+
+
+def _coalition_flis(
+    interventions: tuple[Candidate, ...],
+    support: Any,
+    discovery: Any,
+    loss_evaluator: CoalitionLossEvaluator,
+) -> FLISResult:
+    """Evaluate every subset on discovery only, with a hard exact-cost cap."""
+    identifiers = tuple(item.candidate_id for item in interventions)
+    if len(identifiers) > 8:
+        raise ValueError(
+            "exact FLIS is capped at 8 intervention candidates (256 coalitions); "
+            "reduce the predeclared candidate pool or use a separately validated approximation"
+        )
+    losses = {}
+    by_id = {item.candidate_id: item for item in interventions}
+    for size in range(len(identifiers) + 1):
+        for subset in itertools.combinations(identifiers, size):
+            coalition = frozenset(subset)
+            selected = tuple(by_id[item] for item in subset)
+            value = float(loss_evaluator(selected, support, discovery))
+            if not isfinite(value):
+                raise ValueError(f"non-finite discovery coalition loss for {sorted(subset)}")
+            losses[coalition] = value
+    return compute_flis(losses, identifiers)
+
+
+def run_goodpcba_five_arm_episode(
+    episode: StructuralEpisode,
+    candidates: Sequence[Candidate],
+    *,
+    no_change_candidate_id: str,
+    measure_candidate: MeasureCandidate,
+    query_evaluator: QueryEvaluator,
+    coalition_loss_evaluator: CoalitionLossEvaluator,
+    random_seed: int,
+    retention_weight: float = 1.0,
+    retention_budget: float = 0.010,
+    familywise_alpha: float = 0.05,
+    confidence_z: float = 1.645,
+) -> GoodPCBAStudyEpisodeResult:
+    """Run no-change/random/greedy/full-FLIS/FLIS-ablation on one episode.
+
+    The episode must carry a successful graph-and-scaffold identity audit.
+    Discovery measurements and all exact coalition losses use discovery only.
+    Candidate policies are chosen before validation; validation is completed
+    before query_evaluator is called. The function has no dataset loader and
+    never opens a split itself.
+
+    Full FLIS ranks eligible candidates by Shapley allocation of exact Möbius
+    interaction terms. The ablation ranks by singleton (first-order) FLIS
+    interaction only. Greedy ranks by the RID conservative net-gain score.
+    Random samples uniformly from the same declared intervention candidate
+    pool. Every selected intervention is independently passed through the
+    same fresh validation gate. The no-change arm is the common adaptation
+    baseline.
+
+    coalition_loss_evaluator must apply each coalition to the same discovery
+    graphs and evaluate the same adapted learner/task/loss definition. It
+    must use the same initial model and support examples for every coalition.
+    Exact FLIS requires 2**k evaluations and is capped at k=8 here.
+    """
+    if not isinstance(episode, StructuralEpisode):
+        raise TypeError("episode must be a StructuralEpisode")
+    if episode.partition_audit is None:
+        raise ValueError("a verified partition_identity audit is required")
+    if isinstance(random_seed, bool) or not isinstance(random_seed, int) or random_seed < 0:
+        raise ValueError("random_seed must be a non-negative integer")
+    if not 0 < familywise_alpha < 1:
+        raise ValueError("familywise_alpha must be between zero and one")
+    if not isfinite(float(retention_weight)) or retention_weight < 0:
+        raise ValueError("retention_weight must be finite and non-negative")
+    if not isfinite(float(retention_budget)) or retention_budget < 0:
+        raise ValueError("retention_budget must be finite and non-negative")
+    if not callable(measure_candidate) or not callable(query_evaluator):
+        raise TypeError("measure_candidate and query_evaluator must be callable")
+    if not callable(coalition_loss_evaluator):
+        raise TypeError("coalition_loss_evaluator must be callable")
+
+    items = tuple(candidates)
+    ids = [item.candidate_id for item in items]
+    if len(ids) != len(set(ids)):
+        raise ValueError("candidate IDs must be unique")
+    by_id = {item.candidate_id: item for item in items}
+    if no_change_candidate_id not in by_id:
+        raise ValueError("no_change_candidate_id must identify a supplied candidate")
+    interventions = tuple(item for item in items if item.candidate_id != no_change_candidate_id)
+    if not interventions:
+        raise ValueError("at least one intervention candidate is required")
+
+    # Discovery confidence bounds are multiplicity-adjusted across candidates
+    # and the two one-sided claims (future gain and retention damage).
+    discovery_alpha = familywise_alpha / (2 * len(interventions))
+    discovery_z = max(confidence_z, NormalDist().inv_cdf(1 - discovery_alpha))
+    discovery_results = []
+    for candidate in interventions:
+        samples = _validated_samples(
+            measure_candidate(candidate, episode.support, episode.discovery, episode.retention),
+            candidate.candidate_id,
+        )
+        discovery_results.append(evaluate_candidate(
+            candidate,
+            samples["future_gains"],
+            samples["old_task_damages"],
+            retention_weight=retention_weight,
+            retention_budget=retention_budget,
+            confidence_z=discovery_z,
+            confidence_alpha=discovery_alpha,
+        ))
+    discovery_by_id = {item.candidate.candidate_id: item for item in discovery_results}
+    eligible = [item for item in discovery_results if item.accepted]
+
+    flis = _coalition_flis(
+        interventions, episode.support, episode.discovery, coalition_loss_evaluator
+    )
+    full_scores, singleton_scores = _flis_scores(flis)
+
+    rng = random.Random(random_seed)
+    random_pick = interventions[rng.randrange(len(interventions))]
+    greedy_pick = (
+        max(eligible, key=lambda item: (
+            item.conservative_net_gain, -item.candidate.cost, item.candidate.candidate_id
+        )).candidate if eligible else None
+    )
+    flis_pick = (
+        max(
+            (item.candidate for item in eligible),
+            key=lambda item: (full_scores[item.candidate_id], -item.cost, item.candidate_id),
+        ) if eligible and max(full_scores[item.candidate.candidate_id]
+                              for item in eligible) > 0 else None
+    )
+    ablation_pick = (
+        max(
+            (item.candidate for item in eligible),
+            key=lambda item: (singleton_scores[item.candidate_id], -item.cost, item.candidate_id),
+        ) if eligible and max(singleton_scores[item.candidate.candidate_id]
+                              for item in eligible) > 0 else None
+    )
+
+    selections = (
+        ("no_change", by_id[no_change_candidate_id]),
+        ("random", random_pick),
+        ("greedy", greedy_pick),
+        ("rid_flis", flis_pick),
+        ("flis_ablation", ablation_pick),
+    )
+
+    # Fresh validation measurements are completed before any query callback.
+    validation_cache: dict[str, CandidateEvaluation] = {}
+    validation_alpha = familywise_alpha / 2
+    validation_z = max(confidence_z, NormalDist().inv_cdf(1 - validation_alpha))
+    for _, candidate in selections:
+        if candidate is None or candidate.candidate_id == no_change_candidate_id:
+            continue
+        if candidate.candidate_id in validation_cache:
+            continue
+        samples = _validated_samples(
+            measure_candidate(candidate, episode.support, episode.validation, episode.retention),
+            candidate.candidate_id,
+        )
+        validation_cache[candidate.candidate_id] = evaluate_candidate(
+            candidate,
+            samples["future_gains"],
+            samples["old_task_damages"],
+            retention_weight=retention_weight,
+            retention_budget=retention_budget,
+            confidence_z=validation_z,
+            confidence_alpha=validation_alpha,
+        )
+
+    # Query data is exposed only here, after all choices and validation gates.
+    outcomes = []
+    query_cache: dict[str, float] = {}
+    for method, candidate in selections:
+        if candidate is None:
+            outcomes.append(GoodPCBAMethodOutcome(
+                method, None, None, False, True, "no_candidate_passed_discovery_gate"
+            ))
+            continue
+        candidate_id = candidate.candidate_id
+        if candidate_id != no_change_candidate_id:
+            validation = validation_cache[candidate_id]
+            if not validation.accepted:
+                outcomes.append(GoodPCBAMethodOutcome(
+                    method, candidate_id, None, False, True,
+                    "candidate_failed_fresh_validation_gate",
+                ))
+                continue
+        if candidate_id not in query_cache:
+            value = float(query_evaluator(candidate, episode.support, episode.query))
+            if not isfinite(value):
+                raise ValueError("query evaluator must return one finite scalar loss")
+            query_cache[candidate_id] = value
+        outcomes.append(GoodPCBAMethodOutcome(
+            method, candidate_id, query_cache[candidate_id], True, False, None
+        ))
+
+    return GoodPCBAStudyEpisodeResult(
+        episode_id=episode.episode_id,
+        outcomes=tuple(outcomes),
+        discovery_evaluations=tuple(discovery_results),
+        validation_evaluations=tuple(validation_cache.values()),
+        flis=flis,
+        random_seed=random_seed,
+        coalition_evaluations=2 ** len(interventions),
+    )
+
+
+def holm_adjust(p_values: Mapping[str, float]) -> dict[str, float]:
+    """Holm step-down adjusted p-values for a predeclared finite family."""
+    if not isinstance(p_values, Mapping) or not p_values:
+        raise ValueError("p_values must be a non-empty mapping")
+    values = {}
+    for name, raw in p_values.items():
+        value = float(raw)
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError("p-value names must be non-empty strings")
+        if not isfinite(value) or not 0 <= value <= 1:
+            raise ValueError("p-values must be finite values in [0, 1]")
+        values[name] = value
+    ordered = sorted(values, key=lambda name: (values[name], name))
+    m = len(ordered)
+    adjusted = {}
+    running = 0.0
+    for rank, name in enumerate(ordered):
+        running = max(running, min(1.0, (m - rank) * values[name]))
+        adjusted[name] = running
+    return adjusted
+
+
+__all__ = [
+    "GoodPCBAMethodOutcome",
+    "GoodPCBAStudyEpisodeResult",
+    "METHODS",
+    "holm_adjust",
+    "run_goodpcba_five_arm_episode",
+]
