@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 
-from rid.nn import ModelState, RIDModel
+from rid.nn import RIDModel
 
 
 def test_numpy_state_round_trip_has_same_predictions_and_fingerprint():
@@ -31,6 +31,8 @@ def test_model_state_fingerprint_is_stable():
     state = model.export_state()
     assert state.fingerprint == state.fingerprint
     assert len(state.fingerprint) == 64
+    changed = RIDModel(2, 2, hidden_dims=(3,), seed=6).export_state()
+    assert changed.fingerprint != state.fingerprint
 
 
 def test_numpy_to_torch_and_torch_to_numpy_state_transfer():
