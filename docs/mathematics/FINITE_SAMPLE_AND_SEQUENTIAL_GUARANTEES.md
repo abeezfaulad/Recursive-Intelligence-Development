@@ -316,7 +316,7 @@ F(a,w)=\nabla_w R(a,w).
 Assume:
 
 1. \(F\) is three-times continuously differentiable on an open neighbourhood of the relevant set.
-2. For every \(a\in[0,1]^n\), a unique unconstrained (or interior) minimiser \(w(a)\) exists in a declared compact set, the map \(a\\mapsto w(a)\) is continuous, and satisfies \(F(a,w(a))=0\).
+2. For every \(a\in[0,1]^n\), a unique unconstrained (or interior) minimiser \(w(a)\) exists in a declared compact set, the map \(a\mapsto w(a)\) is continuous, and satisfies \(F(a,w(a))=0\).
 3. The Hessian is uniformly positive definite along the solution graph:
    \[
    F_w(a,w(a))=\nabla^2_{ww}R(a,w(a))\succeq\lambda I,\qquad\lambda>0.
@@ -672,6 +672,6 @@ Selected references:
 
 The supplement adds proved conditional results for (i) uniform finite-sample coalition benefit, (ii) FLIS interaction uncertainty, (iii) truncated FLIS with a tail certificate, (iv) sequential fresh-validation coverage across adaptive commits, (v) distribution-drift adjustment, (vi) graph-to-ridge few-shot stability composition, (vii) an implicit-function route to a third-derivative FLIS certificate for strongly convex ridge adaptation, and (viii) bounded-potential evolution. It also fixes a mathematical contract for the five named modules.
 
-It does **not** complete the entire scientific programme. The following remain genuinely open: a certified \(M_3\) bound for the actual structure-dependent adaptation loss; a general learned/nonconvex GNN few-shot transfer theorem; an implementable tail certificate; sequential inference integration and calibration; a valid task-drift bound; independent proof review; a systematic originality audit; and confirmatory evidence that RID improves future-task learning.
+It does **not** complete the entire scientific programme. The following remain genuinely open: numerical instantiation of the ridge M3 constants for the actual encoder and loss; a general learned/nonconvex GNN few-shot transfer theorem; an implementable omitted-interaction tail certificate; integration of sequential inference into the commit path; a valid task-drift certificate; independent proof review; a systematic originality audit; and confirmatory evidence that RID improves future-task learning.
 
 A complete theory must be internally consistent and honest about its assumptions. It must not claim universal transfer, convergence, causality, novelty, or superiority where the available results establish only conditional statements.
