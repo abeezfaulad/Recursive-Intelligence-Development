@@ -64,14 +64,14 @@ The negative synthetic benchmark result and the abstention/no-benefit smoke outc
 Normal installation is version-free:
 
 ```bash
-python -m pip install ridpy
+pip install ridpy
 ```
 
 Optional research extras:
 
 ```bash
-python -m pip install "ridpy[gnn]"
-python -m pip install "ridpy[ogb]"
+pip install "ridpy[gnn]"
+pip install "ridpy[ogb]"
 ```
 
 On Arch Linux, use a virtual environment if the system Python enforces externally managed environments.
