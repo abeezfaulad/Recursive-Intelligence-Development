@@ -25,21 +25,21 @@ optional research dependencies during a normal `import rid`.
 Install the latest stable RIDPy release without specifying a version:
 
 ```bash
-python -m pip install ridpy
+pip install ridpy
 ```
 
 Upgrade an existing installation to the latest stable release:
 
 ```bash
-python -m pip install --upgrade ridpy
+pip install --upgrade ridpy
 ```
 
 Optional graph-learning dependencies are not included in the lightweight core
 install. Install them only when needed:
 
 ```bash
-python -m pip install "ridpy[gnn]"
-python -m pip install "ridpy[ogb]"
+pip install "ridpy[gnn]"
+pip install "ridpy[ogb]"
 ```
 
 Pip normally selects the latest stable release and excludes pre-releases unless
