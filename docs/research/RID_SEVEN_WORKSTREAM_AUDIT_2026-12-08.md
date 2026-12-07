@@ -1,0 +1,80 @@
+# RID seven-workstream implementation audit
+
+**Date:** 2026-12-08  
+**Scope:** follow-up to the seven engineering/research actions proposed after the structural-transfer simulation.
+
+This is an implementation audit, not a claim that RID is complete or scientifically validated.
+
+## 1. Recheck structural bridge PR and CI
+
+- PR #78 remains open and mergeable.
+- Its original head passed seven workflows: core tests/benchmark, Python compatibility, optional GCN-GAT, OGB MolHIV, GOOD-PCBA CPU smoke, package build, and GOOD-PCBA adapter tests.
+- The updated head adds the structural model wrapper, tuned baselines, and FLIS scaling audit. Its latest seven workflows are queued; their final status must be checked before merge.
+
+## 2. Connect structural features to a trainable model
+
+Implemented in `rid.structural_model.RIDStructuralModel`:
+- applies `RIDStructure.transform` to raw feature rows;
+- delegates fit, predict, probability prediction, evaluation, and model-state operations to a supplied model factory;
+- imports the optional neural factory lazily if no factory is supplied;
+- checks interaction-feature growth before constructing the model.
+
+The interface is backend-neutral and is compatible with the RID MLP model factory. The neural-engine PR #76 is still separate and open, so an end-to-end integration test against that concrete backend is still required after the neural engine is integrated.
+
+## 3. Add a usable relationship proposal mechanism
+
+Implemented `propose_relationship_additions()`:
+- deterministically enumerates missing directed node pairs;
+- preserves relationship type and weight in each proposal;
+- uses stable intervention IDs;
+- fails closed when the caller's candidate-pool budget is exceeded.
+
+It is exhaustive candidate enumeration, not semantic inference. It does not claim to know which relationships are true.
+
+## 4. Strengthen baseline comparisons
+
+Implemented in the structural-transfer simulation:
+- a tuned polynomial-ridge baseline using all monomials through degree 1–4;
+- a tuned RBF kernel-ridge baseline;
+- 16 hyperparameter configurations per baseline;
+- tuning uses discovery episodes only; final metrics use separate validation episodes.
+
+The older fixed-penalty polynomial crossing remains as a historical comparator. Fresh numerical results must come from the latest CI artifact. The repository also has a categorical GOOD-PCBA GINE adapter, but a matched end-to-end RID-versus-GNN real-data result has not yet been run.
+
+## 5. Measure retention
+
+The main branch already includes:
+- separate future-gain and old-task retention-damage samples;
+- fixed-reference cumulative retention accounting;
+- a GOOD-PCBA five-arm study runner with future and retention validation;
+- scaffold-aware query/retention aggregation and non-inferiority analysis.
+
+These are implemented safeguards and evaluation interfaces. No confirmatory result currently demonstrates that RID improves future-task performance while preserving old-task performance.
+
+## 6. Profile exact versus approximate FLIS
+
+Added `rid-flis-scaling`:
+- profiles exact coalition counts from (k=1) through a caller-selected maximum (hard-capped at 16);
+- reports (2^k) coalition evaluations and machine-dependent runtime;
+- compares exact singleton/pair/triple dividends with the second-order Hessian approximation;
+- checks the observed error against a valid analytic third-derivative bound for the constructed cubic objective;
+- runs in CI and uploads CSV/JSON artifacts.
+
+This verifies the implementation and conditional approximation certificate on a known objective. It does not certify third-derivative bounds for arbitrary neural models. The structural-transfer mechanism simulation itself still has four candidate relationships; larger-(k) scaling is measured by the separate exact-FLIS profile.
+
+## 7. Prepare the real-data experiment
+
+The repository already contains the GOOD-PCBA loader, categorical GINE adapter, matched episode callbacks, five-arm FLIS study runner, scaffold identity checks, retention samples, and preregistration draft.
+
+The confirmatory experiment remains blocked. The current graph-edit adapter does not establish chemical validity, preservation of molecule identity, or preservation/re-derivation of assay labels. A chemically sanitized graph edit is not automatically label-preserving. The study must use scientifically admissible interventions (for example, validated internal RID-state interventions that leave the molecular input unchanged) or independently re-derived labels. Freeze the candidate pool and protocol before opening any official query/test source. Do not access or report the official OOD test.
+
+## Decision
+
+The seven workstreams are partially implemented as above. The remaining hard blockers are:
+1. complete and inspect CI on the latest PR #78 head;
+2. integrate and test `RIDStructuralModel` against the concrete RID neural backend;
+3. run a matched GNN comparison under the same frozen episode protocol;
+4. obtain valid, label-preserving real-data intervention semantics and execute the preregistered study;
+5. complete the independent mathematical/originality review.
+
+RID remains experimental research software. No result in this audit establishes superiority over PyTorch, TensorFlow, GNNs, kernels, or other learning systems.
