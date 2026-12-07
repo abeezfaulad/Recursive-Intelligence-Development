@@ -101,8 +101,8 @@ def run_scaling_case(dimension: int) -> dict:
 def run_scaling(max_interventions: int = 12) -> list[dict]:
     if isinstance(max_interventions, bool) or not isinstance(max_interventions, int):
         raise ValueError("max_interventions must be an integer")
-    if not 1 <= max_interventions <= 20:
-        raise ValueError("max_interventions must be in [1, 20]")
+    if not 1 <= max_interventions <= 16:
+        raise ValueError("max_interventions must be in [1, 16]")
     return [run_scaling_case(k) for k in range(1, max_interventions + 1)]
 
 
