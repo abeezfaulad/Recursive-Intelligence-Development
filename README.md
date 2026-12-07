@@ -2,6 +2,8 @@
 
 ### Train a first RID neural network
 
+The backend-neutral factory is available as `from rid import create_model`; the initial built-in backend is `numpy`. Third-party backends can register through `rid.nn.register_backend`.
+
 The optional `ridpy[nn]` reference backend provides a small NumPy multilayer perceptron for classification and regression. It supports mini-batch SGD, explicit backpropagation, prediction, evaluation, and model persistence. Install it with:
 
 ```bash
