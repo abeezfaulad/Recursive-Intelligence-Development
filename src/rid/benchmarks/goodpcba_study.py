@@ -343,7 +343,7 @@ def run_goodpcba_preregistered_grid(
     *,
     episode_factory: Callable[[int, int], StructuralEpisode],
     candidate_factory: Callable[[int, int], Sequence[Candidate]],
-    callback_factory: Callable[[int, int, StructuralEpisode], Mapping[str, Callable]],
+    callback_factory: Callable[[int, int], Mapping[str, Callable]],
     no_change_candidate_id: str,
     seeds: Sequence[int] = tuple(range(2026, 2036)),
     support_budgets: Sequence[int] = (256, 1024, 4096),
@@ -419,7 +419,7 @@ def run_goodpcba_preregistered_grid(
             if episode.episode_id in episode_ids:
                 raise ValueError("episode IDs must be unique across the grid")
             episode_ids.add(episode.episode_id)
-            callbacks = callback_factory(seed, budget, episode)
+            callbacks = callback_factory(seed, budget)
             required = {
                 "measure_candidate",
                 "query_loss_vector_evaluator",
