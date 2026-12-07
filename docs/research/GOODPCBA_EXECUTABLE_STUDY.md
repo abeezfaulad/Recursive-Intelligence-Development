@@ -89,7 +89,7 @@ result = run_goodpcba_five_arm_episode(
     candidates,
     no_change_candidate_id="no-change",
     measure_candidate=paired.measure_candidate,
-    query_evaluator=paired.query_evaluator,
+    query_loss_vector_evaluator=paired.query_loss_vector_evaluator,
     coalition_loss_evaluator=coalition_loss,
     random_seed=2026,
 )
@@ -123,7 +123,7 @@ still required before candidate evaluation.
   only after selection and validation. It must not use query labels for
   candidate generation, FLIS, threshold tuning, or selection.
 
-The runner requires a `StructuralEpisode.partition_audit` generated from
+When the vector query callback is used, each arm retains the per-graph masked\nBCE vector and aligned scaffold IDs (not only a scalar mean), allowing paired\nscaffold-aware downstream inference. The reported `query_loss` is the equal-\nscaffold-weighted mean of that vector.\n\nThe runner requires a `StructuralEpisode.partition_audit` generated from
 explicit graph/scaffold identities. It does not load files or infer split
 membership; the caller is responsible for constructing correct partitions.
 
