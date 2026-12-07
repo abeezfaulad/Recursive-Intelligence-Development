@@ -1,6 +1,16 @@
 name: RID GOOD-PCBA CPU Smoke Test
 
 on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/rid/benchmarks/gnn_lab/goodpcba_gnn.py"
+      - "src/rid/benchmarks/gnn_lab/goodpcba_loader.py"
+      - "src/rid/benchmarks/gnn_lab/goodpcba_smoke.py"
+      - "src/rid/benchmarks/gnn_lab/goodpcba_preflight.py"
+      - "tests/test_goodpcba_gnn.py"
+      - "pyproject.toml"
+      - ".github/workflows/goodpcba-smoke.yml"
   push:
     branches: [main]
     paths:
@@ -26,7 +36,7 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
         with:
-          ref: main
+          persist-credentials: false
 
       - name: Set up Python
         uses: actions/setup-python@v5

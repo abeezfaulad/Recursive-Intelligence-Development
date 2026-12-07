@@ -35,7 +35,11 @@ def run_smoke(
         validation_limit=eval_graphs,
         seed=seed,
     )
-    model = GoodPCBAGNN(metadata["input_channels"], metadata["num_tasks"])
+    model = GoodPCBAGNN(
+        metadata["atom_feature_cardinalities"],
+        metadata["bond_feature_cardinalities"],
+        metadata["num_tasks"],
+    )
     optimizer = torch.optim.Adam(model.parameters(), lr=1e-3, weight_decay=1e-5)
     train_losses = [
         train_epoch(model, loaders["train"], optimizer, device="cpu")
