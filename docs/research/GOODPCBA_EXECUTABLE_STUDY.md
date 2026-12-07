@@ -112,17 +112,19 @@ still required before candidate evaluation.
 - `evaluate_losses_fn(model, graphs)`: returns one finite observed-label
   masked BCE loss per evaluable graph, preserving graph order.
 - `measure_candidate(candidate, support, future, retention)`: returns paired
-  future gains and retention damages; it must use the same initial model,
-  support examples, optimizer, and adaptation budget for baseline and
-  candidate.
+  future gains, retention damages, and aligned retention scaffold IDs; it must
+  use the same initial model, support examples, optimizer, and adaptation
+  budget for baseline and candidate.
 - `coalition_loss_evaluator(coalition, support, discovery)`: adapts from the
   same initial model for every coalition and returns the discovery masked BCE
   under that coalition. The supplied
   `make_goodpcba_coalition_loss_callback` implements this callback with
   scaffold-equal weighting when scaffold IDs are available.
-- `query_evaluator(candidate, support, query)`: computes held-out query loss
-  only after selection and validation. It must not use query labels for
-  candidate generation, FLIS, threshold tuning, or selection.
+- `query_loss_vector_evaluator(candidate, support, query)`: returns per-graph
+  masked BCE values plus aligned scaffold IDs, only after the full grid has
+  completed discovery and fresh validation. It must not use query labels for
+  candidate generation, FLIS, threshold tuning, or selection. The scalar
+  `query_evaluator` remains available for legacy single-episode callers.
 
 When the vector query callback is used, each arm retains the per-graph masked
 BCE vector and aligned scaffold IDs (not only a scalar mean), allowing paired
