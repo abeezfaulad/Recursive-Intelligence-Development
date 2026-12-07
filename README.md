@@ -1,3 +1,15 @@
+## Public Python API
+
+### Train a first RID neural network
+
+The optional `ridpy[nn]` reference backend provides a small NumPy multilayer perceptron for classification and regression. It supports mini-batch SGD, explicit backpropagation, prediction, evaluation, and model persistence. Install it with:
+
+```bash
+python -m pip install "ridpy[nn]"
+```
+
+See the [RID AI Engine v0.1 scope and limitations](docs/architecture/AI_ENGINE_V0_1.md) and run `python examples/rid_mlp_quickstart.py` for a working example. This is a CPU reference backend, not a PyTorch/TensorFlow replacement and not yet evidence of RID-specific learning advantages.
+
 # RID — Structural Intelligence Framework
 
 **Understand relationships. Evolve intelligence.**
@@ -133,7 +145,6 @@ revision, seed, configuration/data hashes, and software environment.
 See [decision auditing and retention](docs/research/DECISION_AUDIT_AND_RETENTION.md)
 and [experiment reproducibility](docs/research/REPRODUCIBILITY.md).
 
-## Public Python API
 
 RID provides the canonical `rid` Python import namespace. The public API exposes the names listed in `rid.api.__all__` from the canonical `rid` namespace. The PyPI distribution name is `ridpy`; install it with `pip install ridpy`. See the [v1 API compatibility policy](docs/architecture/API_COMPATIBILITY.md). The previously published `relavect` distribution remains separate and unchanged.
 
