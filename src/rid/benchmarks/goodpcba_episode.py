@@ -458,7 +458,7 @@ def make_goodpcba_coalition_loss_callback(
         edited_support = _clone(support)
         edited_discovery = _clone(discovery)
         with _seeded(seed):
-            for candidate in coalition:
+            for candidate in sorted(coalition, key=lambda item: item.candidate_id):
                 if candidate_model_transform_fn is not None:
                     transformed_model = candidate_model_transform_fn(model, candidate)
                     if transformed_model is not None:
