@@ -153,7 +153,62 @@ class RIDTorchModel:
             mse = torch.mean((output - target) ** 2).item()
             return {"loss": float(mse), "mse": float(mse)}
 
-    def save(self, path: str | Path) -> None:
+    def export_state(self):
+        """Export dense parameters in RID's canonical (in, out) layout."""
+        from .state import LayerState, ModelState, ParameterTensor
+
+        torch = self._torch()
+        linear_layers = [layer for layer in self.network if isinstance(layer, torch.nn.Linear)]
+        layers = []
+        for layer in linear_layers:
+            weight = layer.weight.detach().cpu().T.contiguous().numpy()
+            bias = layer.bias.detach().cpu().reshape(1, -1).contiguous().numpy()
+            layers.append(LayerState(
+                weight=ParameterTensor(
+                    shape=tuple(weight.shape), dtype=str(weight.dtype),
+                    data=weight.tobytes(order="C"),
+                ),
+                bias=ParameterTensor(
+                    shape=tuple(bias.shape), dtype=str(bias.dtype),
+                    data=bias.tobytes(order="C"),
+                ),
+            ))
+        return ModelState(
+            input_dim=self.input_dim, output_dim=self.output_dim,
+            hidden_dims=self.hidden_dims, task=self.task, layers=tuple(layers),
+        )
+
+    def load_state(self, state) -> None:
+        """Load a compatible portable state without partially mutating on errors."""
+        from .state import ModelState
+
+        if not isinstance(state, ModelState):
+            raise TypeError("state must be a ModelState")
+        architecture = (self.input_dim, self.output_dim, self.hidden_dims, self.task)
+        incoming = (state.input_dim, state.output_dim, state.hidden_dims, state.task)
+        if architecture != incoming:
+            raise ValueError("model-state architecture does not match this model")
+        torch = self._torch()
+        linear_layers = [layer for layer in self.network if isinstance(layer, torch.nn.Linear)]
+        prepared = []
+        for layer, saved in zip(linear_layers, state.layers):
+            weight_np = __import__("numpy").frombuffer(
+                saved.weight.data, dtype=saved.weight.dtype
+            ).reshape(saved.weight.shape).copy()
+            bias_np = __import__("numpy").frombuffer(
+                saved.bias.data, dtype=saved.bias.dtype
+            ).reshape(saved.bias.shape).reshape(-1).copy()
+            weight = torch.as_tensor(weight_np.T.copy(), dtype=layer.weight.dtype, device=self.device)
+            bias = torch.as_tensor(bias_np, dtype=layer.bias.dtype, device=self.device)
+            if tuple(weight.shape) != tuple(layer.weight.shape) or tuple(bias.shape) != tuple(layer.bias.shape):
+                raise ValueError("model-state parameter shape does not match this model")
+            prepared.append((weight, bias))
+        with torch.no_grad():
+            for layer, (weight, bias) in zip(linear_layers, prepared):
+                layer.weight.copy_(weight)
+                layer.bias.copy_(bias)
+
+    def save(self, path: str | Path) -> None
         torch = self._torch()
         config = {
             "input_dim": self.input_dim, "output_dim": self.output_dim,
