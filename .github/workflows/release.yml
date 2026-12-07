@@ -40,6 +40,22 @@ jobs:
           assert project == rid.__version__ == citation, (project, rid.__version__, citation)
           print("Version metadata aligned:", project)
           PY
+      - name: Verify release tag matches package version
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          python - <<'PY'
+          import os
+          import tomllib
+          from pathlib import Path
+
+          version = tomllib.loads(Path("pyproject.toml").read_text())["project"]["version"]
+          expected_tag = f"v{version}"
+          actual_tag = os.environ["RELEASE_TAG"]
+          if actual_tag != expected_tag:
+              raise SystemExit(f"Refusing release: tag {actual_tag!r} does not match package version {version!r} (expected {expected_tag!r})")
+          print("Release tag matches package version:", actual_tag)
+          PY
       - name: Build wheel and source distribution
         run: python -m build
       - name: Validate distribution metadata
