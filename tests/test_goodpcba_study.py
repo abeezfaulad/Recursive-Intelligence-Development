@@ -289,3 +289,72 @@ def test_preregistered_grid_rejects_query_order_change_before_callbacks():
             max_total_coalition_evaluations=16,
         )
     assert callbacks_called == []
+
+
+def test_model_state_intervention_keeps_molecular_partition_unchanged():
+    torch = pytest.importorskip("torch")
+    from rid.benchmarks.goodpcba_episode import make_goodpcba_episode_callbacks
+
+    initial_model = torch.nn.Linear(1, 1, bias=False)
+    with torch.no_grad():
+        initial_model.weight.fill_(1.0)
+
+    def model_transform(model, candidate):
+        with torch.no_grad():
+            model.weight.add_(float(candidate.payload))
+        return model
+
+    callbacks = make_goodpcba_episode_callbacks(
+        initial_model,
+        no_change_candidate_id="no-change",
+        adapt_fn=lambda model, support: model,
+        evaluate_losses_fn=lambda model, graphs: [
+            float(model.weight.detach().cpu().item()) for _ in graphs
+        ],
+        random_seed=7,
+        candidate_model_transform_fn=model_transform,
+        cluster_id_fn=None,
+    )
+    support = ["support-1", "support-2"]
+    future = ["future-1", "future-2"]
+    retention = ["retention-1", "retention-2"]
+    before = (list(support), list(future), list(retention))
+    samples = callbacks.measure_candidate(
+        Candidate("internal-update", "model-state update", payload="1.0"),
+        support,
+        future,
+        retention,
+    )
+    assert samples["future_gains"] == (-1.0, -1.0)
+    assert samples["old_task_damages"] == (1.0, 1.0)
+    assert (support, future, retention) == before
+    assert float(initial_model.weight.detach().cpu().item()) == pytest.approx(1.0)
+
+
+def test_exact_flis_coalition_callback_supports_model_state_updates():
+    torch = pytest.importorskip("torch")
+    from rid.benchmarks.goodpcba_episode import make_goodpcba_coalition_loss_callback
+
+    initial_model = torch.nn.Linear(1, 1, bias=False)
+    with torch.no_grad():
+        initial_model.weight.fill_(1.0)
+
+    def model_transform(model, candidate):
+        with torch.no_grad():
+            model.weight.add_(float(candidate.payload))
+        return model
+
+    callback = make_goodpcba_coalition_loss_callback(
+        initial_model,
+        adapt_fn=lambda model, support: model,
+        evaluate_losses_fn=lambda model, graphs: [
+            float(model.weight.detach().cpu().item()) for _ in graphs
+        ],
+        random_seed=11,
+        candidate_model_transform_fn=model_transform,
+        cluster_id_fn=None,
+    )
+    candidate = Candidate("internal-update", "model-state update", payload="0.5")
+    assert callback((), ["s1", "s2"], ["d1", "d2"]) == pytest.approx(1.0)
+    assert callback((candidate,), ["s1", "s2"], ["d1", "d2"]) == pytest.approx(1.5)
+    assert float(initial_model.weight.detach().cpu().item()) == pytest.approx(1.0)
