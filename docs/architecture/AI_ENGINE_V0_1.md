@@ -62,6 +62,18 @@ architecture and parameter shapes before mutating the destination model.
 This is a parameter-transfer primitive, not yet a general optimizer-state,
 arbitrary-layer, or graph-structure interchange format.
 
+## FLIS over model-state interventions
+
+`compute_state_flis(base_state, interventions, loss_evaluator)` evaluates every
+coalition from the same immutable starting snapshot, applies transformations
+in mapping insertion order, and returns the existing exact Möbius FLIS result.
+The default limit is eight interventions (256 coalition evaluations); callers
+must deliberately raise the cap to request a larger exponential run. The loss
+callback must use the same fixed evaluation set and metric for every coalition.
+This utility measures interactions for the supplied model-state changes; it
+does not establish future-task transfer or guarantee that the chosen changes
+are beneficial.
+
 ## Deliberate boundaries
 
 This is an early, correctness-oriented MLP engine, not a replacement for
