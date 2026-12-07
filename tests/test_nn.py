@@ -56,3 +56,31 @@ def test_regression_training():
 def test_invalid_architectures_are_rejected(kwargs):
     with pytest.raises(ValueError):
         RIDModel(**kwargs)
+
+def test_backpropagation_matches_finite_differences():
+    model = RIDModel(2, 2, hidden_dims=(3,), seed=19)
+    X = np.array([[0.2, -0.7], [1.1, 0.4], [-0.3, 0.8]], dtype=float)
+    y = np.array([0, 1, 0], dtype=np.int64)
+    _, grad_w, grad_b = model._loss_and_gradient(X, y)
+    epsilon = 1e-6
+
+    for layer in range(len(model.weights)):
+        for index in np.ndindex(model.weights[layer].shape):
+            original = model.weights[layer][index]
+            model.weights[layer][index] = original + epsilon
+            plus = model._loss_and_gradient(X, y)[0]
+            model.weights[layer][index] = original - epsilon
+            minus = model._loss_and_gradient(X, y)[0]
+            model.weights[layer][index] = original
+            numerical = (plus - minus) / (2 * epsilon)
+            assert numerical == pytest.approx(grad_w[layer][index], abs=2e-5)
+
+        for index in np.ndindex(model.biases[layer].shape):
+            original = model.biases[layer][index]
+            model.biases[layer][index] = original + epsilon
+            plus = model._loss_and_gradient(X, y)[0]
+            model.biases[layer][index] = original - epsilon
+            minus = model._loss_and_gradient(X, y)[0]
+            model.biases[layer][index] = original
+            numerical = (plus - minus) / (2 * epsilon)
+            assert numerical == pytest.approx(grad_b[layer][index], abs=2e-5)
