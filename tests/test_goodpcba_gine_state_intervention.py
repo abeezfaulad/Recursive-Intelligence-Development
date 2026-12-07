@@ -275,6 +275,15 @@ def test_goodpcba_gine_integrates_rid_relationship_map_differentiably():
     assert logits.shape == (2, 3)
     assert model.rid_structural_feature_dim == 8 + 2 + 1
     assert model.head.in_features == 11
+    pooled = torch.linspace(-0.5, 0.5, 16).reshape(2, 8)
+    mapped = model.apply_rid_structure_features(pooled)
+    expected = torch.tensor(
+        [structure.transform((row.tolist(),))[0] for row in pooled],
+        dtype=pooled.dtype,
+    )
+    torch.testing.assert_close(mapped, expected)
+    assert "rid_relationship_indices" in model.state_dict()
+    assert "rid_relationship_weights" in model.state_dict()
     logits.square().mean().backward()
     gradient = model.conv1.nn[0].weight.grad
     assert gradient is not None
