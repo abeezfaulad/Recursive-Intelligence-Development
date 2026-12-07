@@ -1,6 +1,6 @@
 # RID v1.0.0 software release plan
 
-**Status:** execution plan; no v1.0.0 release is authorized or ready.  
+**Status:** v1.0.0 candidate preparation is authorized; no tag or publication has occurred, and release gates remain open.  
 **Target:** a stable, installable, documented research-software release of `ridpy`, with import namespace `rid`.  
 **Important distinction:** a software version `1.0.0` is not, by itself, evidence that RID is a validated scientific theory or that it outperforms other AI systems.
 

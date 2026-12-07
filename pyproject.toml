@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ridpy"
-version = "0.3.2a1"
+version = "1.0.0"
 description = "RID: experimental framework for structural knowledge evolution and future-task learning"
 keywords = ["artificial intelligence", "graph learning", "few-shot learning", "research framework"]
 readme = "README.md"
@@ -13,11 +13,12 @@ license = "Apache-2.0"
 license-files = ["LICENSE"]
 authors = [{name = "RID contributors"}]
 classifiers = [
-  "Development Status :: 2 - Pre-Alpha",
+  "Development Status :: 4 - Beta",
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3.10",
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
 ]
 
 [project.urls]

@@ -1,3 +1,15 @@
+## 1.0.0 — release candidate in preparation (not yet published)
+
+### Scope
+- Freeze the dependency-light public API in rid and rid.api; specialist module internals and benchmark adapters remain experimental.
+- Consolidate the five-module research workflow, FLIS analysis, guarded state updates, provenance, and optional graph-learning experiments into one ridpy distribution.
+- Preserve the distinction between a stable software API and an experimentally unvalidated research hypothesis.
+
+### Verification and limitations
+- This candidate is not published. Do not install it from PyPI or cite it as a released artifact until the v1.0.0 tag workflow succeeds.
+- Conditional mathematical results and software tests do not establish RID superiority, general neural-network transfer, or scientific novelty.
+- No confirmatory GOOD-PCBA experiment, independent mathematical review, or external security review is claimed.
+
 ## Unreleased
 
 ### Added

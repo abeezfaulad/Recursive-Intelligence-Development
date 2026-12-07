@@ -51,6 +51,7 @@ jobs:
           /tmp/rid-wheel-test/bin/python -m pip install dist/*.whl
           /tmp/rid-wheel-test/bin/python -c "import rid; print(rid.__version__)"
           /tmp/rid-wheel-test/bin/rid-benchmark --help
+          /tmp/rid-wheel-test/bin/rid-freeze-protocol --help
           /tmp/rid-wheel-test/bin/rid-record-run --help
       - name: Install exact release wheel with GNN and OGB extras
         run: |
@@ -62,6 +63,7 @@ jobs:
           /tmp/rid-wheel-extras/bin/python -c "import rid, torch, torch_geometric, sklearn, ogb; print(rid.__version__, torch.__version__, torch_geometric.__version__, sklearn.__version__, ogb.__version__)"
           /tmp/rid-wheel-extras/bin/rid-gnn-lab --help
           /tmp/rid-wheel-extras/bin/rid-ogb-molhiv --help
+          /tmp/rid-wheel-extras/bin/rid-goodpcba-preflight --help
           /tmp/rid-wheel-extras/bin/rid-goodpcba-smoke --help
       - name: Upload release distributions
         uses: actions/upload-artifact@v4

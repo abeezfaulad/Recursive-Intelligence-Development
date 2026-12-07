@@ -4,7 +4,6 @@ title: "RID — Recursive Intelligence Development"
 type: software
 authors:
   - name: "RID contributors"
-version: 0.3.2a1
-date-released: 2026-12-06
+version: 1.0.0
 url: "https://github.com/abeezfaulad/Recursive-Intelligence-Development"
 license: Apache-2.0
