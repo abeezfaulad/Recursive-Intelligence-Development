@@ -658,6 +658,7 @@ Relevant established work includes:
 - The Shapley-Taylor interaction index, which explicitly studies higher-order feature interactions and relates them to Taylor expansions of multilinear extensions.
 - Continual learning on dynamic graphs, including DyGRAIN and parameter-isolation approaches.
 - Continual knowledge-graph embedding under pattern shifts, including PS-CKGE.
+- Loss of plasticity in deep continual learning, including continual backpropagation and other variability-preserving approaches; this is related to, but distinct from, catastrophic forgetting.
 - Graph structure learning as a mature area for refining or inducing topology for downstream learning.
 
 The potentially distinctive RID hypothesis remains narrower: whether an intervention-coalition interaction signal, combined with few-shot future-task evaluation, explicit retention accounting, and statistically controlled structural commits, yields better future-task utility than carefully matched no-change and established continual-graph-learning baselines at comparable compute cost. This requires a systematic method-level literature review and a confirmatory experiment; the current evidence does not establish it.
@@ -669,6 +670,7 @@ Selected references:
 3. Zhang et al. (2023), “Continual Learning on Dynamic Graphs via Parameter Isolation,” SIGIR 2023, https://doi.org/10.1145/3539618.3591652
 4. Zhao et al. (2025), “Rethinking Continual Knowledge Graph Embedding: Benchmarks and Analysis,” SIGIR 2025, https://doi.org/10.1145/3726302.3730073
 5. Dwork et al. (2015), “The Reusable Holdout: Preserving Validity in Adaptive Data Analysis,” Science 349, https://doi.org/10.1126/science.aaa9375
+6. Dohare et al. (2024), “Loss of plasticity in deep continual learning,” Nature 632:768–774, https://www.nature.com/articles/s41586-024-07711-7
 
 ## 12. Final theory status
 
