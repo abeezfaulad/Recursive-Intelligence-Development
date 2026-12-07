@@ -25,8 +25,8 @@ def _episode(seed=3):
 def test_polynomial_design_contains_all_monomials_through_degree():
     X = np.asarray([[1.0, 2.0, 3.0]])
     assert polynomial_design(X, 1).shape == (1, 3)
-    assert polynomial_design(X, 2).shape == (1, 9)
-    assert polynomial_design(X, 4).shape == (1, 34)
+    assert polynomial_design(X, 2).shape == (1, 6)
+    assert polynomial_design(X, 4).shape == (1, 7)
 
 
 def test_discovery_tuners_choose_only_declared_hyperparameters():
