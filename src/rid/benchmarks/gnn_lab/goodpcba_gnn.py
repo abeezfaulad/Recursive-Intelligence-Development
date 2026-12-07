@@ -362,3 +362,69 @@ def goodpcba_per_graph_losses(model, partition, *, device: str = "cpu") -> np.nd
     if not finite.any():
         raise ValueError("partition contains no graphs with observed assay labels")
     return values[finite].astype(float, copy=False)
+
+
+def make_goodpcba_gine_state_transform(interventions):
+    """Create label-preserving internal-state interventions for a GOOD-PCBA GINE.
+
+    `interventions` maps candidate IDs to (parameter_name, positive_scale).
+    Only bond-embedding tables and GINE message MLP weights are eligible. The
+    transform edits a freshly copied model, never the molecular graph or its
+    assay labels. This is a parameter-state intervention, not a graph edit or
+    evidence that the chosen parameter has a semantic relationship meaning.
+
+    Example:
+        transform = make_goodpcba_gine_state_transform({
+            "bond-embedding-attenuation": ("bond_embeddings.0.weight", 0.9),
+            "message-1-amplification": ("conv1.nn.0.weight", 1.1),
+        })
+    """
+    import math
+    from collections.abc import Mapping
+
+    if not isinstance(interventions, Mapping) or not interventions:
+        raise ValueError("interventions must be a non-empty mapping")
+    normalized = {}
+    for candidate_id, specification in interventions.items():
+        if not isinstance(candidate_id, str) or not candidate_id.strip():
+            raise ValueError("candidate IDs must be non-empty strings")
+        if (
+            not isinstance(specification, (tuple, list))
+            or len(specification) != 2
+        ):
+            raise ValueError("each intervention must be (parameter_name, scale)")
+        parameter_name, scale = specification
+        if not isinstance(parameter_name, str) or not parameter_name.strip():
+            raise ValueError("parameter_name must be a non-empty string")
+        if not (
+            parameter_name.startswith("bond_embeddings.")
+            or parameter_name.startswith("conv1.nn.")
+            or parameter_name.startswith("conv2.nn.")
+        ):
+            raise ValueError(
+                "only bond_embeddings and conv1/conv2 message MLP parameters "
+                "may be structurally intervened"
+            )
+        if isinstance(scale, bool):
+            raise ValueError("scale must be a finite positive number different from one")
+        scale = float(scale)
+        if not math.isfinite(scale) or scale <= 0.0 or scale == 1.0:
+            raise ValueError("scale must be finite, positive, and different from one")
+        normalized[candidate_id] = (parameter_name, scale)
+
+    def transform(model, candidate):
+        candidate_id = getattr(candidate, "candidate_id", None)
+        if candidate_id not in normalized:
+            raise ValueError(f"no GINE state intervention registered for {candidate_id!r}")
+        if not callable(getattr(model, "named_parameters", None)):
+            raise TypeError("model must expose named_parameters()")
+        parameter_name, scale = normalized[candidate_id]
+        parameters = dict(model.named_parameters())
+        if parameter_name not in parameters:
+            raise ValueError(f"model has no parameter named {parameter_name!r}")
+        torch, _, _, _, _ = _torch_stack()
+        with torch.no_grad():
+            parameters[parameter_name].mul_(scale)
+        return model
+
+    return transform
