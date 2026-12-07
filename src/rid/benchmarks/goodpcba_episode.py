@@ -411,11 +411,11 @@ def make_goodpcba_coalition_loss_callback(
         for candidate in coalition:
             if transform_fn is None:
                 edited_support = _default_transform(
-                    candidate, edited_support, "__no_change__",
+                    candidate, edited_support, "",
                     partition_role="support", audit_sink=[],
                 )
                 edited_discovery = _default_transform(
-                    candidate, edited_discovery, "__no_change__",
+                    candidate, edited_discovery, "",
                     partition_role="discovery", audit_sink=[],
                 )
             else:
