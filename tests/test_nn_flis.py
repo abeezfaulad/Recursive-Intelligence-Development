@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from rid.nn import (
-    LayerState, ModelState, ParameterTensor, RIDModel, compute_state_flis,
+    LayerState, ParameterTensor, RIDModel, compute_state_flis,
 )
 
 
