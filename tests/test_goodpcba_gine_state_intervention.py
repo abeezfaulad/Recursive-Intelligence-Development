@@ -5,6 +5,7 @@ from rid.core.evaluation import Candidate
 from rid.benchmarks.gnn_lab.goodpcba_gnn import (
     GoodPCBAGNN,
     make_goodpcba_gine_state_transform,
+    propose_goodpcba_gine_state_interventions,
 )
 
 
@@ -79,3 +80,26 @@ def test_gine_state_transform_requires_registered_candidate_and_parameter():
     })
     with pytest.raises(ValueError, match="no parameter named"):
         missing(model, Candidate("missing", "missing"))
+
+
+def test_gine_candidate_proposer_returns_bounded_candidates_and_transform():
+    model = _small_gine()
+    import torch
+
+    candidates, transform = propose_goodpcba_gine_state_interventions(model)
+    assert 1 <= len(candidates) <= 8
+    assert len({item.candidate_id for item in candidates}) == len(candidates)
+    first = candidates[0]
+    parameter_name = first.candidate_id.split("gine-state:", 1)[1].rsplit(":scale=", 1)[0]
+    before = dict(model.named_parameters())[parameter_name].detach().clone()
+    transform(model, first)
+    after = dict(model.named_parameters())[parameter_name].detach()
+    assert not torch.equal(before, after)
+
+
+def test_gine_candidate_proposer_enforces_exact_flis_budget():
+    model = _small_gine()
+    with pytest.raises(ValueError, match="exceeds max_candidates"):
+        propose_goodpcba_gine_state_interventions(
+            model, scales=(0.8, 0.9, 1.1), max_candidates=8
+        )
