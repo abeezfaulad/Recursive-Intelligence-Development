@@ -1,0 +1,134 @@
+import pytest
+
+from rid.core.evaluation import Candidate
+from rid.benchmarks.structural_episode import StructuralEpisode
+from rid.benchmarks.goodpcba_study import (
+    METHODS,
+    holm_adjust,
+    run_goodpcba_five_arm_episode,
+)
+
+
+def _episode(with_audit=True):
+    identity = {
+        role: {
+            "graph_ids": [f"{role}-g1", f"{role}-g2"],
+            "cluster_ids": [f"{role}-s1", f"{role}-s2"],
+        }
+        for role in ("support", "discovery", "validation", "query", "retention")
+    }
+    return StructuralEpisode(
+        episode_id="synthetic-goodpcba",
+        support=("support-1", "support-2"),
+        discovery=("discovery-1", "discovery-2"),
+        validation=("validation-1", "validation-2"),
+        query=("query-1", "query-2"),
+        retention=("retention-1", "retention-2"),
+        partition_identity=identity if with_audit else None,
+    )
+
+
+def _candidates():
+    return (
+        Candidate("no-change", "baseline"),
+        Candidate("add-a", "candidate a", cost=0.01, payload='{"operations":[]}'),
+        Candidate("add-b", "candidate b", cost=0.02, payload='{"operations":[]}'),
+        Candidate("add-c", "candidate c", cost=0.03, payload='{"operations":[]}'),
+    )
+
+
+def test_five_arm_runner_uses_exact_flis_and_validates_before_query():
+    events = []
+
+    def measure(candidate, support, future, retention):
+        role = "validation" if future[0].startswith("validation") else "discovery"
+        events.append((role, candidate.candidate_id))
+        gains = {
+            "add-a": (0.40, 0.40),
+            "add-b": (0.35, 0.35),
+            "add-c": (0.30, 0.30),
+        }[candidate.candidate_id]
+        return {"future_gains": gains, "old_task_damages": (0.0, 0.0)}
+
+    def coalition_loss(coalition, support, discovery):
+        ids = {item.candidate_id for item in coalition}
+        value = 1.0
+        if "add-a" in ids:
+            value -= 0.10
+        if "add-b" in ids:
+            value -= 0.08
+        if "add-c" in ids:
+            value -= 0.06
+        if {"add-a", "add-b"} <= ids:
+            value -= 0.08
+        return value
+
+    def query(candidate, support, heldout):
+        events.append(("query", candidate.candidate_id))
+        return {"no-change": 0.5, "add-a": 0.4, "add-b": 0.3, "add-c": 0.2}[
+            candidate.candidate_id
+        ]
+
+    result = run_goodpcba_five_arm_episode(
+        _episode(),
+        _candidates(),
+        no_change_candidate_id="no-change",
+        measure_candidate=measure,
+        query_evaluator=query,
+        coalition_loss_evaluator=coalition_loss,
+        random_seed=2026,
+        confidence_z=0.0,
+        retention_budget=0.01,
+    )
+
+    assert tuple(item.method for item in result.outcomes) == METHODS
+    assert result.coalition_evaluations == 8
+    assert len(result.flis.interactions) == 7
+    assert all(not item.abstained for item in result.outcomes)
+    last_validation = max(i for i, item in enumerate(events) if item[0] == "validation")
+    first_query = min(i for i, item in enumerate(events) if item[0] == "query")
+    assert first_query > last_validation
+    assert result.outcome("no_change").query_loss == pytest.approx(0.5)
+    assert result.outcome("rid_flis").candidate_id == "add-a"
+
+
+def test_five_arm_runner_requires_verified_partition_identity():
+    with pytest.raises(ValueError, match="partition_identity"):
+        run_goodpcba_five_arm_episode(
+            _episode(with_audit=False),
+            _candidates(),
+            no_change_candidate_id="no-change",
+            measure_candidate=lambda *args: {},
+            query_evaluator=lambda *args: 0.0,
+            coalition_loss_evaluator=lambda *args: 1.0,
+            random_seed=1,
+        )
+
+
+def test_exact_flis_candidate_pool_is_capped_before_exponential_work():
+    candidates = [Candidate("none", "no change")]
+    candidates.extend(Candidate(f"c{i}", f"candidate {i}") for i in range(9))
+    with pytest.raises(ValueError, match="capped at 8"):
+        run_goodpcba_five_arm_episode(
+            _episode(),
+            candidates,
+            no_change_candidate_id="none",
+            measure_candidate=lambda *args: {"future_gains": (1, 1), "old_task_damages": (0, 0)},
+            query_evaluator=lambda *args: 0.0,
+            coalition_loss_evaluator=lambda *args: 1.0,
+            random_seed=1,
+        )
+
+
+def test_holm_adjustment_is_monotone_and_order_independent():
+    result = holm_adjust({"greedy": 0.04, "random": 0.01, "ablation": 0.03})
+    assert result == {"random": pytest.approx(0.03),
+                      "ablation": pytest.approx(0.06),
+                      "greedy": pytest.approx(0.06)}
+    assert holm_adjust({"ablation": 0.03, "random": 0.01, "greedy": 0.04}) == result
+
+
+@pytest.mark.parametrize("values", [{}, {"x": -0.1}, {"x": 1.1}, {"x": float("nan")}])
+def test_holm_rejects_invalid_p_values(values):
+    with pytest.raises(ValueError):
+        holm_adjust(values)
