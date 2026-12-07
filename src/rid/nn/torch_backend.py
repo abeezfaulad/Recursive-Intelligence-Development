@@ -1,0 +1,180 @@
+"""Optional PyTorch implementation of RID's common model interface."""
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+
+class RIDTorchModel:
+    """PyTorch MLP implementing the RIDModel training/prediction interface."""
+
+    def __init__(
+        self,
+        input_dim: int,
+        output_dim: int,
+        hidden_dims: tuple[int, ...] | list[int] = (64, 32),
+        *,
+        task: str = "classification",
+        seed: int = 0,
+        device: str = "auto",
+    ) -> None:
+        torch = self._torch()
+        if not isinstance(input_dim, int) or input_dim < 1:
+            raise ValueError("input_dim must be a positive integer")
+        if not isinstance(output_dim, int) or output_dim < 1:
+            raise ValueError("output_dim must be a positive integer")
+        if task not in {"classification", "regression"}:
+            raise ValueError("task must be 'classification' or 'regression'")
+        dims = tuple(hidden_dims)
+        if any(not isinstance(width, int) or width < 1 for width in dims):
+            raise ValueError("hidden_dims must contain positive integers")
+        if device == "auto":
+            device = "cuda" if torch.cuda.is_available() else "cpu"
+        if device.startswith("cuda") and not torch.cuda.is_available():
+            raise RuntimeError("CUDA was requested but is not available in this PyTorch installation")
+        self.input_dim, self.output_dim = input_dim, output_dim
+        self.hidden_dims, self.task, self.seed, self.device = dims, task, int(seed), device
+        torch.manual_seed(self.seed)
+        if device.startswith("cuda"):
+            torch.cuda.manual_seed_all(self.seed)
+        layers = []
+        previous = input_dim
+        for width in dims:
+            layers.extend((torch.nn.Linear(previous, width), torch.nn.ReLU()))
+            previous = width
+        layers.append(torch.nn.Linear(previous, output_dim))
+        self.network = torch.nn.Sequential(*layers).to(device)
+        self.history: list[dict[str, float]] = []
+
+    @staticmethod
+    def _torch():
+        try:
+            import torch
+        except ImportError as exc:  # pragma: no cover
+            raise ImportError('Install the PyTorch backend with: pip install "ridpy[torch]"') from exc
+        return torch
+
+    def _inputs(self, X: Any):
+        torch = self._torch()
+        x = torch.as_tensor(X, dtype=torch.float32, device=self.device)
+        if x.ndim != 2 or x.shape[1] != self.input_dim or x.shape[0] == 0:
+            raise ValueError(f"X must have shape (n_samples, {self.input_dim}) and be non-empty")
+        if not torch.isfinite(x).all():
+            raise ValueError("X must contain only finite values")
+        return x
+
+    def _targets(self, y: Any, n: int):
+        torch = self._torch()
+        if self.task == "classification":
+            target = torch.as_tensor(y, device=self.device)
+            if target.ndim != 1 or len(target) != n or target.dtype not in (
+                torch.int8, torch.int16, torch.int32, torch.int64, torch.uint8
+            ):
+                raise ValueError("classification y must be a 1D integer-label array")
+            target = target.to(dtype=torch.long)
+            if torch.any(target < 0) or torch.any(target >= self.output_dim):
+                raise ValueError("classification labels must be in [0, output_dim)")
+            return target
+        target = torch.as_tensor(y, dtype=torch.float32, device=self.device)
+        if target.ndim == 1 and self.output_dim == 1:
+            target = target.reshape(-1, 1)
+        if tuple(target.shape) != (n, self.output_dim):
+            raise ValueError(f"regression y must have shape (n_samples, {self.output_dim})")
+        if not torch.isfinite(target).all():
+            raise ValueError("y must contain only finite values")
+        return target
+
+    def fit(
+        self, X: Any, y: Any, *, epochs: int = 100, batch_size: int = 32,
+        learning_rate: float = 0.01, shuffle: bool = True,
+    ) -> list[dict[str, float]]:
+        torch = self._torch()
+        if not isinstance(epochs, int) or epochs < 1:
+            raise ValueError("epochs must be a positive integer")
+        if not isinstance(batch_size, int) or batch_size < 1:
+            raise ValueError("batch_size must be a positive integer")
+        if learning_rate <= 0:
+            raise ValueError("learning_rate must be positive")
+        x = self._inputs(X)
+        target = self._targets(y, len(x))
+        dataset = torch.utils.data.TensorDataset(x, target)
+        generator = torch.Generator(device="cpu").manual_seed(self.seed)
+        loader = torch.utils.data.DataLoader(
+            dataset, batch_size=batch_size, shuffle=shuffle, generator=generator
+        )
+        optimizer = torch.optim.SGD(self.network.parameters(), lr=learning_rate)
+        criterion = (
+            torch.nn.CrossEntropyLoss()
+            if self.task == "classification"
+            else torch.nn.MSELoss()
+        )
+        self.history = []
+        for epoch in range(epochs):
+            self.network.train()
+            for batch_x, batch_y in loader:
+                optimizer.zero_grad(set_to_none=True)
+                loss = criterion(self.network(batch_x), batch_y)
+                loss.backward()
+                optimizer.step()
+            record = self.evaluate(x, target)
+            record["epoch"] = float(epoch + 1)
+            self.history.append(record)
+        return [dict(item) for item in self.history]
+
+    def predict_proba(self, X: Any):
+        if self.task != "classification":
+            raise RuntimeError("predict_proba is available only for classification")
+        torch = self._torch()
+        self.network.eval()
+        with torch.no_grad():
+            return torch.softmax(self.network(self._inputs(X)), dim=1).cpu().numpy()
+
+    def predict(self, X: Any):
+        if self.task == "classification":
+            return self.predict_proba(X).argmax(axis=1)
+        torch = self._torch()
+        self.network.eval()
+        with torch.no_grad():
+            return self.network(self._inputs(X)).cpu().numpy()
+
+    def evaluate(self, X: Any, y: Any) -> dict[str, float]:
+        torch = self._torch()
+        x = self._inputs(X)
+        target = self._targets(y, len(x))
+        self.network.eval()
+        with torch.no_grad():
+            output = self.network(x)
+            if self.task == "classification":
+                loss = torch.nn.functional.cross_entropy(output, target).item()
+                accuracy = (output.argmax(dim=1) == target).float().mean().item()
+                return {"loss": float(loss), "accuracy": float(accuracy)}
+            mse = torch.mean((output - target) ** 2).item()
+            return {"loss": float(mse), "mse": float(mse)}
+
+    def save(self, path: str | Path) -> None:
+        torch = self._torch()
+        config = {
+            "input_dim": self.input_dim, "output_dim": self.output_dim,
+            "hidden_dims": list(self.hidden_dims), "task": self.task,
+            "seed": self.seed, "device": "cpu",
+        }
+        torch.save(
+            {"config": config, "state_dict": {
+                key: value.detach().cpu() for key, value in self.network.state_dict().items()
+            }},
+            Path(path),
+        )
+
+    @classmethod
+    def load(cls, path: str | Path, *, device: str = "auto") -> "RIDTorchModel":
+        torch = cls._torch()
+        try:
+            payload = torch.load(Path(path), map_location="cpu", weights_only=True)
+        except TypeError:  # Compatibility with older supported torch releases.
+            payload = torch.load(Path(path), map_location="cpu")
+        model = cls(**{**payload["config"], "device": device})
+        model.network.load_state_dict(payload["state_dict"], strict=True)
+        return model
+
+
+__all__ = ["RIDTorchModel"]
