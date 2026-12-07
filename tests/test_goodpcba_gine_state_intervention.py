@@ -149,3 +149,88 @@ def test_gine_state_transform_wires_into_matched_callbacks_without_graph_edits()
     assert support == ("support-a", "support-b")
     assert future == ("future-a", "future-b", "future-c")
     assert retention == ("old-a", "old-b")
+
+
+def test_gine_state_intervention_runs_through_real_gine_forward_and_coalition():
+    torch = pytest.importorskip("torch")
+    pyg = pytest.importorskip("torch_geometric")
+    from torch_geometric.data import Data
+    from rid.benchmarks.goodpcba_episode import (
+        make_goodpcba_episode_callbacks,
+        make_goodpcba_coalition_loss_callback,
+    )
+    from rid.benchmarks.gnn_lab.goodpcba_gnn import (
+        adapt_goodpcba_gnn,
+        goodpcba_per_graph_losses,
+    )
+
+    model = _small_gine()
+
+    def graph(index):
+        return Data(
+            x=torch.tensor([[1, 1], [2, 1], [3, 2]], dtype=torch.long),
+            edge_index=torch.tensor(
+                [[0, 1, 1, 2], [1, 0, 2, 1]], dtype=torch.long
+            ),
+            edge_attr=torch.tensor(
+                [[1, 1], [1, 1], [2, 2], [2, 2]], dtype=torch.long
+            ),
+            y=torch.tensor(
+                [[float(index % 2), float((index + 1) % 2), 1.0]],
+                dtype=torch.float32,
+            ),
+        )
+
+    support = [graph(i) for i in range(4)]
+    discovery = [graph(i + 4) for i in range(4)]
+    future = [graph(i + 8) for i in range(4)]
+    retention = [graph(i + 12) for i in range(4)]
+    query = [graph(i + 16) for i in range(4)]
+    candidate = Candidate(
+        "gine-state:bond_embeddings.0.weight:scale=0.9",
+        "attenuate first bond embedding table",
+    )
+    transform = make_goodpcba_gine_state_transform({
+        candidate.candidate_id: ("bond_embeddings.0.weight", 0.9),
+    })
+
+    def adapt_fn(copy_model, fixed_support):
+        return adapt_goodpcba_gnn(
+            copy_model,
+            fixed_support,
+            steps=1,
+            batch_size=2,
+            learning_rate=1e-3,
+            weight_decay=1e-5,
+        )
+
+    callbacks = make_goodpcba_episode_callbacks(
+        model,
+        no_change_candidate_id="no-change",
+        adapt_fn=adapt_fn,
+        evaluate_losses_fn=goodpcba_per_graph_losses,
+        candidate_model_transform_fn=transform,
+        random_seed=2026,
+        cluster_id_fn=lambda partition: tuple(
+            f"scaffold-{index}" for index in range(len(partition))
+        ),
+    )
+    samples = callbacks.measure_candidate(candidate, support, future, retention)
+    assert len(samples["future_gains"]) == 4
+    assert len(samples["old_task_damages"]) == 4
+    assert all(torch.isfinite(torch.tensor(value)) for value in samples["future_gains"])
+    assert all(torch.isfinite(torch.tensor(value)) for value in samples["old_task_damages"])
+    assert torch.isfinite(torch.tensor(callbacks.query_evaluator(candidate, support, query)))
+
+    coalition_loss = make_goodpcba_coalition_loss_callback(
+        model,
+        adapt_fn=adapt_fn,
+        evaluate_losses_fn=goodpcba_per_graph_losses,
+        candidate_model_transform_fn=transform,
+        random_seed=2026,
+        cluster_id_fn=lambda partition: tuple(
+            f"scaffold-{index}" for index in range(len(partition))
+        ),
+    )
+    value = coalition_loss((candidate,), support, discovery)
+    assert torch.isfinite(torch.tensor(value))
