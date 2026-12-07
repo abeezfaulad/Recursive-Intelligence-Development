@@ -65,7 +65,9 @@ from rid.api import (
 ```
 
 Specialist APIs remain available from their module namespaces, for example
-`rid.sfs`, `rid.lkr`, `rid.sdpe`, `rid.ckee`, and `rid.core`.
+`rid.sfs`, `rid.lkr`, `rid.sdpe`, `rid.ckee`, and `rid.core`; these are experimental
+unless re-exported by `rid.api.__all__`. See the [v1 API compatibility policy](API_COMPATIBILITY.md)
+for the supported surface and compatibility guarantees.
 
 ## Package boundaries
 
