@@ -171,6 +171,36 @@ class GoodPCBAGNN:
                 encoded = _encode_categories(values, cardinalities)
                 return sum(embedding(encoded[:, i]) for i, embedding in enumerate(embeddings))
 
+            def apply_rid_structure_features(self, pooled):
+                """Apply the differentiable RID relationship map to pooled GINE states."""
+                if pooled.ndim != 2 or pooled.shape[1] != hidden_channels:
+                    raise ValueError(
+                        f"pooled states must have shape (batch, {hidden_channels})"
+                    )
+                if self.rid_relationship_indices.shape[0] == 0:
+                    return pooled
+                relationship_features = (
+                    pooled.index_select(1, self.rid_relationship_indices[:, 0])
+                    * pooled.index_select(1, self.rid_relationship_indices[:, 1])
+                    * self.rid_relationship_weights.unsqueeze(0)
+                )
+                feature_parts = [pooled, relationship_features]
+                if (
+                    self.include_relationship_interactions
+                    and relationship_features.shape[1] > 1
+                ):
+                    interaction_features = torch.stack(
+                        [
+                            relationship_features[:, left] * relationship_features[:, right]
+                            for left, right in combinations(
+                                range(relationship_features.shape[1]), 2
+                            )
+                        ],
+                        dim=1,
+                    )
+                    feature_parts.append(interaction_features)
+                return torch.cat(feature_parts, dim=1)
+
             def forward(self, batch):
                 x = self._sum_embeddings(
                     batch.x, self.atom_embeddings, self.atom_cardinalities
@@ -187,21 +217,7 @@ class GoodPCBAGNN:
                 x = F.dropout(x, p=self.dropout, training=self.training)
                 x = F.relu(self.norm2(self.conv2(x, edge_index, edge_attr=edge)))
                 pooled = global_mean_pool(x, batch.batch)
-                if self.rid_relationship_specs:
-                    relationship_features = torch.stack(
-                        [weight * pooled[:, source] * pooled[:, target]
-                         for source, target, weight in self.rid_relationship_specs],
-                        dim=1,
-                    )
-                    feature_parts = [pooled, relationship_features]
-                    if self.include_relationship_interactions and relationship_features.shape[1] > 1:
-                        interaction_features = torch.stack(
-                            [relationship_features[:, left] * relationship_features[:, right]
-                             for left, right in combinations(range(relationship_features.shape[1]), 2)],
-                            dim=1,
-                        )
-                        feature_parts.append(interaction_features)
-                    pooled = torch.cat(feature_parts, dim=1)
+                pooled = self.apply_rid_structure_features(pooled)
                 return self.head(pooled)
 
         return Model()
