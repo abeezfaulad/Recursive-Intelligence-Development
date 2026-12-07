@@ -5,11 +5,11 @@ from rid.benchmarks.structural_episode import StructuralEpisode
 from rid.benchmarks.goodpcba_study import (
     METHODS,
     holm_adjust,
-    run_goodpcba_five_arm_episode,
+    run_goodpcba_five_arm_episode,\n    run_goodpcba_preregistered_grid,
 )
 
 
-def _episode(with_audit=True):
+def _episode(with_audit=True, episode_id="synthetic-goodpcba"):
     identity = {
         role: {
             "graph_ids": [f"{role}-g1", f"{role}-g2"],
@@ -18,7 +18,7 @@ def _episode(with_audit=True):
         for role in ("support", "discovery", "validation", "query", "retention")
     }
     return StructuralEpisode(
-        episode_id="synthetic-goodpcba",
+        episode_id=episode_id,
         support=("support-1", "support-2"),
         discovery=("discovery-1", "discovery-2"),
         validation=("validation-1", "validation-2"),
@@ -173,3 +173,66 @@ def test_discovery_coalition_callback_uses_same_adaptation_and_cluster_free_mode
     assert value == pytest.approx(8.0)
     assert len(adapted_models) == 1
     assert adapted_models[0].steps == 4
+
+
+def test_preregistered_grid_runs_all_seed_budget_cells_with_cost_preflight():
+    def episode_factory(seed, budget):
+        assert budget == 2
+        return _episode(episode_id=f"episode-{seed}-{budget}")
+
+    def candidate_factory(seed, budget):
+        return _candidates()
+
+    def callback_factory(seed, budget, episode):
+        def measure(candidate, support, future, retention):
+            gain = {"add-a": 0.4, "add-b": 0.35, "add-c": 0.3}[candidate.candidate_id]
+            return {"future_gains": (gain, gain), "old_task_damages": (0.0, 0.0)}
+
+        def query_vector(candidate, support, query):
+            value = {"no-change": 0.5, "add-a": 0.4, "add-b": 0.3, "add-c": 0.2}[
+                candidate.candidate_id
+            ]
+            return (value, value + 0.01), ("scaffold-a", "scaffold-b")
+
+        def coalition_loss(coalition, support, discovery):
+            ids = {item.candidate_id for item in coalition}
+            return 1.0 - 0.1 * len(ids)
+
+        return {
+            "measure_candidate": measure,
+            "query_loss_vector_evaluator": query_vector,
+            "coalition_loss_evaluator": coalition_loss,
+        }
+
+    result = run_goodpcba_preregistered_grid(
+        episode_factory=episode_factory,
+        candidate_factory=candidate_factory,
+        callback_factory=callback_factory,
+        no_change_candidate_id="no-change",
+        seeds=(2026, 2027),
+        support_budgets=(2,),
+        max_total_coalition_evaluations=16,
+    )
+    assert len(result.cells) == 2
+    assert result.total_exact_coalition_evaluations == 16
+    assert result.cells[0].result.outcome("rid_flis").query_losses is not None
+
+
+def test_preregistered_grid_rejects_excessive_exact_flis_cost_before_episode_load():
+    called = []
+
+    def episode_factory(seed, budget):
+        called.append(True)
+        return _episode()
+
+    with pytest.raises(ValueError, match="exceeding"):
+        run_goodpcba_preregistered_grid(
+            episode_factory=episode_factory,
+            candidate_factory=lambda seed, budget: _candidates(),
+            callback_factory=lambda *args: {},
+            no_change_candidate_id="no-change",
+            seeds=(1,),
+            support_budgets=(2,),
+            max_total_coalition_evaluations=7,
+        )
+    assert called == []
