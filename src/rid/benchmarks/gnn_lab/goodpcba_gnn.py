@@ -400,7 +400,7 @@ def make_goodpcba_gine_state_transform(interventions):
             parameter_name.startswith("bond_embeddings.")
             or parameter_name.startswith("conv1.nn.")
             or parameter_name.startswith("conv2.nn.")
-        ):
+        ) and parameter_name.endswith(".weight"):
             raise ValueError(
                 "only bond_embeddings and conv1/conv2 message MLP parameters "
                 "may be structurally intervened"
@@ -475,6 +475,8 @@ def propose_goodpcba_gine_state_interventions(
         if isinstance(parameter_names, (str, bytes)):
             raise ValueError("parameter_names must be a sequence of parameter paths")
         selected_names = tuple(parameter_names)
+        if any(not isinstance(name, str) or not name.strip() for name in selected_names):
+            raise ValueError("parameter_names must contain non-empty parameter paths")
         if not selected_names or len(set(selected_names)) != len(selected_names):
             raise ValueError("parameter_names must be non-empty and unique")
         if any(name not in eligible for name in selected_names):
