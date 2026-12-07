@@ -85,3 +85,11 @@ implicit-function route to a third-derivative certificate for ridge
 adaptation, bounded-potential evolution, and formal five-module contracts.
 These results are conditional. Their scientific assumptions and implementation
 gaps are recorded in the supplement.
+
+
+The standalone helper is exported as
+\`from rid import sequential_hoeffding_bounds\`. It computes one round's
+alpha-spending Hoeffding bounds when the caller supplies fresh independent
+sampling units and valid deterministic ranges. It does not track rounds,
+verify sample freshness, or commit candidates; callers remain responsible for
+the protocol.
