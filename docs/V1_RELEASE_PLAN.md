@@ -108,7 +108,7 @@ If those scientific criteria are not met, publish RIDPy v1.0.0 only as a stable 
 
 - The current main package is `0.3.2a1`; `0.3.1a1` is the published PyPI release. No v1.0.0 tag exists.
 - The latest main-branch package build, benchmark/tests, and GOOD-PCBA adapter workflows passed at commit `802a53bad13b6c74a9d78e2ff453990e6b441645344e393bc2c84ea3ee12c83d`. These are software CI results, not confirmatory science.
-- The v0.3.2a1 release checklist still records unresolved candidate-wheel extra-install and `twine check` evidence, plus release-owner approval.
+- The exact `0.3.2a1` wheel built from main commit `802a53b` passed base and combined `[gnn,ogb]` clean-environment installation/CLI checks, and `twine check` passed in package workflow run [47877989109](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/47877989109). The `0.3.2a1` owner approval/tag gate remains intentionally open; this alpha is not v1.0.0.
 - The GOOD-PCBA preregistration and licensing audit are open drafts; neither authorizes dataset redistribution or claims an experiment was run.
 - The GOOD-PCBA confirmatory RID experiment has not been run; the current model-state intervention semantics and RID-state-to-GNN integration remain research work.
 - The mathematical specification contains conditional results, not a proof of RID superiority or a complete general theory of learning.
