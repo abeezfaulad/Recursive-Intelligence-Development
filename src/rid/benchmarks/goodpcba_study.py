@@ -20,6 +20,7 @@ from rid.benchmarks.structural_episode import StructuralEpisode
 
 MeasureCandidate = Callable[[Candidate, Any, Any, Any], Mapping[str, Sequence[float]]]
 QueryEvaluator = Callable[[Candidate, Any, Any], float]
+QueryVectorEvaluator = Callable[[Candidate, Any, Any], tuple[Sequence[float], Sequence[str]]]
 CoalitionLossEvaluator = Callable[[tuple[Candidate, ...], Any, Any], float]
 
 METHODS = ("no_change", "random", "greedy", "rid_flis", "flis_ablation")
@@ -33,6 +34,8 @@ class GoodPCBAMethodOutcome:
     validation_accepted: bool
     abstained: bool
     reason: str | None = None
+    query_losses: tuple[float, ...] | None = None
+    query_cluster_ids: tuple[str, ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -112,7 +115,8 @@ def run_goodpcba_five_arm_episode(
     *,
     no_change_candidate_id: str,
     measure_candidate: MeasureCandidate,
-    query_evaluator: QueryEvaluator,
+    query_evaluator: QueryEvaluator | None = None,
+    query_loss_vector_evaluator: QueryVectorEvaluator | None = None,
     coalition_loss_evaluator: CoalitionLossEvaluator,
     random_seed: int,
     retention_weight: float = 1.0,
@@ -153,8 +157,14 @@ def run_goodpcba_five_arm_episode(
         raise ValueError("retention_weight must be finite and non-negative")
     if not isfinite(float(retention_budget)) or retention_budget < 0:
         raise ValueError("retention_budget must be finite and non-negative")
-    if not callable(measure_candidate) or not callable(query_evaluator):
-        raise TypeError("measure_candidate and query_evaluator must be callable")
+    if not callable(measure_candidate):
+        raise TypeError("measure_candidate must be callable")
+    if query_evaluator is not None and not callable(query_evaluator):
+        raise TypeError("query_evaluator must be callable")
+    if query_loss_vector_evaluator is not None and not callable(query_loss_vector_evaluator):
+        raise TypeError("query_loss_vector_evaluator must be callable")
+    if query_evaluator is None and query_loss_vector_evaluator is None:
+        raise ValueError("provide query_evaluator or query_loss_vector_evaluator")
     if not callable(coalition_loss_evaluator):
         raise TypeError("coalition_loss_evaluator must be callable")
 
@@ -251,7 +261,10 @@ def run_goodpcba_five_arm_episode(
 
     # Query data is exposed only here, after all choices and validation gates.
     outcomes = []
-    query_cache: dict[str, float] = {}
+    query_cache: dict[
+        str, tuple[float, tuple[float, ...] | None, tuple[str, ...] | None]
+    ] = {}
+    query_cluster_reference: tuple[str, ...] | None = None
     for method, candidate in selections:
         if candidate is None:
             outcomes.append(GoodPCBAMethodOutcome(
@@ -268,12 +281,35 @@ def run_goodpcba_five_arm_episode(
                 ))
                 continue
         if candidate_id not in query_cache:
-            value = float(query_evaluator(candidate, episode.support, episode.query))
-            if not isfinite(value):
-                raise ValueError("query evaluator must return one finite scalar loss")
-            query_cache[candidate_id] = value
+            if query_loss_vector_evaluator is not None:
+                raw_losses, raw_clusters = query_loss_vector_evaluator(
+                    candidate, episode.support, episode.query
+                )
+                losses = tuple(float(value) for value in raw_losses)
+                clusters = tuple(str(value) for value in raw_clusters)
+                if len(losses) < 2 or len(losses) != len(clusters):
+                    raise ValueError("query losses and scaffold IDs must align and contain at least two graphs")
+                if not all(isfinite(value) for value in losses):
+                    raise ValueError("query loss vector must contain only finite values")
+                if len(set(clusters)) < 2:
+                    raise ValueError("query loss vector must contain at least two scaffold clusters")
+                if query_cluster_reference is None:
+                    query_cluster_reference = clusters
+                elif clusters != query_cluster_reference:
+                    raise ValueError("all policy arms must use identical query graph order and scaffold IDs")
+                grouped: dict[str, list[float]] = {}
+                for loss, cluster in zip(losses, clusters):
+                    grouped.setdefault(cluster, []).append(loss)
+                mean_loss = sum(sum(values) / len(values) for values in grouped.values()) / len(grouped)
+                query_cache[candidate_id] = (mean_loss, losses, clusters)
+            else:
+                value = float(query_evaluator(candidate, episode.support, episode.query))
+                if not isfinite(value):
+                    raise ValueError("query evaluator must return one finite scalar loss")
+                query_cache[candidate_id] = (value, None, None)
+        mean_loss, losses, clusters = query_cache[candidate_id]
         outcomes.append(GoodPCBAMethodOutcome(
-            method, candidate_id, query_cache[candidate_id], True, False, None
+            method, candidate_id, mean_loss, True, False, None, losses, clusters
         ))
 
     return GoodPCBAStudyEpisodeResult(
