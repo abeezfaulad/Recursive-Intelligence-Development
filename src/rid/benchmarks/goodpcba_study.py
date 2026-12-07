@@ -619,8 +619,9 @@ def analyze_goodpcba_grid(
     secondary_methods: Sequence[str] = ("random", "greedy", "flis_ablation"),
     n_resamples: int = 10_000,
     seed: int = 0,
+    retention_margin: float = 0.010,
 ) -> dict[str, Any]:
-    """Analyze paired per-graph query outcomes without dropping abstentions.
+    """Analyze paired query outcomes and the preregistered ID-retention gate.
 
     Positive differences are no-change BCE minus the compared method BCE, so
     positive values favor the intervention. The primary CI is scaffold-
@@ -700,9 +701,51 @@ def analyze_goodpcba_grid(
         primary.get("status") == "complete"
         and primary["cluster_bootstrap"]["lower"] > 0
     )
+
+    retention_cells = []
+    missing_retention_cells = []
+    for cell in grid.cells:
+        selected = cell.result.outcome(primary_method)
+        if selected.candidate_id is None:
+            missing_retention_cells.append(f"{cell.seed}:{cell.support_budget}")
+            continue
+        sample_map = dict(cell.result.validation_samples)
+        samples = sample_map.get(selected.candidate_id)
+        if samples is None or "old_task_damage_cluster_ids" not in samples:
+            missing_retention_cells.append(f"{cell.seed}:{cell.support_budget}")
+            continue
+        retention_cells.append((
+            samples["old_task_damages"],
+            samples["old_task_damage_cluster_ids"],
+        ))
+    if missing_retention_cells:
+        retention_analysis = {
+            "status": "incomplete_due_to_abstention_or_missing_cluster_ids",
+            "missing_cells": tuple(missing_retention_cells),
+            "margin": retention_margin,
+            "noninferiority_passed": False,
+        }
+    else:
+        retention_interval = cluster_bootstrap_grid_mean(
+            retention_cells, n_resamples=n_resamples, seed=seed + 2
+        )
+        retention_analysis = {
+            "status": "complete",
+            "cluster_bootstrap": retention_interval,
+            "margin": retention_margin,
+            "noninferiority_passed": retention_interval["upper"] <= retention_margin,
+            "estimand": "RID_selected_minus_no_change_ID_retention_masked_BCE",
+        }
+    overall_gates_passed = (
+        bool(primary_pass)
+        and retention_analysis["status"] == "complete"
+        and retention_analysis["noninferiority_passed"]
+    )
     return {
         "primary_method": primary_method,
         "primary_hypothesis_passed": bool(primary_pass),
+        "retention_gate": retention_analysis,
+        "statistical_gates_passed": bool(overall_gates_passed),
         "coverage": coverage,
         "comparisons": comparisons,
         "holm_adjusted_secondary_p_values": adjusted,
