@@ -3,54 +3,65 @@
 ## Purpose
 
 RIDPy 1.0.0 provides research coordination, structural candidate evaluation,
-FLIS analysis, and knowledge-versioning APIs. It does not yet provide a
-general-purpose neural-network training API. This document specifies the first
-end-to-end model capability added alongside those existing research APIs.
+FLIS analysis, and knowledge-versioning APIs. The AI Engine adds a first
+trainable model and a backend contract that lets RID grow without binding its
+public API to one tensor library.
 
-## Implemented reference backend
+## Create and train a model
 
 ```python
-from rid.nn import RIDModel
+from rid import create_model
 
-model = RIDModel(input_dim=2, output_dim=2, hidden_dims=(32, 16), seed=7)
+model = create_model(backend="numpy", input_dim=2, output_dim=2, hidden_dims=(32, 16), seed=7)
 model.fit(X_train, y_train, epochs=40, batch_size=32, learning_rate=0.03)
 metrics = model.evaluate(X_test, y_test)
 predictions = model.predict(X_test)
 model.save("classifier.rid")
 ```
 
-The v0.1 backend is a NumPy multilayer perceptron with configurable dense
-hidden layers and ReLU activations; classification with softmax cross-entropy;
-regression with mean squared error; mini-batch SGD and explicit
-backpropagation; deterministic initialization and shuffling; prediction,
-evaluation, and pickle-free parameter persistence.
+The direct class import also remains available: `from rid import RIDModel` or
+`from rid.nn import RIDModel`.
 
-Install it with:
+## Backend contract
 
-```bash
-python -m pip install "ridpy[nn]"
-```
+The registry exposes `ModelBackend`, `BackendCapabilities`,
+`register_backend`, `get_backend`, `available_backends`, and `create_model`.
+A backend supplies a stable name, declared capabilities, and a
+`create_model(**kwargs)` factory. Third-party backends can be registered
+without changing the public model-creation call.
+
+Capability flags are declarations, not proof of performance or correctness.
+Backends must test device support, numerical behavior, persistence, and
+determinism independently.
+
+The built-in `numpy` backend is a CPU multilayer perceptron with dense hidden
+layers and ReLU activations; softmax cross-entropy classification; mean
+squared-error regression; mini-batch SGD; explicit backpropagation; and
+pickle-free parameter persistence. NumPy remains optional and is imported
+only when a model is instantiated.
+
+Install it with `python -m pip install "ridpy[nn]"`.
 
 ## Deliberate boundaries
 
-This is a correctness-oriented CPU reference implementation. It is not a
-replacement for PyTorch or TensorFlow: it does not yet provide GPU kernels,
+This is a correctness-oriented CPU reference implementation, not a
+replacement for PyTorch or TensorFlow. It does not yet provide GPU kernels,
 automatic differentiation, convolution, recurrent/attention layers,
 distributed training, mixed precision, data loaders, or compiler/runtime
-optimizations.
+optimizations. The registry is an extension point; a PyTorch adapter is not
+included yet.
 
-It is also not yet an implementation of RID's proposed structural-learning
-advantage. The model currently learns by ordinary gradient-based optimization.
-Integration with RID's candidate/validation/retention loop is a subsequent
-milestone and must preserve held-out validation and rollback guarantees.
+The model still learns by ordinary gradient-based optimization. It is not
+yet an implementation of RID's proposed structural-learning advantage.
+Integration with RID's candidate/validation/retention loop must preserve
+held-out validation and rollback guarantees.
 
 ## Required next milestones
 
-1. Validate gradients against finite differences and broaden numerical tests.
-2. Add an extensible backend contract and PyTorch adapter without making
-   PyTorch a mandatory dependency.
-3. Connect parameter/architecture/knowledge interventions to RID candidate
-   evaluation, with independent discovery and validation data.
+1. Add and validate a PyTorch adapter using the backend contract.
+2. Define a common model-state/parameter interface for structural interventions.
+3. Connect parameter, architecture, and knowledge interventions to RID
+   candidate evaluation with independent discovery and validation data.
 4. Benchmark adaptation, retention, memory, and runtime against matched
    baselines; publish negative as well as positive results.
 5. Add GPU and scalable tensor execution only after the backend contract and
