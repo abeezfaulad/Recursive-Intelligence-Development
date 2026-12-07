@@ -526,6 +526,8 @@ encoder's first three intervention derivatives can themselves be bounded.
 It still requires a uniform \(W\) bound for the ridge solution and uniform
 \(z_j\) bounds over the full intervention cube.
 
+**Smoothness warning for the current molecular GINE route.** A ReLU-based GINE encoder is generally only piecewise smooth; its third derivative is not defined at activation-boundary crossings. The theorem applies only if the intervention cube stays within a fixed activation region with a certified margin, or if the model is changed to a suitably smooth activation and the full adaptation objective is re-analysed. Categorical atom/bond edits also require a declared continuous relaxation whose Boolean corners reproduce the exact discrete intervention losses. A numerical interpolation of category IDs is not automatically chemically meaningful. Exact finite-set FLIS remains valid for the discrete coalition table and does not require this smoothness assumption.
+
 **Practical boundary.** This is a proof route, not a numerical certificate
 for the current GOOD-PCBA/GINE pipeline. To instantiate it, one must derive
 the constants for the actual encoder, adaptation objective, regulariser,
