@@ -114,5 +114,7 @@ baseline matches it at lower cost. A strong follow-up must add:
 5. retention measurements on old tasks;
 6. real datasets with valid semantic relationships and predeclared splits.
 
-No numeric results are reported in this document until the workflow actually
-runs and its artifacts are reviewed.
+The first 20-seed CI simulation completed. Its results and interpretation are
+recorded in [the first results report](STRUCTURAL_TRANSFER_SIMULATION_RESULTS_2026-12-07.md).
+Those results are mechanism-level evidence only; the caveats and follow-up
+baselines above remain mandatory.
