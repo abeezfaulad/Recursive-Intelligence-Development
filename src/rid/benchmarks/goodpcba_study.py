@@ -199,21 +199,21 @@ def run_goodpcba_five_arm_episode(
     rng = random.Random(random_seed)
     random_pick = interventions[rng.randrange(len(interventions))]
     greedy_pick = (
-        max(eligible, key=lambda item: (
-            item.conservative_net_gain, -item.candidate.cost, item.candidate.candidate_id
+        min(eligible, key=lambda item: (
+            -item.conservative_net_gain, item.candidate.cost, item.candidate.candidate_id
         )).candidate if eligible else None
     )
     flis_pick = (
-        max(
+        min(
             (item.candidate for item in eligible),
-            key=lambda item: (full_scores[item.candidate_id], -item.cost, item.candidate_id),
+            key=lambda item: (-full_scores[item.candidate_id], item.cost, item.candidate_id),
         ) if eligible and max(full_scores[item.candidate.candidate_id]
                               for item in eligible) > 0 else None
     )
     ablation_pick = (
-        max(
+        min(
             (item.candidate for item in eligible),
-            key=lambda item: (singleton_scores[item.candidate_id], -item.cost, item.candidate_id),
+            key=lambda item: (-singleton_scores[item.candidate_id], item.cost, item.candidate_id),
         ) if eligible and max(singleton_scores[item.candidate.candidate_id]
                               for item in eligible) > 0 else None
     )
