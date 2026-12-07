@@ -50,3 +50,28 @@ truncated to zero and are covered by the conservative bound.
 The CI workflow runs the profile through ten interventions and uploads the
 CSV/JSON artifacts. The implementation caps user-requested profiles at sixteen
 interventions to bound memory and runtime.
+
+
+## CI profile result (10 interventions)
+
+The completed CI profile produced the following machine-specific timings. Every
+requested approximation interval contained the exact interaction.
+
+| Interventions (k) | Exact coalitions (2^k) | Exact runtime (s) | Maximum observed error | Maximum certified bound |
+|---:|---:|---:|---:|---:|
+| 1 | 2 | 0.000044 | 0 | 0 |
+| 2 | 4 | 0.000063 | 1.4e-17 | 0 |
+| 3 | 8 | 0.000190 | 0.002 | 0.03336 |
+| 4 | 16 | 0.000188 | 0.002 | 0.13345 |
+| 5 | 32 | 0.000408 | 0.002 | 0.33363 |
+| 6 | 64 | 0.001020 | 0.002 | 0.66726 |
+| 7 | 128 | 0.003182 | 0.002 | 1.16770 |
+| 8 | 256 | 0.006976 | 0.002 | 1.86832 |
+| 9 | 512 | 0.018352 | 0.002 | 2.80248 |
+| 10 | 1,024 | 0.049048 | 0.002 | 4.00354 |
+
+The nonzero error is the omitted cubic interaction. The certificate is valid
+but increasingly conservative: by (k=10), the worst-case bound is about
+four while the observed error is 0.002. This demonstrates correctness of the
+bound, not tightness. It should not be used as a practical acceptance
+certificate without a sharper derivative bound or a tighter local analysis.
