@@ -16,7 +16,10 @@ class ParameterTensor:
     data: bytes
 
     def __post_init__(self) -> None:
-        if not self.shape or any(not isinstance(size, int) or size < 1 for size in self.shape):
+        if not isinstance(self.shape, tuple) or not self.shape or any(
+            not isinstance(size, int) or isinstance(size, bool) or size < 1
+            for size in self.shape
+        ):
             raise ValueError("parameter shape must contain positive dimensions")
         if self.dtype not in {"float32", "float64"}:
             raise ValueError("parameter dtype must be float32 or float64")
