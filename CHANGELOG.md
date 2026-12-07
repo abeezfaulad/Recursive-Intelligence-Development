@@ -1,18 +1,22 @@
-## 1.0.0 — release candidate in preparation (not yet published)
+# Changelog
 
-### Scope
-- Freeze the dependency-light public API in rid and rid.api; specialist module internals and benchmark adapters remain experimental.
-- Consolidate the five-module research workflow, FLIS analysis, guarded state updates, provenance, and optional graph-learning experiments into one ridpy distribution.
-- Preserve the distinction between a stable software API and an experimentally unvalidated research hypothesis.
+## 1.0.0 — 2026-12-07 (RIDPy software release)
 
-### Verification and limitations
-- This candidate is not published. Do not install it from PyPI or cite it as a released artifact until the v1.0.0 tag workflow succeeds.
-- Conditional mathematical results and software tests do not establish RID superiority, general neural-network transfer, or scientific novelty.
-- No confirmatory GOOD-PCBA experiment, independent mathematical review, or external security review is claimed.
+### Released
+- Published the `ridpy` distribution as version `1.0.0` with the canonical Python import namespace `rid`.
+- Created GitHub Release `v1.0.0` with the wheel and source distribution attached.
+- The tag-triggered GitHub Actions workflow completed the full test suite, version-alignment checks, wheel/sdist build, Twine validation, clean wheel installation, combined `[gnn,ogb]` extra installation/CLI checks, GitHub Release creation, and PyPI Trusted Publishing upload successfully.
+- The supported public API and compatibility policy are documented in `docs/architecture/API_COMPATIBILITY.md`; specialist internals and research adapters remain experimental.
+- Normal installation is version-free: `python -m pip install ridpy`. Optional extras are `ridpy[gnn]` and `ridpy[ogb]`.
 
-## Unreleased
+### Limitations
+- This is a stable software/API release of an experimental research framework, not validation of the RID scientific hypothesis.
+- The conditional mathematical results do not prove universal future-task transfer, deep-network stability, novelty, or superiority over established AI systems.
+- The confirmatory GOOD-PCBA study, independent mathematical review, external security/reliability review, and full five-module scientific validation remain incomplete.
+- The release workflow's PyPI Trusted Publishing job succeeded; a separate clean install from the public PyPI index should still be recorded before claiming end-to-end public-install verification.
+### Additional changes included in 1.0.0
 
-### Added
+#### Added
 - Model-agnostic GOOD-PCBA few-shot adaptation over full support batches and per-graph masked-loss evaluation (PR #64).
 - Optional finite-sample Hoeffding bounds for bounded independent episode outcomes, with caller-declared support ranges and per-call Bonferroni allocation; normal approximation remains the default.
 - Seeded numerical stress tests for FLIS Taylor remainders, ridge adaptation stability, and finite-query MSE bounds.
@@ -25,7 +29,7 @@
 - Write-once run-provenance manifests recording source revision, seed, configuration/data hashes, and environment metadata.
 - Tests and documentation for audit boundaries, cumulative retention assumptions, and experiment reproduction.
 
-### Verification and limitations
+#### Verification and limitations
 - The bounded-inference implementation, numerical stress tests, package build, and all five PR #42 CI workflows passed.
 - All five PR #43 workflows passed after fixing the random-policy RNG dependency and separating no-change from RID's intervention proposal set. The runner is still a callback harness, not a real GOOD-PCBA intervention result.
 - The percentile cluster-bootstrap diagnostic showed undercoverage in selected small/medium-cluster null simulations; calibrate against the actual study design before confirmatory use.

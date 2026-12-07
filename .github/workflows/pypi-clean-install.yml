@@ -24,15 +24,15 @@ jobs:
         with:
           python-version: ${{ inputs.python-version || '3.11' }}
 
-      - name: Install the published pre-release from public PyPI
+      - name: Install the latest stable RID release from public PyPI
         run: |
           python -m venv /tmp/rid-pypi-verify
           /tmp/rid-pypi-verify/bin/python -m pip install --upgrade pip
-          /tmp/rid-pypi-verify/bin/python -m pip install --no-cache-dir --pre ridpy
+          /tmp/rid-pypi-verify/bin/python -m pip install --no-cache-dir ridpy
 
       - name: Verify public import and core API
         run: |
-          /tmp/rid-pypi-verify/bin/python -c "import rid; from rid import RIDFramework; print('rid version:', rid.__version__); print('RIDFramework:', RIDFramework.__name__)"
+          /tmp/rid-pypi-verify/bin/python -c "from packaging.version import Version; import rid; from rid import RIDFramework; assert Version(rid.__version__) >= Version('1.0.0'), rid.__version__; print('rid version:', rid.__version__); print('RIDFramework:', RIDFramework.__name__)"
 
       - name: Verify published core CLI
         run: /tmp/rid-pypi-verify/bin/rid-benchmark --help
@@ -55,10 +55,10 @@ jobs:
           /tmp/rid-pypi-gnn/bin/python -m pip install --upgrade pip
           /tmp/rid-pypi-gnn/bin/python -m pip install --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple "torch==2.5.1+cpu"
       - name: Install published GNN extra from public PyPI
-        run: /tmp/rid-pypi-gnn/bin/python -m pip install --no-cache-dir --pre "ridpy[gnn]"
+        run: /tmp/rid-pypi-gnn/bin/python -m pip install --no-cache-dir "ridpy[gnn]"
       - name: Verify GNN dependencies and CLI
         run: |
-          /tmp/rid-pypi-gnn/bin/python -c "import rid, torch, torch_geometric, sklearn; print(rid.__version__, torch.__version__, torch_geometric.__version__, sklearn.__version__)"
+          /tmp/rid-pypi-gnn/bin/python -c "from packaging.version import Version; import rid, torch, torch_geometric, sklearn; assert Version(rid.__version__) >= Version('1.0.0'), rid.__version__; print(rid.__version__, torch.__version__, torch_geometric.__version__, sklearn.__version__)"
           /tmp/rid-pypi-gnn/bin/rid-gnn-lab --help
 
   clean-ogb-extra:
@@ -74,8 +74,8 @@ jobs:
           /tmp/rid-pypi-ogb/bin/python -m pip install --upgrade pip
           /tmp/rid-pypi-ogb/bin/python -m pip install --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple "torch==2.5.1+cpu"
       - name: Install published OGB extra from public PyPI
-        run: /tmp/rid-pypi-ogb/bin/python -m pip install --no-cache-dir --pre "ridpy[ogb]"
+        run: /tmp/rid-pypi-ogb/bin/python -m pip install --no-cache-dir "ridpy[ogb]"
       - name: Verify OGB dependencies and CLI
         run: |
-          /tmp/rid-pypi-ogb/bin/python -c "import rid, torch, torch_geometric, ogb; print(rid.__version__, torch.__version__, torch_geometric.__version__, ogb.__version__)"
+          /tmp/rid-pypi-ogb/bin/python -c "from packaging.version import Version; import rid, torch, torch_geometric, ogb; assert Version(rid.__version__) >= Version('1.0.0'), rid.__version__; print(rid.__version__, torch.__version__, torch_geometric.__version__, ogb.__version__)"
           /tmp/rid-pypi-ogb/bin/rid-ogb-molhiv --help

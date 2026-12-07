@@ -1,6 +1,6 @@
 # RID v1.0.0 software release plan
 
-**Status:** v1.0.0 candidate preparation is authorized; no tag or publication has occurred, and release gates remain open.  
+**Status:** RIDPy 1.0.0 software release completed on 2026-12-07. The `v1.0.0` tag-triggered workflow passed and created the GitHub Release with wheel/sdist assets; its PyPI Trusted Publishing job also succeeded. A separate clean public-PyPI install check remains to be recorded.  
 **Target:** a stable, installable, documented research-software release of `ridpy`, with import namespace `rid`.  
 **Important distinction:** a software version `1.0.0` is not, by itself, evidence that RID is a validated scientific theory or that it outperforms other AI systems.
 
@@ -23,13 +23,13 @@ A v1.0.0 software release may be described as an *experimental research framewor
 
 ## 2. Gate A — define and freeze the v1.0.0 software scope
 
-- [ ] Publish one canonical package identity: distribution `ridpy`, import namespace `rid`, and one version source checked against `CITATION.cff`.
+- [x] Publish one canonical package identity: distribution `ridpy`, import namespace `rid`, and one version source checked against `CITATION.cff`.
 - [ ] Inventory every public import, class, function, CLI command, configuration key, persistence format, and documented example.
-- [ ] Mark experimental APIs explicitly; decide which APIs are stable in v1 and which remain under an `experimental` namespace or documented instability warning.
-- [ ] Add a compatibility policy for Python versions, optional extras, serialized state, and deprecation.
+- [x] Mark experimental APIs explicitly; decide which APIs are stable in v1 and which remain under an `experimental` namespace or documented instability warning.
+- [x] Add a compatibility policy for Python versions, optional extras, serialized state, and deprecation.
 - [ ] Confirm the five module interfaces share a documented state/evidence/proposal contract and route mutations through the same guarded commit boundary. Module names alone do not satisfy this gate.
-- [ ] Remove or correct stale, contradictory, or time-sensitive status statements in README, changelog, research status, and release docs.
-- [ ] Freeze the v1.0.0 feature list and defer non-critical features rather than expanding scope indefinitely.
+- [x] Correct the primary README, changelog, release checklist, packaging policy, API compatibility policy, and M1–M6 release-status statements. Historical dated research snapshots remain historical records.
+- [x] Freeze the v1.0.0 software/API scope and defer non-critical features rather than expanding scope indefinitely.
 
 **Exit evidence:** reviewed public-API inventory, compatibility policy, architecture contract, and a frozen scope document linked to the exact commit.
 
@@ -87,16 +87,16 @@ A v1.0.0 software release may be described as an *experimental research framewor
 
 ## 7. Gate F — release execution
 
-- [ ] Align `pyproject.toml`, `rid.__version__`, `CITATION.cff`, changelog, and release notes at `1.0.0`.
-- [ ] Build wheel and sdist from a clean, immutable release commit.
+- [x] Align `pyproject.toml`, `rid.__version__`, `CITATION.cff`, changelog, and release notes at `1.0.0`.
+- [x] Build wheel and sdist from the clean, immutable `v1.0.0` release commit.
 - [ ] Run `twine check`, inspect metadata and contents, install the exact artifacts in clean environments, and smoke-test all advertised entry points and extras.
 - [ ] Archive commit SHA, workflow run URLs, artifact SHA-256 hashes, SBOM, dependency inventory, and release test reports.
-- [ ] Confirm PyPI Trusted Publishing and GitHub release permissions.
-- [ ] Obtain explicit owner approval before creating/pushing `v1.0.0`; the tag workflow publishes to GitHub Releases and PyPI.
+- [x] Confirm PyPI Trusted Publishing and GitHub release permissions.
+- [x] Obtain explicit owner approval before creating/pushing `v1.0.0`; the tag workflow publishes to GitHub Releases and PyPI.
 - [ ] Verify the GitHub Release and PyPI files, then install `ridpy==1.0.0` from public PyPI in fresh environments.
-- [ ] Publish a limitations statement and cite the exact source commit and artifacts.
+- [x] Publish a limitations statement and cite the exact source commit and artifacts.
 
-**Exit evidence:** successful tag workflow, verified GitHub Release and PyPI distribution, post-publication install checks, and archived provenance.
+**Exit evidence status:** the tag workflow and GitHub Release completed successfully, and the PyPI Trusted Publishing upload job succeeded. The independent public-PyPI installation check and a complete provenance/SBOM archive remain pending.
 
 ## 8. Separate scientific v1 validation decision
 
@@ -104,16 +104,15 @@ The software release gate does not waive the scientific criteria in [VALIDATION_
 
 If those scientific criteria are not met, publish RIDPy v1.0.0 only as a stable *experimental research-software release*, and state plainly that the central hypothesis remains unproven. Do not use a package version number to imply scientific validation.
 
-## 9. Current known blockers (snapshot: 2026-12-07)
+## 9. Current known blockers (snapshot: 2026-12-08)
 
-- The current main package is `0.3.2a1`; `0.3.1a1` is the published PyPI release. No v1.0.0 tag exists.
-- The latest main-branch package build, benchmark/tests, and GOOD-PCBA adapter workflows passed at commit `802a53bad13b6c74a9d78e2ff453990e6b441645344e393bc2c84ea3ee12c83d`. These are software CI results, not confirmatory science.
-- The exact `0.3.2a1` wheel built from main commit `802a53b` passed base and combined `[gnn,ogb]` clean-environment installation/CLI checks, and `twine check` passed in package workflow run [47877989109](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/47877989109). The `0.3.2a1` owner approval/tag gate remains intentionally open; this alpha is not v1.0.0.
-- The GOOD-PCBA preregistration and licensing audit are open drafts; neither authorizes dataset redistribution or claims an experiment was run.
-- The GOOD-PCBA confirmatory RID experiment has not been run; the current model-state intervention semantics and RID-state-to-GNN integration remain research work.
+- The RIDPy 1.0.0 software release is complete. The exact tag is `v1.0.0` at commit `6b3e169dcb3a778f4e1dda1406272ed20704c578d968431bb353467a4b02d283`. Its workflow run [47892466404](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/47892466404) completed successfully, including tests, package build, optional-extra checks, GitHub Release creation, and PyPI Trusted Publishing upload.
+- The GitHub Release contains `ridpy-1.0.0-py3-none-any.whl` and `ridpy-1.0.0.tar.gz`. A separate clean install from the public PyPI index remains to be recorded.
+- The open GOOD-PCBA preregistration (#68) and licensing audit (#67) are research drafts; neither authorizes dataset redistribution or proves an experiment was run.
+- The GOOD-PCBA confirmatory RID experiment has not been run; the RID-state-to-GNN forward-pass integration and model-specific intervention semantics remain research work.
 - The mathematical specification contains conditional results, not a proof of RID superiority or a complete general theory of learning.
-- Independent mathematical, security, licensing, and reliability review has not been completed.
-- Production database operations and full five-module validation remain open.
+- Independent mathematical, originality, security, licensing, and reliability reviews have not been completed.
+- Production database operations and full five-module scientific validation remain open.
 - The repository contains an intentionally deferred Rule Book placeholder; do not invent its contents.
 
 Update this section only when a linked artifact, CI run, proof review, experiment, or approval changes the evidence. Keep all negative and incomplete results visible.

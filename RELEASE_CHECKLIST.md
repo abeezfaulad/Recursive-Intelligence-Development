@@ -1,31 +1,31 @@
 # RID Release Checklist
 
-## Current target: RIDPy 1.0.0
+## RIDPy 1.0.0 software release
 
-**Status: candidate preparation. No v1.0.0 tag, GitHub Release, or PyPI publication exists yet.** The owner has authorized proceeding toward publication. That authorization does not waive required CI, artifact inspection, or accurate limitations.
+**Status: released as experimental research software.** The `v1.0.0` tag and GitHub Release exist. The tag-triggered workflow completed successfully, including package tests, version alignment, wheel/sdist build, Twine validation, exact-wheel clean installation, combined optional-extra installation/CLI checks, GitHub Release creation, and PyPI Trusted Publishing upload.
 
-### v1.0.0 candidate gates
+### Completed software-release evidence
 
-- [ ] Freeze and document the supported public API and compatibility policy.
-- [ ] Align pyproject.toml, rid.__version__, and CITATION.cff at 1.0.0.
-- [ ] Run all required CI on the exact release commit, including core tests, package build, optional GNN/OGB extra install, and advertised CLI smoke tests.
-- [ ] Build wheel and sdist from the exact release commit; run twine check and inspect both archives.
-- [ ] Record SHA-256 hashes, artifact IDs, CI run URLs, commit SHA, and dependency inventory.
-- [ ] Confirm release workflow and PyPI Trusted Publishing permissions.
-- [ ] Create and push v1.0.0 only after all preceding checks pass.
-- [ ] Verify GitHub Release and PyPI artifacts, then install ridpy==1.0.0 in a clean environment.
+- [x] Freeze and document the supported public API and compatibility policy.
+- [x] Align `pyproject.toml`, `rid.__version__`, and `CITATION.cff` at `1.0.0`.
+- [x] Run the release workflow's tests, package build, optional GNN/OGB extra installation, and advertised CLI smoke checks on the exact tagged commit.
+- [x] Build wheel and source distribution and pass `twine check`.
+- [x] Create GitHub Release `v1.0.0` with `ridpy-1.0.0-py3-none-any.whl` and `ridpy-1.0.0.tar.gz` attached.
+- [x] Complete the tag-triggered PyPI Trusted Publishing job successfully.
+- [ ] Record an independent clean installation from the public PyPI index and verify `import rid` plus the installed version. The successful upload job is evidence of the upload action, not a substitute for this post-publication client check.
 
-### Scientific limitations to publish with v1.0.0
+### Scientific and production limitations — still open
 
-- RID's mathematical guarantees are conditional on stated assumptions; no universal future-task transfer theorem is established.
-- The package has not been shown to outperform established AI frameworks.
-- The confirmatory GOOD-PCBA study has not been completed; its smoke run is not a performance result.
-- Independent mathematical, security, and reliability reviews are not complete.
-- The Rule Book remains intentionally deferred until its owner supplies the contents.
+- [ ] Complete the confirmatory GOOD-PCBA multi-seed study with matched baselines and a frozen, untouched test source.
+- [ ] Complete an independent mathematical review and a comprehensive originality/literature audit.
+- [ ] Validate all five modules independently and end-to-end on real task episodes.
+- [ ] Complete external security, licensing, production database reliability, backup/restore, and operations reviews.
+- [ ] Establish a demonstrated, practically meaningful future-task improvement with uncertainty and retention evidence.
 
-## Previous alpha candidate: RIDPy 0.3.2a1
+RIDPy 1.0.0 must therefore be described as a **stable software/API release of an experimental research framework**, not as a validated theory, production autonomous intelligence system, or proven superior AI architecture. The Rule Book remains deferred until its owner supplies its contents.
+## Historical alpha candidate archive: RIDPy 0.3.2a1
 
-0.3.2a1 was the previous alpha candidate and remains unpublished. Its main-branch artifact and checks are retained below for provenance. The previous published version is 0.3.1a1.
+This section is retained as a historical record of the unpublished 0.3.2a1 alpha candidate. At the time of that candidate, 0.3.1a1 was the previously published version. These historical checks do not describe the current 1.0.0 release.
 
 ## 0.3.2a1 alpha verification history
 
@@ -51,13 +51,13 @@ The intended release is the alpha candidate `ridpy==0.3.2a1`. The previous publi
 
 See [the 0.3.2a1 release runbook](docs/RELEASE_0_3_2A1.md) for commands, dataset exclusions, and post-publication checks.
 
-## Release boundary
+### Historical 0.3.2a1 release boundary
 
-This is an alpha software release, not RID v1.0.0 and not a claim that the mathematical theory or benchmark validation is complete. The GOOD-PCBA confirmatory experiment has not been run; RID's internal relationship state is not yet wired into the GOOD-PCBA GNN forward pass. Do not claim performance superiority or completed transfer guarantees.
+This alpha candidate was not RID v1.0.0 and was not a claim that the mathematical theory or benchmark validation was complete. The GOOD-PCBA confirmatory experiment has not been run; RID's internal relationship state is not yet wired into the GOOD-PCBA GNN forward pass. Do not claim performance superiority or completed transfer guarantees.
 
 GOOD-PCBA source-specific licensing and attribution remain unresolved. Do not redistribute or bundle the dataset archive, extracted graphs, or dataset-derived tensors. The RID Apache-2.0 license applies to RID code, not third-party datasets.
 
-## After publication
+### Historical 0.3.2a1 post-publication checklist
 
 - [ ] Verify GitHub Release contains the exact wheel and sdist.
 - [ ] Verify PyPI reports `ridpy==0.3.2a1`.

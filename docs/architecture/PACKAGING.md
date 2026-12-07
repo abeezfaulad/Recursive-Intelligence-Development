@@ -2,7 +2,7 @@
 
 ## Distribution strategy
 
-RID is intended to be published as one Python distribution, **`ridpy`**, with the import
+RID is published as one Python distribution, **`ridpy`**, with the import
 package **`rid`**. The five research modules are components of one framework,
 not five independent products. Keeping them in one distribution preserves a
 single compatible version of the shared state, evaluation, provenance, and
@@ -20,6 +20,32 @@ Optional capabilities are installed through extras:
 The core package must not import PyTorch, PyTorch Geometric, OGB, or other
 optional research dependencies during a normal `import rid`.
 
+## Install from public PyPI
+
+Install the latest stable RIDPy release without specifying a version:
+
+```bash
+pip install ridpy
+```
+
+Upgrade an existing installation to the latest stable release:
+
+```bash
+pip install --upgrade ridpy
+```
+
+Optional graph-learning dependencies are not included in the lightweight core
+install. Install them only when needed:
+
+```bash
+pip install "ridpy[gnn]"
+pip install "ridpy[ogb]"
+```
+
+Pip normally selects the latest stable release and excludes pre-releases unless
+the user explicitly opts in. Users should not need `--pre` or a pinned version
+for the normal installation.
+
 ## Install from a source checkout
 
 Core:
@@ -35,15 +61,10 @@ python -m pip install -e ".[dev]"
 pytest -q
 ```
 
-Graph-learning research:
+Graph-learning research from a source checkout:
 
 ```bash
 python -m pip install ".[gnn]"
-```
-
-OGB experiments:
-
-```bash
 python -m pip install ".[ogb]"
 ```
 
@@ -83,11 +104,11 @@ for the supported surface and compatibility guarantees.
 The source version in `pyproject.toml` and `rid.__version__` must match.
 The release tag, changelog, citation metadata, and built artifacts must identify
 the same version and commit. A package build passing does not establish research
-validity. PyPI publication remains a separate, owner-approved action after
-Trusted Publishing and project-name availability are confirmed.
+validity. PyPI publication is verified separately from GitHub Release creation.
 
 ## Current status
 
-This document describes the intended packaging boundary. It does not mean a
-new package version has been published. See [the release checklist](../../RELEASE_CHECKLIST.md).
-
+RIDPy 1.0.0 has a successful GitHub tag workflow, including the Trusted
+Publishing upload step. The public PyPI project page and its release files
+should be checked independently before declaring public installation verified.
+See [the release checklist](../../RELEASE_CHECKLIST.md).
