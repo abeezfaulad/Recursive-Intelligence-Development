@@ -188,11 +188,13 @@ class RIDTorchModel:
         incoming = (state.input_dim, state.output_dim, state.hidden_dims, state.task)
         if architecture != incoming:
             raise ValueError("model-state architecture does not match this model")
+        import numpy as np
+
         torch = self._torch()
         linear_layers = [layer for layer in self.network if isinstance(layer, torch.nn.Linear)]
         prepared = []
         for layer, saved in zip(linear_layers, state.layers):
-            weight_np = __import__("numpy").frombuffer(
+            weight_np = np.frombuffer(
                 saved.weight.data, dtype=saved.weight.dtype
             ).reshape(saved.weight.shape).copy()
             bias_np = __import__("numpy").frombuffer(
@@ -208,7 +210,7 @@ class RIDTorchModel:
                 layer.weight.copy_(weight)
                 layer.bias.copy_(bias)
 
-    def save(self, path: str | Path) -> None
+    def save(self, path: str | Path) -> None:
         torch = self._torch()
         config = {
             "input_dim": self.input_dim, "output_dim": self.output_dim,
