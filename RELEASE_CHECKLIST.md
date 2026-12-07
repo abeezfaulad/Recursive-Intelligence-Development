@@ -1,5 +1,23 @@
 # RID Release Checklist
 
+## Current candidate: RID 0.3.2a1
+
+The current intended release is the alpha candidate `ridpy==0.3.2a1`.
+The previous published RID version is `0.3.1a1`. Version metadata is already
+aligned on `main`; the candidate has not been tagged or published.
+
+- [x] Confirm the tag-triggered build/GitHub Release/PyPI Trusted Publishing workflow exists.
+- [x] Confirm current main has the release candidate version in package, import, and citation metadata.
+- [x] Confirm the latest PR #69 head commit passed all six CI workflows (commit `119dba4e`; this is PR-head CI, not main-branch release verification).
+- [ ] Review and merge intended changes in PRs #67, #68, and #69.
+- [ ] Re-run all required CI on the exact final main commit after those merges.
+- [ ] Inspect final wheel and sdist and verify optional `[gnn]` and `[ogb]` installs.
+- [ ] Owner approval before creating tag `v0.3.2a1`; pushing this tag triggers automatic GitHub Release and PyPI publication.
+
+See [the 0.3.2a1 release runbook](docs/RELEASE_0_3_2A1.md) for exact gates,
+commands, dataset exclusions, and post-publication verification.
+
+
 ## Before a release
 - [x] Review and merge the release-preparation pull request after required CI checks passed.
 - [x] Confirm the PyPI distribution name `ridpy` and publish through the configured owner-controlled Trusted Publisher.
