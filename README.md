@@ -6,10 +6,7 @@ RID is an experimental research framework exploring whether structured knowledge
 representations can be evaluated and reorganized to improve learning on future,
 previously unseen tasks while controlling retention risk, uncertainty, and cost.
 
-> **Current status: RIDPy 1.0.0 release candidate is being prepared; PyPI still serves 0.3.1a1.** The package has callable
-> interfaces for all five modules, an integrated evaluator-driven loop, exact finite-set FLIS analysis and a second-order gradient/Hessian approximation with caller-supplied deterministic error bounds, plus reproducible synthetic and few-shot GNN benchmarks. It is not a production
-> autonomous intelligence system, and it has not been shown to outperform
-> established AI frameworks.
+> **Current status: RIDPy 1.0.0 software release.** The `v1.0.0` GitHub Release is published with wheel and source distribution, and the tag-triggered workflow completed its build, test, optional-extra, and PyPI Trusted Publishing jobs successfully. A fresh public-PyPI install check is a separate verification item. RID remains an experimental research framework: it is not a production autonomous intelligence system and has not been shown to outperform established AI frameworks.
 
 ## Research objective
 
@@ -198,15 +195,20 @@ and source distribution. Current source checkout install:
 python -m pip install .
 ```
 
-After a release is published, the intended installs are:
+Install the latest stable release from public PyPI without pinning a version:
 
 ```bash
-python -m pip install "ridpy==1.0.0"
-python -m pip install "ridpy[gnn]==1.0.0"
-python -m pip install "ridpy[ogb]==1.0.0"
+python -m pip install ridpy
 ```
 
-RIDPy `1.0.0` is the target stable software API release; it is not published yet. The currently published RID version is `0.3.1a1`; the previously published `relavect` project remains separate and unchanged. See [CHANGELOG](CHANGELOG.md), [release checklist](RELEASE_CHECKLIST.md),
+Optional graph-learning extras:
+
+```bash
+python -m pip install "ridpy[gnn]"
+python -m pip install "ridpy[ogb]"
+```
+
+Pip selects the latest stable release by default; a version pin or `--pre` is not needed for normal installation. The `relavect` distribution is a separate historical project and remains unchanged. See [CHANGELOG](CHANGELOG.md), [release checklist](RELEASE_CHECKLIST.md),
 [the v1.0.0 software release plan](docs/V1_RELEASE_PLAN.md), and [package build workflow](.github/workflows/package.yml).
 
 The benchmark writes `runs.csv`, `summary.csv`, and `results.json` into
@@ -214,8 +216,8 @@ The benchmark writes `runs.csv`, `summary.csv`, and `results.json` into
 
 ## Benchmark status
 
-The release candidate is being tested against the complete required CI suite. The optional GCN/GAT and OGB MolHIV workflows are software/pipeline checks; the OGB run is a one-seed/one-epoch pipeline smoke test, not confirmatory evidence. The official OGB test split is not a future confirmatory holdout.
-Passing software CI does not establish scientific superiority. The previously published `ridpy==0.3.1a1` passed clean core installation and CLI checks. The v1.0.0 candidate is being checked from its exact wheel, including both optional extras and their advertised CLIs.
+The v1.0.0 tag workflow passed the required test suite, package build, exact-wheel base/extra installation checks, and Trusted Publishing upload. The optional GCN/GAT and OGB MolHIV workflows are software/pipeline checks; the OGB run is a one-seed/one-epoch pipeline smoke test, not confirmatory evidence. The official OGB test split is not a future confirmatory holdout.
+Passing software CI does not establish scientific superiority. The previously published `ridpy==0.3.1a1` passed clean core installation and CLI checks. The v1.0.0 exact release wheel passed clean base and combined optional-extra installation/CLI checks in the tag workflow. A fresh install from the public PyPI index remains to be independently confirmed.
 The GNN experiment checks the conditional parameter-stability bounds and compares
 continuous and discrete graph propagation under balanced teacher-task modes. Its
 results show that performance depends on the task generator; neither representation
