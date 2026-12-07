@@ -359,6 +359,74 @@ def run_goodpcba_five_arm_episode(
 
 
 
+def evaluate_goodpcba_episode_queries(
+    episode: StructuralEpisode,
+    result: GoodPCBAStudyEpisodeResult,
+    query_loss_vector_evaluator: QueryVectorEvaluator,
+) -> GoodPCBAStudyEpisodeResult:
+    """Finalize a deferred episode after every grid cell has passed validation.
+
+    This function is the only grid-runner stage that receives the query
+    partition. It evaluates only candidates that passed validation, caches
+    duplicate candidate evaluations, and retains paired graph losses/scaffold
+    IDs for inference.
+    """
+    from dataclasses import replace
+
+    if not isinstance(episode, StructuralEpisode) or not isinstance(result, GoodPCBAStudyEpisodeResult):
+        raise TypeError("episode and result must be the matching study objects")
+    if episode.episode_id != result.episode_id:
+        raise ValueError("episode_id does not match deferred study result")
+    if not callable(query_loss_vector_evaluator):
+        raise TypeError("query_loss_vector_evaluator must be callable")
+    selected = dict(result.selected_candidates)
+    outcome_by_method = {item.method: item for item in result.outcomes}
+    cache: dict[str, tuple[float, tuple[float, ...], tuple[str, ...]]] = {}
+    reference_clusters = None
+    finalized = []
+    for method in METHODS:
+        outcome = outcome_by_method[method]
+        candidate = selected.get(method)
+        if candidate is None:
+            finalized.append(outcome)
+            continue
+        candidate_id = candidate.candidate_id
+        if candidate_id not in cache:
+            raw_losses, raw_clusters = query_loss_vector_evaluator(
+                candidate, episode.support, episode.query
+            )
+            losses = tuple(float(value) for value in raw_losses)
+            clusters = tuple(str(value) for value in raw_clusters)
+            if len(losses) < 2 or len(losses) != len(clusters):
+                raise ValueError("query losses and scaffold IDs must align and contain at least two graphs")
+            if not all(isfinite(value) for value in losses):
+                raise ValueError("query loss vector must contain only finite values")
+            expected_clusters = episode.partition_audit.for_role("query").cluster_count
+            if len(set(clusters)) != expected_clusters:
+                raise ValueError("query scaffold IDs do not match the audited query cluster count")
+            if reference_clusters is None:
+                reference_clusters = clusters
+            elif clusters != reference_clusters:
+                raise ValueError("all policy arms must use identical query graph order and scaffold IDs")
+            grouped: dict[str, list[float]] = {}
+            for loss, cluster in zip(losses, clusters):
+                grouped.setdefault(cluster, []).append(loss)
+            mean_loss = sum(sum(values) / len(values) for values in grouped.values()) / len(grouped)
+            cache[candidate_id] = (mean_loss, losses, clusters)
+        mean_loss, losses, clusters = cache[candidate_id]
+        finalized.append(GoodPCBAMethodOutcome(
+            method=outcome.method,
+            candidate_id=outcome.candidate_id,
+            query_loss=mean_loss,
+            validation_accepted=outcome.validation_accepted,
+            abstained=outcome.abstained,
+            reason=outcome.reason,
+            query_losses=losses,
+            query_cluster_ids=clusters,
+        ))
+    return replace(result, outcomes=tuple(finalized))
+
+
 @dataclass(frozen=True)
 class GoodPCBAGridCell:
     seed: int
@@ -817,6 +885,6 @@ __all__ = [
     "GoodPCBAGridResult",
     "METHODS",
     "holm_adjust",
-    "run_goodpcba_five_arm_episode",
+    "run_goodpcba_five_arm_episode",\n    "evaluate_goodpcba_episode_queries",
     "run_goodpcba_preregistered_grid",
 ]
