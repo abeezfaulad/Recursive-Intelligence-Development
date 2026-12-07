@@ -23,14 +23,17 @@
 - [x] PyPI Trusted Publishing job completed successfully for `ridpy==0.3.1a1`.
 - [x] Run the [clean public PyPI installation workflow](.github/workflows/pypi-clean-install.yml): `ridpy==0.3.1a1` installed in an isolated Python 3.11 virtual environment; core import and `rid-benchmark --help` passed.
 - [x] Verify public PyPI `ridpy[ogb]` extra in an isolated Python 3.11 CPU environment (workflow run 47642681350).
-- [ ] Verify public PyPI `ridpy[gnn]` extra after publishing 0.3.2a1. The currently published 0.3.1a1 GNN extra lacks `scikit-learn`, which the new GOOD-PCBA adapter requires; the 0.3.2a1 candidate metadata includes it, and package CI now tests the built wheel with both extras.
+- [ ] Rebuild the release candidate from current `main` and verify the wheel installs cleanly with `ridpy[gnn]` and `ridpy[ogb]`. The published 0.3.1a1 GNN extra lacks `scikit-learn`; the 0.3.2a1 metadata includes it, and PR #64 adds the few-shot adaptation helpers after the initial candidate-preparation PR. PR #64's six CI workflows passed, but a fresh release artifact and isolated-extra check are still required.
 - [x] Verify the published core CLI (`rid-benchmark --help`); optional-extra CLI checks remain pending.
 - [ ] Archive release artifacts, checksums, CI run, and commit SHA.
 - [ ] Record known limitations and any post-release fixes.
 
 ## Current release boundary
 The previous `relavect 0.3.0a1` release is historical and remains unchanged.
-RID `0.3.1a1` is the currently published PyPI release. PR #27 prepares
-`ridpy 0.3.2a1` from current main, but it has not been merged, tagged, or
-published. It is an alpha research release, not RID v1.0.0. Do not publish
+RID `0.3.1a1` is the currently published PyPI release. The `0.3.2a1` alpha
+candidate was merged by PR #30, but has not been tagged or published. PR #64
+subsequently added model-agnostic GOOD-PCBA few-shot adaptation utilities to
+`main`; therefore the release wheel must be rebuilt and its optional extras
+retested from the current commit rather than reusing an earlier candidate
+artifact. `0.3.2a1` is an alpha research release, not RID v1.0.0. Do not publish
 until all CI and optional-extra checks pass and the owner approves.

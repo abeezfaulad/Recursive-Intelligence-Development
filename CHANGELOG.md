@@ -1,6 +1,7 @@
 ## Unreleased
 
 ### Added
+- Model-agnostic GOOD-PCBA few-shot adaptation over full support batches and per-graph masked-loss evaluation (PR #64).
 - Optional finite-sample Hoeffding bounds for bounded independent episode outcomes, with caller-declared support ranges and per-call Bonferroni allocation; normal approximation remains the default.
 - Seeded numerical stress tests for FLIS Taylor remainders, ridge adaptation stability, and finite-query MSE bounds.
 - Preliminary literature/originality audit covering interaction transforms, continual graph learning, few-shot stability, and scientific-discovery systems.
@@ -17,6 +18,7 @@
 - All five PR #43 workflows passed after fixing the random-policy RNG dependency and separating no-change from RID's intervention proposal set. The runner is still a callback harness, not a real GOOD-PCBA intervention result.
 - The percentile cluster-bootstrap diagnostic showed undercoverage in selected small/medium-cluster null simulations; calibrate against the actual study design before confirmatory use.
 - Hoeffding coverage depends on genuinely valid deterministic outcome ranges and independent, identically distributed episodes. The API checks observed values only and does not provide sequential error control across repeated adaptive rounds.
+- PR #64 merged after all six associated CI workflows passed; the adaptation helpers are software plumbing only and do not establish RID transfer benefit.
 - No independent mathematical sign-off, systematic novelty review, or confirmatory real-data superiority result is claimed.
 
 ## 0.3.2a1 — 2026-12-06 (RID research alpha)
