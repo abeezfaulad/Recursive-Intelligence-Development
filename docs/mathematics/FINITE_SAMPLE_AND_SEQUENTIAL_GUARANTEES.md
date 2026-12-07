@@ -1,0 +1,373 @@
+# RID theory completion supplement: finite-sample, sequential, drift, and evolution results
+
+**Status:** new conditional results with proofs; not an independent review or an implementation certificate.  
+**Applies to:** the M1–M6 specification on the same branch.  
+**Claim policy:** every result below is conditional on its explicit sampling, boundedness, and protocol assumptions. No novelty or superiority claim is made.
+
+This supplement closes several gaps identified in the existing M1–M6 proof review. It does not silently upgrade the existing software's normal-approximation evaluator into a finite-sample or sequentially valid procedure.
+
+## 1. Notation
+
+Let \(N=\{1,\ldots,n\}\) be a fixed, finite intervention universe, \(\mathcal C=2^N\), and \(\tau_1,\ldots,\tau_m\) be task episodes. For each episode and coalition, let
+
+\[
+V_i(C)=L_i(\varnothing)-L_i(C).
+\]
+
+Assume all losses are in \([0,1]\), so \(V_i(C)\in[-1,1]\). The population future benefit is
+
+\[
+V_F(C)=\mathbb E_{\tau\sim P_F}[V_\tau(C)]
+\]
+
+and the empirical estimate is
+
+\[
+\widehat V_m(C)=\frac1m\sum_{i=1}^m V_i(C).
+\]
+
+The finite intervention universe must be fixed independently of the validation observations. The same sampled task episodes may evaluate every coalition; no independence across coalitions is required. Independence is required across the episode sampling units. If graphs share a scaffold or another dependency cluster, the independent unit must be the cluster, and the per-cluster aggregate must obey the stated range.
+
+## 2. Uniform finite-sample future-benefit bound
+
+### Theorem 2.1 — Uniform coalition concentration
+
+Suppose \(\tau_1,\ldots,\tau_m\) are independent draws from the declared future-task sampling distribution and \(V_i(C)\in[-1,1]\) for every fixed \(C\subseteq N\). Then, for any \(\delta\in(0,1)\), with probability at least \(1-\delta\),
+
+\[
+\sup_{C\subseteq N}|\widehat V_m(C)-V_F(C)|
+\le
+\epsilon_m,\qquad
+\epsilon_m=
+\sqrt{\frac{2}{m}\ln\left(\frac{2^{n+1}}{\delta}\right)}.
+\]
+
+**Proof.** For one fixed coalition \(C\), Hoeffding's inequality for independent variables in an interval of length two gives
+
+\[
+\Pr(|\widehat V_m(C)-V_F(C)|>\epsilon)
+\le 2\exp(-m\epsilon^2/2).
+\]
+
+There are \(2^n\) coalitions. The union bound gives
+
+\[
+\Pr\left(\exists C\subseteq N:
+|\widehat V_m(C)-V_F(C)|>\epsilon\right)
+\le 2^{n+1}\exp(-m\epsilon^2/2).
+\]
+
+Substituting the stated \(\epsilon_m\) makes the right-hand side \(\delta\). \(\square\)
+
+The bound is distribution-free within the independent bounded-sampling model. It is not valid merely because a dataset contains many graphs: the sampling unit must be independent, and the task population must match the declared target distribution.
+
+### Corollary 2.2 — FLIS interaction uncertainty
+
+Define population and empirical FLIS coefficients by
+
+\[
+\Delta_F(B)=\sum_{C\subseteq B}(-1)^{|B|-|C|}V_F(C),
+\qquad
+\widehat\Delta_m(B)=
+\sum_{C\subseteq B}(-1)^{|B|-|C|}\widehat V_m(C).
+\]
+
+On the event in Theorem 2.1,
+
+\[
+\boxed{
+|\widehat\Delta_m(B)-\Delta_F(B)|
+\le (2^{|B|}-1)\epsilon_m.
+}
+\]
+
+**Proof.** Subtract the two Möbius sums and apply the triangle inequality. The empty-coalition improvement is identically zero, leaving \(2^{|B|}-1\) nonempty terms, each bounded by \(\epsilon_m\). \(\square\)
+
+A universally valid but sometimes trivial refinement is to replace the right-hand side by
+
+\[
+\min\{2(2^{|B|}-1),(2^{|B|}-1)\epsilon_m\},
+\]
+
+because both population and empirical interaction coefficients are sums of \(2^{|B|}-1\) terms in \([-1,1]\).
+
+### Corollary 2.3 — Truncated FLIS lower confidence bound
+
+For \(A\subseteq N\) and truncation order \(r\), define
+
+\[
+\widehat V_r(A)=
+\sum_{\substack{B\subseteq A\\1\le |B|\le r}}
+\widehat\Delta_m(B).
+\]
+
+Suppose a separate deterministic or statistically valid bound controls the omitted interaction tail:
+
+\[
+\left|
+\sum_{\substack{B\subseteq A\\|B|>r}}\Delta_F(B)
+\right|
+\le\beta_r(A).
+\]
+
+Then, with probability at least \(1-\delta\),
+
+\[
+\boxed{
+V_F(A)\ge
+\widehat V_r(A)
+-
+\epsilon_m
+\sum_{k=1}^{\min(r,|A|)}
+{|A|\choose k}(2^k-1)
+-\beta_r(A).
+}
+\]
+
+**Proof.** Möbius inversion gives \(V_F(A)=\sum_{\varnothing\ne B\subseteq A}\Delta_F(B)\). Split this sum into orders at most \(r\) and the omitted tail. Apply Corollary 2.2 to every retained interaction and sum the absolute errors by the triangle inequality; then subtract the assumed tail bound. \(\square\)
+
+**Interpretation and limit.** This gives a finite-sample path from intervention-coalition FLIS to expected future-task benefit. Without a defensible \(\beta_r(A)\), truncation alone cannot certify the sign of total coalition benefit. Exact full-order FLIS or direct coalition evaluation avoids the truncation-tail premise, but still requires sampling uncertainty control. The \(2^n\) factor makes this bound conservative for large intervention sets.
+
+## 3. Sequential validation for repeated adaptive commits
+
+A per-call confidence interval does not automatically control error over an adaptive sequence. The following result supplies a valid allocation when every round receives fresh validation observations.
+
+At round \(t\), the candidate and its evaluation protocol must be fixed using only the history available before the round's validation sample is drawn. Let future-gain observations be \(G_{t,i}\in[-1,1]\), \(i=1,\ldots,m^G_t\), and retention-damage observations be \(R_{t,j}\in[-1,1]\), \(j=1,\ldots,m^R_t\). The two sample counts may differ, and the two estimands need not be sampled from the same population. Conditional on the pre-validation history, each sequence must consist of independent draws from its declared fixed round-specific distribution.
+
+Allocate
+
+\[
+\delta_t=\frac{6\delta}{\pi^2t^2},
+\qquad
+\sum_{t=1}^{\infty}\delta_t=\delta.
+\]
+
+Define
+
+\[
+q^G_t=\sqrt{\frac{2}{m^G_t}\ln\frac{2}{\delta_t}},
+\qquad
+q^R_t=\sqrt{\frac{2}{m^R_t}\ln\frac{2}{\delta_t}},
+\]
+
+and
+
+\[
+G^-_t=\overline G_t-q^G_t,
+\qquad
+R^+_t=\overline R_t+q^R_t.
+\]
+
+### Theorem 3.1 — Time-uniform, all-round validation coverage
+
+With probability at least \(1-\delta\), simultaneously for every round \(t\ge1\),
+
+\[
+G_t\ge G^-_t,\qquad R_t\le R^+_t,
+\]
+
+where \(G_t\) and \(R_t\) are the true round-specific expected future gain and retention damage.
+
+**Proof.** Conditional on the history before round \(t\), the candidate is fixed and the round's validation observations are fresh independent bounded samples. The one-sided Hoeffding inequality gives
+
+\[
+\Pr(G_t<G^-_t\mid\mathcal H_{t-1})\le\delta_t/2,
+\quad
+\Pr(R_t>R^+_t\mid\mathcal H_{t-1})\le\delta_t/2.
+\]
+
+Taking expectations preserves these bounds unconditionally. A union bound over the two claims and all rounds gives total failure probability at most
+
+\[
+\sum_{t=1}^{\infty}(\delta_t/2+\delta_t/2)=\delta.
+\]
+
+No independence between the future-gain and retention-damage estimators is needed for this union bound. \(\square\)
+
+### Corollary 3.2 — Simultaneously valid sequential commit gate
+
+Suppose the commit rule accepts only if
+
+\[
+G^-_t>0,\qquad R^+_t\le b_t,\qquad
+G^-_t-\rho R^+_t-C_t>0.
+\]
+
+On the event of Theorem 3.1, every accepted commit has true positive future gain, true retention damage at most \(b_t\), and positive true net utility \(G_t-\rho R_t-C_t\).
+
+**Proof.** Substitute the simultaneous inequalities \(G_t\ge G^-_t\) and \(R_t\le R^+_t\) into the three gate inequalities. \(\square\)
+
+This theorem is a mathematical design, not a claim that the current RID evaluator implements this schedule. The existing normal-approximation path is not this procedure. A software implementation must persist the round index, allocate alpha before validation, reject reused/adaptively exposed validation observations, and record the sampling-unit identity and bounds. If the candidate batch itself is evaluated on discovery data, batchwise discovery coverage also requires the batch to be fixed before that discovery sample or a separate adaptive-inference correction.
+
+## 4. Distribution-drift adjustment
+
+Let \(P\) be a reference task distribution and \(Q_t\) the round-\(t\) validation distribution. Define total variation distance by
+
+\[
+d_{\rm TV}(P,Q)=\sup_A|P(A)-Q(A)|.
+\]
+
+For every measurable \(f\in[-1,1]\),
+
+\[
+|\mathbb E_Pf-\mathbb E_Qf|\le2d_{\rm TV}(P,Q).
+\]
+
+### Theorem 4.1 — Drift-adjusted lower bound
+
+Suppose the round-\(t\) candidate is fixed before validation, the \(m_t\) validation outcomes are independent samples from \(Q_t\), each future-gain outcome is in \([-1,1]\), and \(d_{\rm TV}(P,Q_t)\le\gamma_t\). Then, with probability at least \(1-\alpha\),
+
+\[
+\boxed{
+G_P\ge
+\overline G_t
+-\sqrt{\frac{2}{m_t}\ln\frac1\alpha}
+-2\gamma_t.
+}
+\]
+
+**Proof.** One-sided Hoeffding gives the lower confidence bound for \(G_{Q_t}\) with failure probability at most \(\alpha\). The total-variation inequality gives \(G_P\ge G_{Q_t}-2\gamma_t\). Combining them proves the result. \(\square\)
+
+The same result applies to retention damage with its own reference/validation distributions and drift bound. If \(\gamma_t\) is unknown, this theorem does not certify performance on \(P\). Recent-task performance is not automatically a guarantee for an older or future population.
+
+## 5. Bounded-potential evolution and a finite-commit corollary
+
+Let \(J_F(S)\) and \(J_O(S)\) be the declared future and old-task risks. For \(\rho\ge0\), define
+
+\[
+\Phi(S)=-J_F(S)-\rho J_O(S).
+\]
+
+For a transition \(S_t\to S_{t+1}\), let
+
+\[
+U_t=J_F(S_t)-J_F(S_{t+1})
+-\rho[J_O(S_{t+1})-J_O(S_t)]-C_t.
+\]
+
+### Lemma 5.1 — Potential identity
+
+\[
+\boxed{\Phi(S_{t+1})-\Phi(S_t)=U_t+C_t.}
+\]
+
+**Proof.** Expand the left-hand side and collect the future-risk difference, retention-risk difference, and cost term. \(\square\)
+
+### Theorem 5.2 — Bounded-potential asymptotic result
+
+Suppose \(C_t\ge0\), every committed transition has true \(U_t>0\), and \(\Phi(S_t)\le\Phi_{\max}<\infty\) for all reachable states. Then:
+
+1. \(\Phi(S_t)\) increases strictly at every commit;
+2. \(\sum_t(U_t+C_t)\le\Phi_{\max}-\Phi(S_0)\);
+3. \(U_t\to0\).
+
+**Proof.** Lemma 5.1 gives \(\Delta\Phi_t=U_t+C_t>0\). Summing telescopes and is bounded above by \(\Phi_{\max}-\Phi(S_0)\), so the non-negative series of increments converges. Its terms tend to zero, and \(0<U_t\le U_t+C_t\), hence \(U_t\to0\). \(\square\)
+
+### Corollary 5.3 — Explicit finite commit bound for bounded risks
+
+If additionally \(J_F(S),J_O(S)\in[0,1]\), then \(\Phi(S)\le0\) and \(\Phi(S_0)\ge-(1+\rho)\). If every accepted transition satisfies \(U_t\ge\eta>0\), then
+
+\[
+\boxed{T\le\left\lfloor\frac{1+\rho}{\eta}\right\rfloor.}
+\]
+
+**Proof.** Every commit increases the potential by \(U_t+C_t\ge\eta\), while the total available increase is at most \(0-(-(1+\rho))=1+\rho\). \(\square\)
+
+**Scope.** This is not a convergence theorem for the current RID code: its confidence-bound ranking score is not known to be a true monotone potential, and its current evaluator does not guarantee \(U_t>0\) for the unknown population. Without a positive uniform margin \(\eta\), strict potential increase gives \(U_t\to0\), not finite termination or global optimality.
+
+## 6. Five-module mathematical contract
+
+The following is a precise abstract contract consistent with the current five module names and documented pipeline. It defines responsibilities; it does not claim that the modules are novel or that their implementation satisfies every scientific assumption.
+
+Let \(K_t\) be the current versioned state, \(\Sigma\) the application schema, \(\mathcal U(K_t)\) the declared candidate universe, and \(\mathcal D_t\) the declared discovery/validation protocol.
+
+| Module | Mathematical input/output contract | Required invariant |
+|---|---|---|
+| ASSE — Autonomous Structural Self-Evolution | \(A_{\rm S}: (K_t,\Sigma)\mapsto\mathcal U_t\subseteq\mathcal U(K_t)\) | Every proposed operation is typed, schema-checkable, size-bounded and provenance-identifiable; candidate generation alone never commits. |
+| SDPE — Scientific Discovery Possibility Engine | \(A_{\rm H}: (K_t,u)\mapsto h_u\), with evidence references and review state | Evidence references are traceability metadata, not proof. A proposal cannot pass the research-review gate without the declared review record. |
+| SFS — Structural Future Simulator | \(A_{\rm F}: (K_t,u,\mathcal D_t)\mapsto(\widehat G,\widehat R,\text{uncertainty})\) | Support/discovery/validation/query roles are separated; the sampling unit and target distributions are explicit; query data never influence adaptation or selection. |
+| LKR — Lifelong Knowledge Reorganization | \(A_{\rm L}: (K_t,u,\text{certificate})\mapsto K_{t+1}\) or abstention | Only a candidate passing structural, statistical and retention gates is committed; state/version update is atomic; every retention increment uses the same fixed old-task evaluation protocol. |
+| CKEE — Counterfactual Knowledge Evolution Engine | \(A_{\rm C}: (K_t,\{u_j\},\text{scenario outcomes})\mapsto\text{comparison}\) | Outputs are descriptive unless an explicit causal identification/randomization design justifies causal language. |
+
+The pipeline composition is
+
+\[
+\mathcal U_t=A_{\rm S}(K_t,\Sigma),
+\quad
+h_u=A_{\rm H}(K_t,u),
+\quad
+e_u=A_{\rm F}(K_t,u,\mathcal D_t),
+\]
+
+followed by a separate gate and then
+
+\[
+K_{t+1}=
+\begin{cases}
+A_{\rm L}(K_t,u,e_u),&\text{if every declared gate passes},\\
+K_t,&\text{otherwise}.
+\end{cases}
+\]
+
+CKEE may compare the selected candidate with no-change and alternative scenarios, but a comparison is not itself an intervention effect unless its identification assumptions hold.
+
+### Proposition 6.1 — Pipeline safety by composition
+
+If (i) ASSE emits only candidates satisfying the structural schema predicate, (ii) SDPE's review predicate is required before evaluation, (iii) SFS supplies simultaneously valid bounds for the declared estimands, (iv) the gate checks those bounds and all costs/budgets, and (v) LKR atomically commits only a passing candidate, then every committed transition satisfies the structural predicate and the conditional utility/retention conclusions of the applicable commit theorem.
+
+**Proof.** Structural admissibility follows from (i) and the fact that LKR commits only candidates that pass the gate. The review requirement follows from (ii). Statistical conclusions follow from (iii) and the gate inequalities by the conditional commit proof. Atomicity and rejection behavior follow from (v). No claim follows if any premise is false or merely asserted without evidence. \(\square\)
+
+This proposition is an assume-guarantee composition theorem. It does not prove that the current generic API can independently verify the truth of evidence references, the sampling protocol, the coverage of caller-supplied bounds, or external side-effect reversibility.
+
+## 7. Fundamental limits and non-claims
+
+1. **No universal future-task benefit theorem follows from structural similarity alone.** The M4 ridge result requires bounded support-feature mismatch, shared labels, regularization, and bounded iterates. A graph-distance bound does not imply these conditions unless a separate encoder/operator theorem connects graph distance to feature distance.
+2. **Finite samples do not certify an arbitrary unobserved task population without a sampling model.** The concentration theorems above require independent bounded sampling units from the declared target distribution. Distribution drift needs a known or bounded discrepancy such as \(\gamma_t\).
+3. **Truncated FLIS needs a tail certificate.** A small low-order interaction estimate cannot rule out large omitted higher-order interactions.
+4. **Statistical validity is not causal identification.** Paired or observational scenario comparisons are not automatically causal effects.
+5. **Strict potential ascent is not global optimality.** It gives monotonicity and, under boundedness, vanishing increments. A positive uniform margin is needed for the finite commit bound.
+6. **Software rollback is not universal rollback.** External weights, files, services, and side effects require separate transactional or compensating mechanisms.
+7. **No superiority or novelty claim is established.** The finite-set Möbius transform and Shapley interaction family are established tools; continual graph learning, knowledge-graph evolution, and graph-structure learning are established research areas.
+
+## 8. Implementation gap register
+
+| Result or contract | Mathematical status | Current implementation status |
+|---|---|---|
+| Uniform finite-sample FLIS concentration | Proved under independent bounded task sampling | Not integrated into core FLIS API |
+| FLIS truncation lower bound | Proved if a valid omitted-tail bound exists | Tail certificate not implemented |
+| Sequential fresh-validation alpha spending | Proved for fresh conditional independent samples | Not integrated; current normal-approximation gate is not time-uniform |
+| Distribution-drift adjustment | Proved if a valid TV bound is supplied | TV estimator/certificate not implemented |
+| Bounded-potential theorem | Proved under true positive utility and bounded risk | No verified true potential in current engine |
+| Five-module assume-guarantee contract | Formal abstract interface | Current components are minimal research implementations; evidence and sampling premises remain caller-supplied |
+| Independent proof review | Not a mathematical theorem | Pending external reviewer |
+| Confirmatory future-task benefit | Empirical question | Not established |
+
+## 9. Literature overlap and originality boundary
+
+This supplement does not claim new concentration inequalities, new Möbius inversion, a new continual-learning paradigm, or a new graph-structure-learning paradigm.
+
+Relevant established work includes:
+
+- Möbius transforms and Shapley interaction indices for set functions and feature interactions.
+- The Shapley-Taylor interaction index, which explicitly studies higher-order feature interactions and relates them to Taylor expansions of multilinear extensions.
+- Continual learning on dynamic graphs, including DyGRAIN and parameter-isolation approaches.
+- Continual knowledge-graph embedding under pattern shifts, including PS-CKGE.
+- Graph structure learning as a mature area for refining or inducing topology for downstream learning.
+
+The potentially distinctive RID hypothesis remains narrower: whether an intervention-coalition interaction signal, combined with few-shot future-task evaluation, explicit retention accounting, and statistically controlled structural commits, yields better future-task utility than carefully matched no-change and established continual-graph-learning baselines at comparable compute cost. This requires a systematic method-level literature review and a confirmatory experiment; the current evidence does not establish it.
+
+Selected references:
+
+1. Sundararajan, Dhamdhere, and Agarwal (2020), “The Shapley Taylor Interaction Index,” ICML/PMLR 119, https://proceedings.mlr.press/v119/sundararajan20a.html
+2. Kim, Yun, and Kang (2022), “DyGRAIN: An Incremental Learning Framework for Dynamic Graphs,” IJCAI 2022, https://ijcai.org/proceedings/2022/438
+3. Zhang et al. (2023), “Continual Learning on Dynamic Graphs via Parameter Isolation,” SIGIR 2023, https://doi.org/10.1145/3539618.3591652
+4. Zhao et al. (2025), “Rethinking Continual Knowledge Graph Embedding: Benchmarks and Analysis,” SIGIR 2025, https://doi.org/10.1145/3726302.3730073
+5. Dwork et al. (2015), “The Reusable Holdout: Preserving Validity in Adaptive Data Analysis,” Science 349, https://doi.org/10.1126/science.aaa9375
+
+## 10. Final theory status
+
+The supplement adds proved conditional results for (i) uniform finite-sample coalition benefit, (ii) FLIS interaction uncertainty, (iii) truncated FLIS with a tail certificate, (iv) sequential fresh-validation coverage across adaptive commits, (v) distribution-drift adjustment, and (vi) bounded-potential evolution. It also fixes a mathematical contract for the five named modules.
+
+It does **not** complete the entire scientific programme. The following remain genuinely open: a certified \(M_3\) bound for the actual structure-dependent adaptation loss; a general learned/nonconvex GNN few-shot transfer theorem; an implementable tail certificate; sequential inference integration and calibration; a valid task-drift bound; independent proof review; a systematic originality audit; and confirmatory evidence that RID improves future-task learning.
+
+A complete theory must be internally consistent and honest about its assumptions. It must not claim universal transfer, convergence, causality, novelty, or superiority where the available results establish only conditional statements.
