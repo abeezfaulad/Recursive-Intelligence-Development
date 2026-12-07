@@ -117,7 +117,7 @@ H1 passes only if the lower endpoint of the 95% interval is strictly greater tha
 
 ### Secondary comparisons and multiplicity
 
-Compare RID against random, greedy, and FLIS-ablation controls using the same paired scaffold-cluster bootstrap. Apply Holm correction across these three secondary OOD-loss comparisons. Report unadjusted effects, adjusted p-values, and confidence intervals. Secondary results are descriptive if H1 fails.
+Compare RID against random, greedy, and FLIS-ablation controls using the same paired scaffold-cluster bootstrap. For each comparison, compute a two-sided scaffold-cluster sign-flip p-value: independently flip each scaffold cluster's sign jointly across all 30 seed-budget cells, recompute the equal-cell-weighted paired effect, and use the plus-one Monte Carlo estimate (1 + exceedances)/(B + 1) with B=10,000 and a fixed recorded RNG seed. This p-value requires independent scaffold clusters and sign-exchangeable cluster contributions under the null; it is not distribution-free without those assumptions. Apply Holm correction across these three secondary OOD-loss p-values. Report unadjusted effects, adjusted p-values, confidence intervals, and the sign-flip assumptions. Secondary results are descriptive if H1 fails.
 
 For macro AP, report paired differences on the common evaluable-task set with cluster-aware uncertainty. Treat AP as secondary and do not use it to redefine the primary endpoint.
 
