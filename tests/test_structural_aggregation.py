@@ -62,6 +62,11 @@ def test_aggregator_reports_rid_abstention_and_selection_conditioned_pairs():
     assert comparison["paired_seed_comparison_count"] == 1
     assert comparison["paired_episode_count"] == 1
     assert comparison["cluster_bootstrap_percentile_interval"] is None
+    assert comparison["unconditional_seed_comparison_count"] == 4
+    assert comparison["unconditional_episode_count"] == 2
+    assert comparison["unconditional_observation_weighted_mean_gain"] == pytest.approx(0.1)
+    assert comparison["unconditional_cluster_bootstrap_percentile_interval"] is not None
+    assert rid["unconditional_mean_query_loss_with_no_change_fallback"] == pytest.approx(0.9)
 
 
 def test_aggregator_requires_cluster_mapping_and_unique_episode_seed_pairs():
@@ -84,4 +89,21 @@ def test_aggregator_rejects_inconsistent_methods_and_invalid_outcomes():
     with pytest.raises(ValueError, match="same policy methods"):
         aggregate_structural_episode_runs(
             [good, bad], cluster_ids={"e1": "A", "e2": "B"}
+        )
+
+
+def test_aggregator_rejects_abstaining_baseline_without_fallback_loss():
+    bad = StructuralEpisodeResult(
+        "e1",
+        (
+            MethodOutcome("no_change", "none", None, None, None, True),
+            MethodOutcome("random", "r", 0.8, None, None, False),
+            MethodOutcome("greedy", "g", 0.9, None, None, False),
+            MethodOutcome("rid", "rid", None, None, None, True),
+        ),
+        (), None, 1,
+    )
+    with pytest.raises(ValueError, match="baseline method must provide"):
+        aggregate_structural_episode_runs(
+            [bad], cluster_ids={"e1": "cluster-a"}
         )
