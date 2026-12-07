@@ -101,7 +101,7 @@ For \(A\subseteq N\) and truncation order \(r\), define
 \widehat\Delta_m(B).
 \]
 
-Suppose a separate deterministic or statistically valid bound controls the omitted interaction tail:
+Suppose first that a deterministic bound controls the omitted interaction tail:
 
 \[
 \left|
@@ -124,7 +124,9 @@ V_F(A)\ge
 }
 \]
 
-**Proof.** Möbius inversion gives \(V_F(A)=\sum_{\varnothing\ne B\subseteq A}\Delta_F(B)\). Split this sum into orders at most \(r\) and the omitted tail. Apply Corollary 2.2 to every retained interaction and sum the absolute errors by the triangle inequality; then subtract the assumed tail bound. \(\square\)
+**Proof.** Möbius inversion gives \(V_F(A)=\sum_{\varnothing\ne B\subseteq A}\Delta_F(B)\). Split this sum into orders at most \(r\) and the omitted tail. Apply Corollary 2.2 to every retained interaction and sum the absolute errors by the triangle inequality; then subtract the deterministic tail bound. \(\square\)
+
+If the tail bound is itself statistical with failure probability \(\delta_{\rm tail}\), the combined guarantee is at least \(1-\delta-\delta_{\rm tail}\) by a union bound (or better if a joint construction proves a stronger result). It is not valid to attach the same confidence level to both components without accounting for both failure events.
 
 **Interpretation and limit.** This gives a finite-sample path from intervention-coalition FLIS to expected future-task benefit. Without a defensible \(\beta_r(A)\), truncation alone cannot certify the sign of total coalition benefit. Exact full-order FLIS or direct coalition evaluation avoids the truncation-tail premise, but still requires sampling uncertainty control. The \(2^n\) factor makes this bound conservative for large intervention sets.
 
@@ -230,7 +232,69 @@ G_P\ge
 
 The same result applies to retention damage with its own reference/validation distributions and drift bound. If \(\gamma_t\) is unknown, this theorem does not certify performance on \(P\). Recent-task performance is not automatically a guarantee for an older or future population.
 
-## 5. Bounded-potential evolution and a finite-commit corollary
+## 5. Composition: graph-operator stability to few-shot ridge stability
+
+The existing multi-layer fixed-weight GNN theorem bounds the encoder output perturbation. The existing ridge theorem bounds adaptation when support feature matrices are close. These can be composed under a shared fixed encoder and a Lipschitz graph-level readout.
+
+Let \(A_c,A_d\) be the two graph propagation operators, \(\delta_A=\|A_c-A_d\|_2\), \(a_c=\|A_c\|_2\), \(a_d=\|A_d\|_2\), and let \(W_1,\ldots,W_L\) be shared fixed layer weights with \(w_\ell=\|W_\ell\|_2\). Use the same feature matrix \(X_j\) for support graph \(j\), and the same 1-Lipschitz, zero-preserving activation at every layer. Define
+
+\[
+K_L=
+\delta_A
+\sum_{r=1}^{L}
+\left(\prod_{k=1}^{r-1}a_dw_k\right)
+w_r
+\left(\prod_{k=r+1}^{L}a_cw_k\right).
+\]
+
+Let \(\Pi\) be a shared graph-level readout that is 1-Lipschitz from Frobenius norm to Euclidean norm, and let \(z_{c,j},z_{d,j}\) be the two graph embeddings. Then the multi-layer stability theorem gives
+
+\[
+\|z_{c,j}-z_{d,j}\|_2
+\le K_L\|X_j\|_F.
+\]
+
+Stack the embeddings of \(s\) support graphs as rows of \(Z_c,Z_d\in\mathbb R^{s\times p}\).
+
+### Theorem 5.1 — Graph-to-ridge few-shot stability composition
+
+Under the shared-encoder and readout assumptions above,
+
+\[
+\boxed{
+\|Z_c-Z_d\|_2
+\le \|Z_c-Z_d\|_F
+\le K_L\left(\sum_{j=1}^{s}\|X_j\|_F^2\right)^{1/2}
+=:\delta_Z.
+}
+\]
+
+If, in addition, the ridge assumptions of the M4 theorem hold with
+\(\|Z_c\|_2,\|Z_d\|_2\le B\), shared support labels
+\(\|y\|_2\le Y\), regularisation \(\lambda>0\), and the discrete
+ridge minimiser bounded by \(W\), then
+
+\[
+\boxed{
+\|w_c^*-w_d^*\|_2
+\le
+\frac{\delta_Z(2BW+Y)}{s\lambda}.
+}
+\]
+
+**Proof.** For each support graph, the fixed-weight multi-layer graph stability theorem bounds the hidden-state Frobenius perturbation by \(K_L\|X_j\|_F\). The 1-Lipschitz readout cannot increase this bound. Squaring the row-wise bounds and summing gives
+
+\[
+\|Z_c-Z_d\|_F^2
+=\sum_{j=1}^{s}\|z_{c,j}-z_{d,j}\|_2^2
+\le K_L^2\sum_{j=1}^{s}\|X_j\|_F^2.
+\]
+
+The spectral norm is no greater than the Frobenius norm. Substituting this support-design mismatch into the existing ridge minimiser-stability theorem proves the second inequality. \(\square\)
+
+**Scope.** This is a genuine composition of the two existing conditional results, but it remains a fixed-weight encoder plus strongly convex ridge-readout theorem. It does not cover graph-dependent learned weights, jointly trained non-convex encoders, changing node correspondences, stochastic optimisation, or population task generalisation. For a query-loss guarantee, the query feature matrices and residuals must also satisfy the separate finite-query MSE bridge; support stability alone is insufficient.
+
+## 6. Bounded-potential evolution and a finite-commit corollary
 
 Let \(J_F(S)\) and \(J_O(S)\) be the declared future and old-task risks. For \(\rho\ge0\), define
 
@@ -275,7 +339,7 @@ If additionally \(J_F(S),J_O(S)\in[0,1]\), then \(\Phi(S)\le0\) and \(\Phi(S_0)\
 
 **Scope.** This is not a convergence theorem for the current RID code: its confidence-bound ranking score is not known to be a true monotone potential, and its current evaluator does not guarantee \(U_t>0\) for the unknown population. Without a positive uniform margin \(\eta\), strict potential increase gives \(U_t\to0\), not finite termination or global optimality.
 
-## 6. Five-module mathematical contract
+## 7. Five-module mathematical contract
 
 The following is a precise abstract contract consistent with the current five module names and documented pipeline. It defines responsibilities; it does not claim that the modules are novel or that their implementation satisfies every scientific assumption.
 
@@ -313,13 +377,13 @@ CKEE may compare the selected candidate with no-change and alternative scenarios
 
 ### Proposition 6.1 — Pipeline safety by composition
 
-If (i) ASSE emits only candidates satisfying the structural schema predicate, (ii) SDPE's review predicate is required before evaluation, (iii) SFS supplies simultaneously valid bounds for the declared estimands, (iv) the gate checks those bounds and all costs/budgets, and (v) LKR atomically commits only a passing candidate, then every committed transition satisfies the structural predicate and the conditional utility/retention conclusions of the applicable commit theorem.
+If (i) ASSE emits only candidates satisfying the structural schema predicate, (ii) SDPE's review predicate is required before evaluation, (iii) SFS supplies simultaneously valid bounds for the declared estimands, (iv) the gate checks those bounds and all costs/budgets, and (v) LKR revalidates the post-transform state and atomically commits only a passing candidate, then every committed transition satisfies the structural predicate and the conditional utility/retention conclusions of the applicable commit theorem.
 
 **Proof.** Structural admissibility follows from (i) and the fact that LKR commits only candidates that pass the gate. The review requirement follows from (ii). Statistical conclusions follow from (iii) and the gate inequalities by the conditional commit proof. Atomicity and rejection behavior follow from (v). No claim follows if any premise is false or merely asserted without evidence. \(\square\)
 
 This proposition is an assume-guarantee composition theorem. It does not prove that the current generic API can independently verify the truth of evidence references, the sampling protocol, the coverage of caller-supplied bounds, or external side-effect reversibility.
 
-## 7. Fundamental limits and non-claims
+## 8. Fundamental limits and non-claims
 
 1. **No universal future-task benefit theorem follows from structural similarity alone.** The M4 ridge result requires bounded support-feature mismatch, shared labels, regularization, and bounded iterates. A graph-distance bound does not imply these conditions unless a separate encoder/operator theorem connects graph distance to feature distance.
 2. **Finite samples do not certify an arbitrary unobserved task population without a sampling model.** The concentration theorems above require independent bounded sampling units from the declared target distribution. Distribution drift needs a known or bounded discrepancy such as \(\gamma_t\).
@@ -329,7 +393,7 @@ This proposition is an assume-guarantee composition theorem. It does not prove t
 6. **Software rollback is not universal rollback.** External weights, files, services, and side effects require separate transactional or compensating mechanisms.
 7. **No superiority or novelty claim is established.** The finite-set Möbius transform and Shapley interaction family are established tools; continual graph learning, knowledge-graph evolution, and graph-structure learning are established research areas.
 
-## 8. Implementation gap register
+## 9. Implementation gap register
 
 | Result or contract | Mathematical status | Current implementation status |
 |---|---|---|
@@ -342,7 +406,7 @@ This proposition is an assume-guarantee composition theorem. It does not prove t
 | Independent proof review | Not a mathematical theorem | Pending external reviewer |
 | Confirmatory future-task benefit | Empirical question | Not established |
 
-## 9. Literature overlap and originality boundary
+## 10. Literature overlap and originality boundary
 
 This supplement does not claim new concentration inequalities, new Möbius inversion, a new continual-learning paradigm, or a new graph-structure-learning paradigm.
 
@@ -364,7 +428,7 @@ Selected references:
 4. Zhao et al. (2025), “Rethinking Continual Knowledge Graph Embedding: Benchmarks and Analysis,” SIGIR 2025, https://doi.org/10.1145/3726302.3730073
 5. Dwork et al. (2015), “The Reusable Holdout: Preserving Validity in Adaptive Data Analysis,” Science 349, https://doi.org/10.1126/science.aaa9375
 
-## 10. Final theory status
+## 11. Final theory status
 
 The supplement adds proved conditional results for (i) uniform finite-sample coalition benefit, (ii) FLIS interaction uncertainty, (iii) truncated FLIS with a tail certificate, (iv) sequential fresh-validation coverage across adaptive commits, (v) distribution-drift adjustment, and (vi) bounded-potential evolution. It also fixes a mathematical contract for the five named modules.
 
