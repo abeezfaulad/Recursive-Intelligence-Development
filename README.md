@@ -6,7 +6,7 @@ RID is an experimental research framework exploring whether structured knowledge
 representations can be evaluated and reorganized to improve learning on future,
 previously unseen tasks while controlling retention risk, uncertainty, and cost.
 
-> **Current status: 0.3.2a1 alpha candidate merged to main; 0.3.1a1 remains the published PyPI release.** The package has callable
+> **Current status: RIDPy 1.0.0 release candidate is being prepared; PyPI still serves 0.3.1a1.** The package has callable
 > interfaces for all five modules, an integrated evaluator-driven loop, exact finite-set FLIS analysis and a second-order gradient/Hessian approximation with caller-supplied deterministic error bounds, plus reproducible synthetic and few-shot GNN benchmarks. It is not a production
 > autonomous intelligence system, and it has not been shown to outperform
 > established AI frameworks.
@@ -206,7 +206,7 @@ python -m pip install --pre "ridpy[gnn]"
 python -m pip install --pre "ridpy[ogb]"
 ```
 
-Version `0.3.1a1` is the current published RID alpha release on PyPI; the previously published `relavect` project remains separate and unchanged. See [CHANGELOG](CHANGELOG.md), [release checklist](RELEASE_CHECKLIST.md),
+RIDPy `1.0.0` is the target stable software API release; it is not published yet. The currently published RID version is `0.3.1a1`; the previously published `relavect` project remains separate and unchanged. See [CHANGELOG](CHANGELOG.md), [release checklist](RELEASE_CHECKLIST.md),
 [the v1.0.0 software release plan](docs/V1_RELEASE_PLAN.md), and [package build workflow](.github/workflows/package.yml).
 
 The benchmark writes `runs.csv`, `summary.csv`, and `results.json` into
@@ -214,11 +214,7 @@ The benchmark writes `runs.csv`, `summary.csv`, and `results.json` into
 
 ## Benchmark status
 
-The current `main` branch has passed its RID test and benchmark workflow
-and its package build, metadata, and isolated wheel-install workflow. The
-optional GCN/GAT and OGB MolHIV workflows have also completed successfully;
-the OGB run is a one-seed/one-epoch pipeline smoke test, not confirmatory
-evidence. The official OGB test split is not a future confirmatory holdout.
+The release candidate is being tested against the complete required CI suite. The optional GCN/GAT and OGB MolHIV workflows are software/pipeline checks; the OGB run is a one-seed/one-epoch pipeline smoke test, not confirmatory evidence. The official OGB test split is not a future confirmatory holdout.
 Passing software CI does not establish scientific superiority. The `v0.3.1a1` release workflow completed successfully, including the PyPI Trusted Publishing step. A clean Python 3.11 virtual-environment install of published `ridpy==0.3.1a1`, core import, and `rid-benchmark --help` have passed. Public `[gnn]` and `[ogb]` extra-install checks remain pending.
 The GNN experiment checks the conditional parameter-stability bounds and compares
 continuous and discrete graph propagation under balanced teacher-task modes. Its
@@ -227,7 +223,7 @@ wins universally. Results are retained as a workflow artifact.
 
 Read [the synthetic policy benchmark report](docs/research/benchmark-report.md), [the few-shot GNN benchmark report](docs/research/gnn-fewshot-report.md), [the few-shot transfer theorem audit](docs/research/few-shot-transfer-theorem.md), and [the validation and release gates](docs/research/VALIDATION_AND_RELEASE_GATES.md). The current
 conservative policy abstains frequently and did not outperform the no-change
-baseline on average. The public PyPI base install and core CLI have passed in a clean Python 3.11 environment; the OGB extra passed, while the published 0.3.1a1 GNN extra lacks scikit-learn. The 0.3.2a1 candidate adds it and is undergoing wheel-extra CI. This negative result is part of the research record, not
+baseline on average. The published 0.3.1a1 GNN extra predates the scikit-learn dependency required by the current adapter; the 1.0.0 candidate includes the corrected metadata and is undergoing exact-wheel extra-install checks. This negative result is part of the research record, not
 something to hide. The benchmark is synthetic and is not a comparison with
 trained foundation models or established AI frameworks.
 
