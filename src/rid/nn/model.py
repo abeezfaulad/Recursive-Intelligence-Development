@@ -188,6 +188,48 @@ class RIDModel:
         mse = float(np.mean((logits - y) ** 2))
         return {"loss": mse, "mse": mse}
 
+    def export_state(self):
+        """Export parameters in RID's backend-independent model-state format."""
+        from .state import LayerState, ModelState, ParameterTensor
+
+        layers = []
+        for weight, bias in zip(self.weights, self.biases):
+            layers.append(LayerState(
+                weight=ParameterTensor(
+                    shape=tuple(weight.shape), dtype=str(weight.dtype),
+                    data=weight.tobytes(order="C"),
+                ),
+                bias=ParameterTensor(
+                    shape=tuple(bias.shape), dtype=str(bias.dtype),
+                    data=bias.tobytes(order="C"),
+                ),
+            ))
+        return ModelState(
+            input_dim=self.input_dim, output_dim=self.output_dim,
+            hidden_dims=self.hidden_dims, task=self.task, layers=tuple(layers),
+        )
+
+    def load_state(self, state) -> None:
+        """Load a compatible portable state, validating all layers first."""
+        from .state import ModelState
+
+        if not isinstance(state, ModelState):
+            raise TypeError("state must be a ModelState")
+        architecture = (self.input_dim, self.output_dim, self.hidden_dims, self.task)
+        incoming = (state.input_dim, state.output_dim, state.hidden_dims, state.task)
+        if architecture != incoming:
+            raise ValueError("model-state architecture does not match this model")
+        replacements = []
+        for layer in state.layers:
+            weight = self._np.frombuffer(layer.weight.data, dtype=layer.weight.dtype)
+            bias = self._np.frombuffer(layer.bias.data, dtype=layer.bias.dtype)
+            replacements.append((
+                weight.reshape(layer.weight.shape).astype(self._np.float64, copy=True),
+                bias.reshape(layer.bias.shape).astype(self._np.float64, copy=True),
+            ))
+        self.weights = [pair[0] for pair in replacements]
+        self.biases = [pair[1] for pair in replacements]
+
     def save(self, path: str | Path) -> None:
         """Save architecture and parameters to a NumPy archive without pickle."""
         config = {
