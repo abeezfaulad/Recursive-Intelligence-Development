@@ -89,7 +89,7 @@ def test_five_arm_runner_uses_exact_flis_and_validates_before_query():
     first_query = min(i for i, item in enumerate(events) if item[0] == "query")
     assert first_query > last_validation
     assert result.outcome("no_change").query_loss == pytest.approx(0.5)
-    assert result.outcome("rid_flis").candidate_id == "add-a"
+    assert result.outcome("rid_flis").candidate_id == "add-b"\n    assert result.outcome("flis_ablation").candidate_id == "add-a"
 
 
 def test_five_arm_runner_requires_verified_partition_identity():
