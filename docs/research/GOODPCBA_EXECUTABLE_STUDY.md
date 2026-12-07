@@ -21,7 +21,8 @@ The exact FLIS score for intervention (i) is its Shapley allocation of
 Möbius interaction dividends:
 
 [
-\phi_i=\sum_{S\ni i}\frac{\Delta(S)}{|S|}.
+\phi_i=\sum_{S
+i i}\frac{\Delta(S)}{|S|}.
 ]
 
 The ablation retains only `Delta({i})` and discards interactions of order two
@@ -123,7 +124,12 @@ still required before candidate evaluation.
   only after selection and validation. It must not use query labels for
   candidate generation, FLIS, threshold tuning, or selection.
 
-When the vector query callback is used, each arm retains the per-graph masked\nBCE vector and aligned scaffold IDs (not only a scalar mean), allowing paired\nscaffold-aware downstream inference. The reported `query_loss` is the equal-\nscaffold-weighted mean of that vector.\n\nThe runner requires a `StructuralEpisode.partition_audit` generated from
+When the vector query callback is used, each arm retains the per-graph masked
+BCE vector and aligned scaffold IDs (not only a scalar mean), allowing paired
+scaffold-aware downstream inference. The reported `query_loss` is the equal-
+scaffold-weighted mean of that vector.
+
+The runner requires a `StructuralEpisode.partition_audit` generated from
 explicit graph/scaffold identities. It does not load files or infer split
 membership; the caller is responsible for constructing correct partitions.
 
