@@ -51,13 +51,13 @@ The intended release is the alpha candidate `ridpy==0.3.2a1`. The previous publi
 
 See [the 0.3.2a1 release runbook](docs/RELEASE_0_3_2A1.md) for commands, dataset exclusions, and post-publication checks.
 
-## Release boundary
+### Historical 0.3.2a1 release boundary
 
-This is an alpha software release, not RID v1.0.0 and not a claim that the mathematical theory or benchmark validation is complete. The GOOD-PCBA confirmatory experiment has not been run; RID's internal relationship state is not yet wired into the GOOD-PCBA GNN forward pass. Do not claim performance superiority or completed transfer guarantees.
+This alpha candidate was not RID v1.0.0 and was not a claim that the mathematical theory or benchmark validation was complete. The GOOD-PCBA confirmatory experiment has not been run; RID's internal relationship state is not yet wired into the GOOD-PCBA GNN forward pass. Do not claim performance superiority or completed transfer guarantees.
 
 GOOD-PCBA source-specific licensing and attribution remain unresolved. Do not redistribute or bundle the dataset archive, extracted graphs, or dataset-derived tensors. The RID Apache-2.0 license applies to RID code, not third-party datasets.
 
-## After publication
+### Historical 0.3.2a1 post-publication checklist
 
 - [ ] Verify GitHub Release contains the exact wheel and sdist.
 - [ ] Verify PyPI reports `ridpy==0.3.2a1`.
