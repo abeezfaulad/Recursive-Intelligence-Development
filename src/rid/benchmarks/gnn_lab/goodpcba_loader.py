@@ -57,6 +57,25 @@ def _sample_indices(indices, limit: int | None, rng: np.random.Generator):
 
 
 
+def _training_feature_cardinalities(values, name: str):
+    """Infer categorical vocabularies from training features only."""
+    if values is None:
+        return [1]
+    array = values.detach().cpu().numpy()
+    if array.ndim != 2 or array.shape[1] < 1:
+        raise ValueError(f"{name} must be a non-empty two-dimensional feature matrix")
+    if not np.isfinite(array).all():
+        raise ValueError(f"{name} contains non-finite categorical IDs")
+    rounded = np.rint(array)
+    if not np.array_equal(array, rounded):
+        raise ValueError(
+            f"{name} contains non-integer values; categorical GINE cannot "
+            "reinterpret continuous features"
+        )
+    maxima = np.maximum(rounded, 0).max(axis=0).astype(np.int64)
+    return (maxima + 2).astype(int).tolist()
+
+
 def _validate_scaffold_partitions(
     train_group_ids,
     validation_group_ids,
@@ -183,8 +202,15 @@ def build_goodpcba_loaders(
         "validation": DataLoader(validation_subset, batch_size=batch_size, shuffle=False),
     }
     sample = train_dataset[train_indices[0]]
+    atom_feature_cardinalities = _training_feature_cardinalities(
+        getattr(train_dataset.data, "x", None), "training atom features"
+    )
+    bond_feature_cardinalities = _training_feature_cardinalities(
+        getattr(train_dataset.data, "edge_attr", None), "training bond features"
+    )
     metadata = {
-        "input_channels": int(sample.x.shape[-1]),
+        "atom_feature_cardinalities": atom_feature_cardinalities,
+        "bond_feature_cardinalities": bond_feature_cardinalities,
         "num_tasks": int(sample.y.reshape(1, -1).shape[-1]),
         "selected_graph_counts": {
             "train": len(train_subset),
