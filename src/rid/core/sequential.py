@@ -63,11 +63,13 @@ def sequential_hoeffding_bounds(
     """
     if isinstance(round_index, bool) or not isinstance(round_index, int) or round_index < 1:
         raise ValueError("round_index must be a positive integer")
-    if (
-        isinstance(familywise_alpha, bool)
-        or not math.isfinite(familywise_alpha)
-        or not 0.0 < familywise_alpha < 1.0
-    ):
+    if isinstance(familywise_alpha, bool):
+        raise ValueError("familywise_alpha must be between zero and one")
+    try:
+        alpha = float(familywise_alpha)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("familywise_alpha must be between zero and one") from exc
+    if not math.isfinite(alpha) or not 0.0 < alpha < 1.0:
         raise ValueError("familywise_alpha must be between zero and one")
 
     gains, gain_range = _validated_samples(
@@ -77,7 +79,7 @@ def sequential_hoeffding_bounds(
         old_task_damage_samples, old_task_damage_bounds, "old_task_damage"
     )
 
-    round_alpha = 6.0 * familywise_alpha / (
+    round_alpha = 6.0 * alpha / (
         math.pi**2 * round_index**2
     )
     per_claim_alpha = round_alpha / 2.0
@@ -95,7 +97,7 @@ def sequential_hoeffding_bounds(
 
     return {
         "round_index": round_index,
-        "familywise_alpha": float(familywise_alpha),
+        "familywise_alpha": alpha,
         "round_alpha": round_alpha,
         "per_claim_alpha": per_claim_alpha,
         "future_gain_mean": gain_mean,
