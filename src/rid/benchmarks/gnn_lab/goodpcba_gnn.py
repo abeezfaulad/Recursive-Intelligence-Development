@@ -245,6 +245,25 @@ def _as_graph_batch(partition, device="cpu"):
     return batch.to(device)
 
 
+def _as_graph_list(partition):
+    """Normalize PyG graph containers without collating the full support set."""
+    try:
+        from torch_geometric.data import Batch, Data
+    except ImportError as exc:
+        raise ImportError('Install optional dependencies with "ridpy[gnn]".') from exc
+    if isinstance(partition, Batch):
+        graphs = partition.to_data_list()
+    elif isinstance(partition, Data):
+        graphs = [partition]
+    elif isinstance(partition, (tuple, list)):
+        if not partition or any(not isinstance(item, Data) for item in partition):
+            raise ValueError("partition must contain at least one PyG Data graph")
+        graphs = list(partition)
+    else:
+        raise TypeError("partition must be a PyG Data, Batch, or sequence of Data")
+    return graphs
+
+
 def adapt_goodpcba_gnn(
     model,
     support,
@@ -252,15 +271,15 @@ def adapt_goodpcba_gnn(
     steps: int = 20,
     learning_rate: float = 1e-3,
     weight_decay: float = 1e-5,
+    batch_size: int | None = None,
     device: str = "cpu",
 ):
-    """Adapt a copied GOOD-PCBA GNN on the same few-shot support partition.
+    """Adapt a copied GOOD-PCBA GNN on fixed support data.
 
-    All support graphs are collated into one full batch per gradient step.
-    The caller controls the support examples and compute budget. This routine
-    does not sample, inspect discovery/validation/query labels, or change the
-    model architecture. The surrounding paired callback factory is responsible
-    for cloning and identically seeding each candidate/control learner.
+    With batch_size=None, steps retains legacy full-support gradient-step
+    behavior. With a positive batch_size, steps is the number of deterministic
+    (unshuffled) epochs over all support graphs, avoiding a single giant batch.
+    Fix batch_size and steps identically across every policy arm.
     """
     import math
     torch, _, _, _, _ = _torch_stack()
@@ -270,17 +289,47 @@ def adapt_goodpcba_gnn(
         raise ValueError("learning_rate must be finite and positive")
     if not math.isfinite(float(weight_decay)) or weight_decay < 0:
         raise ValueError("weight_decay must be finite and non-negative")
+    if batch_size is not None and (
+        isinstance(batch_size, bool) or not isinstance(batch_size, int) or batch_size < 1
+    ):
+        raise ValueError("batch_size must be None or a positive integer")
+
     model = model.to(device)
-    batch = _as_graph_batch(support, device=device)
-    targets = batch.y.float()
-    if targets.ndim == 1:
-        targets = targets.reshape(-1, 1)
-    if not bool(torch.isfinite(targets).any()):
-        raise ValueError("few-shot support contains no observed assay labels")
     optimizer = torch.optim.Adam(
         model.parameters(), lr=float(learning_rate), weight_decay=float(weight_decay)
     )
-    for _ in range(steps):
+    if batch_size is None:
+        batch = _as_graph_batch(support, device=device)
+        targets = batch.y.float()
+        if targets.ndim == 1:
+            targets = targets.reshape(-1, 1)
+        if not bool(torch.isfinite(targets).any()):
+            raise ValueError("few-shot support contains no observed assay labels")
+        batches = [batch] * steps
+    else:
+        try:
+            from torch_geometric.loader import DataLoader
+        except ImportError as exc:
+            raise ImportError('Install optional dependencies with "ridpy[gnn]".') from exc
+        graphs = _as_graph_list(support)
+        if not any(
+            getattr(graph, "y", None) is not None
+            and bool(torch.isfinite(graph.y).any())
+            for graph in graphs
+        ):
+            raise ValueError("few-shot support contains no observed assay labels")
+        batches = [
+            batch.to(device)
+            for _ in range(steps)
+            for batch in DataLoader(graphs, batch_size=batch_size, shuffle=False)
+        ]
+
+    for batch in batches:
+        targets = batch.y.float()
+        if targets.ndim == 1:
+            targets = targets.reshape(-1, 1)
+        if not bool(torch.isfinite(targets).any()):
+            continue
         model.train()
         optimizer.zero_grad(set_to_none=True)
         loss = masked_bce_with_logits(model(batch), targets)
