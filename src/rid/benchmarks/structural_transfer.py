@@ -36,7 +36,7 @@ CANDIDATES = (
 )
 TRUE_PAIR = ("r_ab", "r_cd")
 METHODS = ("no_change", "random_pair", "greedy_pair", "singleton_only",
-           "exact_flis", "all_edges", "oracle")
+           "exact_flis", "all_edges", "polynomial_crossing", "oracle")
 
 
 def _structure(edge_ids):
@@ -68,6 +68,27 @@ def _fit_query_loss(structure, episode, ridge=1.0):
     query = _design(structure, query_x)
     train = np.column_stack((np.ones(len(train)), train))
     query = np.column_stack((np.ones(len(query)), query))
+    penalty = np.eye(train.shape[1], dtype=np.float64) * ridge
+    penalty[0, 0] = 0.0
+    weights = np.linalg.solve(train.T @ train + penalty, train.T @ support_y)
+    residual = query @ weights - query_y
+    return float(np.mean(residual * residual))
+
+
+def _fit_polynomial_crossing_loss(episode, ridge=1.0):
+    """Strong non-structural baseline with every 4-way raw-feature crossing."""
+    support_x, support_y, query_x, query_y = episode
+
+    def design(x):
+        columns = [x[:, index] for index in range(x.shape[1])]
+        columns.extend(
+            np.prod(x[:, indices], axis=1)
+            for indices in combinations(range(x.shape[1]), 4)
+        )
+        return np.column_stack(columns)
+
+    train = np.column_stack((np.ones(len(support_x)), design(support_x)))
+    query = np.column_stack((np.ones(len(query_x)), design(query_x)))
     penalty = np.eye(train.shape[1], dtype=np.float64) * ridge
     penalty[0, 0] = 0.0
     weights = np.linalg.solve(train.T @ train + penalty, train.T @ support_y)
@@ -130,6 +151,7 @@ def _select_methods(losses, seed):
         "singleton_only": singleton,
         "exact_flis": exact,
         "all_edges": ids,
+        "polynomial_crossing": (),
         "oracle": TRUE_PAIR,
     }, flis, shapley
 
@@ -171,8 +193,17 @@ def run_one(seed=0, *, discovery_episodes=12, validation_episodes=24,
     outcomes = []
     for method in METHODS:
         chosen = selections[method]
-        graph = _structure(chosen)
-        query_losses = [_fit_query_loss(graph, episode) for episode in validation]
+        if method == "polynomial_crossing":
+            query_losses = [
+                _fit_polynomial_crossing_loss(episode) for episode in validation
+            ]
+            discovery_loss = statistics.fmean(
+                _fit_polynomial_crossing_loss(episode) for episode in discovery
+            )
+        else:
+            graph = _structure(chosen)
+            query_losses = [_fit_query_loss(graph, episode) for episode in validation]
+            discovery_loss = losses[frozenset(chosen)]
         mean_loss, se = _mean_se(query_losses)
         outcomes.append({
             "seed": seed,
@@ -181,7 +212,7 @@ def run_one(seed=0, *, discovery_episodes=12, validation_episodes=24,
             "selected_count": len(chosen),
             "validation_mse": mean_loss,
             "validation_mse_se": se,
-            "discovery_mse": losses[frozenset(chosen)],
+            "discovery_mse": discovery_loss,
             "true_pair_selected": int(set(chosen) == set(TRUE_PAIR)),
             "true_pair_interaction_dividend": flis.interactions.get(
                 frozenset(TRUE_PAIR), 0.0
