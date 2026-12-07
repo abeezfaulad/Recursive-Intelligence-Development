@@ -406,6 +406,7 @@ def run_goodpcba_preregistered_grid(
 
     cells = []
     episode_ids = set()
+    fixed_partition_signatures = None
     for seed in seed_values:
         for budget in budget_values:
             episode = episode_factory(seed, budget)
@@ -415,6 +416,23 @@ def run_goodpcba_preregistered_grid(
             if support_count != budget:
                 raise ValueError(
                     f"support partition has {support_count} graphs, expected budget {budget}"
+                )
+            fixed_roles = ("discovery", "validation", "query", "retention")
+            signatures = {
+                role: (
+                    episode.partition_audit.for_role(role).graph_identity_sha256,
+                    episode.partition_audit.for_role(role).cluster_identity_sha256,
+                    episode.partition_audit.for_role(role).graph_cluster_assignment_sha256,
+                    episode.partition_audit.for_role(role).graph_order_sha256,
+                )
+                for role in fixed_roles
+            }
+            if fixed_partition_signatures is None:
+                fixed_partition_signatures = signatures
+            elif signatures != fixed_partition_signatures:
+                raise ValueError(
+                    "discovery, validation, query, and retention identities/order "
+                    "must remain fixed across all seed-budget cells"
                 )
             if episode.episode_id in episode_ids:
                 raise ValueError("episode IDs must be unique across the grid")
