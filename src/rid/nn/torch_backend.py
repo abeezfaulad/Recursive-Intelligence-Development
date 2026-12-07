@@ -38,7 +38,7 @@ class RIDTorchModel:
         self.hidden_dims, self.task, self.seed, self.device = dims, task, int(seed), device
         # Isolate initialization from the caller's global PyTorch RNG state.
         with torch.random.fork_rng(devices=[]):
-            torch.manual_seed(self.seed)
+            torch.random.default_generator.manual_seed(self.seed)
             layers = []
             previous = input_dim
             for width in dims:
