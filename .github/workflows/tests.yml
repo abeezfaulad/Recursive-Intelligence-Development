@@ -29,9 +29,17 @@ jobs:
         run: pytest -q
       - name: Run reproducible synthetic benchmark
         run: python -m rid.benchmarks.synthetic --seeds 20 --output-dir benchmark-results
+      - name: Run few-shot structural transfer simulation
+        run: python -m rid.benchmarks.structural_transfer --seeds 20 --output-dir structural-results
       - name: Upload synthetic benchmark results
         uses: actions/upload-artifact@v4
         with:
           name: rid-synthetic-benchmark-results
           path: benchmark-results/
+          if-no-files-found: error
+      - name: Upload structural transfer simulation results
+        uses: actions/upload-artifact@v4
+        with:
+          name: rid-structural-transfer-results
+          path: structural-results/
           if-no-files-found: error
