@@ -44,6 +44,7 @@ class GoodPCBAStudyEpisodeResult:
     outcomes: tuple[GoodPCBAMethodOutcome, ...]
     discovery_evaluations: tuple[CandidateEvaluation, ...]
     validation_evaluations: tuple[CandidateEvaluation, ...]
+    validation_samples: tuple[tuple[str, Mapping[str, Any]], ...]
     flis: FLISResult
     random_seed: int
     coalition_evaluations: int
@@ -56,18 +57,26 @@ class GoodPCBAStudyEpisodeResult:
 
 
 def _validated_samples(result: Mapping[str, Sequence[float]], candidate_id: str):
-    if not isinstance(result, Mapping) or set(result) != {
-        "future_gains", "old_task_damages"
-    }:
+    required = {"future_gains", "old_task_damages"}
+    optional = {"old_task_damage_cluster_ids"}
+    if not isinstance(result, Mapping) or not required <= set(result) or not set(result) <= required | optional:
         raise ValueError(
-            f"{candidate_id}: measurement must contain only future_gains and old_task_damages"
+            f"{candidate_id}: measurement must contain future_gains and old_task_damages "
+            "and may include old_task_damage_cluster_ids"
         )
-    normalized = {}
+    normalized: dict[str, Any] = {}
     for key in ("future_gains", "old_task_damages"):
         values = tuple(float(value) for value in result[key])
         if len(values) < 2 or not all(isfinite(value) for value in values):
             raise ValueError(f"{candidate_id}: {key} needs at least two finite observations")
         normalized[key] = values
+    if "old_task_damage_cluster_ids" in result:
+        clusters = tuple(str(value) for value in result["old_task_damage_cluster_ids"])
+        if len(clusters) != len(normalized["old_task_damages"]):
+            raise ValueError(f"{candidate_id}: retention cluster IDs must align with damage samples")
+        if len(set(clusters)) != len(clusters) or len(clusters) < 2:
+            raise ValueError(f"{candidate_id}: retention cluster IDs must be unique and contain at least two clusters")
+        normalized["old_task_damage_cluster_ids"] = clusters
     return normalized
 
 
@@ -238,6 +247,7 @@ def run_goodpcba_five_arm_episode(
 
     # Fresh validation measurements are completed before any query callback.
     validation_cache: dict[str, CandidateEvaluation] = {}
+    validation_samples_cache: dict[str, Mapping[str, Any]] = {}
     validation_alpha = familywise_alpha / 2
     validation_z = max(confidence_z, NormalDist().inv_cdf(1 - validation_alpha))
     for _, candidate in selections:
@@ -249,6 +259,7 @@ def run_goodpcba_five_arm_episode(
             measure_candidate(candidate, episode.support, episode.validation, episode.retention),
             candidate.candidate_id,
         )
+        validation_samples_cache[candidate.candidate_id] = samples
         validation_cache[candidate.candidate_id] = evaluate_candidate(
             candidate,
             samples["future_gains"],
@@ -317,6 +328,7 @@ def run_goodpcba_five_arm_episode(
         outcomes=tuple(outcomes),
         discovery_evaluations=tuple(discovery_results),
         validation_evaluations=tuple(validation_cache.values()),
+        validation_samples=tuple(validation_samples_cache.items()),
         flis=flis,
         random_seed=random_seed,
         coalition_evaluations=2 ** len(interventions),
