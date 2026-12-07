@@ -397,10 +397,13 @@ def make_goodpcba_gine_state_transform(interventions):
         if not isinstance(parameter_name, str) or not parameter_name.strip():
             raise ValueError("parameter_name must be a non-empty string")
         if not (
-            parameter_name.startswith("bond_embeddings.")
-            or parameter_name.startswith("conv1.nn.")
-            or parameter_name.startswith("conv2.nn.")
-        ) and parameter_name.endswith(".weight"):
+            (
+                parameter_name.startswith("bond_embeddings.")
+                or parameter_name.startswith("conv1.nn.")
+                or parameter_name.startswith("conv2.nn.")
+            )
+            and parameter_name.endswith(".weight")
+        ):
             raise ValueError(
                 "only bond_embeddings and conv1/conv2 message MLP parameters "
                 "may be structurally intervened"
