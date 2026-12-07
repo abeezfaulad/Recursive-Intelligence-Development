@@ -404,7 +404,9 @@ def run_goodpcba_preregistered_grid(
             "count or explicitly raise the compute cap before any episode is run"
         )
 
-    cells = []
+    # Preflight every episode identity before any model callback can access
+    # discovery/validation/query objects or run an adaptation.
+    episodes = {}
     episode_ids = set()
     fixed_partition_signatures = None
     for seed in seed_values:
@@ -442,6 +444,12 @@ def run_goodpcba_preregistered_grid(
             if episode.episode_id in episode_ids:
                 raise ValueError("episode IDs must be unique across the grid")
             episode_ids.add(episode.episode_id)
+            episodes[(seed, budget)] = episode
+
+    cells = []
+    for seed in seed_values:
+        for budget in budget_values:
+            episode = episodes[(seed, budget)]
             callbacks = callback_factory(seed, budget)
             required = {
                 "measure_candidate",
