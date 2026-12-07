@@ -1,11 +1,66 @@
 """Validated bridge between RID structure proposals and learning evaluation."""
 from __future__ import annotations
 
+from itertools import combinations
+from math import isfinite
 from typing import Callable, Iterable
 
 from rid.core.evaluation import Candidate
+from rid.core.flis import FLISResult, compute_flis
 from rid.engine import RIDFramework, RIDRun
 from rid.structure import RIDStructure, StructuralIntervention
+
+
+def compute_structural_flis(
+    base_structure: RIDStructure,
+    interventions: Iterable[StructuralIntervention],
+    loss_evaluator: Callable[[RIDStructure], float],
+    *,
+    max_interventions: int = 8,
+) -> FLISResult:
+    """Measure exact interactions among structural interventions.
+
+    Every coalition starts from the same immutable base structure. Interventions
+    are applied in their supplied order, and loss_evaluator must use the same
+    fixed support/query protocol for every coalition. The function evaluates
+    all 2**k coalitions, including the empty baseline. It does not itself train
+    a model or guarantee that lower discovery loss transfers to future tasks.
+    """
+    if not isinstance(base_structure, RIDStructure):
+        raise TypeError("base_structure must be a RIDStructure")
+    if not callable(loss_evaluator):
+        raise TypeError("loss_evaluator must be callable")
+    if not isinstance(max_interventions, int) or max_interventions < 0:
+        raise ValueError("max_interventions must be a non-negative integer")
+    items = tuple(interventions)
+    if len(items) > max_interventions:
+        raise ValueError(
+            f"{len(items)} interventions exceed max_interventions={max_interventions}"
+        )
+    if len({item.intervention_id for item in items}) != len(items):
+        raise ValueError("intervention identifiers must be unique")
+    if any(not isinstance(item, StructuralIntervention) for item in items):
+        raise TypeError("interventions must contain StructuralIntervention values")
+
+    losses = {}
+    identifiers = tuple(item.intervention_id for item in items)
+    for size in range(len(items) + 1):
+        for selected_indices in combinations(range(len(items)), size):
+            selected = set(selected_indices)
+            coalition = frozenset(
+                identifiers[index] for index in selected_indices
+            )
+            # Always begin from the exact same base graph; no coalition can
+            # inherit another coalition's mutations.
+            structure = base_structure
+            for index, intervention in enumerate(items):
+                if index in selected:
+                    structure = intervention.apply(structure)
+            value = float(loss_evaluator(structure))
+            if not isfinite(value):
+                raise ValueError("loss_evaluator must return finite scalar losses")
+            losses[coalition] = value
+    return compute_flis(losses, identifiers)
 
 
 class StructuralLearningBridge:
@@ -96,4 +151,4 @@ class StructuralLearningBridge:
         )
 
 
-__all__ = ["StructuralLearningBridge"]
+__all__ = ["StructuralLearningBridge", "compute_structural_flis"]
