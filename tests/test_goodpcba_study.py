@@ -193,7 +193,11 @@ def test_preregistered_grid_runs_all_seed_budget_cells_with_cost_preflight():
     def callback_factory(seed, budget):
         def measure(candidate, support, future, retention):
             gain = {"add-a": 0.4, "add-b": 0.35, "add-c": 0.3}[candidate.candidate_id]
-            return {"future_gains": (gain, gain), "old_task_damages": (0.0, 0.0)}
+            return {
+                "future_gains": (gain, gain),
+                "old_task_damages": (0.0, 0.0),
+                "old_task_damage_cluster_ids": ("retention-s1", "retention-s2"),
+            }
 
         def query_vector(candidate, support, query):
             value = {"no-change": 0.5, "add-a": 0.4, "add-b": 0.3, "add-c": 0.2}[
@@ -225,6 +229,9 @@ def test_preregistered_grid_runs_all_seed_budget_cells_with_cost_preflight():
     assert result.cells[0].result.outcome("rid_flis").query_losses is not None
     analysis = analyze_goodpcba_grid(result, n_resamples=200, seed=9)
     assert analysis["primary_hypothesis_passed"] is True
+    assert analysis["retention_gate"]["status"] == "complete"
+    assert analysis["retention_gate"]["noninferiority_passed"] is True
+    assert analysis["statistical_gates_passed"] is True
     assert all(
         comparison["status"] == "complete"
         for comparison in analysis["comparisons"].values()
