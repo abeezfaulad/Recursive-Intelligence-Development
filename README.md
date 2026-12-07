@@ -2,15 +2,16 @@
 
 ### Train a first RID neural network
 
-The backend-neutral factory is available as `from rid import create_model`; the initial built-in backend is `numpy`. Third-party backends can register through `rid.nn.register_backend`.
+The backend-neutral factory is available as `from rid import create_model`; built-in backends are `numpy` and optional `torch` (registered when PyTorch is installed). Third-party backends can register through `rid.nn.register_backend`.
 
-The optional `ridpy[nn]` reference backend provides a small NumPy multilayer perceptron for classification and regression. It supports mini-batch SGD, explicit backpropagation, prediction, evaluation, and model persistence. Install it with:
+The optional `ridpy[nn]` extra provides a NumPy MLP; `ridpy[torch]` provides a PyTorch MLP using autograd and CPU/CUDA when available. Both support classification, regression, mini-batch SGD, prediction, evaluation, persistence, and portable model-state transfer. Install either backend with:
 
 ```bash
-python -m pip install "ridpy[nn]"
+python -m pip install "ridpy[nn]"  # NumPy backend
+python -m pip install "ridpy[torch]"  # PyTorch backend
 ```
 
-See the [RID AI Engine v0.1 scope and limitations](docs/architecture/AI_ENGINE_V0_1.md) and run `python examples/rid_mlp_quickstart.py` for a working example. This is a CPU reference backend, not a PyTorch/TensorFlow replacement and not yet evidence of RID-specific learning advantages.
+See the [RID AI Engine v0.1 scope and limitations](docs/architecture/AI_ENGINE_V0_1.md) and run `python examples/rid_mlp_quickstart.py` for a working example. These are early MLP backends, not a PyTorch/TensorFlow replacement and not yet evidence of RID-specific learning advantages.
 
 # RID — Structural Intelligence Framework
 
