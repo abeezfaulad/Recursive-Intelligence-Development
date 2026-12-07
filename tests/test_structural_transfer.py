@@ -27,9 +27,9 @@ def test_simulation_reports_all_comparison_methods():
         query_size=32,
         noise=0.05,
     )
-    assert len(runs) == 3 * 7
+    assert len(runs) == 3 * 8
     assert {row["method"] for row in summary} == {
         "no_change", "random_pair", "greedy_pair", "singleton_only",
-        "exact_flis", "all_edges", "oracle",
+        "exact_flis", "all_edges", "polynomial_crossing", "oracle",
     }
     assert all(row["mean_validation_mse"] >= 0 for row in summary)
