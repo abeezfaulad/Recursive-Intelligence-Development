@@ -1,5 +1,6 @@
 from itertools import permutations
 
+import numpy as np
 import pytest
 
 from rid.core import compute_flis
@@ -79,7 +80,6 @@ def test_invalid_order_is_rejected():
         )
 
 
-
 def test_flis_result_mappings_are_immutable_snapshots():
     losses = {
         frozenset(): 10.0,
@@ -94,7 +94,6 @@ def test_flis_result_mappings_are_immutable_snapshots():
         result.interactions[frozenset({"A", "B"})] = -999.0
     assert result.improvements[frozenset({"A"})] == pytest.approx(2.0)
     assert result.interactions[frozenset({"A", "B"})] == pytest.approx(1.0)
-
 
 
 def test_immutable_flis_result_remains_deepcopy_and_asdict_compatible():
@@ -119,3 +118,27 @@ def test_immutable_flis_result_remains_deepcopy_and_asdict_compatible():
     assert restored.interactions == result.interactions
     with pytest.raises(TypeError, match="immutable"):
         copied.interactions[frozenset({"A"})] = 100.0
+
+
+@pytest.mark.parametrize("n_items", range(7))
+def test_fast_mobius_transform_matches_defining_alternating_sum(n_items):
+    rng = np.random.default_rng(1000 + n_items)
+    items = tuple(f"i{index}" for index in range(n_items))
+    coalitions = [
+        frozenset(items[index] for index in range(n_items) if mask & (1 << index))
+        for mask in range(1 << n_items)
+    ]
+    losses = {coalition: float(rng.normal()) for coalition in coalitions}
+    result = compute_flis(losses, items)
+    baseline = losses[frozenset()]
+
+    for coalition in coalitions[1:]:
+        expected = 0.0
+        members = tuple(item for item in items if item in coalition)
+        for mask in range(1 << len(members)):
+            subset = frozenset(
+                members[index] for index in range(len(members)) if mask & (1 << index)
+            )
+            sign = -1.0 if (len(coalition) - len(subset)) % 2 else 1.0
+            expected += sign * (baseline - losses[subset])
+        assert result.interactions[coalition] == pytest.approx(expected, abs=1e-10)
