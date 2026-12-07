@@ -2,7 +2,7 @@ import math
 
 import pytest
 
-from rid.core.sequential import sequential_hoeffding_bounds
+from rid import sequential_hoeffding_bounds
 
 
 def test_sequential_bounds_match_closed_form_with_separate_sample_counts():
