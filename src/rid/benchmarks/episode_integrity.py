@@ -29,6 +29,7 @@ class PartitionIdentityAudit:
     graph_identity_sha256: str
     cluster_identity_sha256: str
     graph_cluster_assignment_sha256: str
+    graph_order_sha256: str = ""
 
 
 @dataclass(frozen=True)
@@ -121,6 +122,8 @@ def validate_episode_partition_integrity(
 
         graph_hash = _digest(graph_ids)
         cluster_hash = _digest(cluster_ids)
+        ordered_graph_payload = json.dumps(list(graph_ids), separators=(",", ":"), ensure_ascii=True)
+        graph_order_hash = hashlib.sha256(ordered_graph_payload.encode("utf-8")).hexdigest()
         assignments = sorted(zip(graph_ids, cluster_ids))
         assignment_payload = json.dumps(
             assignments, separators=(",", ":"), ensure_ascii=True
@@ -133,6 +136,7 @@ def validate_episode_partition_integrity(
             graph_identity_sha256=graph_hash,
             cluster_identity_sha256=cluster_hash,
             graph_cluster_assignment_sha256=assignment_hash,
+            graph_order_sha256=graph_order_hash,
         ))
         manifest_rows.append({
             "role": role,
