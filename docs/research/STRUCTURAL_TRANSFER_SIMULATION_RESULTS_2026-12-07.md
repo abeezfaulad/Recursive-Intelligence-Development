@@ -74,3 +74,20 @@ episodes. The original table must not be interpreted as a comparison against
 these tuned baselines. The updated multi-seed CI artifact is the source of
 truth once the latest branch checks complete; until then, no numerical claim
 about the tuned baselines is made here.
+
+
+## Baseline specification correction
+
+The first follow-up run used a dense polynomial basis including repeated powers
+(125 non-constant features for five inputs). Its discovery-tuned result was
+poor (mean validation MSE 1.2593), and the tuner mostly selected degree one.
+That is a high-dimensional baseline under a 24-example support budget.
+
+The polynomial comparator has therefore been tightened to a compact,
+interaction-only square-free basis: all subsets of raw variables of degree
+1–4, giving 30 non-constant features for five inputs. This includes every
+four-way raw-feature crossing while avoiding repeated powers. It retains the
+same 16-configuration degree/regularization tuning budget and discovery-only
+selection. The table above is historical and must not be presented as the
+result of this revised polynomial comparator. Fresh results from the updated
+CI artifact are required.
