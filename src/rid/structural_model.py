@@ -44,6 +44,8 @@ def propose_relationship_additions(
     if isinstance(max_candidates, bool) or not isinstance(max_candidates, int) or max_candidates < 0:
         raise ValueError("max_candidates must be a non-negative integer")
 
+    if max_candidates == 0:
+        return ()
     existing = {item.key for item in structure.relationships}
     proposals = []
     for source in structure.nodes:
