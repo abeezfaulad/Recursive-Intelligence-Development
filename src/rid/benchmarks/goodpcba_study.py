@@ -408,6 +408,8 @@ def evaluate_goodpcba_episode_queries(
             if not all(isfinite(value) for value in losses):
                 raise ValueError("query loss vector must contain only finite values")
             expected_clusters = episode.partition_audit.for_role("query").cluster_count
+            if expected_clusters < 2:
+                raise ValueError("query partition must contain at least two scaffold clusters")
             if len(set(clusters)) != expected_clusters:
                 raise ValueError("query scaffold IDs do not match the audited query cluster count")
             if reference_clusters is None:
