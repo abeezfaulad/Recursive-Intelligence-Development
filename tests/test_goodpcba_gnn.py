@@ -59,3 +59,53 @@ def test_train_epoch_skips_all_missing_batches_without_weight_decay():
     with pytest.raises(ValueError, match="observed labels"):
         train_epoch(model, [Batch()], optimizer)
     assert torch.equal(model.weight.detach(), before)
+
+
+def test_categorical_bond_aware_gine_forward_and_unknown_categories():
+    torch = pytest.importorskip("torch")
+    pytest.importorskip("torch_geometric")
+    from torch_geometric.data import Data, Batch
+    from rid.benchmarks.gnn_lab.goodpcba_gnn import GoodPCBAGNN
+
+    graph = Data(
+        x=torch.tensor([[0, 1], [2, 3]], dtype=torch.float),
+        edge_index=torch.tensor([[0, 1], [1, 0]], dtype=torch.long),
+        edge_attr=torch.tensor([[0, 1], [0, 1]], dtype=torch.long),
+        y=torch.tensor([[1.0, float("nan")]]),
+    )
+    batch = Batch.from_data_list([graph])
+    model = GoodPCBAGNN([4, 5], [3, 4], num_tasks=2, hidden_channels=8)
+    output = model(batch)
+    assert output.shape == (1, 2)
+    assert torch.isfinite(output).all()
+
+    # Validation-only IDs outside the train-fitted vocabulary map to UNK.
+    graph.x[0, 0] = 99
+    assert torch.isfinite(model(Batch.from_data_list([graph]))).all()
+
+
+def test_categorical_gine_rejects_non_integer_features():
+    torch = pytest.importorskip("torch")
+    pytest.importorskip("torch_geometric")
+    from torch_geometric.data import Data, Batch
+    from rid.benchmarks.gnn_lab.goodpcba_gnn import GoodPCBAGNN
+
+    graph = Data(
+        x=torch.tensor([[0.5], [1.0]]),
+        edge_index=torch.tensor([[0, 1], [1, 0]], dtype=torch.long),
+        edge_attr=torch.tensor([[0], [0]], dtype=torch.long),
+        y=torch.tensor([[1.0]]),
+    )
+    model = GoodPCBAGNN([4], [3], num_tasks=1, hidden_channels=8)
+    with pytest.raises(ValueError, match="finite integers"):
+        model(Batch.from_data_list([graph]))
+
+
+def test_training_feature_vocabularies_reserve_unknown_and_reject_continuous():
+    torch = pytest.importorskip("torch")
+    from rid.benchmarks.gnn_lab.goodpcba_loader import _training_feature_cardinalities
+
+    values = torch.tensor([[0, 1], [3, 2], [1, 0]], dtype=torch.float)
+    assert _training_feature_cardinalities(values, "atoms") == [5, 4]
+    with pytest.raises(ValueError, match="non-integer"):
+        _training_feature_cardinalities(torch.tensor([[0.25], [1.0]]), "atoms")
