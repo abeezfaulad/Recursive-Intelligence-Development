@@ -30,6 +30,6 @@ __all__ = [
     "HypothesisRegistry", "KnowledgeVersion", "PipelineRun", "RIDFramework",
     "RIDPipeline", "RIDRun", "RegisteredProposal", "SQLiteKnowledgeStore",
     "ScenarioComparison", "ScenarioOutcome", "VersionedKnowledgeStore",
-    "compare_scenarios", "compute_flis", "evaluate_candidate",
+    "compare_scenarios", "compute_flis", "evaluate_candidate",\n    "sequential_hoeffding_bounds",
     "evaluate_structural_candidate", "rank_candidates",
 ]
