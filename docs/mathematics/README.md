@@ -73,3 +73,14 @@ for a deterministic perturbation theorem for shared fixed layer weights and
 1-Lipschitz zero-preserving activations. The implementation uses ReLU and a
 Frobenius-norm input certificate; it does not cover learned or graph-dependent
 weights.
+
+
+## Finite-sample and sequential guarantees
+
+See [finite-sample and sequential RID guarantees](FINITE_SAMPLE_AND_SEQUENTIAL_GUARANTEES.md)
+for uniform coalition concentration, FLIS interaction uncertainty, a
+truncation-tail lower bound, sequential fresh-validation alpha spending,
+distribution-drift adjustment, bounded-potential evolution, and a formal
+five-module assume-guarantee contract. These are conditional mathematical
+results. The sequential procedure and drift certificate are not yet integrated
+into the current evaluator, and external mathematical review remains pending.
