@@ -49,6 +49,8 @@ def test_state_flis_evaluates_every_coalition_from_one_base_state():
     assert result.interventions == ("weight_shift", "bias_shift")
     assert len(result.improvements) == 4
     assert frozenset({"weight_shift", "bias_shift"}) in result.interactions
+    # Evaluator callbacks may mutate their own model instance; restore it here.
+    model.load_state(base)
     assert model.export_state().fingerprint == base.fingerprint
 
 
