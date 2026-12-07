@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add bounded label-preserving GOOD-PCBA GINE model-state intervention candidates for bond-embedding and message-MLP parameters. The adapter applies interventions to fresh model copies and leaves molecular graphs/assay labels unchanged; it is not a semantic graph editor.
+
 - Add an exact-versus-Hessian FLIS scaling audit, deterministic synthetic derivative certificate, CLI, and CI artifact. The benchmark profiles exponential coalition counts and verifies approximation errors against a supplied analytically valid third-derivative bound.
 
 - Add discovery-tuned polynomial ridge and RBF kernel-ridge baselines to the structural-transfer simulation. Each receives a 16-configuration budget selected on discovery episodes only; validation episodes remain held out.
