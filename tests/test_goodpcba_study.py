@@ -63,18 +63,19 @@ def test_five_arm_runner_uses_exact_flis_and_validates_before_query():
             value -= 0.20
         return value
 
-    def query(candidate, support, heldout):
+    def query_vector(candidate, support, heldout):
         events.append(("query", candidate.candidate_id))
-        return {"no-change": 0.5, "add-a": 0.4, "add-b": 0.3, "add-c": 0.2}[
+        value = {"no-change": 0.5, "add-a": 0.4, "add-b": 0.3, "add-c": 0.2}[
             candidate.candidate_id
         ]
+        return (value, value + 0.02), ("scaffold-1", "scaffold-2")
 
     result = run_goodpcba_five_arm_episode(
         _episode(),
         _candidates(),
         no_change_candidate_id="no-change",
         measure_candidate=measure,
-        query_evaluator=query,
+        query_loss_vector_evaluator=query_vector,
         coalition_loss_evaluator=coalition_loss,
         random_seed=2026,
         confidence_z=0.0,
@@ -88,7 +89,7 @@ def test_five_arm_runner_uses_exact_flis_and_validates_before_query():
     last_validation = max(i for i, item in enumerate(events) if item[0] == "validation")
     first_query = min(i for i, item in enumerate(events) if item[0] == "query")
     assert first_query > last_validation
-    assert result.outcome("no_change").query_loss == pytest.approx(0.5)
+    assert result.outcome("no_change").query_loss == pytest.approx(0.51)\n    assert result.outcome("no_change").query_losses == (0.5, 0.52)\n    assert result.outcome("no_change").query_cluster_ids == ("scaffold-1", "scaffold-2")
     assert result.outcome("rid_flis").candidate_id == "add-b"
     assert result.outcome("flis_ablation").candidate_id == "add-a"
 
