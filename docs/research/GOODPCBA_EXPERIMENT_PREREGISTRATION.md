@@ -91,7 +91,7 @@ The exact definitions, code paths, candidate pool, intervention cost, tie-breaki
 5. Record the exact Git commit, dependency lock, configuration files, and SHA-256 hashes of all manifests in a signed or immutable run record.
 6. Run the official OOD test once using the frozen runner. If a technical failure requires rerunning, preserve and disclose the failed attempt and explain the failure before rerun. No model or threshold changes are permitted after the first test outcome is observed.
 
-The test runner must not be imported or called from discovery/validation workflows. Test data access should be a separate explicit command with a clear confirmation gate.
+The test runner must not be imported or called from discovery/validation workflows. Test data access should be a separate explicit command with a clear confirmation gate. The frozen runner must complete discovery and fresh validation for **all 30 seed-budget cells** before invoking any query/test callback. If any cell fails validation or any configuration remains unfrozen, no official OOD query evaluation may begin.
 
 ## 7. Retention evaluation
 
@@ -103,7 +103,7 @@ Retention damage is:
 
 The preregistered non-inferiority margin is **+0.010 absolute masked BCE**. H2 passes only if the upper bound of the two-sided 95% confidence interval for the paired retention damage is at most +0.010. Report the full interval and the raw difference.
 
-This margin is an operational study threshold, not a universal scientific constant. It must not be altered after confirmatory test access.
+This margin is an operational study threshold, not a universal scientific constant. It must not be altered after confirmatory test access. The fixed retention partition is the preregistered safety-gate sample used for candidate validation and H2 reporting; H2 is a predeclared retention gate, not an independent external replication of that same sample.
 
 ## 8. Statistical analysis
 
