@@ -670,7 +670,7 @@ Selected references:
 
 ## 12. Final theory status
 
-The supplement adds proved conditional results for (i) uniform finite-sample coalition benefit, (ii) FLIS interaction uncertainty, (iii) truncated FLIS with a tail certificate, (iv) sequential fresh-validation coverage across adaptive commits, (v) distribution-drift adjustment, and (vi) bounded-potential evolution. It also fixes a mathematical contract for the five named modules.
+The supplement adds proved conditional results for (i) uniform finite-sample coalition benefit, (ii) FLIS interaction uncertainty, (iii) truncated FLIS with a tail certificate, (iv) sequential fresh-validation coverage across adaptive commits, (v) distribution-drift adjustment, (vi) graph-to-ridge few-shot stability composition, (vii) an implicit-function route to a third-derivative FLIS certificate for strongly convex ridge adaptation, and (viii) bounded-potential evolution. It also fixes a mathematical contract for the five named modules.
 
 It does **not** complete the entire scientific programme. The following remain genuinely open: a certified \(M_3\) bound for the actual structure-dependent adaptation loss; a general learned/nonconvex GNN few-shot transfer theorem; an implementable tail certificate; sequential inference integration and calibration; a valid task-drift bound; independent proof review; a systematic originality audit; and confirmatory evidence that RID improves future-task learning.
 
