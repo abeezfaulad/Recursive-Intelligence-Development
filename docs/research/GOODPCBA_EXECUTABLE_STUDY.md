@@ -308,3 +308,71 @@ adaptation budget, and episode partitions must be frozen before validation.
 The official OOD test remains unopened. This implementation makes the
 experiment executable in principle; it does not report a completed real-data
 result.
+
+
+## Direct RID latent-relationship integration in GINE
+
+`GoodPCBAGNN` now accepts an optional `rid_structure`. Its nodes correspond
+to the GINE pooled hidden channels. After global mean pooling, the model
+applies the same differentiable RID feature map used by
+`RIDStructure.transform`:
+
+[
+z_e=w_e h_{u_e}h_{v_e},\
+z_{e,f}=z_ez_f.
+]
+
+The relationship and pair-interaction features are concatenated with the
+pooled GINE representation before the task head. The implementation uses
+Torch tensor operations, so gradients flow through the relationship features.
+Relationship indices, weights, and activation gates are persistent model
+buffers and therefore participate in model-state hashing/checkpointing.
+
+To let exact FLIS evaluate candidate latent relationships without changing
+the GINE head dimension, construct a fixed *superset* structure and initialize
+candidate gates to zero:
+
+```python
+from rid.structure import RIDStructure, Relationship
+from rid.benchmarks.gnn_lab.goodpcba_gnn import (
+    GoodPCBAGNN,
+    propose_goodpcba_rid_relationship_gate_interventions,
+)
+
+latent_candidates = RIDStructure(
+    nodes=tuple(f"h{i}" for i in range(64)),
+    relationships=(
+        Relationship("h0", "h7", "latent-candidate-a", 0.8),
+        Relationship("h3", "h11", "latent-candidate-b", 1.1),
+    ),
+)
+initial_model = GoodPCBAGNN(
+    atom_feature_cardinalities=atom_cardinalities,
+    bond_feature_cardinalities=bond_cardinalities,
+    num_tasks=num_tasks,
+    hidden_channels=64,
+    rid_structure=latent_candidates,
+    rid_relationship_gates=(0.0, 0.0),
+)
+candidates, candidate_model_transform_fn = (
+    propose_goodpcba_rid_relationship_gate_interventions(
+        initial_model, target_gate=1.0, max_candidates=8
+    )
+)
+```
+
+Pass `candidate_model_transform_fn` to both GOOD-PCBA callback factories.
+Each coalition starts from the same initial GINE state and activates only its
+selected relationship gates. When two gates are active, their pairwise
+relationship-interaction feature is also present. This keeps model dimensions
+fixed across coalitions and leaves molecular graphs and assay labels
+unchanged.
+
+These are relationships between learned latent channels, not chemical bonds.
+The feature map's endpoint product is symmetric; direction/type are retained
+as metadata but are not separately encoded in the scalar product. The
+candidate superset, channel identities, weights, gate initialization, and
+adaptation budget must be frozen from training-only evidence before
+validation. The code and CPU integration tests establish an executable,
+differentiable path, not a completed GOOD-PCBA scientific result or a claim
+that the latent channels have human-interpretable meaning.
