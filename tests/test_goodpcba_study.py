@@ -89,7 +89,9 @@ def test_five_arm_runner_uses_exact_flis_and_validates_before_query():
     last_validation = max(i for i, item in enumerate(events) if item[0] == "validation")
     first_query = min(i for i, item in enumerate(events) if item[0] == "query")
     assert first_query > last_validation
-    assert result.outcome("no_change").query_loss == pytest.approx(0.51)\n    assert result.outcome("no_change").query_losses == (0.5, 0.52)\n    assert result.outcome("no_change").query_cluster_ids == ("scaffold-1", "scaffold-2")
+    assert result.outcome("no_change").query_loss == pytest.approx(0.51)
+    assert result.outcome("no_change").query_losses == (0.5, 0.52)
+    assert result.outcome("no_change").query_cluster_ids == ("scaffold-1", "scaffold-2")
     assert result.outcome("rid_flis").candidate_id == "add-b"
     assert result.outcome("flis_ablation").candidate_id == "add-a"
 
