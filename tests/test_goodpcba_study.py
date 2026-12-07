@@ -135,6 +135,7 @@ def test_holm_rejects_invalid_p_values(values):
 
 
 def test_discovery_coalition_callback_uses_same_adaptation_and_cluster_free_mode():
+    pytest.importorskip("torch")
     from rid.benchmarks.goodpcba_episode import make_goodpcba_coalition_loss_callback
 
     class TinyModel:
