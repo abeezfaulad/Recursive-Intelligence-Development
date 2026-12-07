@@ -137,17 +137,23 @@ membership; the caller is responsible for constructing correct partitions.
 
 `holm_adjust` implements Holm's step-down adjusted p-values for a supplied
 family of precomputed valid p-values. It does not compute p-values itself.
-Use the existing `rid.benchmarks.paired_inference.cluster_bootstrap_mean`
-for cluster-bootstrap intervals and document the estimand and cluster unit.
-Do not treat graph rows as independent when scaffold groups are the sampling
-unit.
+Use `analyze_goodpcba_grid` for the preregistered paired per-graph query
+vectors. It computes a scaffold-cluster bootstrap interval, a scaffold-level
+sign-flip p-value (which additionally assumes sign-exchangeability under the
+null), and Holm adjustment across the three secondary controls. Positive
+`no-change minus method` differences favor the intervention. Abstentions are
+reported as incomplete comparisons and are never silently dropped. The
+existing `rid.benchmarks.paired_inference.cluster_bootstrap_mean` remains
+available for standalone paired analyses. Do not treat graph rows as
+independent when scaffold groups are the sampling unit.
 
 ## Current implementation limits
 
-- This runner is an episode-level building block, not yet the full 10-seed ×
-  3-support-budget experiment driver.
+- The 10-seed × 3-support-budget grid driver is implemented with an exact-FLIS
+  total-compute preflight cap. It is still unverified on the full pinned dataset.
 - The exact coalition callback can be computationally expensive: each subset
-  retrains/adapts a model. Candidate count is capped at eight.
+  retrains/adapts a model. Candidate count is capped at eight per cell and the
+  grid driver defaults to a total budget of 2,048 coalition evaluations.
 - The current callback contract expects caller-supplied, correctly paired
   support/discovery/validation/retention/query partitions.
 - The official OOD test firewall is a protocol/data-access responsibility and
