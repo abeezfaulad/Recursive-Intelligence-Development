@@ -184,7 +184,11 @@ def run_goodpcba_five_arm_episode(
     by_id = {item.candidate_id: item for item in items}
     if no_change_candidate_id not in by_id:
         raise ValueError("no_change_candidate_id must identify a supplied candidate")
-    # Canonical order defines coalition composition when intervention transforms do not commute.\n    interventions = tuple(sorted(\n        (item for item in items if item.candidate_id != no_change_candidate_id),\n        key=lambda item: item.candidate_id,\n    ))
+    # Canonical order defines coalition composition when intervention transforms do not commute.
+    interventions = tuple(sorted(
+        (item for item in items if item.candidate_id != no_change_candidate_id),
+        key=lambda item: item.candidate_id,
+    ))
     if not interventions:
         raise ValueError("at least one intervention candidate is required")
 
