@@ -549,7 +549,8 @@ def run_goodpcba_preregistered_grid(
             episode_ids.add(episode.episode_id)
             episodes[(seed, budget)] = episode
 
-    cells = []
+    pending_cells = []
+    query_callbacks = {}
     for seed in seed_values:
         for budget in budget_values:
             episode = episodes[(seed, budget)]
@@ -561,19 +562,31 @@ def run_goodpcba_preregistered_grid(
             }
             if not isinstance(callbacks, Mapping) or set(callbacks) != required:
                 raise ValueError(f"callback_factory must return exactly {sorted(required)}")
+            if not callable(callbacks["query_loss_vector_evaluator"]):
+                raise TypeError("query_loss_vector_evaluator must be callable")
             result = run_goodpcba_five_arm_episode(
                 episode,
                 candidate_sets[(seed, budget)],
                 no_change_candidate_id=no_change_candidate_id,
                 measure_candidate=callbacks["measure_candidate"],
-                query_loss_vector_evaluator=callbacks["query_loss_vector_evaluator"],
                 coalition_loss_evaluator=callbacks["coalition_loss_evaluator"],
                 random_seed=seed,
                 retention_weight=retention_weight,
                 retention_budget=retention_budget,
                 familywise_alpha=familywise_alpha,
+                defer_query=True,
             )
-            cells.append(GoodPCBAGridCell(seed, budget, result))
+            pending_cells.append((seed, budget, result))
+            query_callbacks[(seed, budget)] = callbacks["query_loss_vector_evaluator"]
+
+    # Crucial freeze barrier: every seed-budget cell has completed discovery
+    # and fresh validation before any held-out query callback is invoked.
+    cells = []
+    for seed, budget, result in pending_cells:
+        finalized = evaluate_goodpcba_episode_queries(
+            episodes[(seed, budget)], result, query_callbacks[(seed, budget)]
+        )
+        cells.append(GoodPCBAGridCell(seed, budget, finalized))
     return GoodPCBAGridResult(
         seeds=seed_values,
         support_budgets=budget_values,
