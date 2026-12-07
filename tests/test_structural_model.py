@@ -139,3 +139,26 @@ def test_interaction_feature_limit_is_checked_before_model_creation():
         RIDStructuralModel(
             graph, 2, model_factory=RecordingEstimator, max_interaction_features=2
         )
+
+
+def test_structural_wrapper_with_concrete_rid_numpy_backend_when_available():
+    nn = pytest.importorskip("rid.nn")
+    np = pytest.importorskip("numpy")
+    graph = RIDStructure(
+        ("left", "right"),
+        (Relationship("left", "right", "interaction"),),
+    )
+    rng = np.random.default_rng(23)
+    X = rng.normal(size=(48, 2))
+    y = (X[:, 0] * X[:, 1] > 0).astype(np.int64)
+    model = RIDStructuralModel(
+        graph,
+        output_dim=2,
+        hidden_dims=(8,),
+        model_factory=nn.RIDModel,
+        seed=5,
+    )
+    model.fit(X, y, epochs=5, batch_size=12, learning_rate=0.03)
+    probabilities = model.predict_proba(X)
+    assert probabilities.shape == (48, 2)
+    assert np.isfinite(probabilities).all()
