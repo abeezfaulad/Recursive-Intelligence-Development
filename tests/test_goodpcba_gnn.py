@@ -212,3 +212,37 @@ def test_fewshot_adaptation_and_losses_integrate_with_real_goodpcba_gine():
     losses = goodpcba_per_graph_losses(model, graphs)
     assert losses.shape == (2,)
     assert np.isfinite(losses).all()
+
+
+def test_fewshot_adaptation_supports_deterministic_minibatches():
+    torch = pytest.importorskip("torch")
+    pytest.importorskip("torch_geometric")
+    from torch_geometric.data import Data
+    from rid.benchmarks.gnn_lab.goodpcba_gnn import (
+        GoodPCBAGNN, adapt_goodpcba_gnn, goodpcba_per_graph_losses,
+    )
+
+    graphs = [
+        Data(
+            x=torch.tensor([[i % 3, 1], [2, i % 4]], dtype=torch.float32),
+            edge_index=torch.tensor([[0, 1], [1, 0]], dtype=torch.long),
+            edge_attr=torch.tensor([[0, 1], [0, 1]], dtype=torch.long),
+            y=torch.tensor([[float(i % 2), float((i + 1) % 2)]]),
+        )
+        for i in range(4)
+    ]
+    model = GoodPCBAGNN(
+        atom_feature_cardinalities=[4, 5],
+        bond_feature_cardinalities=[3, 4],
+        num_tasks=2,
+        hidden_channels=8,
+        dropout=0.0,
+    )
+    adapted = adapt_goodpcba_gnn(
+        model, graphs, steps=2, batch_size=2, learning_rate=1e-2,
+        weight_decay=0.0,
+    )
+    assert adapted is model
+    losses = goodpcba_per_graph_losses(model, graphs)
+    assert losses.shape == (4,)
+    assert np.isfinite(losses).all()
