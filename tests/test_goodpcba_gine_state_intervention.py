@@ -330,3 +330,88 @@ def test_goodpcba_gine_rejects_latent_structure_width_mismatch():
             hidden_channels=8,
             rid_structure=structure,
         )
+
+
+def test_rid_relationship_gate_candidates_activate_features_and_interactions():
+    pytest.importorskip("torch")
+    pytest.importorskip("torch_geometric")
+    import copy
+    import torch
+
+    structure = RIDStructure(
+        tuple(f"h{index}" for index in range(8)),
+        (
+            Relationship("h0", "h1", "latent-a", 0.7),
+            Relationship("h2", "h3", "latent-b", 1.2),
+        ),
+    )
+    model = GoodPCBAGNN(
+        atom_feature_cardinalities=(5, 4),
+        bond_feature_cardinalities=(4, 3),
+        num_tasks=3,
+        hidden_channels=8,
+        dropout=0.0,
+        rid_structure=structure,
+        rid_relationship_gates=(0.0, 0.0),
+    )
+    candidates, transform = propose_goodpcba_rid_relationship_gate_interventions(model)
+    assert len(candidates) == 2
+    assert "rid_relationship_gates" in model.state_dict()
+
+    pooled = torch.ones((1, 8))
+    baseline_features = model.apply_rid_structure_features(pooled)
+    assert baseline_features.shape == (1, 11)
+    assert torch.equal(baseline_features[:, 8:], torch.zeros((1, 3)))
+
+    one_edge_model = copy.deepcopy(model)
+    transform(one_edge_model, candidates[0])
+    one_edge_features = one_edge_model.apply_rid_structure_features(pooled)
+    torch.testing.assert_close(one_edge_features[0, 8], torch.tensor(0.7))
+    assert one_edge_features[0, 9].item() == 0.0
+    assert one_edge_features[0, 10].item() == 0.0
+
+    two_edge_model = copy.deepcopy(model)
+    for candidate in candidates:
+        transform(two_edge_model, candidate)
+    two_edge_features = two_edge_model.apply_rid_structure_features(pooled)
+    torch.testing.assert_close(
+        two_edge_features[0, 10], torch.tensor(0.7 * 1.2)
+    )
+    assert tuple(float(x) for x in model.rid_relationship_gates.tolist()) == (0.0, 0.0)
+
+
+def test_rid_relationship_gate_proposer_rejects_no_inactive_edges_and_bad_pool():
+    pytest.importorskip("torch")
+    pytest.importorskip("torch_geometric")
+    structure = RIDStructure(
+        tuple(f"h{index}" for index in range(8)),
+        (
+            Relationship("h0", "h1", "latent-a"),
+            Relationship("h2", "h3", "latent-b"),
+        ),
+    )
+    active_model = GoodPCBAGNN(
+        (5, 4), (4, 3), 3, hidden_channels=8, rid_structure=structure
+    )
+    with pytest.raises(ValueError, match="no inactive relationship"):
+        propose_goodpcba_rid_relationship_gate_interventions(active_model)
+
+    oversized = RIDStructure(
+        tuple(f"h{index}" for index in range(8)),
+        tuple(
+            Relationship(source, target, f"latent-{index}")
+            for index, (source, target) in enumerate(
+                (("h0", "h1"), ("h1", "h2"), ("h2", "h3"),
+                 ("h3", "h4"), ("h4", "h5"), ("h5", "h6"),
+                 ("h6", "h7"), ("h7", "h0"), ("h0", "h2"))
+            )
+        ),
+    )
+    oversized_model = GoodPCBAGNN(
+        (5, 4), (4, 3), 3, hidden_channels=8,
+        rid_structure=oversized, rid_relationship_gates=(0.0,) * 9,
+    )
+    with pytest.raises(ValueError, match="exceeds max_candidates"):
+        propose_goodpcba_rid_relationship_gate_interventions(
+            oversized_model, max_candidates=8
+        )
