@@ -197,7 +197,7 @@ def run_goodpcba_five_arm_episode(
     full_scores, singleton_scores = _flis_scores(flis)
 
     rng = random.Random(random_seed)
-    random_pick = interventions[rng.randrange(len(interventions))]
+    random_pick = (eligible[rng.randrange(len(eligible))].candidate if eligible else None)
     greedy_pick = (
         min(eligible, key=lambda item: (
             -item.conservative_net_gain, item.candidate.cost, item.candidate.candidate_id
