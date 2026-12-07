@@ -138,7 +138,7 @@ and [experiment reproducibility](docs/research/REPRODUCIBILITY.md).
 
 ## Public Python API
 
-RID provides the canonical `rid` Python import namespace. The public API exposes `RIDFramework` and `RIDPipeline` from the canonical `rid` namespace. The PyPI distribution name is `ridpy`; install it with `python -m pip install ridpy`. The previously published `relavect` distribution remains separate and unchanged.
+RID provides the canonical `rid` Python import namespace. The public API exposes the names listed in `rid.api.__all__` from the canonical `rid` namespace. The PyPI distribution name is `ridpy`; install it with `python -m pip install ridpy`. See the [v1 API compatibility policy](docs/architecture/API_COMPATIBILITY.md). The previously published `relavect` distribution remains separate and unchanged.
 
 RID is distributed as one package, `ridpy`, with optional `dev`, `gnn`, and `ogb` extras. The five modules share one core framework and should remain version-aligned rather than becoming independently versioned packages. Common components are available from `rid.api`:
 
@@ -201,9 +201,9 @@ python -m pip install .
 After a release is published, the intended installs are:
 
 ```bash
-python -m pip install --pre ridpy
-python -m pip install --pre "ridpy[gnn]"
-python -m pip install --pre "ridpy[ogb]"
+python -m pip install "ridpy==1.0.0"
+python -m pip install "ridpy[gnn]==1.0.0"
+python -m pip install "ridpy[ogb]==1.0.0"
 ```
 
 RIDPy `1.0.0` is the target stable software API release; it is not published yet. The currently published RID version is `0.3.1a1`; the previously published `relavect` project remains separate and unchanged. See [CHANGELOG](CHANGELOG.md), [release checklist](RELEASE_CHECKLIST.md),
@@ -215,7 +215,7 @@ The benchmark writes `runs.csv`, `summary.csv`, and `results.json` into
 ## Benchmark status
 
 The release candidate is being tested against the complete required CI suite. The optional GCN/GAT and OGB MolHIV workflows are software/pipeline checks; the OGB run is a one-seed/one-epoch pipeline smoke test, not confirmatory evidence. The official OGB test split is not a future confirmatory holdout.
-Passing software CI does not establish scientific superiority. The `v0.3.1a1` release workflow completed successfully, including the PyPI Trusted Publishing step. A clean Python 3.11 virtual-environment install of published `ridpy==0.3.1a1`, core import, and `rid-benchmark --help` have passed. Public `[gnn]` and `[ogb]` extra-install checks remain pending.
+Passing software CI does not establish scientific superiority. The previously published `ridpy==0.3.1a1` passed clean core installation and CLI checks. The v1.0.0 candidate is being checked from its exact wheel, including both optional extras and their advertised CLIs.
 The GNN experiment checks the conditional parameter-stability bounds and compares
 continuous and discrete graph propagation under balanced teacher-task modes. Its
 results show that performance depends on the task generator; neither representation
