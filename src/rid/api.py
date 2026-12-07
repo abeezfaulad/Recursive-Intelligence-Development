@@ -1,20 +1,11 @@
-"""Stable, dependency-light public API for RID.
-
-Optional graph-learning dependencies are deliberately not imported here.
-"""
+"""Stable, dependency-light public API for RID."""
 from rid.asse import rank_candidates
 from rid.ckee import ScenarioComparison, ScenarioOutcome, compare_scenarios
 from rid.core import (
-    FLISApproximation,
-    FLISResult,
-    approximate_flis_from_loss_derivatives,
-    append_retention_record,
-    audit_flis_approximation,
-    compute_flis,
-    explain_candidate_evaluation,
-    validate_retention_ledger,
-    RetentionBudgetExceeded,
-    sequential_hoeffding_bounds,
+    FLISApproximation, FLISResult, approximate_flis_from_loss_derivatives,
+    append_retention_record, audit_flis_approximation, compute_flis,
+    explain_candidate_evaluation, validate_retention_ledger,
+    RetentionBudgetExceeded, sequential_hoeffding_bounds,
 )
 from rid.core.evaluation import Candidate, CandidateEvaluation, evaluate_candidate
 from rid.engine import RIDFramework, RIDRun
@@ -22,17 +13,22 @@ from rid.lkr import KnowledgeVersion, SQLiteKnowledgeStore, VersionedKnowledgeSt
 from rid.pipeline import PipelineRun, RegisteredProposal, RIDPipeline
 from rid.sdpe import Hypothesis, HypothesisRegistry
 from rid.sfs import evaluate_candidate as evaluate_structural_candidate
-from rid.nn import RIDModel
+from rid.nn import (
+    BackendCapabilities, ModelBackend, RIDModel, available_backends,
+    create_model, get_backend, register_backend,
+)
 
 __all__ = [
-    "Candidate", "CandidateEvaluation", "FLISApproximation", "FLISResult",
-    "approximate_flis_from_loss_derivatives", "append_retention_record",
-    "audit_flis_approximation", "explain_candidate_evaluation",
-    "validate_retention_ledger", "RetentionBudgetExceeded", "Hypothesis",
-    "HypothesisRegistry", "KnowledgeVersion", "PipelineRun", "RIDFramework",
+    "BackendCapabilities", "Candidate", "CandidateEvaluation",
+    "FLISApproximation", "FLISResult", "ModelBackend",
+    "RetentionBudgetExceeded", "Hypothesis", "HypothesisRegistry",
+    "KnowledgeVersion", "PipelineRun", "RIDFramework", "RIDModel",
     "RIDPipeline", "RIDRun", "RegisteredProposal", "SQLiteKnowledgeStore",
     "ScenarioComparison", "ScenarioOutcome", "VersionedKnowledgeStore",
-    "compare_scenarios", "compute_flis", "evaluate_candidate",
-    "sequential_hoeffding_bounds",
-    "evaluate_structural_candidate", "rank_candidates", "RIDModel",
+    "append_retention_record", "approximate_flis_from_loss_derivatives",
+    "audit_flis_approximation", "available_backends", "compare_scenarios",
+    "compute_flis", "create_model", "evaluate_candidate",
+    "evaluate_structural_candidate", "explain_candidate_evaluation",
+    "get_backend", "rank_candidates", "register_backend",
+    "sequential_hoeffding_bounds", "validate_retention_ledger",
 ]
