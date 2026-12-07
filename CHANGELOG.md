@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased — RID structural learning milestone
+
+### Added
+- Immutable directed, typed, weighted relationship graphs with deterministic relationship and pairwise relationship-interaction feature construction.
+- Structural add/remove/reweight interventions and a validated bridge that commits graph changes only after separate discovery and validation gates.
+- Exact structural FLIS coalition evaluation from a shared immutable starting graph, with an explicit exponential evaluation cap.
+- A reproducible few-shot synthetic experiment designed to test whether exact FLIS can identify useful pairs of individually weak relationships, with random, greedy, singleton-only, all-edge, no-change, and oracle comparators.
+- Optional `ridpy[structural]` NumPy extra and `rid-structural-transfer` CLI.
+- Structural-learning architecture and simulation protocol documentation.
+
+### Limitations
+- The synthetic experiment has not yet been run and no performance result is claimed.
+- The feature map is a simple scalar multiplicative relationship representation; it is not yet connected to the separate neural-network engine PR.
+- Candidate discovery is caller-supplied, and no real-world transfer, retention, novelty, or framework superiority is established.
+
 ## 1.0.0 — 2026-12-07 (RIDPy software release)
 
 ### Released
