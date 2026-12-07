@@ -486,6 +486,41 @@ The results above concern regularised linear readouts with a common support-labe
 
 ---
 
+
+## 4.8 No-free-lunch limit: structural proximity alone is insufficient
+
+**Proposition (no universal risk-transfer modulus from distance alone).** Let
+\((\mathcal S,d)\) be a metric space containing two distinct structures
+\(S_0,S_1\) with \(d(S_0,S_1)\le\varepsilon\), where
+\(\varepsilon>0\). Consider the class of all future-risk functionals
+\(J:\mathcal S\to[0,1]\), with no continuity or Lipschitz restriction.
+Then
+\[
+\sup_J |J(S_0)-J(S_1)|=1.
+\]
+Consequently, no nontrivial universal bound strictly below one on
+\(|J(S_0)-J(S_1)|\) follows from structural distance alone. If the space
+contains distinct pairs at arbitrarily small positive distances, no
+uniform modulus \(\omega(\varepsilon)\to0\) can be guaranteed over this
+class of risk functionals.
+
+**Proof.** Since \(J\) takes values in \([0,1]\), the absolute difference
+is at most one. Define an admissible functional by setting
+\(J(S_0)=0\), \(J(S_1)=1\), and assigning any values in \([0,1]\) to
+the remaining structures. This achieves difference one, proving the
+supremum. Repeating the construction for any distinct pair at arbitrarily
+small positive distance rules out a uniform modulus tending to zero.
+\(\square\)
+
+**Interpretation.** This is an impossibility result about what follows from
+the distance premise alone; it is not a claim that a particular real task
+distribution has a discontinuous risk. To derive a transfer bound, RID must
+supply an additional bridge, such as a Lipschitz bound for the encoder,
+adaptation map, and query loss, or a direct task-distribution discrepancy
+bound. The conditional ridge and fixed-weight GNN results in M4 provide
+such bridges only under their stated assumptions; they do not establish
+one for arbitrary learned or nonconvex networks.
+
 # M5 — Retention, versioning, and convergence
 
 ## 5.1 Per-update versus cumulative retention
