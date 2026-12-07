@@ -4,7 +4,7 @@
 
 The backend-neutral factory is available as `from rid import create_model`; built-in backends are `numpy` and optional `torch` (registered when PyTorch is installed). Third-party backends can register through `rid.nn.register_backend`.
 
-The optional `ridpy[nn]` extra provides a NumPy MLP; `ridpy[torch]` provides a PyTorch MLP using autograd and CPU/CUDA when available. Both support classification, regression, mini-batch SGD, prediction, evaluation, persistence, portable model-state transfer, and exact FLIS analysis over model-state interventions. Install either backend with:
+The optional `ridpy[nn]` extra provides a NumPy MLP; `ridpy[torch]` provides a PyTorch MLP using autograd and CPU/CUDA when available. Both support classification, regression, mini-batch SGD, prediction, evaluation, persistence, and portable model-state transfer. Install either backend with:
 
 ```bash
 python -m pip install "ridpy[nn]"  # NumPy backend
@@ -22,6 +22,7 @@ representations can be evaluated and reorganized to improve learning on future,
 previously unseen tasks while controlling retention risk, uncertainty, and cost.
 
 > **Current status: RIDPy 1.0.0 software release.** The `v1.0.0` GitHub Release is published with wheel and source distribution, and the tag-triggered workflow completed its build, test, optional-extra, and PyPI Trusted Publishing jobs successfully. A fresh public-PyPI install check is a separate verification item. RID remains an experimental research framework: it is not a production autonomous intelligence system and has not been shown to outperform established AI frameworks.
+
 ## Research objective
 
 RID focuses on future-task learning rather than only current training loss.
