@@ -140,7 +140,8 @@ family of precomputed valid p-values. It does not compute p-values itself.
 Use `analyze_goodpcba_grid` for the preregistered paired per-graph query
 vectors. It computes a scaffold-cluster bootstrap interval, a scaffold-level
 sign-flip p-value (which additionally assumes sign-exchangeability under the
-null), and Holm adjustment across the three secondary controls. It reports the\nretention gate separately and combines H1/H2 into a statistical-gates result. Positive
+null), and Holm adjustment across the three secondary controls. It reports the
+retention gate separately and combines H1/H2 into a statistical-gates result. Positive
 `no-change minus method` differences favor the intervention. Abstentions are
 reported as incomplete comparisons and are never silently dropped. The
 existing `rid.benchmarks.paired_inference.cluster_bootstrap_mean` remains
