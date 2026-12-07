@@ -23,9 +23,9 @@
 - [ ] Establish a demonstrated, practically meaningful future-task improvement with uncertainty and retention evidence.
 
 RIDPy 1.0.0 must therefore be described as a **stable software/API release of an experimental research framework**, not as a validated theory, production autonomous intelligence system, or proven superior AI architecture. The Rule Book remains deferred until its owner supplies its contents.
-## Previous alpha candidate: RIDPy 0.3.2a1
+## Historical alpha candidate archive: RIDPy 0.3.2a1
 
-0.3.2a1 was the previous alpha candidate and remains unpublished. Its main-branch artifact and checks are retained below for provenance. The previous published version is 0.3.1a1.
+This section is retained as a historical record of the unpublished 0.3.2a1 alpha candidate. At the time of that candidate, 0.3.1a1 was the previously published version. These historical checks do not describe the current 1.0.0 release.
 
 ## 0.3.2a1 alpha verification history
 
