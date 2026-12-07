@@ -4,6 +4,7 @@
 
 ### Added
 - Added optional `ridpy[nn]` (NumPy) and `ridpy[torch]` backends behind a common model factory and backend registry. Both provide MLP classification/regression, mini-batch SGD, prediction, evaluation, and persistence; the PyTorch adapter uses autograd and supports CPU/CUDA when available.
+- Added an immutable backend-independent ModelState schema, deterministic SHA-256 fingerprints, and compatible NumPy/PyTorch parameter transfer through export_state() and load_state().
 - Added backend registration, model training, persistence, RNG-isolation tests, an optional PyTorch CI job, a quickstart example, and AI Engine scope/limitations documentation. This remains an early MLP engine, not evidence of RID-specific learning superiority.
 
 
