@@ -9,17 +9,17 @@ The intended release is the alpha candidate `ridpy==0.3.2a1`. The previous publi
 - [x] Tag-triggered build, GitHub Release, and PyPI Trusted Publishing workflow exists.
 - [x] Package, import, and citation version metadata are aligned at `0.3.2a1`.
 - [x] PRs #69 (study infrastructure) and #70 (release runbook) are merged.
-- [x] Push-triggered package build, benchmark/tests, and GOOD-PCBA adapter workflows passed on main commit `d43dc7a73651c093ef429e5cb85b90f0512ce95fa011e2023069b4f54acb3dd7`.
-- [x] Downloaded the main-commit package artifact and inspected wheel/sdist member lists and wheel metadata. The wheel is `ridpy-0.3.2a1-py3-none-any.whl`; the sdist is `ridpy-0.3.2a1.tar.gz`. No dataset archive, graph tensor, or obvious secret/environment file was found in either artifact. The sdist includes dataset-assessment documentation only.
+- [x] Push-triggered package build, benchmark/tests, and GOOD-PCBA adapter workflows passed on current main commit `802a53bad13b6c74a9d78e2ff453990e6b441645344e393bc2c84ea3ee12c83d` (runs [package](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/47877989109), [tests](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/47877988679), and [GOOD-PCBA adapter](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/47877988489)).
+- [x] Downloaded and inspected the exact main-commit artifact from [package workflow run 47877989109](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/47877989109), built from commit `802a53bad13b6c74a9d78e2ff453990e6b441645344e393bc2c84ea3ee12c83d`. Wheel: `ridpy-0.3.2a1-py3-none-any.whl` (116,847 bytes; SHA-256 `e7e7015a16d82f53408036b799b8a156a095e98e7098b517a489ac8c316dbcf6`). Sdist: `ridpy-0.3.2a1.tar.gz` (252,185 bytes; SHA-256 `637461a7d1eed69756d51a8d4030791cd399a3c80c1eeb927e34f9cf0bfb84fb`). Artifact ZIP SHA-256: `9468aeeb13a8f8b9dc1753340f09ac2c2646e51f907ccf343faf3eae07eff840`. Inspected wheel metadata and both archive member lists; no dataset archive, graph tensor, credential, or environment file was found. The sdist includes research documentation only.
 - [x] Installed the built wheel in a clean Python 3.13 virtual environment with `--no-deps`; `import rid`, installed version metadata, and `RIDFramework`/`RIDPipeline` exports passed.
 
 ### Still required before tagging
 
 - [ ] Complete independent review of scientific claims and security-sensitive code.
 - [ ] Review PR #67 (preliminary GOOD-PCBA licensing audit) and PR #68 (prospective experiment preregistration); both remain open drafts. Their merge is not required to claim a software release is research-complete, but their research gates must remain visible and unresolved until reviewed.
-- [ ] Verify clean isolated installation of the candidate wheel with both `[gnn]` and `[ogb]` extras, including relevant imports/CLI smoke tests. Main CI passing does not replace this release-artifact check.
-- [ ] Run `twine check` on the exact wheel and sdist.
-- [ ] Archive artifact SHA-256 checksums, workflow run IDs, and exact main commit.
+- [x] Main-branch package workflow installed the exact wheel built from commit `802a53b` in a clean environment, ran core import and CLI help checks, installed the wheel with combined `[gnn,ogb]` extras in a clean CPU environment, imported `torch`, `torch_geometric`, `sklearn`, and `ogb`, and ran optional CLI help checks. See successful package workflow run [47877989109](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/47877989109), especially its isolated-wheel and extras-install steps.
+- [x] `twine check dist/*` passed in the same package workflow run [47877989109](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/47877989109).
+- [x] Archived exact artifact SHA-256 checksums, artifact ID `16086805226`, workflow run ID `47877989109`, and main commit `802a53bad13b6c74a9d78e2ff453990e6b441645344e393bc2c84ea3ee12c83d` in this checklist.
 - [ ] Owner approval before creating and pushing tag `v0.3.2a1`. Pushing the tag triggers GitHub Release and PyPI publication.
 
 See [the 0.3.2a1 release runbook](docs/RELEASE_0_3_2A1.md) for commands, dataset exclusions, and post-publication checks.
