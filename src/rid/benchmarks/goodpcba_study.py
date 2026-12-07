@@ -263,6 +263,10 @@ def run_goodpcba_five_arm_episode(
             measure_candidate(candidate, episode.support, episode.validation, episode.retention),
             candidate.candidate_id,
         )
+        if "old_task_damage_cluster_ids" in samples:
+            expected_clusters = episode.partition_audit.for_role("retention").cluster_count
+            if len(samples["old_task_damage_cluster_ids"]) != expected_clusters:
+                raise ValueError("retention damage samples do not match audited scaffold cluster count")
         validation_samples_cache[candidate.candidate_id] = samples
         validation_cache[candidate.candidate_id] = evaluate_candidate(
             candidate,
@@ -308,6 +312,9 @@ def run_goodpcba_five_arm_episode(
                     raise ValueError("query loss vector must contain only finite values")
                 if len(set(clusters)) < 2:
                     raise ValueError("query loss vector must contain at least two scaffold clusters")
+                expected_clusters = episode.partition_audit.for_role("query").cluster_count
+                if len(set(clusters)) != expected_clusters:
+                    raise ValueError("query scaffold IDs do not match the audited query cluster count")
                 if query_cluster_reference is None:
                     query_cluster_reference = clusters
                 elif clusters != query_cluster_reference:
