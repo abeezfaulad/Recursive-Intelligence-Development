@@ -1,8 +1,4 @@
-"""Backend contracts and registry for RID's neural-network API.
-
-Backends are loaded lazily: importing RID never imports NumPy, PyTorch, or
-another optional compute framework.
-"""
+"""Backend contracts and registry for RID's neural-network API."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -12,8 +8,7 @@ from typing import Any, Protocol, runtime_checkable
 
 @dataclass(frozen=True)
 class BackendCapabilities:
-    """Declared capabilities; declarations are descriptive, not benchmarks."""
-
+    """Declared backend capabilities; declarations are not benchmarks."""
     devices: tuple[str, ...] = ("cpu",)
     automatic_differentiation: bool = False
     gpu_execution: bool = False
@@ -23,13 +18,10 @@ class BackendCapabilities:
 
 @runtime_checkable
 class ModelBackend(Protocol):
-    """Contract implemented by a RID model backend."""
-
     name: str
     capabilities: BackendCapabilities
 
-    def create_model(self, **kwargs: Any) -> Any:
-        """Construct a model using this backend."""
+    def create_model(self, **kwargs: Any) -> Any: ...
 
 
 _REGISTRY: dict[str, ModelBackend] = {}
@@ -37,12 +29,6 @@ _LOCK = RLock()
 
 
 def register_backend(backend: ModelBackend, *, replace: bool = False) -> None:
-    """Register a backend implementation.
-
-    A backend must expose a non-empty name, BackendCapabilities instance, and
-    callable create_model method. Existing registrations are protected unless
-    replace=True is explicitly requested.
-    """
     name = getattr(backend, "name", None)
     capabilities = getattr(backend, "capabilities", None)
     factory = getattr(backend, "create_model", None)
@@ -60,30 +46,36 @@ def register_backend(backend: ModelBackend, *, replace: bool = False) -> None:
 
 def _ensure_builtin_backends() -> None:
     with _LOCK:
-        if "numpy" in _REGISTRY:
-            return
+        if "numpy" not in _REGISTRY:
+            class NumpyBackend:
+                name = "numpy"
+                capabilities = BackendCapabilities()
 
-        class NumpyBackend:
-            name = "numpy"
-            capabilities = BackendCapabilities()
+                def create_model(self, **kwargs: Any):
+                    from .model import RIDModel
+                    return RIDModel(**kwargs)
+            _REGISTRY["numpy"] = NumpyBackend()
+        if "torch" not in _REGISTRY:
+            class TorchBackend:
+                name = "torch"
+                capabilities = BackendCapabilities(
+                    devices=("cpu", "cuda"), automatic_differentiation=True,
+                    gpu_execution=True,
+                )
 
-            def create_model(self, **kwargs: Any):
-                from .model import RIDModel
-
-                return RIDModel(**kwargs)
-
-        _REGISTRY["numpy"] = NumpyBackend()
+                def create_model(self, **kwargs: Any):
+                    from .torch_backend import RIDTorchModel
+                    return RIDTorchModel(**kwargs)
+            _REGISTRY["torch"] = TorchBackend()
 
 
 def available_backends() -> tuple[str, ...]:
-    """Return registered backend names in deterministic sorted order."""
     _ensure_builtin_backends()
     with _LOCK:
         return tuple(sorted(_REGISTRY))
 
 
 def get_backend(name: str = "numpy") -> ModelBackend:
-    """Return a registered backend by name."""
     if not isinstance(name, str) or not name:
         raise ValueError("backend name must be a non-empty string")
     _ensure_builtin_backends()
@@ -101,10 +93,6 @@ def create_model(*, backend: str = "numpy", **kwargs: Any) -> Any:
 
 
 __all__ = [
-    "BackendCapabilities",
-    "ModelBackend",
-    "available_backends",
-    "create_model",
-    "get_backend",
-    "register_backend",
+    "BackendCapabilities", "ModelBackend", "available_backends",
+    "create_model", "get_backend", "register_backend",
 ]
