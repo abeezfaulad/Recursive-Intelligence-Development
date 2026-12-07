@@ -55,6 +55,8 @@ candidate relationships; the top two are selected.
 - exact_flis: top two relationships by Shapley allocation of exact FLIS
   dividends;
 - all_edges: all four candidate relationships;
+- polynomial_crossing: a non-structural ridge model with all degree-four
+  raw-feature crossings over the five input variables;
 - oracle: the known signal pair, available only because this is a simulation.
 
 All methods receive the same discovery and validation episode generators and
@@ -114,7 +116,7 @@ baseline matches it at lower cost. A strong follow-up must add:
 5. retention measurements on old tasks;
 6. real datasets with valid semantic relationships and predeclared splits.
 
-The first 20-seed CI simulation completed. Its results and interpretation are
-recorded in [the first results report](STRUCTURAL_TRANSFER_SIMULATION_RESULTS_2026-12-07.md).
-Those results are mechanism-level evidence only; the caveats and follow-up
-baselines above remain mandatory.
+The initial 20-seed CI simulation completed before the polynomial baseline
+was added. A refreshed run is triggered by the updated comparator set; its
+results will supersede the initial report once its artifact is reviewed.
+All results remain mechanism-level evidence only.
