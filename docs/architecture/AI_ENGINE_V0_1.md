@@ -50,6 +50,18 @@ training, prediction, evaluation, and model persistence. PyTorch checkpoints
 store configuration and state dictionaries; loading requests PyTorch's
 restricted `weights_only` loader.
 
+## Portable model state
+
+Both built-in MLPs implement `export_state()` and `load_state(state)`. The
+`ModelState` snapshot stores the architecture and canonical dense-layer
+parameters as immutable shape/dtype/byte records, with a SHA-256 fingerprint.
+Weights use a common (input width, output width) layout, so a compatible NumPy
+model can transfer its parameters to a PyTorch model and back without relying
+on either backend's native checkpoint format. Loading validates the complete
+architecture and parameter shapes before mutating the destination model.
+This is a parameter-transfer primitive, not yet a general optimizer-state,
+arbitrary-layer, or graph-structure interchange format.
+
 ## Deliberate boundaries
 
 This is an early, correctness-oriented MLP engine, not a replacement for
