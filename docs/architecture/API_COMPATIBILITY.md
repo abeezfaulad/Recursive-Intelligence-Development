@@ -1,7 +1,8 @@
 # RIDPy v1.0.0 public API and compatibility policy
 
-**Status:** v1.0.0 release candidate. This policy takes effect only if the
-1.0.0 release is published.
+**Status:** Effective for RIDPy 1.0.0 and the 1.x supported public API. The
+specialist internals, research adapters, and persistence schema remain outside
+the compatibility guarantee as described below.
 
 ## Supported public surface
 
