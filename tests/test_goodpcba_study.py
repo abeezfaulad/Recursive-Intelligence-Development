@@ -5,7 +5,8 @@ from rid.benchmarks.structural_episode import StructuralEpisode
 from rid.benchmarks.goodpcba_study import (
     METHODS,
     holm_adjust,
-    run_goodpcba_five_arm_episode,\n    run_goodpcba_preregistered_grid,
+    run_goodpcba_five_arm_episode,
+    run_goodpcba_preregistered_grid,
 )
 
 
