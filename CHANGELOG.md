@@ -3,8 +3,8 @@
 ## Unreleased
 
 ### Added
-- Added the optional `ridpy[nn]` NumPy reference backend: configurable multilayer perceptrons for classification and regression, mini-batch SGD, explicit backpropagation, evaluation, prediction, and pickle-free model persistence. This is an initial CPU model API, not a claim of RID-specific learning superiority.
-- Added neural-network tests, a quickstart example, and the AI Engine v0.1 scope/limitations document.
+- Added optional `ridpy[nn]` (NumPy) and `ridpy[torch]` backends behind a common model factory and backend registry. Both provide MLP classification/regression, mini-batch SGD, prediction, evaluation, and persistence; the PyTorch adapter uses autograd and supports CPU/CUDA when available.
+- Added backend registration, model training, persistence, RNG-isolation tests, an optional PyTorch CI job, a quickstart example, and AI Engine scope/limitations documentation. This remains an early MLP engine, not evidence of RID-specific learning superiority.
 
 
 ## 1.0.0 — 2026-12-07 (RIDPy software release)
