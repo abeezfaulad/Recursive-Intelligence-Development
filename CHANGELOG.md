@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- Added the optional `ridpy[nn]` NumPy reference backend: configurable multilayer perceptrons for classification and regression, mini-batch SGD, explicit backpropagation, evaluation, prediction, and pickle-free model persistence. This is an initial CPU model API, not a claim of RID-specific learning superiority.
+- Added neural-network tests, a quickstart example, and the AI Engine v0.1 scope/limitations document.
+
+
 ## 1.0.0 — 2026-12-07 (RIDPy software release)
 
 ### Released
