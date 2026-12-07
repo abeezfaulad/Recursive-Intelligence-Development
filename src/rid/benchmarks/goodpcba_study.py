@@ -158,6 +158,8 @@ def run_goodpcba_five_arm_episode(
     """
     if not isinstance(episode, StructuralEpisode):
         raise TypeError("episode must be a StructuralEpisode")
+    if not isinstance(defer_query, bool):
+        raise TypeError("defer_query must be a boolean")
     if episode.partition_audit is None:
         raise ValueError("a verified partition_identity audit is required")
     if isinstance(random_seed, bool) or not isinstance(random_seed, int) or random_seed < 0:
@@ -377,6 +379,10 @@ def evaluate_goodpcba_episode_queries(
         raise TypeError("episode and result must be the matching study objects")
     if episode.episode_id != result.episode_id:
         raise ValueError("episode_id does not match deferred study result")
+    if episode.partition_audit is None:
+        raise ValueError("query finalization requires a verified partition identity audit")
+    if any(item.query_loss is not None for item in result.outcomes):
+        raise ValueError("query results have already been finalized")
     if not callable(query_loss_vector_evaluator):
         raise TypeError("query_loss_vector_evaluator must be callable")
     selected = dict(result.selected_candidates)
