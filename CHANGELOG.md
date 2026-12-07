@@ -6,7 +6,8 @@
 - Immutable directed, typed, weighted relationship graphs with deterministic relationship and pairwise relationship-interaction feature construction.
 - Structural add/remove/reweight interventions and a validated bridge that commits graph changes only after separate discovery and validation gates.
 - Exact structural FLIS coalition evaluation from a shared immutable starting graph, with an explicit exponential evaluation cap.
-- A reproducible few-shot synthetic experiment designed to test whether exact FLIS can identify useful pairs of individually weak relationships, with random, greedy, singleton-only, all-edge, no-change, and oracle comparators.
+- A reproducible few-shot synthetic experiment designed to test whether exact FLIS can identify useful pairs of individually weak relationships, with random, greedy, singleton-only, all-edge, polynomial-crossing, no-change, and oracle comparators.
+- First 20-seed simulation artifact and report: exact FLIS recovered the designed pair in all 20 seeds; results are explicitly limited to the constructed synthetic task family.
 - Optional `ridpy[structural]` NumPy extra and `rid-structural-transfer` CLI.
 - Structural-learning architecture and simulation protocol documentation.
 
