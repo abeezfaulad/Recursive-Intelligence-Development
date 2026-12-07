@@ -270,10 +270,13 @@ def make_goodpcba_episode_callbacks(
     gate. Pass cluster_id_fn=None only when individual graphs are the justified
     independent sampling unit; a custom cluster_id_fn can supply another unit.
 
-    Candidate transformations are applied to support and future partitions;
-    retention is evaluated on the unchanged old-task representation. Query
-    transformation/evaluation is isolated in query_evaluator, which the
-    episode runner must call only after selection and validation are complete.
+    If transform_fn is supplied, it applies candidate-specific data transforms
+    to support/future/query partitions. If candidate_model_transform_fn is
+    supplied without transform_fn, the candidate updates a fresh model copy
+    and input graph partitions remain unchanged. If neither is supplied, the
+    legacy low-level graph-edit adapter is used; it does not establish chemical
+    or assay-label validity. Query evaluation is isolated and must occur only
+    after selection and validation are complete.
 
     The caller owns the episode population, partitions, intervention family,
     adaptation algorithm/budget, chemical validity constraints, and loss
@@ -429,10 +432,13 @@ def make_goodpcba_coalition_loss_callback(
     """Build the exact-FLIS coalition loss callback using discovery only.
 
     Each coalition starts from a fresh copy of the same initial model and
-    adapts on the same support examples. The same coalition is applied to
-    support and discovery. The returned scalar is the equal-scaffold-weighted
-    mean per-graph loss when scaffold IDs are available. The callback never
-    receives validation or query partitions.
+    adapts on the same support examples. Candidate model-state transforms are
+    applied in canonical coalition order when supplied; otherwise data
+    transforms are applied to support and discovery. With a model-state
+    transform and no data transform, molecular input graphs remain unchanged.
+    The returned scalar is the equal-scaffold-weighted mean per-graph loss
+    when scaffold IDs are available. The callback never receives validation
+    or query partitions.
     """
     if not callable(adapt_fn) or not callable(evaluate_losses_fn):
         raise TypeError("adapt_fn and evaluate_losses_fn must be callable")
