@@ -34,7 +34,7 @@ It is exhaustive candidate enumeration, not semantic inference. It does not clai
 ## 4. Strengthen baseline comparisons
 
 Implemented in the structural-transfer simulation:
-- a tuned polynomial-ridge baseline using all monomials through degree 1–4;
+- a tuned square-free polynomial-interaction ridge baseline using all feature subsets through degree 1–4;
 - a tuned RBF kernel-ridge baseline;
 - 16 hyperparameter configurations per baseline;
 - tuning uses discovery episodes only; final metrics use separate validation episodes.
