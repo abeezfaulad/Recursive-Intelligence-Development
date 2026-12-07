@@ -193,6 +193,15 @@ invariants such as bidirected bonds; it does not establish valence, molecule
 identity, or assay-label validity. A graph-edit candidate pool is therefore
 not ready for confirmatory use.
 
+The current `RIDFramework`/`RIDPipeline` is a guarded research workflow
+coordinator with a versioned knowledge store; it does not directly participate
+in the `GoodPCBAGNN` forward pass. The new model-state hook therefore does not
+mean that the existing RID knowledge store is already a learned GNN memory.
+A separate, explicit adapter must define how a versioned RID relationship
+state changes message passing or another model computation, and tests must
+show that the same state update is used in discovery, validation, coalition,
+and query evaluation.
+
 The callback architecture permits a custom `transform_fn`, but that hook is
 not itself a scientific justification. The candidate semantics, mapping from
 candidate to per-example action, and label-validity evidence must be specified
