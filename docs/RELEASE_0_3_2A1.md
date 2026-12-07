@@ -1,4 +1,6 @@
-# RID 0.3.2a1 release runbook
+# Historical RID 0.3.2a1 release runbook (superseded)
+
+> This is an archived runbook for the unpublished 0.3.2a1 alpha candidate. It is not the current release procedure. RIDPy 1.0.0 has since been tagged and released as experimental research software. Use the current [release checklist](../RELEASE_CHECKLIST.md), [packaging guide](architecture/PACKAGING.md), and [stability status](STABILITY_STATUS.md) instead. Do not follow the old version/tag instructions below for a new release.
 
 ## Candidate identity
 
