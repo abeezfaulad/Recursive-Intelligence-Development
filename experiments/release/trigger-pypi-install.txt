@@ -1,3 +1,1 @@
-One-time trigger for clean public PyPI installation verification of the currently published ridpy pre-release.
-Second run: isolated virtual environment and pinned Python 3.11.
-Third run: verify optional gnn and ogb extras in isolated CPU environments.
+Run the post-v1.0.0 public PyPI clean-install verification using normal stable resolution (no --pre, no version pin).
