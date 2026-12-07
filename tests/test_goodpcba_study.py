@@ -185,7 +185,7 @@ def test_preregistered_grid_runs_all_seed_budget_cells_with_cost_preflight():
     def candidate_factory(seed, budget):
         return _candidates()
 
-    def callback_factory(seed, budget, episode):
+    def callback_factory(seed, budget):
         def measure(candidate, support, future, retention):
             gain = {"add-a": 0.4, "add-b": 0.35, "add-c": 0.3}[candidate.candidate_id]
             return {"future_gains": (gain, gain), "old_task_damages": (0.0, 0.0)}
