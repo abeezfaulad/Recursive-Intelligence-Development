@@ -2,6 +2,7 @@
 import pytest
 
 from rid.core.evaluation import Candidate
+from rid.structure import RIDStructure, Relationship
 from rid.benchmarks.gnn_lab.goodpcba_gnn import (
     GoodPCBAGNN,
     make_goodpcba_gine_state_transform,
@@ -234,3 +235,76 @@ def test_gine_state_intervention_runs_through_real_gine_forward_and_coalition():
     )
     value = coalition_loss((candidate,), support, discovery)
     assert torch.isfinite(torch.tensor(value))
+
+
+def test_goodpcba_gine_integrates_rid_relationship_map_differentiably():
+    torch = pytest.importorskip("torch")
+    pyg = pytest.importorskip("torch_geometric")
+    from torch_geometric.data import Batch, Data
+
+    structure = RIDStructure(
+        tuple(f"h{index}" for index in range(8)),
+        (
+            Relationship("h0", "h1", "latent-coupling", 0.7),
+            Relationship("h2", "h3", "latent-support", 1.2),
+        ),
+    )
+    model = GoodPCBAGNN(
+        atom_feature_cardinalities=(5, 4),
+        bond_feature_cardinalities=(4, 3),
+        num_tasks=3,
+        hidden_channels=8,
+        dropout=0.0,
+        rid_structure=structure,
+    )
+    graphs = [
+        Data(
+            x=torch.tensor([[1, 1], [2, 1], [3, 2]], dtype=torch.long),
+            edge_index=torch.tensor(
+                [[0, 1, 1, 2], [1, 0, 2, 1]], dtype=torch.long
+            ),
+            edge_attr=torch.tensor(
+                [[1, 1], [1, 1], [2, 2], [2, 2]], dtype=torch.long
+            ),
+            y=torch.tensor([[1.0, 0.0, 1.0]], dtype=torch.float32),
+        )
+        for _ in range(2)
+    ]
+    batch = Batch.from_data_list(graphs)
+    logits = model(batch)
+    assert logits.shape == (2, 3)
+    assert model.rid_structural_feature_dim == 8 + 2 + 1
+    assert model.head.in_features == 11
+    logits.square().mean().backward()
+    gradient = model.conv1.nn[0].weight.grad
+    assert gradient is not None
+    assert torch.isfinite(gradient).all()
+
+    without_pair_interactions = GoodPCBAGNN(
+        atom_feature_cardinalities=(5, 4),
+        bond_feature_cardinalities=(4, 3),
+        num_tasks=3,
+        hidden_channels=8,
+        dropout=0.0,
+        rid_structure=structure,
+        include_relationship_interactions=False,
+    )
+    assert without_pair_interactions.rid_structural_feature_dim == 8 + 2
+    assert without_pair_interactions(batch).shape == (2, 3)
+
+
+def test_goodpcba_gine_rejects_latent_structure_width_mismatch():
+    pytest.importorskip("torch")
+    pytest.importorskip("torch_geometric")
+    structure = RIDStructure(
+        ("h0", "h1"),
+        (Relationship("h0", "h1", "coupled"),),
+    )
+    with pytest.raises(ValueError, match="node count must equal hidden_channels"):
+        GoodPCBAGNN(
+            atom_feature_cardinalities=(5, 4),
+            bond_feature_cardinalities=(4, 3),
+            num_tasks=3,
+            hidden_channels=8,
+            rid_structure=structure,
+        )
