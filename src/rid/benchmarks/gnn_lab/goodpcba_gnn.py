@@ -428,3 +428,84 @@ def make_goodpcba_gine_state_transform(interventions):
         return model
 
     return transform
+
+
+def propose_goodpcba_gine_state_interventions(
+    model,
+    *,
+    parameter_names=None,
+    scales=(0.9, 1.1),
+    max_candidates: int = 8,
+):
+    """Build a bounded, deterministic candidate pool of GINE message-state edits.
+
+    By default, the pool covers the first two bond-embedding tables and the
+    first message-MLP weight in each GINE layer, when present. Each candidate
+    multiplicatively scales exactly one parameter before few-shot adaptation.
+    The returned transform leaves every molecular graph and assay label
+    unchanged. This is a parameter-state proposal pool, not a semantic graph
+    editor; its scientific value must be evaluated on independent episodes.
+
+    Returns:
+        (candidates, candidate_model_transform_fn)
+    """
+    import math
+    from rid.core.evaluation import Candidate
+
+    if not callable(getattr(model, "named_parameters", None)):
+        raise TypeError("model must expose named_parameters()")
+    if isinstance(max_candidates, bool) or not isinstance(max_candidates, int) or max_candidates < 1:
+        raise ValueError("max_candidates must be a positive integer")
+    parameters = dict(model.named_parameters())
+    eligible = {
+        name for name in parameters
+        if (
+            name.startswith("bond_embeddings.") and name.endswith(".weight")
+        ) or name in {"conv1.nn.0.weight", "conv2.nn.0.weight"}
+    }
+    if parameter_names is None:
+        preferred = (
+            "bond_embeddings.0.weight",
+            "bond_embeddings.1.weight",
+            "conv1.nn.0.weight",
+            "conv2.nn.0.weight",
+        )
+        selected_names = tuple(name for name in preferred if name in eligible)
+    else:
+        if isinstance(parameter_names, (str, bytes)):
+            raise ValueError("parameter_names must be a sequence of parameter paths")
+        selected_names = tuple(parameter_names)
+        if not selected_names or len(set(selected_names)) != len(selected_names):
+            raise ValueError("parameter_names must be non-empty and unique")
+        if any(name not in eligible for name in selected_names):
+            raise ValueError("parameter_names contains a non-eligible GINE parameter")
+
+    try:
+        normalized_scales = tuple(sorted(float(value) for value in scales))
+    except (TypeError, ValueError) as exc:
+        raise ValueError("scales must contain finite positive values different from one") from exc
+    if not normalized_scales or any(
+        not math.isfinite(value) or value <= 0.0 or value == 1.0
+        for value in normalized_scales
+    ):
+        raise ValueError("scales must contain finite positive values different from one")
+    if len(set(normalized_scales)) != len(normalized_scales):
+        raise ValueError("scales must be unique")
+    if not selected_names:
+        raise ValueError("model exposes no eligible GINE message-state parameters")
+
+    specifications = {}
+    candidates = []
+    for name in selected_names:
+        for scale in normalized_scales:
+            candidate_id = f"gine-state:{name}:scale={scale:g}"
+            specifications[candidate_id] = (name, scale)
+            candidates.append(Candidate(
+                candidate_id,
+                f"Scale GINE message-state parameter {name} by {scale:g}",
+            ))
+            if len(candidates) > max_candidates:
+                raise ValueError(
+                    f"GINE state candidate pool exceeds max_candidates={max_candidates}"
+                )
+    return tuple(candidates), make_goodpcba_gine_state_transform(specifications)
