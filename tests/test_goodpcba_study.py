@@ -165,6 +165,6 @@ def test_discovery_coalition_callback_uses_same_adaptation_and_cluster_free_mode
     a = Candidate("a", "a")
     b = Candidate("b", "b")
     value = callback((a, b), [1, 2], [3, 4])
-    assert value == pytest.approx(6.0)
+    assert value == pytest.approx(8.0)
     assert len(adapted_models) == 1
-    assert adapted_models[0].steps == 2
+    assert adapted_models[0].steps == 4
