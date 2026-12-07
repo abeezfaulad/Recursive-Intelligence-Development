@@ -82,6 +82,20 @@ The experiment must compare these five conditions:
 
 The exact definitions, code paths, candidate pool, intervention cost, tie-breaking, and deterministic behavior for conditions 2–5 must be implemented, unit-tested, and pinned to a commit before the confirmatory test runner is enabled. If a condition cannot be implemented faithfully, do not substitute an improvised baseline; amend this protocol before test access.
 
+### Mandatory intervention-semantics and label-validity gate
+
+GOOD-PCBA examples are molecular graphs and their targets are measured biological assay outcomes for the original molecules. A candidate that changes molecular atoms or bonds while retaining the original assay labels changes the underlying molecule; RDKit sanitization or valid valence alone does not establish that the old assay labels remain correct.
+
+Therefore, confirmatory candidates must satisfy one of these routes:
+
+1. **Model/RID-state intervention:** update RID's internal structural/relationship state while leaving the molecular graph and its assay labels unchanged; or
+2. **Independently justified label-preserving representation intervention:** alter only a representation in a way proven to preserve the same molecule and task semantics; or
+3. **Molecule-changing intervention:** independently obtain valid assay labels for the transformed molecule from the relevant source assays, with provenance and coverage documented.
+
+The current low-level PyG intervention adapter preserves bidirected-edge representation but does not prove chemical valence, molecule identity, or assay-label validity. It is not sufficient to pass this gate. No molecule-mutating candidate may enter the confirmatory pool merely because it passes graph-structure checks or chemical sanitization.
+
+The implementation must document which route is used, test it on held-out fixtures, and freeze the candidate semantics before any official OOD query access. Until then, candidate generation is exploratory only and the confirmatory study remains blocked.
+
 ## 6. Discovery, validation, and freeze procedure
 
 1. Use the discovery partition only to develop candidate interventions and diagnose implementation behavior.
