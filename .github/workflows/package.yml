@@ -60,7 +60,7 @@ jobs:
           ]
           for item in required_metadata:
               assert item in metadata, f"missing wheel metadata: {item}"
-          for script in ["rid-freeze-protocol", "rid-record-run", "rid-goodpcba-smoke", "rid-structural-transfer"]:
+          for script in ["rid-freeze-protocol", "rid-record-run", "rid-goodpcba-smoke", "rid-structural-transfer", "rid-flis-scaling"]:
               assert script in entry_points, f"missing console script: {script}"
           print("Optional dependency and console-script metadata verified.")
           PY
@@ -75,6 +75,7 @@ jobs:
           /tmp/rid-package-test/bin/rid-benchmark --help
           /tmp/rid-package-test/bin/rid-record-run --help
           /tmp/rid-package-test/bin/rid-structural-transfer --help
+          /tmp/rid-package-test/bin/rid-flis-scaling --help
       - name: Install built wheel with GNN and OGB extras in clean CPU environment
         run: |
           python -m venv /tmp/rid-package-extras
@@ -86,6 +87,7 @@ jobs:
           /tmp/rid-package-extras/bin/rid-goodpcba-smoke --help
           /tmp/rid-package-extras/bin/rid-ogb-molhiv --help
           /tmp/rid-package-extras/bin/rid-structural-transfer --help
+          /tmp/rid-package-extras/bin/rid-flis-scaling --help
       - name: Upload package artifacts
         uses: actions/upload-artifact@v4
         with:
