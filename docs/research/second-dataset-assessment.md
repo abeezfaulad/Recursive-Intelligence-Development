@@ -23,7 +23,7 @@ The pinned GOOD mirror snapshot is:
 
 The archive is large. A preflight should download and hash the complete archive, then extract only the required scaffold/covariate processed files rather than expanding the entire archive. The required selected split files are materially smaller than the full 12.6 GB archive expansion.
 
-The Hugging Face dataset card identifies the mirror dataset as MIT-licensed, while the GOOD repository identifies its loader code as GPL-3.0 and the datasets as MIT. RID must consume the data artifacts without importing, copying, or vendoring GOOD's GPL-licensed implementation. Verify the underlying PCBA source terms and attribution requirements before redistributing data or making a release.
+The GOOD repository README explicitly states that its datasets are under MIT and its code is under GPLv3. The pinned mirror manifest points to a separate dataset-license source document. The linked document could not be independently inspected in this audit, and the upstream PCBA/PubChem contributors may have source-specific terms. RID must consume the data artifacts without importing, copying, or vendoring GOOD's GPL-licensed implementation. See [the preliminary GOOD-PCBA licensing audit](GOODPCBA_LICENSE_AUDIT.md); do not redistribute the archive or extracted data until the upstream terms and attribution requirements are resolved.
 
 ## Group metadata and split semantics
 
