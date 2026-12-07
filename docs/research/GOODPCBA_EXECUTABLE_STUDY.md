@@ -166,6 +166,16 @@ which examples were changed or left unchanged. It must also pass the
 molecule/label-validity gate below. The current study runner deliberately
 leaves this candidate semantics to a separately reviewed implementation.
 
+The callback factories now expose an optional
+`candidate_model_transform_fn(model, candidate)` hook. When supplied without
+a data `transform_fn`, candidate updates are applied to a fresh model copy
+and the molecular graph partitions are only cloned, not structurally edited.
+The exact-FLIS coalition callback supports the same hook, so the full-FLIS and
+ablation conditions evaluate identical model-state intervention semantics.
+This is an integration point, not an implementation of RID's final internal
+state update: the caller must connect it to a defined, validated RID state
+representation and provide deterministic candidate payloads.
+
 ## Molecular intervention validity: hard research gate
 
 GOOD-PCBA is a molecular graph benchmark whose labels are measured assay
