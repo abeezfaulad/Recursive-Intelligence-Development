@@ -15,6 +15,7 @@ from rid.sdpe import Hypothesis, HypothesisRegistry
 from rid.sfs import evaluate_candidate as evaluate_structural_candidate
 from rid.nn import (
     BackendCapabilities, LayerState, ModelBackend, ModelState, ParameterTensor, RIDModel, RIDTorchModel, available_backends,
+    StateIntervention, StateLossEvaluator, compute_state_flis,
     create_model, get_backend, register_backend,
 )
 
@@ -30,5 +31,5 @@ __all__ = [
     "compute_flis", "create_model", "evaluate_candidate",
     "evaluate_structural_candidate", "explain_candidate_evaluation",
     "get_backend", "rank_candidates", "register_backend",
-    "sequential_hoeffding_bounds", "validate_retention_ledger",
+    "sequential_hoeffding_bounds", "validate_retention_ledger", "StateIntervention", "StateLossEvaluator", "compute_state_flis",
 ]
