@@ -244,6 +244,7 @@ pool is capped at eight interventions so exact FLIS remains within its
 Example composition:
 
 ```python
+from rid.core.evaluation import Candidate
 from rid.benchmarks.gnn_lab.goodpcba_gnn import (
     adapt_goodpcba_gnn,
     goodpcba_per_graph_losses,
@@ -287,8 +288,15 @@ coalition_loss = make_goodpcba_coalition_loss_callback(
     random_seed=2026,
 )
 
-# Construct the audited StructuralEpisode and run the five-arm study only
-# after the protocol, episode population, candidate pool and manifests freeze.
+result = run_goodpcba_five_arm_episode(
+    episode,
+    candidates,
+    no_change_candidate_id="no-change",
+    measure_candidate=paired.measure_candidate,
+    query_evaluator=paired.query_evaluator,
+    coalition_loss_evaluator=coalition_loss,
+    random_seed=2026,
+)
 ```
 
 These are **parameter-state interventions**, not semantic graph edits and not
