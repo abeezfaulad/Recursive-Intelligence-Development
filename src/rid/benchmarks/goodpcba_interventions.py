@@ -14,8 +14,8 @@ from rid.benchmarks.structural_intervention import (
     Relationship,
     StructuralGraph,
     StructuralIntervention,
+    RelationshipOperation,
     apply_intervention,
-    intervention_from_candidate,
 )
 
 
@@ -53,6 +53,52 @@ def _decode_edge_relation(relation: str) -> list[float | int] | None:
     ):
         raise ValueError("encoded edge attributes must be a finite numeric list")
     return values
+
+
+def intervention_from_candidate(candidate: Any) -> StructuralIntervention:
+    """Decode a Candidate payload JSON object into a validated intervention.
+
+    The top-level object contains only an operations array. Each operation
+    has operation_id, action, source, target, relation, optional weight, and
+    an optional replacement relationship (required for update operations).
+    """
+    candidate_id = getattr(candidate, "candidate_id", None)
+    payload = getattr(candidate, "payload", None)
+    if not isinstance(candidate_id, str) or not candidate_id.strip():
+        raise ValueError("candidate must expose a non-empty candidate_id")
+    if not isinstance(payload, str) or not payload.strip():
+        raise ValueError("candidate.payload must contain intervention JSON")
+    try:
+        raw = json.loads(payload)
+    except json.JSONDecodeError as exc:
+        raise ValueError("candidate.payload must be valid JSON") from exc
+    if not isinstance(raw, dict) or set(raw) != {"operations"}:
+        raise ValueError("candidate payload must contain only an operations array")
+    if not isinstance(raw["operations"], list):
+        raise ValueError("candidate operations must be a JSON array")
+
+    def parse_edge(value: Any) -> Relationship:
+        if not isinstance(value, dict):
+            raise ValueError("relationship payload must be an object")
+        if not {"source", "target", "relation"}.issubset(value):
+            raise ValueError("relationship payload is missing required fields")
+        if set(value) - {"source", "target", "relation", "weight"}:
+            raise ValueError("relationship payload contains unknown fields")
+        return Relationship(value["source"], value["target"], value["relation"], value.get("weight", 1.0))
+
+    operations = []
+    for item in raw["operations"]:
+        if not isinstance(item, dict):
+            raise ValueError("each operation payload must be an object")
+        required = {"operation_id", "action", "source", "target", "relation"}
+        if not required.issubset(item):
+            raise ValueError("operation payload is missing required fields")
+        if set(item) - (required | {"weight", "replacement"}):
+            raise ValueError("operation payload contains unknown fields")
+        relationship = parse_edge({key: item[key] for key in ("source", "target", "relation", "weight") if key in item})
+        replacement = parse_edge(item["replacement"]) if "replacement" in item else None
+        operations.append(RelationshipOperation(item["operation_id"], item["action"], relationship, replacement))
+    return StructuralIntervention(candidate_id, tuple(operations))
 
 
 def apply_goodpcba_candidate(data: Any, candidate: Any):
@@ -98,6 +144,25 @@ def goodpcba_data_to_structural_graph(data: Any) -> StructuralGraph:
     )
 
 
+def _validate_bidirected_bonds(graph: StructuralGraph) -> None:
+    """Require each molecular bond edge to have an equal reverse edge.
+
+    PyG molecular graphs represent an undirected chemical bond as two directed
+    message-passing edges. This check preserves that representation invariant;
+    it does not establish chemical valence or sanitization.
+    """
+    edges = {
+        (edge.source, edge.target): (edge.relation, edge.weight)
+        for edge in graph.relationships
+    }
+    for (source, target), attributes in edges.items():
+        reverse = edges.get((target, source))
+        if reverse != attributes:
+            raise ValueError(
+                "molecular bond edges must have a reverse edge with identical attributes"
+            )
+
+
 def _reject_unsupported_edge_attributes(data: Any) -> None:
     """Fail closed rather than leave non-edge_attr tensors misaligned."""
     is_edge_attr = getattr(data, "is_edge_attr", None)
@@ -130,7 +195,9 @@ def apply_goodpcba_intervention(
 
     _reject_unsupported_edge_attributes(data)
     original_graph = goodpcba_data_to_structural_graph(data)
+    _validate_bidirected_bonds(original_graph)
     result = apply_intervention(original_graph, intervention)
+    _validate_bidirected_bonds(result.graph)
     clone = data.clone()
     ordered_edges = result.graph.relationships
     if ordered_edges:
