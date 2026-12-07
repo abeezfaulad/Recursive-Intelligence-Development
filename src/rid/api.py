@@ -24,6 +24,11 @@ from rid.sdpe import Hypothesis, HypothesisRegistry
 from rid.sfs import evaluate_candidate as evaluate_structural_candidate
 from rid.structure import Relationship, RIDStructure, StructuralIntervention
 from rid.structural_bridge import StructuralLearningBridge, compute_structural_flis
+from rid.structural_model import (
+    RIDStructuralModel,
+    propose_relationship_additions,
+    structural_feature_dim,
+)
 
 __all__ = [
     "Candidate", "CandidateEvaluation", "FLISApproximation", "FLISResult",
@@ -37,4 +42,5 @@ __all__ = [
     "sequential_hoeffding_bounds", "evaluate_structural_candidate",
     "rank_candidates", "Relationship", "RIDStructure",
     "StructuralIntervention", "StructuralLearningBridge", "compute_structural_flis",
+    "RIDStructuralModel", "propose_relationship_additions", "structural_feature_dim",
 ]
