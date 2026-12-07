@@ -605,3 +605,85 @@ def propose_goodpcba_gine_state_interventions(
                     f"GINE state candidate pool exceeds max_candidates={max_candidates}"
                 )
     return tuple(candidates), make_goodpcba_gine_state_transform(specifications)
+
+
+def propose_goodpcba_rid_relationship_gate_interventions(
+    model,
+    *,
+    target_gate: float = 1.0,
+    max_candidates: int = 8,
+):
+    """Propose activation interventions for predeclared, currently inactive RID edges.
+
+    The model must have been constructed with a superset RIDStructure and
+    zero-initialized gates for candidate relationships. Activating a gate
+    changes only the differentiable RID latent feature map; it does not alter
+    the molecular graph or assay labels. Keeping the superset fixed preserves
+    the GINE head dimension across every coalition, so exact FLIS can evaluate
+    all subsets from the same model initialization.
+
+    Returns:
+        (candidates, candidate_model_transform_fn)
+    """
+    import math
+    from rid.core.evaluation import Candidate
+
+    structure = getattr(model, "rid_structure", None)
+    gates = getattr(model, "rid_relationship_gates", None)
+    if not isinstance(structure, RIDStructure) or gates is None:
+        raise TypeError("model must be a GOOD-PCBA GINE with an RIDStructure")
+    if isinstance(max_candidates, bool) or not isinstance(max_candidates, int) or max_candidates < 1:
+        raise ValueError("max_candidates must be a positive integer")
+    if isinstance(target_gate, bool):
+        raise ValueError("target_gate must be finite and positive")
+    target_gate = float(target_gate)
+    if not math.isfinite(target_gate) or target_gate <= 0.0:
+        raise ValueError("target_gate must be finite and positive")
+
+    current = tuple(float(value) for value in gates.detach().cpu().tolist())
+    if len(current) != len(structure.relationships):
+        raise ValueError("model gate state does not match RIDStructure relationships")
+    inactive = [index for index, value in enumerate(current) if value == 0.0]
+    if not inactive:
+        raise ValueError("RIDStructure has no inactive relationship gates to propose")
+    if len(inactive) > max_candidates:
+        raise ValueError(
+            f"inactive relationship count {len(inactive)} exceeds "
+            f"max_candidates={max_candidates}"
+        )
+
+    specifications = {}
+    candidates = []
+    for index in inactive:
+        relationship = structure.relationships[index]
+        candidate_id = (
+            f"rid-edge-activate:{index}:{relationship.source!r}->"
+            f"{relationship.target!r}:{relationship.relation_type!r}"
+        )
+        specifications[candidate_id] = (index, target_gate)
+        candidates.append(Candidate(
+            candidate_id,
+            "Activate predeclared RID relationship "
+            f"{relationship.source!r} -> {relationship.target!r} "
+            f"({relationship.relation_type})",
+        ))
+
+    def transform(candidate_model, candidate):
+        candidate_id = getattr(candidate, "candidate_id", None)
+        if candidate_id not in specifications:
+            raise ValueError(f"no RID relationship gate intervention for {candidate_id!r}")
+        candidate_structure = getattr(candidate_model, "rid_structure", None)
+        candidate_gates = getattr(candidate_model, "rid_relationship_gates", None)
+        if candidate_structure is None or candidate_gates is None:
+            raise TypeError("candidate model is missing RID relationship gate state")
+        if len(candidate_structure.relationships) != len(structure.relationships):
+            raise ValueError("candidate model RIDStructure does not match proposal structure")
+        index, value = specifications[candidate_id]
+        if index >= candidate_gates.numel():
+            raise ValueError("candidate model relationship gate index is out of range")
+        torch, _, _, _, _ = _torch_stack()
+        with torch.no_grad():
+            candidate_gates[index] = value
+        return candidate_model
+
+    return tuple(candidates), transform
