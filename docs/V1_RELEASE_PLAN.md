@@ -1,6 +1,6 @@
 # RID v1.0.0 software release plan
 
-**Status:** v1.0.0 candidate preparation is authorized; no tag or publication has occurred, and release gates remain open.  
+**Status:** RIDPy 1.0.0 software release completed on 2026-12-07. The `v1.0.0` tag-triggered workflow passed and created the GitHub Release with wheel/sdist assets; its PyPI Trusted Publishing job also succeeded. A separate clean public-PyPI install check remains to be recorded.  
 **Target:** a stable, installable, documented research-software release of `ridpy`, with import namespace `rid`.  
 **Important distinction:** a software version `1.0.0` is not, by itself, evidence that RID is a validated scientific theory or that it outperforms other AI systems.
 
@@ -104,16 +104,15 @@ The software release gate does not waive the scientific criteria in [VALIDATION_
 
 If those scientific criteria are not met, publish RIDPy v1.0.0 only as a stable *experimental research-software release*, and state plainly that the central hypothesis remains unproven. Do not use a package version number to imply scientific validation.
 
-## 9. Current known blockers (snapshot: 2026-12-07)
+## 9. Current known blockers (snapshot: 2026-12-08)
 
-- The current main package is `0.3.2a1`; `0.3.1a1` is the published PyPI release. No v1.0.0 tag exists.
-- The latest main-branch package build, benchmark/tests, and GOOD-PCBA adapter workflows passed at commit `802a53bad13b6c74a9d78e2ff453990e6b441645344e393bc2c84ea3ee12c83d`. These are software CI results, not confirmatory science.
-- The exact `0.3.2a1` wheel built from main commit `802a53b` passed base and combined `[gnn,ogb]` clean-environment installation/CLI checks, and `twine check` passed in package workflow run [47877989109](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/47877989109). The `0.3.2a1` owner approval/tag gate remains intentionally open; this alpha is not v1.0.0.
-- The GOOD-PCBA preregistration and licensing audit are open drafts; neither authorizes dataset redistribution or claims an experiment was run.
-- The GOOD-PCBA confirmatory RID experiment has not been run; the current model-state intervention semantics and RID-state-to-GNN integration remain research work.
+- The RIDPy 1.0.0 software release is complete. The exact tag is `v1.0.0` at commit `6b3e169dcb3a778f4e1dda1406272ed20704c578d968431bb353467a4b02d283`. Its workflow run [47892466404](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/47892466404) completed successfully, including tests, package build, optional-extra checks, GitHub Release creation, and PyPI Trusted Publishing upload.
+- The GitHub Release contains `ridpy-1.0.0-py3-none-any.whl` and `ridpy-1.0.0.tar.gz`. A separate clean install from the public PyPI index remains to be recorded.
+- The open GOOD-PCBA preregistration (#68) and licensing audit (#67) are research drafts; neither authorizes dataset redistribution or proves an experiment was run.
+- The GOOD-PCBA confirmatory RID experiment has not been run; the RID-state-to-GNN forward-pass integration and model-specific intervention semantics remain research work.
 - The mathematical specification contains conditional results, not a proof of RID superiority or a complete general theory of learning.
-- Independent mathematical, security, licensing, and reliability review has not been completed.
-- Production database operations and full five-module validation remain open.
+- Independent mathematical, originality, security, licensing, and reliability reviews have not been completed.
+- Production database operations and full five-module scientific validation remain open.
 - The repository contains an intentionally deferred Rule Book placeholder; do not invent its contents.
 
 Update this section only when a linked artifact, CI run, proof review, experiment, or approval changes the evidence. Keep all negative and incomplete results visible.
