@@ -109,3 +109,68 @@ def test_training_feature_vocabularies_reserve_unknown_and_reject_continuous():
     assert _training_feature_cardinalities(values, "atoms") == [5, 4]
     with pytest.raises(ValueError, match="non-integer"):
         _training_feature_cardinalities(torch.tensor([[0.25], [1.0]]), "atoms")
+
+
+def _fewshot_toy_graph(torch, labels):
+    from torch_geometric.data import Data
+    return Data(
+        x=torch.tensor([[1.0, 0.0], [0.0, 1.0]], dtype=torch.float32),
+        edge_index=torch.tensor([[0, 1], [1, 0]], dtype=torch.long),
+        y=torch.tensor([labels], dtype=torch.float32),
+    )
+
+
+def test_fewshot_adaptation_and_per_graph_losses_work_with_current_gine_api():
+    torch = pytest.importorskip("torch")
+    pytest.importorskip("torch_geometric")
+    from torch_geometric.nn import global_mean_pool
+    from rid.benchmarks.gnn_lab.goodpcba_gnn import (
+        adapt_goodpcba_gnn, goodpcba_per_graph_losses,
+    )
+
+    class TinyGraphModel(torch.nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.head = torch.nn.Linear(2, 2)
+
+        def forward(self, batch):
+            return self.head(global_mean_pool(batch.x.float(), batch.batch))
+
+    torch.manual_seed(19)
+    model = TinyGraphModel()
+    before = [p.detach().clone() for p in model.parameters()]
+    support = [
+        _fewshot_toy_graph(torch, [1.0, 0.0]),
+        _fewshot_toy_graph(torch, [0.0, 1.0]),
+    ]
+    adapted = adapt_goodpcba_gnn(
+        model, support, steps=3, learning_rate=1e-2, weight_decay=0.0
+    )
+    assert adapted is model
+    assert any(not torch.equal(a, b.detach())
+               for a, b in zip(before, model.parameters()))
+    losses = goodpcba_per_graph_losses(model, support)
+    assert losses.shape == (2,)
+    assert np.isfinite(losses).all()
+
+
+def test_fewshot_adaptation_rejects_missing_labels_and_invalid_budget():
+    torch = pytest.importorskip("torch")
+    pytest.importorskip("torch_geometric")
+    from torch_geometric.nn import global_mean_pool
+    from rid.benchmarks.gnn_lab.goodpcba_gnn import adapt_goodpcba_gnn
+
+    class TinyGraphModel(torch.nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.head = torch.nn.Linear(2, 1)
+
+        def forward(self, batch):
+            return self.head(global_mean_pool(batch.x.float(), batch.batch))
+
+    model = TinyGraphModel()
+    missing = [_fewshot_toy_graph(torch, [float("nan")])]
+    with pytest.raises(ValueError, match="no observed assay labels"):
+        adapt_goodpcba_gnn(model, missing, steps=1)
+    with pytest.raises(ValueError, match="positive integer"):
+        adapt_goodpcba_gnn(model, missing, steps=0)

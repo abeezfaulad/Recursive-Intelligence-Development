@@ -128,3 +128,25 @@ This changes the within-episode gate sample unit from molecule to scaffold
 cluster and gives each represented scaffold equal weight. The caller must
 still justify scaffold groups as the independent sampling unit; grouping does
 not itself prove statistical independence or representativeness.
+
+
+## Built-in few-shot graph adaptation
+
+The optional GNN module exposes `adapt_goodpcba_gnn` and
+`goodpcba_per_graph_losses`. The adaptation helper accepts a PyG
+`Data`, `Batch`, or non-empty sequence of graphs and performs a fixed
+number of full-support-batch Adam steps using observed assay labels only.
+Missing labels are masked; a support partition with no observed labels is
+rejected. The loss helper returns one observed-label mean BCE value per
+evaluable graph and omits graphs with no observed labels.
+
+These helpers are model-agnostic: the supplied model must accept a PyG batch
+and return one row of logits per graph. This keeps the adaptation path
+compatible with the current categorical, bond-aware GINE model rather than
+hard-coding the retired continuous-feature GCN constructor. The caller remains
+responsible for supplying a model whose categorical vocabularies were fitted
+on training data only, a valid episode population, disjoint partitions,
+chemically valid interventions, and an untouched confirmatory test source.
+
+This is an executable adaptation utility and integration test surface; it is
+not evidence that RID improves few-shot transfer or outperforms a baseline.
