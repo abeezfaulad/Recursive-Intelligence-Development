@@ -636,6 +636,8 @@ def analyze_goodpcba_grid(
         raise ValueError("comparison methods must be unique known study arms")
     if primary_method == "no_change" or "no_change" in secondary_methods:
         raise ValueError("no_change is the reference arm, not a comparison arm")
+    if not isfinite(float(retention_margin)) or retention_margin < 0:
+        raise ValueError("retention_margin must be finite and non-negative")
 
     coverage = {}
     comparisons = {}
