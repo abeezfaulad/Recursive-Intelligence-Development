@@ -132,3 +132,39 @@ def test_holm_adjustment_is_monotone_and_order_independent():
 def test_holm_rejects_invalid_p_values(values):
     with pytest.raises(ValueError):
         holm_adjust(values)
+
+
+def test_discovery_coalition_callback_uses_same_adaptation_and_cluster_free_mode():
+    from rid.benchmarks.goodpcba_episode import make_goodpcba_coalition_loss_callback
+
+    class TinyModel:
+        def __init__(self):
+            self.steps = 0
+
+    adapted_models = []
+
+    def adapt(model, support):
+        model.steps += len(support)
+        adapted_models.append(model)
+        return model
+
+    def transform(candidate, partition):
+        return list(partition) + [candidate.candidate_id]
+
+    def losses(model, discovery):
+        return [float(model.steps + len(discovery))] * 2
+
+    callback = make_goodpcba_coalition_loss_callback(
+        TinyModel(),
+        adapt_fn=adapt,
+        evaluate_losses_fn=losses,
+        random_seed=5,
+        transform_fn=transform,
+        cluster_id_fn=None,
+    )
+    a = Candidate("a", "a")
+    b = Candidate("b", "b")
+    value = callback((a, b), [1, 2], [3, 4])
+    assert value == pytest.approx(6.0)
+    assert len(adapted_models) == 1
+    assert adapted_models[0].steps == 2
