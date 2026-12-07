@@ -3,7 +3,7 @@ import pytest
 from rid.core.evaluation import Candidate
 from rid.benchmarks.structural_episode import StructuralEpisode
 from rid.benchmarks.goodpcba_study import (
-    METHODS,
+    METHODS,\n    analyze_goodpcba_grid,
     holm_adjust,
     run_goodpcba_five_arm_episode,
     run_goodpcba_preregistered_grid,
@@ -217,6 +217,15 @@ def test_preregistered_grid_runs_all_seed_budget_cells_with_cost_preflight():
     assert len(result.cells) == 2
     assert result.total_exact_coalition_evaluations == 16
     assert result.cells[0].result.outcome("rid_flis").query_losses is not None
+    analysis = analyze_goodpcba_grid(result, n_resamples=200, seed=9)
+    assert analysis["primary_hypothesis_passed"] is True
+    assert all(
+        comparison["status"] == "complete"
+        for comparison in analysis["comparisons"].values()
+    )
+    assert set(analysis["holm_adjusted_secondary_p_values"]) == {
+        "random", "greedy", "flis_ablation"
+    }
 
 
 def test_preregistered_grid_rejects_excessive_exact_flis_cost_before_episode_load():
