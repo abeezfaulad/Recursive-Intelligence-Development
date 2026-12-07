@@ -346,10 +346,15 @@ def make_goodpcba_episode_callbacks(
             old_task_damages = _cluster_mean_vector(
                 old_task_damages, cluster_id_fn(retention), "retention"
             )
-        return {
+        result = {
             "future_gains": future_gains.tolist(),
             "old_task_damages": old_task_damages.tolist(),
         }
+        if cluster_id_fn is not None:
+            result["old_task_damage_cluster_ids"] = tuple(
+                sorted({str(value) for value in cluster_id_fn(retention)})
+            )
+        return result
 
     def query_evaluator(candidate: Candidate, support: Any, query: Any) -> float:
         model = adapted(candidate, support)
