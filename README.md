@@ -233,7 +233,7 @@ trained foundation models or established AI frameworks.
 
 ## M1–M6 implementation status
 
-See the [M1–M6 engineering execution status](docs/research/M1_M6_EXECUTION_STATUS.md) for what is implemented, tested, smoke-validated, and still awaiting scientific or independent review. The separate [M1–M6 mathematical specification](docs/mathematics/M1_M6_FORMAL_SPECIFICATION.md) formalises the theorem milestones; the two documents use different numbering.
+See the [M1–M6 engineering execution status](docs/research/M1_M6_EXECUTION_STATUS.md) for what is implemented, tested, smoke-validated, and still awaiting scientific or independent review. The separate [M1–M6 mathematical specification](docs/mathematics/M1_M6_FORMAL_SPECIFICATION.md) formalises the theorem milestones; the two documents use different numbering. The [repository stability status](docs/STABILITY_STATUS.md) separates the supported v1 software API from experimental internals and unfinished research claims.
 
 ## Mathematical and research foundations
 
