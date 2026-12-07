@@ -5,6 +5,7 @@ from rid import (
     Relationship,
     StructuralIntervention,
     StructuralLearningBridge,
+    compute_structural_flis,
 )
 
 
@@ -130,4 +131,43 @@ def test_bridge_rejects_unregistered_candidates():
             [Candidate("foreign", "foreign")],
             lambda candidate, graph: {},
             lambda candidate, graph: {},
+        )
+
+
+def test_exact_structural_flis_detects_pairwise_synergy_from_same_base():
+    base = RIDStructure(("a", "b", "c"))
+    interventions = (
+        StructuralIntervention("ab", "add", Relationship("a", "b")),
+        StructuralIntervention("bc", "add", Relationship("b", "c")),
+    )
+    seen = []
+
+    def loss(graph):
+        keys = {rel.key for rel in graph.relationships}
+        seen.append(keys)
+        if len(keys) == 2:
+            return 5.0
+        if len(keys) == 1:
+            return 9.8
+        return 10.0
+
+    result = compute_structural_flis(base, interventions, loss)
+    assert result.interactions[frozenset({"ab", "bc"})] == pytest.approx(4.6)
+    assert len(seen) == 4
+    assert seen[0] == set()
+    assert seen[-1] == {("a", "b", "related"), ("b", "c", "related")}
+
+
+def test_structural_flis_enforces_exact_evaluation_cap():
+    base = RIDStructure(("a", "b"))
+    interventions = tuple(
+        StructuralIntervention(
+            f"edge-{i}", "add",
+            Relationship("a", "b", relation_type=f"r-{i}"),
+        )
+        for i in range(3)
+    )
+    with pytest.raises(ValueError, match="exceed"):
+        compute_structural_flis(
+            base, interventions, lambda graph: 1.0, max_interventions=2
         )
