@@ -14,9 +14,9 @@
 - The conditional mathematical results do not prove universal future-task transfer, deep-network stability, novelty, or superiority over established AI systems.
 - The confirmatory GOOD-PCBA study, independent mathematical review, external security/reliability review, and full five-module scientific validation remain incomplete.
 - The release workflow's PyPI Trusted Publishing job succeeded; a separate clean install from the public PyPI index should still be recorded before claiming end-to-end public-install verification.
-## Unreleased
+### Additional changes included in 1.0.0
 
-### Added
+#### Added
 - Model-agnostic GOOD-PCBA few-shot adaptation over full support batches and per-graph masked-loss evaluation (PR #64).
 - Optional finite-sample Hoeffding bounds for bounded independent episode outcomes, with caller-declared support ranges and per-call Bonferroni allocation; normal approximation remains the default.
 - Seeded numerical stress tests for FLIS Taylor remainders, ridge adaptation stability, and finite-query MSE bounds.
@@ -29,7 +29,7 @@
 - Write-once run-provenance manifests recording source revision, seed, configuration/data hashes, and environment metadata.
 - Tests and documentation for audit boundaries, cumulative retention assumptions, and experiment reproduction.
 
-### Verification and limitations
+#### Verification and limitations
 - The bounded-inference implementation, numerical stress tests, package build, and all five PR #42 CI workflows passed.
 - All five PR #43 workflows passed after fixing the random-policy RNG dependency and separating no-change from RID's intervention proposal set. The runner is still a callback harness, not a real GOOD-PCBA intervention result.
 - The percentile cluster-bootstrap diagnostic showed undercoverage in selected small/medium-cluster null simulations; calibrate against the actual study design before confirmatory use.
