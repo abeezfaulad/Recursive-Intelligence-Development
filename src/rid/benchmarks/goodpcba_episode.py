@@ -442,5 +442,6 @@ __all__ = [
     "GoodPCBACallbacks",
     "GraphInterventionAudit",
     "goodpcba_scaffold_cluster_ids",
-    "make_goodpcba_episode_callbacks",\n    "make_goodpcba_coalition_loss_callback",
+    "make_goodpcba_episode_callbacks",
+    "make_goodpcba_coalition_loss_callback",
 ]
