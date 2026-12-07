@@ -6,7 +6,7 @@ configurations, matching the declared 4 x 4 tuning budget.
 """
 from __future__ import annotations
 
-from itertools import combinations_with_replacement
+from itertools import combinations
 from statistics import fmean
 
 try:
@@ -28,7 +28,7 @@ def _require_numpy():
 
 
 def polynomial_design(X, degree: int):
-    """All monomials of total degree 1..degree, including repeated powers."""
+    """All square-free interaction monomials of degree 1..degree."""
     _require_numpy()
     X = np.asarray(X, dtype=np.float64)
     if X.ndim != 2 or X.shape[0] == 0 or not np.isfinite(X).all():
@@ -38,7 +38,7 @@ def polynomial_design(X, degree: int):
     columns = [
         np.prod(X[:, indices], axis=1)
         for order in range(1, degree + 1)
-        for indices in combinations_with_replacement(range(X.shape[1]), order)
+        for indices in combinations(range(X.shape[1]), order)
     ]
     return np.column_stack(columns)
 
