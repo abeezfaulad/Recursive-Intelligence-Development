@@ -11,7 +11,7 @@ from rid.benchmarks.goodpcba_study import (
 )
 
 
-def _episode(with_audit=True, episode_id="synthetic-goodpcba"):
+def _episode(with_audit=True, episode_id="synthetic-goodpcba", reverse_query=False):
     identity = {
         role: {
             "graph_ids": [f"{role}-g1", f"{role}-g2"],
@@ -19,12 +19,17 @@ def _episode(with_audit=True, episode_id="synthetic-goodpcba"):
         }
         for role in ("support", "discovery", "validation", "query", "retention")
     }
+    query_partition = ("query-1", "query-2")
+    if reverse_query:
+        identity["query"]["graph_ids"].reverse()
+        identity["query"]["cluster_ids"].reverse()
+        query_partition = tuple(reversed(query_partition))
     return StructuralEpisode(
         episode_id=episode_id,
         support=("support-1", "support-2"),
         discovery=("discovery-1", "discovery-2"),
         validation=("validation-1", "validation-2"),
-        query=("query-1", "query-2"),
+        query=query_partition,
         retention=("retention-1", "retention-2"),
         partition_identity=identity if with_audit else None,
     )
@@ -247,3 +252,25 @@ def test_preregistered_grid_rejects_excessive_exact_flis_cost_before_episode_loa
             max_total_coalition_evaluations=7,
         )
     assert called == []
+
+
+def test_preregistered_grid_rejects_query_order_change_before_callbacks():
+    callbacks_called = []
+
+    def episode_factory(seed, budget):
+        return _episode(
+            episode_id=f"episode-{seed}-{budget}",
+            reverse_query=(seed == 2),
+        )
+
+    with pytest.raises(ValueError, match="identities/order"):
+        run_goodpcba_preregistered_grid(
+            episode_factory=episode_factory,
+            candidate_factory=lambda seed, budget: _candidates(),
+            callback_factory=lambda *args: callbacks_called.append(True) or {},
+            no_change_candidate_id="no-change",
+            seeds=(1, 2),
+            support_budgets=(2,),
+            max_total_coalition_evaluations=16,
+        )
+    assert callbacks_called == []
