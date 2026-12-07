@@ -103,3 +103,49 @@ def test_gine_candidate_proposer_enforces_exact_flis_budget():
         propose_goodpcba_gine_state_interventions(
             model, scales=(0.8, 0.9, 1.1), max_candidates=8
         )
+
+
+def test_gine_state_transform_wires_into_matched_callbacks_without_graph_edits():
+    pytest.importorskip("torch")
+    pytest.importorskip("torch_geometric")
+    from rid.benchmarks.goodpcba_episode import make_goodpcba_episode_callbacks
+
+    model = _small_gine()
+    candidates, transform = propose_goodpcba_gine_state_interventions(
+        model, parameter_names=("bond_embeddings.0.weight",), scales=(0.9,)
+    )
+    candidate = candidates[0]
+    before = dict(model.named_parameters())["bond_embeddings.0.weight"].detach().clone()
+    support = ("support-a", "support-b")
+    future = ("future-a", "future-b", "future-c")
+    retention = ("old-a", "old-b")
+
+    def adapt_fn(copy_model, supplied_support):
+        assert supplied_support == support
+        return copy_model
+
+    def evaluate_losses_fn(copy_model, partition):
+        value = float(
+            copy_model.bond_embeddings[0].weight.detach().abs().mean().cpu()
+        )
+        return [value for _ in partition]
+
+    callbacks = make_goodpcba_episode_callbacks(
+        model,
+        no_change_candidate_id="no-change",
+        adapt_fn=adapt_fn,
+        evaluate_losses_fn=evaluate_losses_fn,
+        candidate_model_transform_fn=transform,
+        cluster_id_fn=lambda partition: tuple(f"cluster-{i}" for i in range(len(partition))),
+    )
+    samples = callbacks.measure_candidate(candidate, support, future, retention)
+    assert len(samples["future_gains"]) == 3
+    assert len(samples["old_task_damages"]) == 2
+    assert callbacks.query_evaluator(candidate, support, future) >= 0
+    torch = pytest.importorskip("torch")
+    torch.testing.assert_close(
+        dict(model.named_parameters())["bond_embeddings.0.weight"].detach(), before
+    )
+    assert support == ("support-a", "support-b")
+    assert future == ("future-a", "future-b", "future-c")
+    assert retention == ("old-a", "old-b")
