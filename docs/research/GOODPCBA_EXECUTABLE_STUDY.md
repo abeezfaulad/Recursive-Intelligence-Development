@@ -58,7 +58,7 @@ from rid.benchmarks.goodpcba_study import run_goodpcba_five_arm_episode
 
 def adapt_fn(model, support):
     return adapt_goodpcba_gnn(
-        model, support, steps=20, learning_rate=1e-3, weight_decay=1e-5
+        model, support, steps=20, batch_size=32, learning_rate=1e-3, weight_decay=1e-5
     )
 
 def loss_fn(model, graphs):
