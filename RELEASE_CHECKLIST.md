@@ -30,7 +30,10 @@
 
 ## Current release boundary
 The previous `relavect 0.3.0a1` release is historical and remains unchanged.
-RID `0.3.1a1` is the currently published PyPI release. PR #27 prepares
-`ridpy 0.3.2a1` from current main, but it has not been merged, tagged, or
-published. It is an alpha research release, not RID v1.0.0. Do not publish
+RID `0.3.1a1` is the currently published PyPI release. The `0.3.2a1` alpha
+candidate was merged by PR #30, but has not been tagged or published. PR #64
+subsequently added model-agnostic GOOD-PCBA few-shot adaptation utilities to
+`main`; therefore the release wheel must be rebuilt and its optional extras
+retested from the current commit rather than reusing an earlier candidate
+artifact. `0.3.2a1` is an alpha research release, not RID v1.0.0. Do not publish
 until all CI and optional-extra checks pass and the owner approves.
