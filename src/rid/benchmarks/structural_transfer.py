@@ -19,7 +19,10 @@ import statistics
 from itertools import combinations
 from pathlib import Path
 
-import numpy as np
+try:
+    import numpy as np
+except ImportError:  # keep the core RID install and CLI --help dependency-light
+    np = None
 
 from rid.core.flis import compute_flis
 from rid.structure import RIDStructure, Relationship
@@ -140,6 +143,11 @@ def _mean_se(values):
 def run_one(seed=0, *, discovery_episodes=12, validation_episodes=24,
             support_size=24, query_size=256, noise=0.1):
     """Run one independent discovery/validation replicate."""
+    if np is None:
+        raise RuntimeError(
+            "NumPy is required for this simulation; install it with "
+            "'python -m pip install ridpy[structural]'."
+        )
     if discovery_episodes < 2 or validation_episodes < 2:
         raise ValueError("at least two discovery and validation episodes are required")
     if support_size < 8 or query_size < 2:
