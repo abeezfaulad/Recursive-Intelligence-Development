@@ -1,1 +1,1 @@
-Run the post-v1.0.0 public PyPI clean-install verification using normal stable resolution (no --pre, no version pin).
+Rerun post-v1.0.0 public PyPI clean-install verification with normal stable resolution and standard-library version checks.
