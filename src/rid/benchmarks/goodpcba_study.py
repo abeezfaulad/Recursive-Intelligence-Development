@@ -698,7 +698,10 @@ def holm_adjust(p_values: Mapping[str, float]) -> dict[str, float]:
 
 __all__ = [
     "GoodPCBAMethodOutcome",
-    "GoodPCBAStudyEpisodeResult",\n    "cluster_bootstrap_grid_mean",\n    "cluster_sign_flip_grid_pvalue",\n    "analyze_goodpcba_grid",
+    "GoodPCBAStudyEpisodeResult",
+    "cluster_bootstrap_grid_mean",
+    "cluster_sign_flip_grid_pvalue",
+    "analyze_goodpcba_grid",
     "GoodPCBAGridCell",
     "GoodPCBAGridResult",
     "METHODS",
