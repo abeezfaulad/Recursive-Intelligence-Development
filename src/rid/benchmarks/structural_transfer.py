@@ -26,6 +26,12 @@ except ImportError:  # keep the core RID install and CLI --help dependency-light
 
 from rid.core.flis import compute_flis
 from rid.structure import RIDStructure, Relationship
+from rid.benchmarks.structural_baselines import (
+    polynomial_ridge_query_loss,
+    rbf_kernel_ridge_query_loss,
+    tune_polynomial_baseline,
+    tune_rbf_kernel_baseline,
+)
 
 NODES = ("a", "b", "c", "d", "e")
 CANDIDATES = (
@@ -36,7 +42,8 @@ CANDIDATES = (
 )
 TRUE_PAIR = ("r_ab", "r_cd")
 METHODS = ("no_change", "random_pair", "greedy_pair", "singleton_only",
-           "exact_flis", "all_edges", "polynomial_crossing", "oracle")
+           "exact_flis", "all_edges", "polynomial_crossing",
+           "polynomial_tuned", "rbf_kernel_tuned", "oracle")
 
 
 def _structure(edge_ids):
@@ -189,16 +196,41 @@ def run_one(seed=0, *, discovery_episodes=12, validation_episodes=24,
     ]
     losses = _coalition_losses(discovery)
     selections, flis, shapley = _select_methods(losses, seed + 303)
+    # Each non-structural baseline receives 16 configurations. Tuning sees
+    # discovery episodes only; the validation episodes remain untouched.
+    tuned_polynomial = tune_polynomial_baseline(discovery)
+    tuned_rbf = tune_rbf_kernel_baseline(discovery)
 
     outcomes = []
     for method in METHODS:
         chosen = selections[method]
+        baseline_hyperparameters = {}
         if method == "polynomial_crossing":
             query_losses = [
                 _fit_polynomial_crossing_loss(episode) for episode in validation
             ]
             discovery_loss = statistics.fmean(
                 _fit_polynomial_crossing_loss(episode) for episode in discovery
+            )
+        elif method == "polynomial_tuned":
+            baseline_hyperparameters = tuned_polynomial
+            query_losses = [
+                polynomial_ridge_query_loss(episode, **tuned_polynomial)
+                for episode in validation
+            ]
+            discovery_loss = statistics.fmean(
+                polynomial_ridge_query_loss(episode, **tuned_polynomial)
+                for episode in discovery
+            )
+        elif method == "rbf_kernel_tuned":
+            baseline_hyperparameters = tuned_rbf
+            query_losses = [
+                rbf_kernel_ridge_query_loss(episode, **tuned_rbf)
+                for episode in validation
+            ]
+            discovery_loss = statistics.fmean(
+                rbf_kernel_ridge_query_loss(episode, **tuned_rbf)
+                for episode in discovery
             )
         else:
             graph = _structure(chosen)
@@ -210,6 +242,7 @@ def run_one(seed=0, *, discovery_episodes=12, validation_episodes=24,
             "method": method,
             "selected_relationships": list(chosen),
             "selected_count": len(chosen),
+            "baseline_hyperparameters_json": json.dumps(baseline_hyperparameters, sort_keys=True),
             "validation_mse": mean_loss,
             "validation_mse_se": se,
             "discovery_mse": discovery_loss,
