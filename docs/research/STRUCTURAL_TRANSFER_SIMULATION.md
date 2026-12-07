@@ -120,3 +120,17 @@ The initial 20-seed CI simulation completed before the polynomial baseline
 was added. A refreshed run is triggered by the updated comparator set; its
 results will supersede the initial report once its artifact is reviewed.
 All results remain mechanism-level evidence only.
+
+
+## Matched non-structural baselines (follow-up implementation)
+
+The simulation now includes two additional baselines:
+
+- **Tuned polynomial ridge:** all monomials of total degree 1 through a selected maximum degree (1–4), with ridge penalty selected from a fixed four-value grid.
+- **Tuned RBF kernel ridge:** Gaussian RBF kernel with length scale selected from a fixed four-value grid and regularization selected from the same four-value grid.
+
+Each baseline receives 16 configurations. Hyperparameters are selected using discovery episodes only; validation episodes are held out for final scoring. This prevents using validation results to tune the baselines. The earlier `polynomial_crossing` row remains as a historical fixed-penalty reference and should not be confused with the new tuned polynomial baseline.
+
+The updated experiment adds `polynomial_tuned` and `rbf_kernel_tuned` method rows. Fresh multi-seed results are pending the current CI run. Until those artifacts are available, do not reuse the earlier fixed-penalty polynomial comparison as evidence against tuned polynomial or kernel methods.
+
+A matched GNN baseline is not included in this synthetic tabular-feature simulation. The repository's categorical GOOD-PCBA GINE is a separate real-data model adapter; a scientifically matched comparison requires the same episode partitions, adaptation budget, candidate pool, and frozen validation/query roles.
