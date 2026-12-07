@@ -45,6 +45,7 @@ class GoodPCBAStudyEpisodeResult:
     discovery_evaluations: tuple[CandidateEvaluation, ...]
     validation_evaluations: tuple[CandidateEvaluation, ...]
     validation_samples: tuple[tuple[str, Mapping[str, Any]], ...]
+    selected_candidates: tuple[tuple[str, Candidate | None], ...]
     flis: FLISResult
     random_seed: int
     coalition_evaluations: int
@@ -132,6 +133,7 @@ def run_goodpcba_five_arm_episode(
     retention_budget: float = 0.010,
     familywise_alpha: float = 0.05,
     confidence_z: float = 1.645,
+    defer_query: bool = False,
 ) -> GoodPCBAStudyEpisodeResult:
     """Run no-change/random/greedy/full-FLIS/FLIS-ablation on one episode.
 
@@ -172,8 +174,8 @@ def run_goodpcba_five_arm_episode(
         raise TypeError("query_evaluator must be callable")
     if query_loss_vector_evaluator is not None and not callable(query_loss_vector_evaluator):
         raise TypeError("query_loss_vector_evaluator must be callable")
-    if query_evaluator is None and query_loss_vector_evaluator is None:
-        raise ValueError("provide query_evaluator or query_loss_vector_evaluator")
+    if not defer_query and query_evaluator is None and query_loss_vector_evaluator is None:
+        raise ValueError("provide query_evaluator or query_loss_vector_evaluator unless defer_query=True")
     if not callable(coalition_loss_evaluator):
         raise TypeError("coalition_loss_evaluator must be callable")
 
@@ -280,6 +282,7 @@ def run_goodpcba_five_arm_episode(
 
     # Query data is exposed only here, after all choices and validation gates.
     outcomes = []
+    selected_candidates = []
     query_cache: dict[
         str, tuple[float, tuple[float, ...] | None, tuple[str, ...] | None]
     ] = {}
@@ -289,6 +292,7 @@ def run_goodpcba_five_arm_episode(
             outcomes.append(GoodPCBAMethodOutcome(
                 method, None, None, False, True, "no_candidate_passed_discovery_gate"
             ))
+            selected_candidates.append((method, None))
             continue
         candidate_id = candidate.candidate_id
         if candidate_id != no_change_candidate_id:
@@ -298,7 +302,14 @@ def run_goodpcba_five_arm_episode(
                     method, candidate_id, None, False, True,
                     "candidate_failed_fresh_validation_gate",
                 ))
+                selected_candidates.append((method, None))
                 continue
+        selected_candidates.append((method, candidate))
+        if defer_query:
+            outcomes.append(GoodPCBAMethodOutcome(
+                method, candidate_id, None, True, False, None
+            ))
+            continue
         if candidate_id not in query_cache:
             if query_loss_vector_evaluator is not None:
                 raw_losses, raw_clusters = query_loss_vector_evaluator(
@@ -340,6 +351,7 @@ def run_goodpcba_five_arm_episode(
         discovery_evaluations=tuple(discovery_results),
         validation_evaluations=tuple(validation_cache.values()),
         validation_samples=tuple(validation_samples_cache.items()),
+        selected_candidates=tuple(selected_candidates),
         flis=flis,
         random_seed=random_seed,
         coalition_evaluations=2 ** len(interventions),
