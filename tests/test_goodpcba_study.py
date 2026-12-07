@@ -183,6 +183,8 @@ def test_discovery_coalition_callback_uses_same_adaptation_and_cluster_free_mode
 
 
 def test_preregistered_grid_runs_all_seed_budget_cells_with_cost_preflight():
+    events = []
+
     def episode_factory(seed, budget):
         assert budget == 2
         return _episode(episode_id=f"episode-{seed}-{budget}")
@@ -192,6 +194,8 @@ def test_preregistered_grid_runs_all_seed_budget_cells_with_cost_preflight():
 
     def callback_factory(seed, budget):
         def measure(candidate, support, future, retention):
+            if future[0].startswith("validation"):
+                events.append(("validation", seed, candidate.candidate_id))
             gain = {"add-a": 0.4, "add-b": 0.35, "add-c": 0.3}[candidate.candidate_id]
             return {
                 "future_gains": (gain, gain),
@@ -200,6 +204,7 @@ def test_preregistered_grid_runs_all_seed_budget_cells_with_cost_preflight():
             }
 
         def query_vector(candidate, support, query):
+            events.append(("query", seed, candidate.candidate_id))
             value = {"no-change": 0.5, "add-a": 0.4, "add-b": 0.3, "add-c": 0.2}[
                 candidate.candidate_id
             ]
@@ -226,6 +231,9 @@ def test_preregistered_grid_runs_all_seed_budget_cells_with_cost_preflight():
     )
     assert len(result.cells) == 2
     assert result.total_exact_coalition_evaluations == 16
+    last_validation = max(i for i, item in enumerate(events) if item[0] == "validation")
+    first_query = min(i for i, item in enumerate(events) if item[0] == "query")
+    assert first_query > last_validation
     assert result.cells[0].result.outcome("rid_flis").query_losses is not None
     analysis = analyze_goodpcba_grid(result, n_resamples=200, seed=9)
     assert analysis["primary_hypothesis_passed"] is True
