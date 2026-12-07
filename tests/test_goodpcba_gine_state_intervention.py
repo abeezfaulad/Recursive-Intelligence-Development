@@ -7,6 +7,7 @@ from rid.benchmarks.gnn_lab.goodpcba_gnn import (
     GoodPCBAGNN,
     make_goodpcba_gine_state_transform,
     propose_goodpcba_gine_state_interventions,
+    propose_goodpcba_rid_relationship_gate_interventions,
 )
 
 
@@ -165,7 +166,22 @@ def test_gine_state_intervention_runs_through_real_gine_forward_and_coalition():
         goodpcba_per_graph_losses,
     )
 
-    model = _small_gine()
+    structure = RIDStructure(
+        tuple(f"h{index}" for index in range(8)),
+        (
+            Relationship("h0", "h1", "latent-coupling", 0.7),
+            Relationship("h2", "h3", "latent-support", 1.2),
+        ),
+    )
+    model = GoodPCBAGNN(
+        atom_feature_cardinalities=(5, 4),
+        bond_feature_cardinalities=(4, 3),
+        num_tasks=3,
+        hidden_channels=8,
+        dropout=0.0,
+        rid_structure=structure,
+        rid_relationship_gates=(0.0, 0.0),
+    )
 
     def graph(index):
         return Data(
@@ -187,13 +203,10 @@ def test_gine_state_intervention_runs_through_real_gine_forward_and_coalition():
     future = [graph(i + 8) for i in range(4)]
     retention = [graph(i + 12) for i in range(4)]
     query = [graph(i + 16) for i in range(4)]
-    candidate = Candidate(
-        "gine-state:bond_embeddings.0.weight:scale=0.9",
-        "attenuate first bond embedding table",
+    candidates, transform = propose_goodpcba_rid_relationship_gate_interventions(
+        model, max_candidates=8
     )
-    transform = make_goodpcba_gine_state_transform({
-        candidate.candidate_id: ("bond_embeddings.0.weight", 0.9),
-    })
+    candidate = candidates[0]
 
     def adapt_fn(copy_model, fixed_support):
         return adapt_goodpcba_gnn(
