@@ -109,10 +109,6 @@ class GoodPCBAGNN:
             raise TypeError("include_relationship_interactions must be a bool")
         if rid_structure is not None and len(rid_structure.nodes) != hidden_channels:
             raise ValueError("rid_structure node count must equal hidden_channels")
-        if rid_structure is None and not include_relationship_interactions:
-            # Harmless no-op, but keep the public option type-checked.
-            include_relationship_interactions = False
-
         class Model(nn.Module):
             def __init__(self):
                 super().__init__()
@@ -147,6 +143,22 @@ class GoodPCBAGNN:
                         (node_index[item.source], node_index[item.target], float(item.weight))
                         for item in rid_structure.relationships
                     )
+                self.register_buffer(
+                    "rid_relationship_indices",
+                    torch.tensor(
+                        [(source, target) for source, target, _ in self.rid_relationship_specs],
+                        dtype=torch.long,
+                    ).reshape(-1, 2),
+                    persistent=True,
+                )
+                self.register_buffer(
+                    "rid_relationship_weights",
+                    torch.tensor(
+                        [weight for _, _, weight in self.rid_relationship_specs],
+                        dtype=torch.float32,
+                    ),
+                    persistent=True,
+                )
                 relationship_count = len(self.rid_relationship_specs)
                 interaction_count = (
                     relationship_count * (relationship_count - 1) // 2
