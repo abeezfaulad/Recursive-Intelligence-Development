@@ -224,3 +224,78 @@ and tested before confirmatory test access.
   frozen manifests, and final CI verification on the latest commit.
 
 No dataset archive or graph tensors are bundled by this module.
+
+
+## Label-preserving GINE model-state intervention path
+
+The GINE adapter now provides
+`propose_goodpcba_gine_state_interventions(model)`. It returns a bounded,
+deterministic candidate pool and a `candidate_model_transform_fn` suitable for
+both `make_goodpcba_episode_callbacks` and
+`make_goodpcba_coalition_loss_callback`.
+
+The default pool scales selected bond-embedding and message-MLP weight tensors.
+Each intervention is applied to a fresh copy of the initial GINE model before
+few-shot adaptation. It does not edit molecular graphs or assay labels. The
+pool is capped at eight interventions so exact FLIS remains within its
+256-coalition guard.
+
+Example composition:
+
+```python
+from rid.benchmarks.gnn_lab.goodpcba_gnn import (
+    adapt_goodpcba_gnn,
+    goodpcba_per_graph_losses,
+    propose_goodpcba_gine_state_interventions,
+)
+from rid.benchmarks.goodpcba_episode import (
+    make_goodpcba_episode_callbacks,
+    make_goodpcba_coalition_loss_callback,
+)
+from rid.benchmarks.goodpcba_study import run_goodpcba_five_arm_episode
+
+candidates, model_state_transform = propose_goodpcba_gine_state_interventions(
+    initial_model,
+    scales=(0.9, 1.1),
+    max_candidates=8,
+)
+
+def adapt_fn(model, support):
+    return adapt_goodpcba_gnn(
+        model, support, steps=20, batch_size=32,
+        learning_rate=1e-3, weight_decay=1e-5,
+    )
+
+def loss_fn(model, graphs):
+    return goodpcba_per_graph_losses(model, graphs)
+
+paired = make_goodpcba_episode_callbacks(
+    initial_model,
+    no_change_candidate_id="no-change",
+    adapt_fn=adapt_fn,
+    evaluate_losses_fn=loss_fn,
+    candidate_model_transform_fn=model_state_transform,
+    random_seed=2026,
+)
+coalition_loss = make_goodpcba_coalition_loss_callback(
+    initial_model,
+    adapt_fn=adapt_fn,
+    evaluate_losses_fn=loss_fn,
+    candidate_model_transform_fn=model_state_transform,
+    random_seed=2026,
+)
+
+# Add the no-change control candidate to the returned intervention candidates.
+# Construct the audited StructuralEpisode and run the five-arm study only
+# after the protocol, episode population, candidate pool and manifests freeze.
+```
+
+These are **parameter-state interventions**, not semantic graph edits and not
+proof that a tensor corresponds to a scientifically meaningful relationship.
+They provide a label-preserving path for testing whether bounded changes to
+bond/message representations affect future-task adaptation while retaining
+previous-task performance. Candidate paths, scales, model initialization,
+adaptation budget, and episode partitions must be frozen before validation.
+The official OOD test remains unopened. This implementation makes the
+experiment executable in principle; it does not report a completed real-data
+result.
