@@ -88,7 +88,7 @@ A v1.0.0 software release may be described as an *experimental research framewor
 ## 7. Gate F — release execution
 
 - [x] Align `pyproject.toml`, `rid.__version__`, `CITATION.cff`, changelog, and release notes at `1.0.0`.
-- [ ] Build wheel and sdist from a clean, immutable release commit.
+- [x] Build wheel and sdist from the clean, immutable `v1.0.0` release commit.
 - [ ] Run `twine check`, inspect metadata and contents, install the exact artifacts in clean environments, and smoke-test all advertised entry points and extras.
 - [ ] Archive commit SHA, workflow run URLs, artifact SHA-256 hashes, SBOM, dependency inventory, and release test reports.
 - [x] Confirm PyPI Trusted Publishing and GitHub release permissions.
@@ -96,7 +96,7 @@ A v1.0.0 software release may be described as an *experimental research framewor
 - [ ] Verify the GitHub Release and PyPI files, then install `ridpy==1.0.0` from public PyPI in fresh environments.
 - [x] Publish a limitations statement and cite the exact source commit and artifacts.
 
-**Exit evidence:** successful tag workflow, verified GitHub Release and PyPI distribution, post-publication install checks, and archived provenance.
+**Exit evidence status:** the tag workflow and GitHub Release completed successfully, and the PyPI Trusted Publishing upload job succeeded. The independent public-PyPI installation check and a complete provenance/SBOM archive remain pending.
 
 ## 8. Separate scientific v1 validation decision
 
