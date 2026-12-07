@@ -323,6 +323,130 @@ def run_goodpcba_five_arm_episode(
     )
 
 
+
+@dataclass(frozen=True)
+class GoodPCBAGridCell:
+    seed: int
+    support_budget: int
+    result: GoodPCBAStudyEpisodeResult
+
+
+@dataclass(frozen=True)
+class GoodPCBAGridResult:
+    seeds: tuple[int, ...]
+    support_budgets: tuple[int, ...]
+    cells: tuple[GoodPCBAGridCell, ...]
+    total_exact_coalition_evaluations: int
+
+
+def run_goodpcba_preregistered_grid(
+    *,
+    episode_factory: Callable[[int, int], StructuralEpisode],
+    candidate_factory: Callable[[int, int], Sequence[Candidate]],
+    callback_factory: Callable[[int, int, StructuralEpisode], Mapping[str, Callable]],
+    no_change_candidate_id: str,
+    seeds: Sequence[int] = tuple(range(2026, 2036)),
+    support_budgets: Sequence[int] = (256, 1024, 4096),
+    max_total_coalition_evaluations: int = 2048,
+    retention_weight: float = 1.0,
+    retention_budget: float = 0.010,
+    familywise_alpha: float = 0.05,
+) -> GoodPCBAGridResult:
+    """Execute the preregistered seed × support-budget grid on caller data.
+
+    Factories are explicit dependency injection points. The candidate factory
+    is called first for every cell so the complete exact-FLIS cost can be
+    estimated and rejected before any episode/query partition is constructed.
+    Each callback mapping must contain exactly:
+      measure_candidate, query_loss_vector_evaluator, coalition_loss_evaluator.
+
+    Every episode must carry a partition identity audit whose support graph
+    count equals the requested budget. This function does not load a dataset,
+    select a split, or grant access to official test data; the caller must
+    supply discovery/validation-only episodes until the freeze gate is met.
+    """
+    if not callable(episode_factory) or not callable(candidate_factory) or not callable(callback_factory):
+        raise TypeError("episode_factory, candidate_factory, and callback_factory must be callable")
+    seed_values = tuple(seeds)
+    budget_values = tuple(support_budgets)
+    if not seed_values or len(set(seed_values)) != len(seed_values):
+        raise ValueError("seeds must be a non-empty sequence of unique integers")
+    if any(isinstance(seed, bool) or not isinstance(seed, int) or seed < 0 for seed in seed_values):
+        raise ValueError("seeds must be non-negative integers")
+    if not budget_values or len(set(budget_values)) != len(budget_values):
+        raise ValueError("support_budgets must be a non-empty sequence of unique integers")
+    if any(isinstance(budget, bool) or not isinstance(budget, int) or budget < 1 for budget in budget_values):
+        raise ValueError("support budgets must be positive integers")
+    if (
+        isinstance(max_total_coalition_evaluations, bool)
+        or not isinstance(max_total_coalition_evaluations, int)
+        or max_total_coalition_evaluations < 1
+    ):
+        raise ValueError("max_total_coalition_evaluations must be a positive integer")
+
+    candidate_sets = {}
+    total_coalitions = 0
+    for seed in seed_values:
+        for budget in budget_values:
+            items = tuple(candidate_factory(seed, budget))
+            ids = [item.candidate_id for item in items]
+            if len(ids) != len(set(ids)) or no_change_candidate_id not in ids:
+                raise ValueError(f"candidate factory returned duplicate IDs or omitted no-change for seed={seed}, budget={budget}")
+            intervention_count = len(items) - 1
+            if not 1 <= intervention_count <= 8:
+                raise ValueError("each cell must have between 1 and 8 intervention candidates for exact FLIS")
+            total_coalitions += 2 ** intervention_count
+            candidate_sets[(seed, budget)] = items
+    if total_coalitions > max_total_coalition_evaluations:
+        raise ValueError(
+            f"grid requires {total_coalitions} exact coalition evaluations, exceeding "
+            f"the configured cap of {max_total_coalition_evaluations}; reduce candidate "
+            "count or explicitly raise the compute cap before any episode is run"
+        )
+
+    cells = []
+    episode_ids = set()
+    for seed in seed_values:
+        for budget in budget_values:
+            episode = episode_factory(seed, budget)
+            if not isinstance(episode, StructuralEpisode) or episode.partition_audit is None:
+                raise ValueError("episode factory must return an audited StructuralEpisode")
+            support_count = episode.partition_audit.for_role("support").graph_count
+            if support_count != budget:
+                raise ValueError(
+                    f"support partition has {support_count} graphs, expected budget {budget}"
+                )
+            if episode.episode_id in episode_ids:
+                raise ValueError("episode IDs must be unique across the grid")
+            episode_ids.add(episode.episode_id)
+            callbacks = callback_factory(seed, budget, episode)
+            required = {
+                "measure_candidate",
+                "query_loss_vector_evaluator",
+                "coalition_loss_evaluator",
+            }
+            if not isinstance(callbacks, Mapping) or set(callbacks) != required:
+                raise ValueError(f"callback_factory must return exactly {sorted(required)}")
+            result = run_goodpcba_five_arm_episode(
+                episode,
+                candidate_sets[(seed, budget)],
+                no_change_candidate_id=no_change_candidate_id,
+                measure_candidate=callbacks["measure_candidate"],
+                query_loss_vector_evaluator=callbacks["query_loss_vector_evaluator"],
+                coalition_loss_evaluator=callbacks["coalition_loss_evaluator"],
+                random_seed=seed,
+                retention_weight=retention_weight,
+                retention_budget=retention_budget,
+                familywise_alpha=familywise_alpha,
+            )
+            cells.append(GoodPCBAGridCell(seed, budget, result))
+    return GoodPCBAGridResult(
+        seeds=seed_values,
+        support_budgets=budget_values,
+        cells=tuple(cells),
+        total_exact_coalition_evaluations=total_coalitions,
+    )
+
 def holm_adjust(p_values: Mapping[str, float]) -> dict[str, float]:
     """Holm step-down adjusted p-values for a predeclared finite family."""
     if not isinstance(p_values, Mapping) or not p_values:
@@ -347,8 +471,8 @@ def holm_adjust(p_values: Mapping[str, float]) -> dict[str, float]:
 
 __all__ = [
     "GoodPCBAMethodOutcome",
-    "GoodPCBAStudyEpisodeResult",
+    "GoodPCBAStudyEpisodeResult",\n    "GoodPCBAGridCell",\n    "GoodPCBAGridResult",
     "METHODS",
     "holm_adjust",
-    "run_goodpcba_five_arm_episode",
+    "run_goodpcba_five_arm_episode",\n    "run_goodpcba_preregistered_grid",
 ]
