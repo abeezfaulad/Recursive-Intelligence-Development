@@ -423,6 +423,7 @@ def make_goodpcba_coalition_loss_callback(
     evaluate_losses_fn: LossFunction,
     random_seed: int = 2026,
     transform_fn: TransformFunction | None = None,
+    candidate_model_transform_fn: Callable[[Any, Candidate], Any] | None = None,
     cluster_id_fn: ClusterIdFunction | None = goodpcba_scaffold_cluster_ids,
 ) -> Callable[[tuple[Candidate, ...], Any, Any], float]:
     """Build the exact-FLIS coalition loss callback using discovery only.
@@ -437,6 +438,8 @@ def make_goodpcba_coalition_loss_callback(
         raise TypeError("adapt_fn and evaluate_losses_fn must be callable")
     if transform_fn is not None and not callable(transform_fn):
         raise TypeError("transform_fn must be callable")
+    if candidate_model_transform_fn is not None and not callable(candidate_model_transform_fn):
+        raise TypeError("candidate_model_transform_fn must be callable")
     if cluster_id_fn is not None and not callable(cluster_id_fn):
         raise TypeError("cluster_id_fn must be callable")
     if isinstance(random_seed, bool) or not isinstance(random_seed, int) or random_seed < 0:
@@ -448,20 +451,24 @@ def make_goodpcba_coalition_loss_callback(
         model = _clone(frozen_initial_model)
         edited_support = _clone(support)
         edited_discovery = _clone(discovery)
-        for candidate in coalition:
-            if transform_fn is None:
-                edited_support = _default_transform(
-                    candidate, edited_support, "",
-                    partition_role="support", audit_sink=[],
-                )
-                edited_discovery = _default_transform(
-                    candidate, edited_discovery, "",
-                    partition_role="discovery", audit_sink=[],
-                )
-            else:
-                edited_support = transform_fn(candidate, edited_support)
-                edited_discovery = transform_fn(candidate, edited_discovery)
         with _seeded(seed):
+            for candidate in coalition:
+                if candidate_model_transform_fn is not None:
+                    transformed_model = candidate_model_transform_fn(model, candidate)
+                    if transformed_model is not None:
+                        model = transformed_model
+                if transform_fn is not None:
+                    edited_support = transform_fn(candidate, edited_support)
+                    edited_discovery = transform_fn(candidate, edited_discovery)
+                elif candidate_model_transform_fn is None:
+                    edited_support = _default_transform(
+                        candidate, edited_support, "",
+                        partition_role="support", audit_sink=[],
+                    )
+                    edited_discovery = _default_transform(
+                        candidate, edited_discovery, "",
+                        partition_role="discovery", audit_sink=[],
+                    )
             adapted_model = adapt_fn(model, edited_support)
         if adapted_model is None:
             adapted_model = model
