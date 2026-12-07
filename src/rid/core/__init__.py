@@ -3,6 +3,7 @@ from .decision_audit import audit_flis_approximation, explain_candidate_evaluati
 from .evaluation import Candidate, CandidateEvaluation, evaluate_candidate
 from .flis import FLISResult, compute_flis
 from .flis_approx import FLISApproximation, approximate_flis_from_loss_derivatives
+from .sequential import sequential_hoeffding_bounds
 from .retention import (
     LEDGER_KEY,
     RetentionBudgetExceeded,
@@ -15,5 +16,6 @@ __all__ = [
     "LEDGER_KEY", "RetentionBudgetExceeded", "append_retention_record",
     "approximate_flis_from_loss_derivatives", "audit_flis_approximation",
     "compute_flis", "evaluate_candidate", "explain_candidate_evaluation",
+    "sequential_hoeffding_bounds",
     "validate_retention_ledger",
 ]
