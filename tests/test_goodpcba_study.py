@@ -325,8 +325,8 @@ def test_model_state_intervention_keeps_molecular_partition_unchanged():
         future,
         retention,
     )
-    assert samples["future_gains"] == (-1.0, -1.0)
-    assert samples["old_task_damages"] == (1.0, 1.0)
+    assert samples["future_gains"] == [-1.0, -1.0]
+    assert samples["old_task_damages"] == [1.0, 1.0]
     assert (support, future, retention) == before
     assert float(initial_model.weight.detach().cpu().item()) == pytest.approx(1.0)
 
