@@ -159,6 +159,8 @@ def _select_methods(losses, seed):
         "exact_flis": exact,
         "all_edges": ids,
         "polynomial_crossing": (),
+        "polynomial_tuned": (),
+        "rbf_kernel_tuned": (),
         "oracle": TRUE_PAIR,
     }, flis, shapley
 
