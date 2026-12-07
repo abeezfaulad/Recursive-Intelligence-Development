@@ -239,7 +239,8 @@ def goodpcba_scaffold_cluster_ids(partition: Any) -> tuple[str, ...]:
 class GoodPCBACallbacks:
     measure_candidate: Callable[[Candidate, Any, Any, Any], Mapping[str, Sequence[float]]]
     query_evaluator: Callable[[Candidate, Any, Any], float]
-    initial_model_sha256: str
+    query_loss_vector_evaluator: Callable[[Candidate, Any, Any], tuple[Sequence[float], Sequence[str]]]
+    initial_model_sha256
     random_seed: int
     no_change_candidate_id: str
     get_intervention_audits: Callable[[], tuple[GraphInterventionAudit, ...]]
@@ -363,12 +364,33 @@ def make_goodpcba_episode_callbacks(
             )
         return float(losses.mean())
 
+    def query_loss_vector_evaluator(
+        candidate: Candidate, support: Any, query: Any
+    ) -> tuple[Sequence[float], Sequence[str]]:
+        model = adapted(candidate, support)
+        losses = _loss_vector(
+            evaluate_losses_fn(model, transform(candidate, query, "query")),
+            "query losses",
+            minimum=2,
+        )
+        if cluster_id_fn is None:
+            raise ValueError(
+                "query loss vectors require cluster_id_fn for cluster-aware inference"
+            )
+        cluster_ids = tuple(str(value) for value in cluster_id_fn(query))
+        if len(cluster_ids) != len(losses):
+            raise ValueError("query cluster IDs must align with evaluable query losses")
+        if len(set(cluster_ids)) < 2:
+            raise ValueError("query loss vectors require at least two scaffold clusters")
+        return tuple(float(value) for value in losses), cluster_ids
+
     def get_intervention_audits() -> tuple[GraphInterventionAudit, ...]:
         return tuple(audit_sink)
 
     return GoodPCBACallbacks(
         measure_candidate=measure_candidate,
         query_evaluator=query_evaluator,
+        query_loss_vector_evaluator=query_loss_vector_evaluator,
         initial_model_sha256=initial_digest,
         random_seed=seed,
         no_change_candidate_id=no_change_candidate_id,
