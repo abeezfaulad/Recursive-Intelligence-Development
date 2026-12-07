@@ -58,3 +58,19 @@ The task generator was intentionally designed so that the RID pairwise relations
 6. Freeze a preregistered protocol before running confirmatory real-data experiments.
 
 **Interpretation:** promising mechanism-level result, not proof of a superior AI framework.
+
+
+## Follow-up baseline implementation status
+
+The numerical table above predates the matched-baseline extension. It reports the
+original polynomial degree-four crossing with fixed ridge penalty 1.0. A later
+implementation adds two separate comparators:
+- polynomial ridge over all monomials through selected degree 1–4, tuned over
+  16 degree/regularization configurations;
+- RBF kernel ridge, tuned over 16 length-scale/regularization configurations.
+
+Both tune only on discovery episodes and report on the held-out validation
+episodes. The original table must not be interpreted as a comparison against
+these tuned baselines. The updated multi-seed CI artifact is the source of
+truth once the latest branch checks complete; until then, no numerical claim
+about the tuned baselines is made here.
