@@ -135,7 +135,7 @@ and [experiment reproducibility](docs/research/REPRODUCIBILITY.md).
 
 ## Public Python API
 
-RID provides the canonical `rid` Python import namespace. The public API exposes the names listed in `rid.api.__all__` from the canonical `rid` namespace. The PyPI distribution name is `ridpy`; install it with `python -m pip install ridpy`. See the [v1 API compatibility policy](docs/architecture/API_COMPATIBILITY.md). The previously published `relavect` distribution remains separate and unchanged.
+RID provides the canonical `rid` Python import namespace. The public API exposes the names listed in `rid.api.__all__` from the canonical `rid` namespace. The PyPI distribution name is `ridpy`; install it with `pip install ridpy`. See the [v1 API compatibility policy](docs/architecture/API_COMPATIBILITY.md). The previously published `relavect` distribution remains separate and unchanged.
 
 RID is distributed as one package, `ridpy`, with optional `dev`, `gnn`, and `ogb` extras. The five modules share one core framework and should remain version-aligned rather than becoming independently versioned packages. Common components are available from `rid.api`:
 
@@ -198,14 +198,14 @@ python -m pip install .
 Install the latest stable release from public PyPI without pinning a version:
 
 ```bash
-python -m pip install ridpy
+pip install ridpy
 ```
 
 Optional graph-learning extras:
 
 ```bash
-python -m pip install "ridpy[gnn]"
-python -m pip install "ridpy[ogb]"
+pip install "ridpy[gnn]"
+pip install "ridpy[ogb]"
 ```
 
 Pip selects the latest stable release by default; a version pin or `--pre` is not needed for normal installation. The `relavect` distribution is a separate historical project and remains unchanged. See [CHANGELOG](CHANGELOG.md), [release checklist](RELEASE_CHECKLIST.md),
