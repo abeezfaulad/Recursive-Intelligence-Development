@@ -316,7 +316,7 @@ F(a,w)=\nabla_w R(a,w).
 Assume:
 
 1. \(F\) is three-times continuously differentiable on an open neighbourhood of the relevant set.
-2. For every \(a\in[0,1]^n\), a unique unconstrained (or interior) minimiser \(w(a)\) exists in a declared compact set, the map \\(a\\mapsto w(a)\\) is continuous, and satisfies \(F(a,w(a))=0\).
+2. For every \(a\in[0,1]^n\), a unique unconstrained (or interior) minimiser \(w(a)\) exists in a declared compact set, the map \(a\\mapsto w(a)\) is continuous, and satisfies \(F(a,w(a))=0\).
 3. The Hessian is uniformly positive definite along the solution graph:
    \[
    F_w(a,w(a))=\nabla^2_{ww}R(a,w(a))\succeq\lambda I,\qquad\lambda>0.
