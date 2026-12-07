@@ -126,7 +126,7 @@ All results remain mechanism-level evidence only.
 
 The simulation now includes two additional baselines:
 
-- **Tuned polynomial ridge:** all monomials of total degree 1 through a selected maximum degree (1–4), with ridge penalty selected from a fixed four-value grid.
+- **Tuned polynomial interaction ridge:** all square-free interaction monomials of degree 1 through a selected maximum degree (1–4), with ridge penalty selected from a fixed four-value grid. For five raw features, the maximum-degree-four map has 30 features; repeated powers are excluded to keep the low-shot baseline compact.
 - **Tuned RBF kernel ridge:** Gaussian RBF kernel with length scale selected from a fixed four-value grid and regularization selected from the same four-value grid.
 
 Each baseline receives 16 configurations. Hyperparameters are selected using discovery episodes only; validation episodes are held out for final scoring. This prevents using validation results to tune the baselines. The earlier `polynomial_crossing` row remains as a historical fixed-penalty reference and should not be confused with the new tuned polynomial baseline.
