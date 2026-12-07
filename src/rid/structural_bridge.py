@@ -37,10 +37,10 @@ def compute_structural_flis(
         raise ValueError(
             f"{len(items)} interventions exceed max_interventions={max_interventions}"
         )
-    if len({item.intervention_id for item in items}) != len(items):
-        raise ValueError("intervention identifiers must be unique")
     if any(not isinstance(item, StructuralIntervention) for item in items):
         raise TypeError("interventions must contain StructuralIntervention values")
+    if len({item.intervention_id for item in items}) != len(items):
+        raise ValueError("intervention identifiers must be unique")
 
     losses = {}
     identifiers = tuple(item.intervention_id for item in items)
