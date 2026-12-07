@@ -447,6 +447,233 @@ def run_goodpcba_preregistered_grid(
         total_exact_coalition_evaluations=total_coalitions,
     )
 
+
+def _normalize_grid_differences(cell_differences):
+    normalized = []
+    reference_clusters = None
+    for differences, cluster_ids in cell_differences:
+        values = tuple(float(value) for value in differences)
+        clusters = tuple(str(value) for value in cluster_ids)
+        if len(values) < 2 or len(values) != len(clusters):
+            raise ValueError("each grid cell needs aligned per-graph differences and scaffold IDs")
+        if not all(isfinite(value) for value in values):
+            raise ValueError("grid differences must all be finite")
+        grouped: dict[str, list[float]] = {}
+        for value, cluster in zip(values, clusters):
+            grouped.setdefault(cluster, []).append(value)
+        cluster_set = tuple(sorted(grouped))
+        if len(cluster_set) < 2:
+            raise ValueError("each grid cell needs at least two scaffold clusters")
+        if reference_clusters is None:
+            reference_clusters = cluster_set
+        elif cluster_set != reference_clusters:
+            raise ValueError("all seed-budget cells must cover the same scaffold cluster set")
+        normalized.append({key: tuple(group) for key, group in grouped.items()})
+    if not normalized:
+        raise ValueError("cell_differences must not be empty")
+    return normalized, reference_clusters
+
+
+def cluster_bootstrap_grid_mean(
+    cell_differences,
+    *,
+    confidence: float = 0.95,
+    n_resamples: int = 10_000,
+    seed: int = 0,
+) -> dict[str, float | int | str]:
+    """Bootstrap scaffold clusters while equally weighting seed-budget cells.
+
+    Each cell contributes its graph-weighted paired mean; the point estimate
+    is the equal-weight mean of those cell means. Every bootstrap replicate
+    resamples the same scaffold clusters jointly across all cells, preserving
+    repeated-seed dependence within a scaffold.
+    """
+    import numpy as np
+
+    if not 0 < confidence < 1:
+        raise ValueError("confidence must be between zero and one")
+    if isinstance(n_resamples, bool) or not isinstance(n_resamples, int) or n_resamples < 100:
+        raise ValueError("n_resamples must be an integer >= 100")
+    if isinstance(seed, bool) or not isinstance(seed, int) or seed < 0:
+        raise ValueError("seed must be a non-negative integer")
+    grouped_cells, clusters = _normalize_grid_differences(cell_differences)
+    point = float(np.mean([
+        np.mean([value for values in cell.values() for value in values])
+        for cell in grouped_cells
+    ]))
+    rng = np.random.default_rng(seed)
+    cluster_array = np.asarray(clusters, dtype=object)
+    estimates = np.empty(n_resamples, dtype=float)
+    for index in range(n_resamples):
+        sampled = rng.choice(cluster_array, size=len(clusters), replace=True)
+        cell_means = []
+        for cell in grouped_cells:
+            values = [value for cluster in sampled for value in cell[cluster]]
+            cell_means.append(float(np.mean(values)))
+        estimates[index] = float(np.mean(cell_means))
+    alpha = 1.0 - confidence
+    lower, upper = np.quantile(estimates, [alpha / 2, 1 - alpha / 2])
+    return {
+        "estimate": point,
+        "lower": float(lower),
+        "upper": float(upper),
+        "confidence": confidence,
+        "n_cells": len(grouped_cells),
+        "n_clusters": len(clusters),
+        "n_resamples": n_resamples,
+        "seed": seed,
+        "estimand": "equal_seed_budget_mean_of_graph_weighted_paired_differences",
+        "interval": "paired_scaffold_cluster_percentile_bootstrap",
+    }
+
+
+def cluster_sign_flip_grid_pvalue(
+    cell_differences,
+    *,
+    n_resamples: int = 10_000,
+    seed: int = 0,
+) -> float:
+    """Two-sided scaffold-cluster sign-flip p-value under cluster symmetry.
+
+    The null procedure flips each scaffold's sign jointly across all cells.
+    Its validity requires independent scaffold clusters and sign-exchangeable
+    cluster contributions under the null; it is not distribution-free without
+    those assumptions.
+    """
+    import numpy as np
+
+    if isinstance(n_resamples, bool) or not isinstance(n_resamples, int) or n_resamples < 100:
+        raise ValueError("n_resamples must be an integer >= 100")
+    if isinstance(seed, bool) or not isinstance(seed, int) or seed < 0:
+        raise ValueError("seed must be a non-negative integer")
+    grouped_cells, clusters = _normalize_grid_differences(cell_differences)
+    observed = float(np.mean([
+        np.mean([value for values in cell.values() for value in values])
+        for cell in grouped_cells
+    ]))
+    rng = np.random.default_rng(seed)
+    exceedances = 0
+    for _ in range(n_resamples):
+        signs = dict(zip(clusters, rng.choice((-1.0, 1.0), size=len(clusters))))
+        cell_means = []
+        for cell in grouped_cells:
+            values = [
+                signs[cluster] * value
+                for cluster, observations in cell.items()
+                for value in observations
+            ]
+            cell_means.append(float(np.mean(values)))
+        null_statistic = float(np.mean(cell_means))
+        if abs(null_statistic) >= abs(observed):
+            exceedances += 1
+    return (exceedances + 1) / (n_resamples + 1)
+
+
+def analyze_goodpcba_grid(
+    grid: GoodPCBAGridResult,
+    *,
+    primary_method: str = "rid_flis",
+    secondary_methods: Sequence[str] = ("random", "greedy", "flis_ablation"),
+    n_resamples: int = 10_000,
+    seed: int = 0,
+) -> dict[str, Any]:
+    """Analyze paired per-graph query outcomes without dropping abstentions.
+
+    Positive differences are no-change BCE minus the compared method BCE, so
+    positive values favor the intervention. The primary CI is scaffold-
+    clustered and seed-budget cells are equally weighted. Secondary p-values
+    use the cluster sign-flip test and are Holm-adjusted across the declared
+    three-control family. Any abstention makes that comparison incomplete.
+    """
+    if not isinstance(grid, GoodPCBAGridResult):
+        raise TypeError("grid must be a GoodPCBAGridResult")
+    methods = (primary_method, *tuple(secondary_methods))
+    if len(set(methods)) != len(methods) or any(method not in METHODS for method in methods):
+        raise ValueError("comparison methods must be unique known study arms")
+    if primary_method == "no_change" or "no_change" in secondary_methods:
+        raise ValueError("no_change is the reference arm, not a comparison arm")
+
+    coverage = {}
+    comparisons = {}
+    raw_secondary_p = {}
+    for method in methods:
+        cell_differences = []
+        missing_cells = []
+        for cell in grid.cells:
+            reference = cell.result.outcome("no_change")
+            treatment = cell.result.outcome(method)
+            if (
+                reference.query_losses is None
+                or treatment.query_losses is None
+                or reference.query_cluster_ids is None
+                or treatment.query_cluster_ids is None
+            ):
+                missing_cells.append(f"{cell.seed}:{cell.support_budget}")
+                continue
+            if reference.query_cluster_ids != treatment.query_cluster_ids:
+                raise ValueError("paired methods have different query graph/scaffold order")
+            differences = tuple(
+                baseline - candidate
+                for baseline, candidate in zip(reference.query_losses, treatment.query_losses)
+            )
+            cell_differences.append((differences, reference.query_cluster_ids))
+        coverage[method] = {
+            "evaluated_cells": len(grid.cells) - len(missing_cells),
+            "total_cells": len(grid.cells),
+            "abstained_or_missing_cells": tuple(missing_cells),
+        }
+        if missing_cells:
+            comparisons[method] = {
+                "status": "incomplete_due_to_abstention",
+                "missing_cells": tuple(missing_cells),
+            }
+            if method in secondary_methods:
+                raw_secondary_p[method] = 1.0
+            continue
+        interval = cluster_bootstrap_grid_mean(
+            cell_differences, n_resamples=n_resamples, seed=seed
+        )
+        p_value = cluster_sign_flip_grid_pvalue(
+            cell_differences, n_resamples=n_resamples, seed=seed + 1
+        )
+        comparisons[method] = {
+            "status": "complete",
+            "cluster_bootstrap": interval,
+            "cluster_sign_flip_p_value": p_value,
+            "positive_estimate_favors_method": True,
+        }
+        if method in secondary_methods:
+            raw_secondary_p[method] = p_value
+
+    adjusted = holm_adjust(raw_secondary_p) if raw_secondary_p else {}
+    for method, value in adjusted.items():
+        if comparisons[method]["status"] == "complete":
+            comparisons[method]["holm_adjusted_p_value"] = value
+        else:
+            comparisons[method]["holm_adjusted_p_value"] = value
+
+    primary = comparisons.get(primary_method, {})
+    primary_pass = (
+        primary.get("status") == "complete"
+        and primary["cluster_bootstrap"]["lower"] > 0
+    )
+    return {
+        "primary_method": primary_method,
+        "primary_hypothesis_passed": bool(primary_pass),
+        "coverage": coverage,
+        "comparisons": comparisons,
+        "holm_adjusted_secondary_p_values": adjusted,
+        "interpretation": (
+            "positive differences favor the compared intervention; this analysis "
+            "does not replace the preregistered retention and data-integrity gates"
+        ),
+        "limitations": (
+            "cluster bootstrap and sign-flip inference require the declared scaffold "
+            "clusters to be independent sampling units; sign-flip p-values additionally "
+            "require sign-exchangeability under the null"
+        ),
+    }
+
 def holm_adjust(p_values: Mapping[str, float]) -> dict[str, float]:
     """Holm step-down adjusted p-values for a predeclared finite family."""
     if not isinstance(p_values, Mapping) or not p_values:
@@ -471,7 +698,7 @@ def holm_adjust(p_values: Mapping[str, float]) -> dict[str, float]:
 
 __all__ = [
     "GoodPCBAMethodOutcome",
-    "GoodPCBAStudyEpisodeResult",
+    "GoodPCBAStudyEpisodeResult",\n    "cluster_bootstrap_grid_mean",\n    "cluster_sign_flip_grid_pvalue",\n    "analyze_goodpcba_grid",
     "GoodPCBAGridCell",
     "GoodPCBAGridResult",
     "METHODS",
