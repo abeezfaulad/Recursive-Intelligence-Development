@@ -239,6 +239,7 @@ def goodpcba_scaffold_cluster_ids(partition: Any) -> tuple[str, ...]:
 class GoodPCBACallbacks:
     measure_candidate: Callable[[Candidate, Any, Any, Any], Mapping[str, Sequence[float]]]
     query_evaluator: Callable[[Candidate, Any, Any], float]
+    query_loss_vector_evaluator: Callable[[Candidate, Any, Any], tuple[Sequence[float], Sequence[str]]]
     initial_model_sha256: str
     random_seed: int
     no_change_candidate_id: str
@@ -253,6 +254,7 @@ def make_goodpcba_episode_callbacks(
     evaluate_losses_fn: LossFunction,
     random_seed: int = 2026,
     transform_fn: TransformFunction | None = None,
+    candidate_model_transform_fn: Callable[[Any, Candidate], Any] | None = None,
     cluster_id_fn: ClusterIdFunction | None = goodpcba_scaffold_cluster_ids,
 ) -> GoodPCBACallbacks:
     """Build callbacks accepted by run_matched_structural_episode.
@@ -268,10 +270,13 @@ def make_goodpcba_episode_callbacks(
     gate. Pass cluster_id_fn=None only when individual graphs are the justified
     independent sampling unit; a custom cluster_id_fn can supply another unit.
 
-    Candidate transformations are applied to support and future partitions;
-    retention is evaluated on the unchanged old-task representation. Query
-    transformation/evaluation is isolated in query_evaluator, which the
-    episode runner must call only after selection and validation are complete.
+    If transform_fn is supplied, it applies candidate-specific data transforms
+    to support/future/query partitions. If candidate_model_transform_fn is
+    supplied without transform_fn, the candidate updates a fresh model copy
+    and input graph partitions remain unchanged. If neither is supplied, the
+    legacy low-level graph-edit adapter is used; it does not establish chemical
+    or assay-label validity. Query evaluation is isolated and must occur only
+    after selection and validation are complete.
 
     The caller owns the episode population, partitions, intervention family,
     adaptation algorithm/budget, chemical validity constraints, and loss
@@ -285,6 +290,8 @@ def make_goodpcba_episode_callbacks(
         raise TypeError("adapt_fn and evaluate_losses_fn must be callable")
     if transform_fn is not None and not callable(transform_fn):
         raise TypeError("transform_fn must be callable")
+    if candidate_model_transform_fn is not None and not callable(candidate_model_transform_fn):
+        raise TypeError("candidate_model_transform_fn must be callable")
     if cluster_id_fn is not None and not callable(cluster_id_fn):
         raise TypeError("cluster_id_fn must be callable")
     frozen_initial_model = _clone(initial_model)
@@ -298,6 +305,9 @@ def make_goodpcba_episode_callbacks(
         source = _clone(partition)
         if transform_fn is not None:
             return transform_fn(candidate, source)
+        if candidate_model_transform_fn is not None:
+            # Model/RID-state interventions leave the molecule graph unchanged.
+            return source
         return _default_transform(
             candidate, source, no_change_candidate_id,
             partition_role=role, audit_sink=audit_sink,
@@ -306,6 +316,13 @@ def make_goodpcba_episode_callbacks(
     def adapted(candidate: Candidate, support: Any):
         model = _clone(frozen_initial_model)
         with _seeded(seed):
+            if (
+                candidate.candidate_id != no_change_candidate_id
+                and candidate_model_transform_fn is not None
+            ):
+                transformed_model = candidate_model_transform_fn(model, candidate)
+                if transformed_model is not None:
+                    model = transformed_model
             result = adapt_fn(model, transform(candidate, support, "support"))
         return model if result is None else result
 
@@ -345,10 +362,15 @@ def make_goodpcba_episode_callbacks(
             old_task_damages = _cluster_mean_vector(
                 old_task_damages, cluster_id_fn(retention), "retention"
             )
-        return {
+        result = {
             "future_gains": future_gains.tolist(),
             "old_task_damages": old_task_damages.tolist(),
         }
+        if cluster_id_fn is not None:
+            result["old_task_damage_cluster_ids"] = tuple(
+                sorted({str(value) for value in cluster_id_fn(retention)})
+            )
+        return result
 
     def query_evaluator(candidate: Candidate, support: Any, query: Any) -> float:
         model = adapted(candidate, support)
@@ -363,12 +385,33 @@ def make_goodpcba_episode_callbacks(
             )
         return float(losses.mean())
 
+    def query_loss_vector_evaluator(
+        candidate: Candidate, support: Any, query: Any
+    ) -> tuple[Sequence[float], Sequence[str]]:
+        model = adapted(candidate, support)
+        losses = _loss_vector(
+            evaluate_losses_fn(model, transform(candidate, query, "query")),
+            "query losses",
+            minimum=2,
+        )
+        if cluster_id_fn is None:
+            raise ValueError(
+                "query loss vectors require cluster_id_fn for cluster-aware inference"
+            )
+        cluster_ids = tuple(str(value) for value in cluster_id_fn(query))
+        if len(cluster_ids) != len(losses):
+            raise ValueError("query cluster IDs must align with evaluable query losses")
+        if len(set(cluster_ids)) < 2:
+            raise ValueError("query loss vectors require at least two scaffold clusters")
+        return tuple(float(value) for value in losses), cluster_ids
+
     def get_intervention_audits() -> tuple[GraphInterventionAudit, ...]:
         return tuple(audit_sink)
 
     return GoodPCBACallbacks(
         measure_candidate=measure_candidate,
         query_evaluator=query_evaluator,
+        query_loss_vector_evaluator=query_loss_vector_evaluator,
         initial_model_sha256=initial_digest,
         random_seed=seed,
         no_change_candidate_id=no_change_candidate_id,
@@ -376,9 +419,82 @@ def make_goodpcba_episode_callbacks(
     )
 
 
+def make_goodpcba_coalition_loss_callback(
+    initial_model: Any,
+    *,
+    adapt_fn: AdaptFunction,
+    evaluate_losses_fn: LossFunction,
+    random_seed: int = 2026,
+    transform_fn: TransformFunction | None = None,
+    candidate_model_transform_fn: Callable[[Any, Candidate], Any] | None = None,
+    cluster_id_fn: ClusterIdFunction | None = goodpcba_scaffold_cluster_ids,
+) -> Callable[[tuple[Candidate, ...], Any, Any], float]:
+    """Build the exact-FLIS coalition loss callback using discovery only.
+
+    Each coalition starts from a fresh copy of the same initial model and
+    adapts on the same support examples. Candidate model-state transforms are
+    applied in canonical coalition order when supplied; otherwise data
+    transforms are applied to support and discovery. With a model-state
+    transform and no data transform, molecular input graphs remain unchanged.
+    The returned scalar is the equal-scaffold-weighted mean per-graph loss
+    when scaffold IDs are available. The callback never receives validation
+    or query partitions.
+    """
+    if not callable(adapt_fn) or not callable(evaluate_losses_fn):
+        raise TypeError("adapt_fn and evaluate_losses_fn must be callable")
+    if transform_fn is not None and not callable(transform_fn):
+        raise TypeError("transform_fn must be callable")
+    if candidate_model_transform_fn is not None and not callable(candidate_model_transform_fn):
+        raise TypeError("candidate_model_transform_fn must be callable")
+    if cluster_id_fn is not None and not callable(cluster_id_fn):
+        raise TypeError("cluster_id_fn must be callable")
+    if isinstance(random_seed, bool) or not isinstance(random_seed, int) or random_seed < 0:
+        raise ValueError("random_seed must be a non-negative integer")
+    frozen_initial_model = _clone(initial_model)
+    seed = int(random_seed)
+
+    def coalition_loss(coalition, support, discovery) -> float:
+        model = _clone(frozen_initial_model)
+        edited_support = _clone(support)
+        edited_discovery = _clone(discovery)
+        with _seeded(seed):
+            for candidate in sorted(coalition, key=lambda item: item.candidate_id):
+                if candidate_model_transform_fn is not None:
+                    transformed_model = candidate_model_transform_fn(model, candidate)
+                    if transformed_model is not None:
+                        model = transformed_model
+                if transform_fn is not None:
+                    edited_support = transform_fn(candidate, edited_support)
+                    edited_discovery = transform_fn(candidate, edited_discovery)
+                elif candidate_model_transform_fn is None:
+                    edited_support = _default_transform(
+                        candidate, edited_support, "",
+                        partition_role="support", audit_sink=[],
+                    )
+                    edited_discovery = _default_transform(
+                        candidate, edited_discovery, "",
+                        partition_role="discovery", audit_sink=[],
+                    )
+            adapted_model = adapt_fn(model, edited_support)
+        if adapted_model is None:
+            adapted_model = model
+        losses = _loss_vector(
+            evaluate_losses_fn(adapted_model, edited_discovery),
+            "coalition discovery losses",
+        )
+        if cluster_id_fn is not None:
+            losses = _cluster_mean_vector(
+                losses, cluster_id_fn(discovery), "coalition discovery"
+            )
+        return float(losses.mean())
+
+    return coalition_loss
+
+
 __all__ = [
     "GoodPCBACallbacks",
     "GraphInterventionAudit",
     "goodpcba_scaffold_cluster_ids",
     "make_goodpcba_episode_callbacks",
+    "make_goodpcba_coalition_loss_callback",
 ]

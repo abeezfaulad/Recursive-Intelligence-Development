@@ -101,3 +101,15 @@ def test_episode_manifest_hash_preserves_graph_to_cluster_pairing():
         != second.for_role("support").graph_cluster_assignment_sha256
     )
     assert first.manifest_sha256 != second.manifest_sha256
+
+
+def test_graph_order_hash_is_order_sensitive_while_identity_set_hash_is_not():
+    original = valid_partitions()
+    reordered = valid_partitions()
+    reordered["query"]["graph_ids"] = list(reversed(reordered["query"]["graph_ids"]))
+    reordered["query"]["cluster_ids"] = list(reversed(reordered["query"]["cluster_ids"]))
+    first = validate_episode_partition_integrity(original).for_role("query")
+    second = validate_episode_partition_integrity(reordered).for_role("query")
+    assert first.graph_identity_sha256 == second.graph_identity_sha256
+    assert first.graph_cluster_assignment_sha256 == second.graph_cluster_assignment_sha256
+    assert first.graph_order_sha256 != second.graph_order_sha256

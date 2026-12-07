@@ -1,0 +1,226 @@
+# Executable GOOD-PCBA five-arm study runner
+
+This implementation wires the preregistered five policy conditions to the
+existing immutable graph-intervention adapter, paired few-shot GNN callbacks,
+and exact finite-set FLIS implementation.
+
+## Implemented policy semantics
+
+`run_goodpcba_five_arm_episode` runs five policies over the same candidate
+pool and episode partitions:
+
+| Arm | Selection rule |
+|---|---|
+| no-change | Common few-shot adaptation with no graph intervention |
+| random | Uniform seeded draw from the declared intervention pool |
+| greedy | Highest discovery conservative net-gain score among candidates passing the discovery gate |
+| rid_flis | Highest exact-FLIS Shapley allocation among candidates passing the discovery gate |
+| flis_ablation | Highest singleton/first-order FLIS interaction among candidates passing the discovery gate |
+
+The exact FLIS score for intervention (i) is its Shapley allocation of
+Möbius interaction dividends:
+
+[
+\phi_i=\sum_{S
+i i}\frac{\Delta(S)}{|S|}.
+]
+
+The ablation retains only `Delta({i})` and discards interactions of order two
+and above. This makes the ablation meaningfully different from full FLIS.
+All arms use the same discovery gate, fresh validation gate, and query loss
+callback. If a selected intervention fails validation, that arm abstains.
+Query callbacks are not invoked until every policy selection and validation
+measurement has completed.
+
+Exact FLIS requires (2^k) coalition-loss evaluations for (k) intervention
+candidates. The runner caps (k\leq8) (at most 256 coalitions) to prevent
+unbounded exponential work. This is an explicit engineering limit, not a
+claim that larger FLIS problems are solved.
+
+## Wiring the actual GOOD-PCBA GNN
+
+The following is the intended API composition. The caller must create the
+model using categorical vocabularies fitted on training data only and must
+construct a `StructuralEpisode` with graph IDs and scaffold IDs for all five
+roles. Do not pass the official OOD test partition until the protocol,
+implementation, manifests, and commit are frozen.
+
+```python
+from rid.core.evaluation import Candidate
+from rid.benchmarks.gnn_lab.goodpcba_gnn import (
+    adapt_goodpcba_gnn,
+    goodpcba_per_graph_losses,
+)
+from rid.benchmarks.goodpcba_episode import (
+    make_goodpcba_episode_callbacks,
+    make_goodpcba_coalition_loss_callback,
+)
+from rid.benchmarks.goodpcba_study import run_goodpcba_five_arm_episode
+
+def adapt_fn(model, support):
+    return adapt_goodpcba_gnn(
+        model, support, steps=20, batch_size=32, learning_rate=1e-3, weight_decay=1e-5
+    )
+
+def loss_fn(model, graphs):
+    return goodpcba_per_graph_losses(model, graphs)
+
+candidates = [
+    Candidate("no-change", "few-shot baseline"),
+    # Add the preregistered, chemically admissible candidate payloads here.
+]
+
+paired = make_goodpcba_episode_callbacks(
+    initial_model,
+    no_change_candidate_id="no-change",
+    adapt_fn=adapt_fn,
+    evaluate_losses_fn=loss_fn,
+    random_seed=2026,
+)
+
+coalition_loss = make_goodpcba_coalition_loss_callback(
+    initial_model,
+    adapt_fn=adapt_fn,
+    evaluate_losses_fn=loss_fn,
+    random_seed=2026,
+)
+
+result = run_goodpcba_five_arm_episode(
+    episode,
+    candidates,
+    no_change_candidate_id="no-change",
+    measure_candidate=paired.measure_candidate,
+    query_loss_vector_evaluator=paired.query_loss_vector_evaluator,
+    coalition_loss_evaluator=coalition_loss,
+    random_seed=2026,
+)
+```
+
+The code sample shows the composition only; it is not a completed experiment.
+The candidate pool must contain at least one non-no-change candidate and no
+more than eight intervention candidates for exact FLIS. Every candidate must
+have a valid intervention JSON payload accepted by
+`apply_goodpcba_candidate`. The adapter preserves bidirected bond structure
+and fails closed on unsupported edge attributes; it does not prove chemical
+valence validity or molecular sanitization. A chemical validity filter is
+still required before candidate evaluation.
+
+## Required callback contract
+
+- `adapt_fn(model, support)`: adapts a fresh deep copy of the common initial
+  model using exactly the supplied support graphs and fixed compute budget.
+- `evaluate_losses_fn(model, graphs)`: returns one finite observed-label
+  masked BCE loss per evaluable graph, preserving graph order.
+- `measure_candidate(candidate, support, future, retention)`: returns paired
+  future gains, retention damages, and aligned retention scaffold IDs; it must
+  use the same initial model, support examples, optimizer, and adaptation
+  budget for baseline and candidate.
+- `coalition_loss_evaluator(coalition, support, discovery)`: adapts from the
+  same initial model for every coalition and returns the discovery masked BCE
+  under that coalition. The supplied
+  `make_goodpcba_coalition_loss_callback` implements this callback with
+  scaffold-equal weighting when scaffold IDs are available.
+- `query_loss_vector_evaluator(candidate, support, query)`: returns per-graph
+  masked BCE values plus aligned scaffold IDs, only after the full grid has
+  completed discovery and fresh validation. It must not use query labels for
+  candidate generation, FLIS, threshold tuning, or selection. The scalar
+  `query_evaluator` remains available for legacy single-episode callers.
+
+When the vector query callback is used, each arm retains the per-graph masked
+BCE vector and aligned scaffold IDs (not only a scalar mean), allowing paired
+scaffold-aware downstream inference. The reported `query_loss` is the equal-
+scaffold-weighted mean of that vector.
+
+The runner requires a `StructuralEpisode.partition_audit` generated from
+explicit graph/scaffold identities. It does not load files or infer split
+membership; the caller is responsible for constructing correct partitions.
+
+## Statistical utilities and boundaries
+
+`holm_adjust` implements Holm's step-down adjusted p-values for a supplied
+family of precomputed valid p-values. It does not compute p-values itself.
+Use `analyze_goodpcba_grid` for the preregistered paired per-graph query
+vectors. It computes a scaffold-cluster bootstrap interval, a scaffold-level
+sign-flip p-value (which additionally assumes sign-exchangeability under the
+null), and Holm adjustment across the three secondary controls. It reports the
+retention gate separately and combines H1/H2 into a statistical-gates result. Positive
+`no-change minus method` differences favor the intervention. Abstentions are
+reported as incomplete comparisons and are never silently dropped. The
+existing `rid.benchmarks.paired_inference.cluster_bootstrap_mean` remains
+available for standalone paired analyses. Do not treat graph rows as
+independent when scaffold groups are the sampling unit.
+
+## Per-molecule candidate mapping
+
+The default `_default_transform` applies the same explicit node-index
+intervention payload separately to every graph in a PyG partition. Node index
+`0` in one molecule is not the same semantic atom as node index `0` in
+another molecule. Therefore, fixed source/target node IDs are suitable only
+for controlled fixtures or a specifically justified shared node schema; they
+are not a general GOOD-PCBA candidate template.
+
+A real molecular candidate generator must use a graph-aware
+`transform_fn(candidate, partition)` that resolves each candidate against
+each molecule independently, preserves graph/label alignment, and records
+which examples were changed or left unchanged. It must also pass the
+molecule/label-validity gate below. The current study runner deliberately
+leaves this candidate semantics to a separately reviewed implementation.
+
+The callback factories now expose an optional
+`candidate_model_transform_fn(model, candidate)` hook. When supplied without
+a data `transform_fn`, candidate updates are applied to a fresh model copy
+and the molecular graph partitions are only cloned, not structurally edited.
+The exact-FLIS coalition callback supports the same hook, so the full-FLIS and
+ablation conditions evaluate identical model-state intervention semantics.
+This is an integration point, not an implementation of RID's final internal
+state update: the caller must connect it to a defined, validated RID state
+representation and provide deterministic candidate payloads.
+
+## Molecular intervention validity: hard research gate
+
+GOOD-PCBA is a molecular graph benchmark whose labels are measured assay
+outcomes for the original molecules. Editing a molecule's atoms or bonds while
+keeping its original assay labels can invalidate the target, even if the
+edited graph remains chemically sanitizable. Chemical validity is not the
+same as label validity.
+
+For a confirmatory RID claim, candidate interventions must either update RID's
+internal structural/relationship state while leaving the molecular graph
+unchanged, be independently justified as representation-only and
+label-preserving, or have assay labels re-derived for each transformed
+molecule. The current low-level PyG adapter only enforces graph representation
+invariants such as bidirected bonds; it does not establish valence, molecule
+identity, or assay-label validity. A graph-edit candidate pool is therefore
+not ready for confirmatory use.
+
+The current `RIDFramework`/`RIDPipeline` is a guarded research workflow
+coordinator with a versioned knowledge store; it does not directly participate
+in the `GoodPCBAGNN` forward pass. The new model-state hook therefore does not
+mean that the existing RID knowledge store is already a learned GNN memory.
+A separate, explicit adapter must define how a versioned RID relationship
+state changes message passing or another model computation, and tests must
+show that the same state update is used in discovery, validation, coalition,
+and query evaluation.
+
+The callback architecture permits a custom `transform_fn`, but that hook is
+not itself a scientific justification. The candidate semantics, mapping from
+candidate to per-example action, and label-validity evidence must be specified
+and tested before confirmatory test access.
+
+## Current implementation limits
+
+- The 10-seed × 3-support-budget grid driver is implemented with an exact-FLIS
+  total-compute preflight cap. It is still unverified on the full pinned dataset.
+- The exact coalition callback can be computationally expensive: each subset
+  retrains/adapts a model. Candidate count is capped at eight per cell and the
+  grid driver defaults to a total budget of 2,048 coalition evaluations.
+- The current callback contract expects caller-supplied, correctly paired
+  support/discovery/validation/retention/query partitions.
+- The grid runner defers all query callbacks until every seed-budget cell has
+  completed discovery and fresh validation. It is not a separate permissioned
+  test-data service; the caller still controls which query partition is passed.
+- The confirmatory run remains blocked pending complete candidate generation,
+  chemical validity checks, batch/compute feasibility for all support budgets,
+  frozen manifests, and final CI verification on the latest commit.
+
+No dataset archive or graph tensors are bundled by this module.
