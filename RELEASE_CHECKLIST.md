@@ -1,6 +1,33 @@
 # RID Release Checklist
 
-## Current candidate: RID 0.3.2a1
+## Current target: RIDPy 1.0.0
+
+**Status: candidate preparation. No v1.0.0 tag, GitHub Release, or PyPI publication exists yet.** The owner has authorized proceeding toward publication. That authorization does not waive required CI, artifact inspection, or accurate limitations.
+
+### v1.0.0 candidate gates
+
+- [ ] Freeze and document the supported public API and compatibility policy.
+- [ ] Align pyproject.toml, rid.__version__, and CITATION.cff at 1.0.0.
+- [ ] Run all required CI on the exact release commit, including core tests, package build, optional GNN/OGB extra install, and advertised CLI smoke tests.
+- [ ] Build wheel and sdist from the exact release commit; run twine check and inspect both archives.
+- [ ] Record SHA-256 hashes, artifact IDs, CI run URLs, commit SHA, and dependency inventory.
+- [ ] Confirm release workflow and PyPI Trusted Publishing permissions.
+- [ ] Create and push v1.0.0 only after all preceding checks pass.
+- [ ] Verify GitHub Release and PyPI artifacts, then install ridpy==1.0.0 in a clean environment.
+
+### Scientific limitations to publish with v1.0.0
+
+- RID's mathematical guarantees are conditional on stated assumptions; no universal future-task transfer theorem is established.
+- The package has not been shown to outperform established AI frameworks.
+- The confirmatory GOOD-PCBA study has not been completed; its smoke run is not a performance result.
+- Independent mathematical, security, and reliability reviews are not complete.
+- The Rule Book remains intentionally deferred until its owner supplies the contents.
+
+## Previous alpha candidate: RIDPy 0.3.2a1
+
+0.3.2a1 was the previous alpha candidate and remains unpublished. Its main-branch artifact and checks are retained below for provenance. The previous published version is 0.3.1a1.
+
+## 0.3.2a1 alpha verification history
 
 The intended release is the alpha candidate `ridpy==0.3.2a1`. The previous published version is `0.3.1a1`. Candidate metadata is aligned on `main`; no `v0.3.2a1` tag exists and this candidate has not been published.
 
