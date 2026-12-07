@@ -22,6 +22,7 @@ from rid.lkr import KnowledgeVersion, SQLiteKnowledgeStore, VersionedKnowledgeSt
 from rid.pipeline import PipelineRun, RegisteredProposal, RIDPipeline
 from rid.sdpe import Hypothesis, HypothesisRegistry
 from rid.sfs import evaluate_candidate as evaluate_structural_candidate
+from rid.nn import RIDModel
 
 __all__ = [
     "Candidate", "CandidateEvaluation", "FLISApproximation", "FLISResult",
@@ -33,5 +34,5 @@ __all__ = [
     "ScenarioComparison", "ScenarioOutcome", "VersionedKnowledgeStore",
     "compare_scenarios", "compute_flis", "evaluate_candidate",
     "sequential_hoeffding_bounds",
-    "evaluate_structural_candidate", "rank_candidates",
+    "evaluate_structural_candidate", "rank_candidates", "RIDModel",
 ]
