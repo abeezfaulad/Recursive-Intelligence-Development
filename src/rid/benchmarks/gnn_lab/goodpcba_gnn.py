@@ -95,6 +95,7 @@ class GoodPCBAGNN:
         dropout: float = 0.2,
         rid_structure: RIDStructure | None = None,
         include_relationship_interactions: bool = True,
+        rid_relationship_gates=None,
     ):
         torch, nn, F, GINEConv, global_mean_pool = _torch_stack()
         if not atom_feature_cardinalities or any(int(x) < 1 for x in atom_feature_cardinalities):
@@ -160,6 +161,21 @@ class GoodPCBAGNN:
                     persistent=True,
                 )
                 relationship_count = len(self.rid_relationship_specs)
+                if rid_relationship_gates is None:
+                    gate_values = (1.0,) * relationship_count
+                else:
+                    if not isinstance(rid_relationship_gates, (tuple, list)):
+                        raise TypeError("rid_relationship_gates must be a tuple/list or None")
+                    if len(rid_relationship_gates) != relationship_count:
+                        raise ValueError("rid_relationship_gates length must match relationship count")
+                    gate_values = tuple(float(value) for value in rid_relationship_gates)
+                    if any(not np.isfinite(value) or value < 0.0 for value in gate_values):
+                        raise ValueError("RID relationship gates must be finite and non-negative")
+                self.register_buffer(
+                    "rid_relationship_gates",
+                    torch.tensor(gate_values, dtype=torch.float32),
+                    persistent=True,
+                )
                 interaction_count = (
                     relationship_count * (relationship_count - 1) // 2
                     if include_relationship_interactions else 0
@@ -183,6 +199,7 @@ class GoodPCBAGNN:
                     pooled.index_select(1, self.rid_relationship_indices[:, 0])
                     * pooled.index_select(1, self.rid_relationship_indices[:, 1])
                     * self.rid_relationship_weights.unsqueeze(0)
+                    * self.rid_relationship_gates.unsqueeze(0)
                 )
                 feature_parts = [pooled, relationship_features]
                 if (
