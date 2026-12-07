@@ -150,6 +150,22 @@ existing `rid.benchmarks.paired_inference.cluster_bootstrap_mean` remains
 available for standalone paired analyses. Do not treat graph rows as
 independent when scaffold groups are the sampling unit.
 
+## Per-molecule candidate mapping
+
+The default `_default_transform` applies the same explicit node-index
+intervention payload separately to every graph in a PyG partition. Node index
+`0` in one molecule is not the same semantic atom as node index `0` in
+another molecule. Therefore, fixed source/target node IDs are suitable only
+for controlled fixtures or a specifically justified shared node schema; they
+are not a general GOOD-PCBA candidate template.
+
+A real molecular candidate generator must use a graph-aware
+`transform_fn(candidate, partition)` that resolves each candidate against
+each molecule independently, preserves graph/label alignment, and records
+which examples were changed or left unchanged. It must also pass the
+molecule/label-validity gate below. The current study runner deliberately
+leaves this candidate semantics to a separately reviewed implementation.
+
 ## Molecular intervention validity: hard research gate
 
 GOOD-PCBA is a molecular graph benchmark whose labels are measured assay
