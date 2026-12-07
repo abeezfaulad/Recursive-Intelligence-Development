@@ -24,12 +24,12 @@ import numpy as np
 from rid.core.flis import compute_flis
 from rid.structure import RIDStructure, Relationship
 
-NODES = ("a", "b", "c", "d")
+NODES = ("a", "b", "c", "d", "e")
 CANDIDATES = (
     ("r_ab", Relationship("a", "b", "latent")),
     ("r_cd", Relationship("c", "d", "latent")),
-    ("r_ac", Relationship("a", "c", "distractor")),
-    ("r_bd", Relationship("b", "d", "distractor")),
+    ("r_ae", Relationship("a", "e", "distractor")),
+    ("r_be", Relationship("b", "e", "distractor")),
 )
 TRUE_PAIR = ("r_ab", "r_cd")
 METHODS = ("no_change", "random_pair", "greedy_pair", "singleton_only",
@@ -43,8 +43,8 @@ def _structure(edge_ids):
 
 def _episode(rng, support_size, query_size, noise):
     coefficient = float(rng.normal(1.0, 0.15))
-    support_x = rng.normal(size=(support_size, 4))
-    query_x = rng.normal(size=(query_size, 4))
+    support_x = rng.normal(size=(support_size, 5))
+    query_x = rng.normal(size=(query_size, 5))
 
     def target(x):
         signal = coefficient * x[:, 0] * x[:, 1] * x[:, 2] * x[:, 3]
@@ -119,7 +119,7 @@ def _select_methods(losses, seed):
         greedy.append(best)
 
     rng = np.random.default_rng(seed)
-    random_pair = tuple(sorted(rng.choice(ids, size=2, replace=False).tolist()))
+    random_pair = tuple(sorted([str(item) for item in rng.choice(ids, size=2, replace=False).tolist()]))
     return {
         "no_change": (),
         "random_pair": random_pair,
@@ -180,8 +180,8 @@ def run_one(seed=0, *, discovery_episodes=12, validation_episodes=24,
             ),
             "shapley_r_ab": shapley["r_ab"],
             "shapley_r_cd": shapley["r_cd"],
-            "shapley_r_ac": shapley["r_ac"],
-            "shapley_r_bd": shapley["r_bd"],
+            "shapley_r_ae": shapley["r_ae"],
+            "shapley_r_be": shapley["r_be"],
         })
     return outcomes
 
