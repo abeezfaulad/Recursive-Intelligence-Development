@@ -3,6 +3,9 @@
 Use this directory for literature reviews, originality audits, research questions, and technical reports. Each claim should cite relevant prior work and state whether it is established, derived under assumptions, conjectural, or experimentally observed.
 
 - [M1–M6 execution status](M1_M6_EXECUTION_STATUS.md): current implementation, evidence, and remaining scientific/release gates.
+- [S3 FLIS attribution protocol v1](S3_FLIS_ATTRIBUTION_PROTOCOL_v1.md): initial exploratory design; its coalition-outcome permutation diagnostic was found non-discriminating.
+- [S3 FLIS attribution protocol v2](S3_FLIS_ATTRIBUTION_PROTOCOL_v2.md): corrected no-interaction null, exact-vs-Hessian audit, and learner-level matched controls.
+- [S3 v1 exploratory result audit](S3_FLIS_ATTRIBUTION_V1_RESULTS.md): 50-seed synthetic outcomes, approximation coverage, shuffled learner control, and failed v1 null diagnostic.
 - [Post-review proof and inference status](M3_INFERENCE_STATUS_ADDENDUM.md): seeded proof stress tests, bounded Hoeffding mode, cluster-bootstrap calibration warning, originality audit, and remaining scientific gates.
 - [Second graph-level dataset assessment](second-dataset-assessment.md): GOOD-PCBA scaffold/covariate dataset and provenance.
 - [GOOD-PCBA metadata preflight](goodpcba-preflight.md): pinned archive verification and scaffold-group integrity workflow; preflight and CPU smoke have passed.
