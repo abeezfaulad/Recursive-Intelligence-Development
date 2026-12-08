@@ -61,11 +61,12 @@ Both encoders are trained only on the 60 meta-training assay columns. For each d
 - The official OOD-test query split is not accessed by the development script.
 
 ### Selection and endpoints
-- Logistic regularization grid: (Cin{0.01,0.1,1,10}).
-- (C) is selected separately for each model arm using discovery query risk only.
-- Validation primary development metric: equal-task average of per-task equal-scaffold mean binary log loss.
-- Secondary metric: per-task average precision.
+- Logistic regularization grid: $C\in\{0.01,0.1,1,10\}$.
+- $C$ is selected separately for each model arm using discovery query risk only.
+- Primary endpoint: equal-task mean of class-balanced query loss. Within each task, positive and negative class losses each receive weight $1/2$; within each class, scaffold-group means receive equal weight.
+- Secondary endpoints: natural-prevalence binary log loss with equal scaffold weighting, and per-task average precision.
 - Paired difference: RID relational GINE minus plain GINE; negative values favor RID.
+- Crossed task/scaffold uncertainty: a two-way pigeonhole bootstrap resamples assay-task clusters and scaffold clusters; class-specific cells preserve the class-balanced estimand. Its assumptions and sensitivity still require study-specific validation.
 
 ### Pilot compute
 - Seeds: 2026, 2027, 2028.
@@ -90,7 +91,32 @@ The separate one-epoch GOOD-PCBA adapter smoke completed successfully:
 
 This demonstrates data loading, categorical/bond-aware GINE forward/backward execution, and masked metric computation only. It does not use the S1 few-shot task adaptation protocol and is not evidence of a RID advantage.
 
-## 5. CI status
+
+
+## 5. First development diagnostic (not the declared primary endpoint)
+
+Workflow [48068067034](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48068067034) completed the initial three-seed learner pilot. It used natural-prevalence log loss with equal scaffold weighting, although the written S1 protocol specified class-balanced query loss. This mismatch was found before any confirmatory test outcomes were accessed.
+
+For that diagnostic endpoint only:
+- Plain GINE mean validation loss across seeds: 0.65921.
+- RID relational GINE mean validation loss across seeds: 0.69047.
+- Paired RID-minus-plain difference: +0.03126 (positive means RID worse).
+- Seed-specific paired means: seed 2026 = -0.04620; seed 2027 = +0.13567; seed 2028 = +0.00431.
+- Across the 30 development tasks after averaging seeds, 10 favored RID and 20 favored plain GINE.
+
+This is a negative and highly seed-variable diagnostic, not a confirmatory result and not the declared primary endpoint. The metric mismatch means these values must not be used to set the final practical margin or power plan. They are retained as an exploratory failure/instability record.
+
+## 6. Corrected class-balanced development pilot
+
+The S1 learner and inference were corrected to match the declared primary endpoint:
+- discovery tuning now selects $C$ using class-balanced query log loss;
+- validation reports class-balanced log loss as primary and natural-prevalence loss as secondary;
+- paired cell outputs retain task, scaffold, and class identifiers;
+- the development bootstrap resamples task and scaffold clusters while preserving equal positive/negative class weighting.
+
+The corrected three-seed workflow is [48070093055](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48070093055). It is development-only and does not open the official OOD-test query split. Its results will replace neither the prior diagnostic nor the frozen confirmatory test.
+
+## 7. CI status
 
 On the latest code revision used for the current development pilot:
 - Python core tests 3.10, 3.11, 3.12, and 3.13: passed.
@@ -104,11 +130,11 @@ On the latest code revision used for the current development pilot:
 
 The smoke and package workflows do not substitute for the S1 experiment.
 
-## 6. What remains before S1 can pass
+## 8. What remains before S1 can pass
 
-1. Complete the three-seed development pilot and publish per-task paired results.
-2. Examine development-only effect size and task-to-task dispersion.
-3. Resolve task/scaffold crossed dependence and define the final confirmatory uncertainty method.
+1. Complete the corrected class-balanced three-seed development pilot and publish per-task/per-scaffold paired results.
+2. Examine development-only effect size, seed sensitivity, task heterogeneity, and the crossed bootstrap.
+3. Validate the crossed task/scaffold bootstrap's coverage under development-only simulations matching the observed group missingness and task dependence.
 4. Freeze a practical margin and sample-size/power plan using development data only.
 5. Complete and freeze the study-specific preregistration against an exact source revision.
 6. Build and audit a separate confirmatory runner that only opens official OOD-test labels after the freeze.
