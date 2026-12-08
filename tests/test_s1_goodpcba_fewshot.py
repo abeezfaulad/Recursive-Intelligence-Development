@@ -1,0 +1,89 @@
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+
+from rid.benchmarks.s1_goodpcba_fewshot import (
+    _rid_latent_structure,
+    _support_sets,
+    _task_risk,
+)
+
+
+class FakeTrainDataset:
+    def __init__(self, labels, groups):
+        self.data = SimpleNamespace(
+            y=np.asarray(labels, dtype=float),
+            domain_id=np.asarray(groups, dtype=np.int64),
+        )
+        self._items = [
+            SimpleNamespace(
+                y=np.asarray([row], dtype=float),
+                domain_id=np.asarray([group], dtype=np.int64),
+            )
+            for row, group in zip(labels, groups)
+        ]
+
+    def __len__(self):
+        return len(self._items)
+
+    def __getitem__(self, index):
+        return self._items[index]
+
+
+def test_rid_latent_structure_is_fixed_sparse_and_valid():
+    structure = _rid_latent_structure(64)
+    assert len(structure.nodes) == 64
+    assert len(structure.relationships) == 8
+    assert len({item.key for item in structure.relationships}) == 8
+    assert all(item.relation_type == "latent_pair" for item in structure.relationships)
+    assert all(item.weight == 1.0 for item in structure.relationships)
+
+
+def test_five_shot_support_uses_distinct_scaffolds_for_both_classes():
+    labels = np.asarray([[1.0, 0.0]] * 5 + [[0.0, 1.0]] * 5)
+    groups = np.arange(10, dtype=np.int64)
+    dataset = FakeTrainDataset(labels, groups)
+    first = _support_sets(dataset, (0, 1), seed=101)
+    second = _support_sets(dataset, (0, 1), seed=101)
+    assert len(first[0]) == 10
+    assert len(first[1]) == 10
+    for task_id in (0, 1):
+        values = [float(graph.y.reshape(-1)[task_id]) for graph in first[task_id]]
+        assert values.count(1.0) == 5
+        assert values.count(0.0) == 5
+        assert len({int(graph.domain_id.reshape(-1)[0]) for graph in first[task_id][:5]}) == 5
+        assert len({int(graph.domain_id.reshape(-1)[0]) for graph in first[task_id][5:]}) == 5
+        assert [
+            int(graph.domain_id.reshape(-1)[0]) for graph in first[task_id]
+        ] == [
+            int(graph.domain_id.reshape(-1)[0]) for graph in second[task_id]
+        ]
+
+
+def test_five_shot_support_rejects_insufficient_distinct_class_scaffolds():
+    labels = np.asarray([[1.0, 0.0]] * 5 + [[0.0, 1.0]] * 5)
+    groups = np.asarray([1, 1, 1, 2, 2, 3, 4, 5, 6, 7])
+    dataset = FakeTrainDataset(labels, groups)
+    with pytest.raises(ValueError, match="distinct scaffolds"):
+        _support_sets(dataset, (0,), seed=1)
+
+
+def test_task_risk_uses_equal_scaffold_weighting():
+    sklearn = pytest.importorskip("sklearn")
+    from sklearn.linear_model import LogisticRegression
+
+    x_support = np.asarray([[-2.0], [-1.0], [1.0], [2.0]])
+    y_support = np.asarray([0, 0, 1, 1])
+    estimator = LogisticRegression(solver="liblinear").fit(x_support, y_support)
+    query_features = np.asarray([[-2.0], [-1.0], [1.0], [2.0], [2.5]])
+    query_labels = np.asarray([[0.0], [0.0], [1.0], [1.0], [1.0]])
+    # Scaffold 10 contains three examples, scaffold 20 contains one example.
+    query_groups = np.asarray([10, 10, 10, 20, 20])
+    risk, ap, observed, clusters = _task_risk(
+        estimator, query_features, query_labels, query_groups, 0
+    )
+    assert np.isfinite(risk)
+    assert ap == pytest.approx(1.0)
+    assert observed == 5
+    assert clusters == 2
