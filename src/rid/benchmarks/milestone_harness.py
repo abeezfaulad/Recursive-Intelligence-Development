@@ -14,7 +14,7 @@ from statistics import median, pstdev
 from time import perf_counter
 import random
 import tracemalloc
-from typing import Any, Callable, Mapping, Sequence
+from typing import Callable, Mapping, Sequence
 
 from rid.core import compute_flis
 
@@ -28,9 +28,13 @@ class TaskStream:
     evaluation_reference_id: str
 
     def __post_init__(self) -> None:
-        if not self.task_ids or len(set(self.task_ids)) != len(self.task_ids):
-            raise ValueError("task_ids must be non-empty and unique")
-        if not self.evaluation_reference_id.strip():
+        if not self.task_ids or any(not isinstance(item, str) or not item.strip() for item in self.task_ids):
+            raise ValueError("task_ids must contain non-empty strings")
+        if len(set(self.task_ids)) != len(self.task_ids):
+            raise ValueError("task_ids must be unique")
+        if isinstance(self.seed, bool) or not isinstance(self.seed, int) or self.seed < 0:
+            raise ValueError("seed must be a non-negative integer")
+        if not isinstance(self.evaluation_reference_id, str) or not self.evaluation_reference_id.strip():
             raise ValueError("evaluation_reference_id is required")
 
 
@@ -85,6 +89,8 @@ def summarize_retention(
             raise ValueError(f"risk row {index} must contain exactly the declared task IDs")
         values = {}
         for task in ids:
+            if isinstance(row[task], bool):
+                raise ValueError("risk values must be finite real numbers, not booleans")
             value = float(row[task])
             if not isfinite(value):
                 raise ValueError("risk values must be finite")
@@ -185,6 +191,8 @@ def measure_efficiency(
     for _ in range(warmups):
         operation()
     timings = []
+    if tracemalloc.is_tracing():
+        raise RuntimeError("measure_efficiency requires tracemalloc to be inactive")
     tracemalloc.start()
     try:
         for _ in range(repetitions):
@@ -275,6 +283,8 @@ class FamilyEpisode:
         support, query = tuple(self.support_ids), tuple(self.query_ids)
         if not support or not query:
             raise ValueError("support_ids and query_ids must both be non-empty")
+        if any(not isinstance(item, str) or not item.strip() for item in (*support, *query)):
+            raise ValueError("partition IDs must be non-empty strings")
         if len(set(support)) != len(support) or len(set(query)) != len(query):
             raise ValueError("partition IDs must be unique within each partition")
         if set(support) & set(query):
