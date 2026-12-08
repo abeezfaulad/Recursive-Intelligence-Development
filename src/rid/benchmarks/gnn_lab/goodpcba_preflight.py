@@ -459,9 +459,12 @@ def run_preflight(
                 "graph_count": inspected[name]["graph_count"],
                 "scaffold_group_count": inspected[name]["scaffold_group_count"],
                 "label_task_count": inspected[name]["label_task_count"],
-                "observed_label_count": inspected[name]["observed_label_count"],
-                "missing_label_count": inspected[name]["missing_label_count"],
-                "tasks_with_both_classes": inspected[name]["tasks_with_both_classes"],
+                "label_values_inspected": "observed_label_count" in inspected[name],
+                **({
+                    "observed_label_count": inspected[name]["observed_label_count"],
+                    "missing_label_count": inspected[name]["missing_label_count"],
+                    "tasks_with_both_classes": inspected[name]["tasks_with_both_classes"],
+                } if "observed_label_count" in inspected[name] else {}),
             }
             for name in extracted
         },
