@@ -95,29 +95,24 @@ def two_way_pigeonhole_bootstrap(
     replicates = np.empty(n_resamples, dtype=float)
     for replicate in range(n_resamples):
         sampled_tasks = rng.integers(0, n_tasks, size=n_tasks)
-        sampled_scaffolds = rng.integers(0, n_scaffolds, size=n_scaffolds)
-        scaffold_weights = np.bincount(sampled_scaffolds, minlength=n_scaffolds)
+        for _attempt in range(100):
+            sampled_scaffolds = rng.integers(0, n_scaffolds, size=n_scaffolds)
+            scaffold_weights = np.bincount(sampled_scaffolds, minlength=n_scaffolds)
+            if all(
+                np.any(scaffold_weights[scaffold_indices[tasks[int(index)]]] > 0)
+                for index in sampled_tasks
+            ):
+                break
+        else:
+            raise RuntimeError(
+                "could not draw scaffold clusters covering every sampled task"
+            )
         task_values = []
         for task_index in sampled_tasks:
             task = tasks[int(task_index)]
             indices = scaffold_indices[task]
             weights = scaffold_weights[indices]
             total_weight = int(weights.sum())
-            if total_weight == 0:
-                # This is extremely unlikely when the scaffold population is
-                # large; resample this task draw rather than assign a fake zero.
-                positive = np.flatnonzero(scaffold_weights)
-                available = [
-                    task
-                    for task in tasks
-                    if np.any(scaffold_weights[scaffold_indices[task]] > 0)
-                ]
-                if not available:
-                    raise RuntimeError("bootstrap draw contains no observed task/scaffold cells")
-                task = available[int(rng.integers(0, len(available)))]
-                indices = scaffold_indices[task]
-                weights = scaffold_weights[indices]
-                total_weight = int(weights.sum())
             task_values.append(float(np.dot(effects[task], weights) / total_weight))
         replicates[replicate] = float(np.mean(task_values))
 
