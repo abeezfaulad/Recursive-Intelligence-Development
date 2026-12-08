@@ -1,0 +1,40 @@
+name: RID S4-S6 Validation v2 Focused Tests
+
+on:
+  push:
+    branches:
+      - research/s4-s6-validation-v2
+    paths:
+      - src/rid/benchmarks/s4_efficiency.py
+      - tests/test_s4_efficiency.py
+      - tests/test_s5_operational_reliability.py
+      - .github/workflows/s4-s6-validation-v2.yml
+  pull_request:
+    branches:
+      - main
+    paths:
+      - src/rid/benchmarks/s4_efficiency.py
+      - tests/test_s4_efficiency.py
+      - tests/test_s5_operational_reliability.py
+      - .github/workflows/s4-s6-validation-v2.yml
+
+permissions:
+  contents: read
+
+jobs:
+  focused:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Configure Git SHA-256 object format
+        run: git config --global init.defaultObjectFormat sha256
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install development dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+      - name: Run S4 and S5 focused tests
+        run: python -m pytest -q tests/test_s4_efficiency.py tests/test_s5_operational_reliability.py
