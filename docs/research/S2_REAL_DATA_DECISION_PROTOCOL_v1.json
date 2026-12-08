@@ -1,0 +1,59 @@
+{
+  "protocol_id": "RID-S2-REAL-DATA-PILOT-DECISION-v1",
+  "status": "frozen_before_corrected_real_data_artifact_audit",
+  "datasets": [
+    {
+      "name": "scikit-learn handwritten digits",
+      "design": "four fixed 90-degree rotations as sequential domains; stratified image-level train/test split",
+      "limitations": "controlled domain transformations of one source dataset; not a natural task-incremental benchmark"
+    },
+    {
+      "name": "UCI Human Activity Recognition Using Smartphones",
+      "source": "https://archive.ics.uci.edu/dataset/240/humanactivityrecognitionusingsmartphones",
+      "design": "official subject-disjoint train/test split preserved; training subjects form sequential domains; official test subjects used only for final external-subject risk",
+      "license": "CC BY 4.0",
+      "limitations": "one real dataset; subject-incremental classification rather than a broad unrelated-task stream"
+    }
+  ],
+  "primary_contrast": {
+    "candidate": "rid_structure_finetune",
+    "control": "matched_nonrelational_finetune",
+    "difference": "candidate minus control",
+    "sign": "negative favors RID"
+  },
+  "primary_endpoint": "mean forgetting on held-out query banks",
+  "practical_superiority_margin": -0.02,
+  "acquisition_noninferiority_margin": 0.02,
+  "inference": {
+    "unit": "independent split seed",
+    "method": "paired Student-t interval across seeds",
+    "confidence": 0.95,
+    "primary_rule": "For each dataset, the one-sided 95% upper bound for RID-minus-control mean-forgetting difference must be strictly below -0.02.",
+    "acquisition_guardrail": "For each dataset, the one-sided 95% upper bound for RID-minus-control acquisition-risk difference must be strictly below +0.02.",
+    "joint_pass_rule": "Both datasets must satisfy the primary forgetting rule and the acquisition guardrail. A pass on one dataset cannot rescue a failure or inconclusive result on the other."
+  },
+  "fixed_design": {
+    "seeds": 10,
+    "epochs": 8,
+    "batch_size": 64,
+    "feature_scaling": "all added RID and matched-control channels are standardized using only the first domain's training partition; statistics are frozen for later domains and query sets",
+    "randomness": "the same per-seed minibatch/replay random stream is used across compared methods",
+    "structure_selection": "FLIS selects among the predeclared candidate relationship set using only the first domain's training partition; the selected structure is frozen for the stream",
+    "matched_control": "one non-relational endpoint-square channel per selected RID edge, plus all pairwise products among those channels; equal augmented feature count to RID"
+  },
+  "secondary_metrics": [
+    "final old-task query risk",
+    "final external-subject risk on UCI HAR",
+    "retention/acquisition tradeoff for EWC arms",
+    "selected relation stability across seeds"
+  ],
+  "integrity_rules": [
+    "No result from the two previously invalidated digits runs is used.",
+    "Do not tune feature maps, relation candidates, epochs, or thresholds using corrected query outcomes.",
+    "Report all 10 seeds and paired differences.",
+    "If a dataset workflow fails or its control is not feature-count matched, its result is invalid and must be rerun.",
+    "A result that misses the margin or has an interval crossing the margin is not a pass; do not call it equivalence or impossibility."
+  ],
+  "margin_rationale": "The 0.02 log-loss forgetting and acquisition margins are investigator-selected operational thresholds for this pilot. They are not externally validated. They are fixed before corrected artifact review to prevent post hoc threshold selection.",
+  "scope": "A pass supports only a narrow retention result on these two datasets and does not establish general RID superiority."
+}
