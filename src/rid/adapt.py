@@ -399,8 +399,8 @@ def compare_few_shot_regression(
     """Compare methods using paired task-level query-MSE differences.
 
     The paired improvement for task i is baseline_mse[i] - candidate_mse[i].
-    Task IDs and order must match. The interval uses a one-sided Hoeffding
-    radius in each direction. confidence_alpha is per comparison; callers
+    Task IDs and order must match. The interval uses a two-sided Hoeffding
+    radius (alpha/2 per tail). confidence_alpha is per comparison; callers
     making multiple comparisons must allocate alpha across them.
 
     Independent task sampling and a valid deterministic difference range are
@@ -449,7 +449,7 @@ def compare_few_shot_regression(
     n = len(improvements)
     mean = fsum(improvements) / n
     se = stdev(improvements) / sqrt(n) if n > 1 else 0.0
-    radius = (upper - lower) * sqrt(log(1.0 / alpha) / (2.0 * n))
+    radius = (upper - lower) * sqrt(log(2.0 / alpha) / (2.0 * n))
     return FewShotComparison(
         task_ids=baseline.task_ids,
         paired_improvements=improvements,
