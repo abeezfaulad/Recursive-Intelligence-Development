@@ -43,3 +43,22 @@ The matched-control comparison is still limited: feature count is matched, and c
 A retention-focused extension now adds two matched arms: RID structure plus relation-weighted replay, and the matched non-relational representation plus the same replay algorithm. Both use the same 80-example memory cap. This tests whether the structural representation contributes to retention when paired with replay. The structure is still selected once and frozen; online graph revision and independent real continual-learning datasets remain required before a scientific S2 claim.
 
 No confirmatory task identities from S1 were used. No claim is made about real-world continual learning or superiority over general-purpose AI frameworks.
+
+
+## Retention-focused relation-replay extension — run 48131417254
+
+The follow-up run added two matched arms: RID FLIS structure plus relation-weighted replay, and the feature-count-matched non-relational control plus the same relation-weighted replay. Both used the same 80-example memory cap. Workflow [48131417254](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48131417254) completed successfully; benchmark-and-test and PyTorch backend both passed. Artifact #16198179392.
+
+| Method | Mean forgetting | Final old-task risk | New-task acquisition risk |
+|---|---:|---:|---:|
+| RID FLIS structural update + relation-weighted replay | 1.11009 | 1.24439 | 0.13830 |
+| Matched non-relational control + relation-weighted replay | 1.12974 | 1.60954 | 0.48489 |
+
+Paired RID-replay minus matched-control-replay differences across 30 seeds:
+- Forgetting: **−0.01965**, 95% interval **[−0.05904, +0.01975]** — crosses zero.
+- Final old-task risk: **−0.36515**, 95% interval **[−0.39998, −0.33033]**.
+- Acquisition risk: **−0.34659**, 95% interval **[−0.35927, −0.33390]**.
+
+Comparing RID+replay directly with RID without replay shows essentially no additional retention benefit: forgetting delta **−0.00462** [−0.01173, +0.00249], final old-task risk delta **−0.00390** [−0.01050, +0.00270], and acquisition-risk delta **+0.00046** [−0.00188, +0.00280]. These are exploratory paired t intervals over independent generated streams.
+
+**Decision remains S2 NOT PASSED.** The relational representation substantially improves the planted-signal prediction and final old-task risk relative to the matched non-relational control, but the forgetting confidence interval still includes zero. Adding relation-weighted replay does not materially improve on RID structure alone. The synthetic task family is designed to contain the exact planted interaction; it is not an independent natural continual-learning benchmark. Online structure revision, real data, and a preregistered retention margin remain required.
