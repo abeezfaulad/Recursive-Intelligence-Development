@@ -253,13 +253,16 @@ def _per_task_class_support(labels: np.ndarray, group_ids: Sequence[int]) -> lis
         column = values[:, task_id]
         positive = np.isfinite(column) & (column == 1.0)
         negative = np.isfinite(column) & (column == 0.0)
+        positive_groups = set(int(value) for value in np.unique(groups[positive]))
+        negative_groups = set(int(value) for value in np.unique(groups[negative]))
         rows.append({
             "task_id": int(task_id),
             "observed_count": int(np.sum(positive | negative)),
             "positive_count": int(np.sum(positive)),
             "negative_count": int(np.sum(negative)),
-            "positive_scaffold_groups": int(np.unique(groups[positive]).size),
-            "negative_scaffold_groups": int(np.unique(groups[negative]).size),
+            "positive_scaffold_groups": len(positive_groups),
+            "negative_scaffold_groups": len(negative_groups),
+            "distinct_support_scaffold_union": len(positive_groups | negative_groups),
         })
     return rows
 
@@ -319,6 +322,8 @@ def audit_few_shot_task_feasibility(
             and train["negative_count"] >= support_examples_per_class
             and train["positive_scaffold_groups"] >= minimum_support_scaffolds_per_class
             and train["negative_scaffold_groups"] >= minimum_support_scaffolds_per_class
+            and train["distinct_support_scaffold_union"]
+                >= 2 * support_examples_per_class
         )
         discovery_ok = (
             discovery["positive_scaffold_groups"] >= minimum_query_scaffolds_per_class
@@ -365,6 +370,9 @@ def audit_few_shot_task_feasibility(
             "negative_examples_per_task": int(support_examples_per_class),
             "total_support_examples_per_task": int(2 * support_examples_per_class),
             "minimum_distinct_training_scaffolds_per_class": int(minimum_support_scaffolds_per_class),
+            "minimum_distinct_training_scaffolds_across_both_classes": int(
+                2 * support_examples_per_class
+            ),
         },
         "query_design": {
             "minimum_distinct_scaffolds_per_class_in_discovery": int(minimum_query_scaffolds_per_class),
