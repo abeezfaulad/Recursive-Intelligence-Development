@@ -57,6 +57,10 @@ jobs:
               "Provides-Extra: gnn",
               'Requires-Dist: scikit-learn>=1.3; extra == "gnn"',
               "Provides-Extra: ogb",
+              "Provides-Extra: nn",
+              'Requires-Dist: numpy>=1.26; extra == "nn"',
+              "Provides-Extra: torch",
+              'Requires-Dist: torch>=2.2; extra == "torch"',
           ]
           for item in required_metadata:
               assert item in metadata, f"missing wheel metadata: {item}"

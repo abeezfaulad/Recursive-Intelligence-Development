@@ -1,3 +1,18 @@
+## Public Python API
+
+### Train a first RID neural network
+
+The backend-neutral factory is available as `from rid import create_model`; built-in backends are `numpy` and optional `torch` (registered when PyTorch is installed). Third-party backends can register through `rid.nn.register_backend`.
+
+The optional `ridpy[nn]` extra provides a NumPy MLP; `ridpy[torch]` provides a PyTorch MLP using autograd and CPU/CUDA when available. Both support classification, regression, mini-batch SGD, prediction, evaluation, persistence, portable model-state transfer, and exact FLIS analysis over model-state interventions. Install either backend with:
+
+```bash
+python -m pip install "ridpy[nn]"  # NumPy backend
+python -m pip install "ridpy[torch]"  # PyTorch backend
+```
+
+See the [RID AI Engine v0.1 scope and limitations](docs/architecture/AI_ENGINE_V0_1.md) and run `python examples/rid_mlp_quickstart.py` for a working example. These are early MLP backends, not a PyTorch/TensorFlow replacement and not yet evidence of RID-specific learning advantages.
+
 # RID — Structural Intelligence Framework
 
 **Understand relationships. Evolve intelligence.**
@@ -133,7 +148,6 @@ revision, seed, configuration/data hashes, and software environment.
 See [decision auditing and retention](docs/research/DECISION_AUDIT_AND_RETENTION.md)
 and [experiment reproducibility](docs/research/REPRODUCIBILITY.md).
 
-## Public Python API
 
 RID provides the canonical `rid` Python import namespace. The public API exposes the names listed in `rid.api.__all__` from the canonical `rid` namespace. The PyPI distribution name is `ridpy`; install it with `pip install ridpy`. See the [v1 API compatibility policy](docs/architecture/API_COMPATIBILITY.md). The previously published `relavect` distribution remains separate and unchanged.
 

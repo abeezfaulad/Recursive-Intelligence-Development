@@ -1,20 +1,11 @@
-"""Stable, dependency-light public API for RID.
-
-Optional graph-learning dependencies are deliberately not imported here.
-"""
+"""Stable, dependency-light public API for RID."""
 from rid.asse import rank_candidates
 from rid.ckee import ScenarioComparison, ScenarioOutcome, compare_scenarios
 from rid.core import (
-    FLISApproximation,
-    FLISResult,
-    approximate_flis_from_loss_derivatives,
-    append_retention_record,
-    audit_flis_approximation,
-    compute_flis,
-    explain_candidate_evaluation,
-    validate_retention_ledger,
-    RetentionBudgetExceeded,
-    sequential_hoeffding_bounds,
+    FLISApproximation, FLISResult, approximate_flis_from_loss_derivatives,
+    append_retention_record, audit_flis_approximation, compute_flis,
+    explain_candidate_evaluation, validate_retention_ledger,
+    RetentionBudgetExceeded, sequential_hoeffding_bounds,
 )
 from rid.core.evaluation import Candidate, CandidateEvaluation, evaluate_candidate
 from rid.engine import RIDFramework, RIDRun
@@ -24,23 +15,27 @@ from rid.sdpe import Hypothesis, HypothesisRegistry
 from rid.sfs import evaluate_candidate as evaluate_structural_candidate
 from rid.structure import Relationship, RIDStructure, StructuralIntervention
 from rid.structural_bridge import StructuralLearningBridge, compute_structural_flis
-from rid.structural_model import (
-    RIDStructuralModel,
-    propose_relationship_additions,
-    structural_feature_dim,
+from rid.structural_model import RIDStructuralModel, propose_relationship_additions, structural_feature_dim
+from rid.nn import (
+    BackendCapabilities, LayerState, ModelBackend, ModelState, ParameterTensor, RIDModel, RIDTorchModel, available_backends,
+    StateIntervention, StateLossEvaluator, compute_state_flis,
+    create_model, get_backend, register_backend,
 )
 
 __all__ = [
-    "Candidate", "CandidateEvaluation", "FLISApproximation", "FLISResult",
-    "approximate_flis_from_loss_derivatives", "append_retention_record",
-    "audit_flis_approximation", "explain_candidate_evaluation",
-    "validate_retention_ledger", "RetentionBudgetExceeded", "Hypothesis",
-    "HypothesisRegistry", "KnowledgeVersion", "PipelineRun", "RIDFramework",
+    "BackendCapabilities", "LayerState", "ModelState", "ParameterTensor", "Candidate", "CandidateEvaluation",
+    "FLISApproximation", "FLISResult", "ModelBackend",
+    "RetentionBudgetExceeded", "Hypothesis", "HypothesisRegistry", "RIDTorchModel",
+    "KnowledgeVersion", "PipelineRun", "RIDFramework", "RIDModel",
     "RIDPipeline", "RIDRun", "RegisteredProposal", "SQLiteKnowledgeStore",
     "ScenarioComparison", "ScenarioOutcome", "VersionedKnowledgeStore",
-    "compare_scenarios", "compute_flis", "evaluate_candidate",
-    "sequential_hoeffding_bounds", "evaluate_structural_candidate",
-    "rank_candidates", "Relationship", "RIDStructure",
-    "StructuralIntervention", "StructuralLearningBridge", "compute_structural_flis",
-    "RIDStructuralModel", "propose_relationship_additions", "structural_feature_dim",
+    "append_retention_record", "approximate_flis_from_loss_derivatives",
+    "audit_flis_approximation", "available_backends", "compare_scenarios",
+    "compute_flis", "create_model", "evaluate_candidate",
+    "evaluate_structural_candidate", "explain_candidate_evaluation",
+    "get_backend", "rank_candidates", "register_backend",
+    "sequential_hoeffding_bounds", "validate_retention_ledger", "StateIntervention", "StateLossEvaluator", "compute_state_flis",
+    "Relationship", "RIDStructure", "StructuralIntervention", "StructuralLearningBridge",
+    "compute_structural_flis", "RIDStructuralModel", "propose_relationship_additions",
+    "structural_feature_dim",
 ]
