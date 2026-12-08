@@ -1,1 +1,1 @@
-Rerun post-v1.0.0 public PyPI clean-install verification with normal stable resolution and standard-library version checks.
+Re-run public PyPI clean-install verification for the published RIDPy 1.0.0 core package and optional gnn/ogb extras after workflow fixes.
