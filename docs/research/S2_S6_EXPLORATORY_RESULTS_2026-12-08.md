@@ -10,7 +10,7 @@
 
 The project owner explicitly authorized exploratory S2-S6 outcome pilots. The suite completed on generated synthetic tasks. These results are mechanism-isolation and software/protocol evidence only. They do not establish real-world performance, causal validity outside the simulator, or a scientific milestone pass. No S1 reserved confirmatory task identities were opened.
 
-CI reported **598 passed, 47 skipped**. The benchmark-and-test job completed successfully, including the S2-S6 suite, existing structural-transfer simulation, synthetic policy benchmark, and exact-versus-approximate FLIS scaling audit. The PyTorch backend job was still running when this report was drafted.
+CI reported **598 passed, 47 skipped**. The benchmark-and-test job completed successfully, including the S2-S6 suite, existing structural-transfer simulation, synthetic policy benchmark, and exact-versus-approximate FLIS scaling audit. The PyTorch backend job also completed successfully.
 
 ## S2 — sequential knowledge retention
 
