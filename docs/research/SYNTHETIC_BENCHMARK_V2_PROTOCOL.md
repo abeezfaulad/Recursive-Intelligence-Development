@@ -51,9 +51,12 @@ The default output directory is `benchmark-results-v2/`.
 - random: choose uniformly from empty, singleton, and pair actions.
 - greedy: choose the singleton with the highest discovery mean gain.
 - risk-adjusted-single: choose the singleton maximizing discovery gain less
-  estimated retention penalty and known intervention cost.
-- FLIS: select a pair only when its estimated second-order dividend and total
-  estimated net utility are positive.
+  estimated retention penalty and observed intervention-cost estimate.
+- FLIS: historical pair-only policy; select a pair only when its estimated
+  reward dividend and estimated net utility are positive.
+- adaptive-FLIS: consider all singletons and pairs with positive net-utility
+  dividends, then validate the frozen discovery-selected action using
+  independent gain, damage, and cost samples.
 - RID-conservative: choose one action on discovery data; validate that frozen
   action with independent target and old-task samples and one-sided bounds.
 
