@@ -45,6 +45,7 @@ rid-goodpcba-preflight = "rid.benchmarks.gnn_lab.goodpcba_preflight:main"
 rid-goodpcba-smoke = "rid.benchmarks.gnn_lab.goodpcba_smoke:main"
 rid-structural-transfer = "rid.benchmarks.structural_transfer:main"
 rid-flis-scaling = "rid.benchmarks.flis_scaling:main"
+rid-s1-inference-calibration = "rid.benchmarks.s1_inference_calibration:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
