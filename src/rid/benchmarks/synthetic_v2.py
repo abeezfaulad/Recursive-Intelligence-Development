@@ -143,7 +143,7 @@ def _old_damage_samples(rng, cfg, world, count):
     rows = []
     for _ in range(count):
         rows.append({
-            a: sum(damage[i] for i in a) + rng.uniform(-0.08, 0.08)
+            a: (sum(damage[i] for i in a) + rng.uniform(-0.08, 0.08)) if a else 0.0
             for a in _actions(cfg.candidates)
         })
     return rows
@@ -159,7 +159,7 @@ def _cost_samples(rng, cfg, world, count):
     rows = []
     for _ in range(count):
         rows.append({
-            action: sum(costs[i] for i in action) + rng.uniform(-0.015, 0.015)
+            action: (sum(costs[i] for i in action) + rng.uniform(-0.015, 0.015)) if action else 0.0
             for action in _actions(cfg.candidates)
         })
     return rows
