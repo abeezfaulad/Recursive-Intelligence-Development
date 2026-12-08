@@ -52,3 +52,12 @@ The deterministic data-dependent findings were unchanged:
 With interleaved timing, relational-minus-linear median fit-plus-development-prediction time was +8.39 microseconds, with seed-level interval [−1.95, +18.72] microseconds. This interval crosses zero. The earlier fixed-order timings are superseded for interpretation; the interleaved estimate is still a small synthetic CPU measurement and is not a hardware-general efficiency result.
 
 **Decision unchanged: S4 NOT PASSED.** The study suggests a sample-efficiency/predictive-quality trade-off with additional memory allocation. It does not demonstrate a reliable runtime advantage, a real-data Pareto improvement, or end-to-end RID efficiency.
+
+
+## Expanded regression run — 2026-12-09
+
+The interleaved runner was rerun with the expanded reliability/milestone test set in workflow #48150283974. **45 tests passed** across the S4 fixed-quality harness, S5 process-level stress test, existing SQLite reliability tests, and S2-S6 milestone harness regressions.
+
+The 20-seed pilot repeated the same deterministic development-target, sample-count, query-MSE, and allocation results. Interleaved timing difference was +9.02 microseconds with interval [−1.32, +19.36] microseconds, again crossing zero. Artifact #16210596300 has ZIP SHA-256 730b0756cd6b133ac0de7651d7177e9a99710407e2a6f1e2d16dbccdc6b026b4.
+
+This strengthens the engineering regression evidence, not the scientific claim. S4 remains NOT PASSED.
