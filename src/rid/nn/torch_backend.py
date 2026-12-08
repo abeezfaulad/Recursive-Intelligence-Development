@@ -205,8 +205,12 @@ class RIDTorchModel:
             bias_np = np.frombuffer(
                 saved.bias.data, dtype=saved.bias.dtype
             ).reshape(saved.bias.shape).reshape(-1).copy()
+            if not np.isfinite(weight_np).all() or not np.isfinite(bias_np).all():
+                raise ValueError("model-state parameters must contain only finite values")
             weight = torch.as_tensor(weight_np.T.copy(), dtype=layer.weight.dtype, device=self.device)
             bias = torch.as_tensor(bias_np, dtype=layer.bias.dtype, device=self.device)
+            if not torch.isfinite(weight).all() or not torch.isfinite(bias).all():
+                raise ValueError("model-state parameters are not finite in the target dtype")
             if tuple(weight.shape) != tuple(layer.weight.shape) or tuple(bias.shape) != tuple(layer.bias.shape):
                 raise ValueError("model-state parameter shape does not match this model")
             prepared.append((weight, bias))

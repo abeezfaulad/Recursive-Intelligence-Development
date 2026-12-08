@@ -230,10 +230,15 @@ class RIDModel:
         for layer in state.layers:
             weight = self._np.frombuffer(layer.weight.data, dtype=layer.weight.dtype)
             bias = self._np.frombuffer(layer.bias.data, dtype=layer.bias.dtype)
+            weight = weight.reshape(layer.weight.shape)
+            bias = bias.reshape(layer.bias.shape)
+            if not self._np.isfinite(weight).all() or not self._np.isfinite(bias).all():
+                raise ValueError("model-state parameters must contain only finite values")
             replacements.append((
-                weight.reshape(layer.weight.shape).astype(self._np.float64, copy=True),
-                bias.reshape(layer.bias.shape).astype(self._np.float64, copy=True),
+                weight.astype(self._np.float64, copy=True),
+                bias.astype(self._np.float64, copy=True),
             ))
+        # Mutate only after every tensor has passed validation.
         self.weights = [pair[0] for pair in replacements]
         self.biases = [pair[1] for pair in replacements]
 
@@ -266,6 +271,8 @@ class RIDModel:
                 bias = archive[f"bias_{index}"]
                 if weight.shape != model.weights[index].shape or bias.shape != model.biases[index].shape:
                     raise ValueError("model archive parameter shape mismatch")
+                if not np.isfinite(weight).all() or not np.isfinite(bias).all():
+                    raise ValueError("model archive parameters must contain only finite values")
                 model.weights[index] = weight.copy()
                 model.biases[index] = bias.copy()
         return model
