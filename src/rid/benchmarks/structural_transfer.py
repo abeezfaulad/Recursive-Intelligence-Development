@@ -42,7 +42,7 @@ CANDIDATES = (
 )
 TRUE_PAIR = ("r_ab", "r_cd")
 METHODS = ("no_change", "random_pair", "greedy_pair", "singleton_only",
-           "exact_flis", "all_edges", "polynomial_crossing",
+           "exact_flis", "shuffled_flis", "all_edges", "polynomial_crossing",
            "polynomial_tuned", "rbf_kernel_tuned", "oracle")
 
 
