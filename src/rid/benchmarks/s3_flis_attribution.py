@@ -155,8 +155,8 @@ def run_s3(*, seeds: int = 50, null_replicates: int = 256):
         "configuration": {"seeds": seeds, "null_replicates_per_seed": null_replicates},
         "attribution": {
             "positive_true_pair_rate": statistics.fmean(row["true_pair_positive"] for row in attribution),
-            "permutation_exceedance_rate": statistics.fmean(row["permutation_exceedance"] for row in attribution),
-            "median_permutation_p_value": statistics.median(row["permutation_p_value"] for row in attribution),
+            "no_interaction_null_exceedance_rate": statistics.fmean(row["null_exceedance"] for row in attribution),
+            "median_no_interaction_null_p_value": statistics.median(row["no_interaction_null_p_value"] for row in attribution),
             "runs": attribution,
         },
         "approximation": {
