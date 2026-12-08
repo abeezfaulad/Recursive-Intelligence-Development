@@ -1,0 +1,76 @@
+name: RID S1 GOOD-PCBA Frozen Confirmatory Experiment
+
+on:
+  push:
+    branches:
+      - research/s1-mechanism-redesign
+    paths:
+      - src/rid/benchmarks/s1_goodpcba_confirmatory.py
+      - src/rid/benchmarks/s1_goodpcba_fewshot.py
+      - src/rid/benchmarks/crossed_cluster_inference.py
+      - src/rid/benchmarks/gnn_lab/goodpcba_loader.py
+      - src/rid/benchmarks/gnn_lab/goodpcba_preflight.py
+      - docs/research/S1_CONFIRMATORY_PROTOCOL_v1.json
+      - .github/workflows/s1-goodpcba-confirmatory.yml
+
+permissions:
+  contents: read
+
+jobs:
+  s1-confirmatory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - name: Configure Git SHA-256 object format
+        run: git config --global init.defaultObjectFormat sha256
+      - name: Check out frozen S1 research branch
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install RID and graph dependencies
+        env:
+          PIP_NO_CACHE_DIR: "1"
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev,gnn]"
+      - name: Download pinned GOOD-PCBA archive
+        run: |
+          curl --fail --location --retry 3 --retry-delay 2 \
+            --output "$RUNNER_TEMP/GOODPCBA.zip" \
+            "https://huggingface.co/datasets/citrinegui/GOOD/resolve/29cf40c24604cefaf95f9bd8eb055608ad09da86/GOODPCBA.zip"
+      - name: Verify dataset and create metadata-only preflight
+        run: |
+          rid-goodpcba-preflight \
+            --archive "$RUNNER_TEMP/GOODPCBA.zip" \
+            --output-dir goodpcba-preflight-results \
+            --seed 2026
+      - name: Calibrate frozen two-way inference before OOD outcome access
+        run: |
+          python -m rid.benchmarks.s1_inference_calibration \
+            --replicates 500 --tasks 30 --scaffolds 100 --seed 2026 \
+            --output s1-inference-calibration.json
+      - name: Run frozen S1 confirmatory experiment
+        env:
+          GITHUB_COMMIT_SHA: ${{ github.sha }}
+        run: |
+          python -m rid.benchmarks.s1_goodpcba_confirmatory \
+            --preflight-dir goodpcba-preflight-results \
+            --protocol docs/research/S1_CONFIRMATORY_PROTOCOL_v1.json \
+            --calibration s1-inference-calibration.json \
+            --output-dir s1-goodpcba-confirmatory
+      - name: Remove extracted graph tensors
+        if: always()
+        run: rm -rf goodpcba-preflight-results/processed
+      - name: Upload confirmatory evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rid-s1-goodpcba-confirmatory-${{ github.run_id }}
+          path: |
+            s1-goodpcba-confirmatory/
+            s1-inference-calibration.json
+            docs/research/S1_CONFIRMATORY_PROTOCOL_v1.json
+          if-no-files-found: warn
+          retention-days: 90
