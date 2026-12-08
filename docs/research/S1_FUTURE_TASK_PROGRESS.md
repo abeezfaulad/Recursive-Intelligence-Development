@@ -142,7 +142,7 @@ For all three seeds, the relational RID readout selected the smallest value in t
 
 A follow-up development-only run expands the grid to
 (C\in\{10^{-5},10^{-4},10^{-3},10^{-2},10^{-1},1\}).
-The previous results remain preserved as the original-grid run and are not overwritten. The expanded-grid run was completed and is reported in Section 10 and the [final S1 development report](S1_FINAL_DEVELOPMENT_RESULT_2026-12-08.md).
+The previous results remain preserved as the original-grid run and are not overwritten. The expanded-grid run was completed and is reported in Section 10 and the [final S1 development report](S1_GOODPCBA_ATTEMPT_1_RESULT_2026-12-08.md).
 
 This run's primary metric and task split are retained; only the discovery-tuned regularization search grid changes. The final study-specific protocol is not frozen yet, and the confirmatory OOD-test labels remain sealed.
 
@@ -163,13 +163,22 @@ The smoke and package workflows do not substitute for the S1 experiment.
 
 ## 9. S1 milestone status after GOOD-PCBA attempt 1
 
-The expanded-grid development result remained unfavorable/inconclusive on the declared primary endpoint. The current GOOD-PCBA study design is therefore closed as **NOT DEMONSTRATED** under its predeclared development-only stop rule. The official OOD-test labels/outcomes were not used, and no confirmatory model predictions were generated.
+The expanded-grid development result remained unfavorable/inconclusive on the declared primary endpoint. The current fixed-relation GINE **study attempt 1** is closed as **NOT DEMONSTRATED on development data** under its development-only stop rule.
 
-Do not open the 31 reserved confirmatory assay identities on the official OOD-test partition for this study. Do not continue tuning against the same development tasks and later present that result as confirmatory.
+**This does not complete or retire S1. The overall S1 milestone remains ACTIVE — redesign/retest required.** One unsuccessful configuration or one development experiment does not establish that the future-task advantage is impossible to demonstrate.
 
-S1's superiority gate is **not passed**. This closes the current study design, not the broader possibility that another RID design could work. Any new S1 attempt requires a new study protocol and untouched confirmatory evidence. S2 remains blocked.
+The official OOD-test label values and outcomes were not accessed, and no confirmatory OOD-test predictions were generated. Keep the 31 reserved assay identities and official test outcomes sealed. Do not tune against them. Do not continue tuning the same candidate against the current development tasks and present the resulting estimate as confirmatory.
 
-See the [S1 final development report](S1_FINAL_DEVELOPMENT_RESULT_2026-12-08.md) for the complete results, confidence interval, per-seed summaries, artifact checksum, limitations, and rationale.
+Next S1 work:
+1. Diagnose whether the eight fixed latent-pair edges encode a justified transfer inductive bias or are arbitrary channel pairings.
+2. Add a parameter-matched conventional control; the current RID arm has 40,812 parameters versus 38,652 for plain GINE (about 5.59% more).
+3. Design a principled relation-construction/selection mechanism using permitted meta-training and discovery information only.
+4. Predeclare no-relation, first-order-only, and full-interaction ablations.
+5. Calibrate task/scaffold/class inference coverage by simulation under the observed missingness and dependence structure.
+6. Reassess power and feasibility for the 31 reserved confirmatory task identities. If additional independent tasks are required, select them by a documented label-blind feasibility rule.
+7. Freeze the redesigned candidate, baseline, practical margin, task population, support/compute budgets, analysis, exact source revision, and protocol digest before any confirmatory outcomes are accessed.
+
+See the [S1 GOOD-PCBA attempt 1 report](S1_GOODPCBA_ATTEMPT_1_RESULT_2026-12-08.md) for the full results, confidence interval, per-seed summaries, artifact checksum, and limitations. S2–S6 remain blocked until S1 passes.
 
 ## 10. GOOD-PCBA attempt 1 — expanded-grid development result
 
@@ -208,4 +217,4 @@ The S1 development script's source blob was identical on the pilot commit `7ce63
 
 ### Overall milestone decision
 
-**S1 remains ACTIVE and incomplete.** The GOOD-PCBA attempt 1 result is preserved as a negative/inconclusive development result; it closes that attempt only. It does not close S1. The next S1 work is mechanism redesign, fair parameter-matched controls, inference calibration, and a new frozen evaluation while the official OOD-test outcomes remain untouched. S2–S6 remain blocked.
+**S1 remains ACTIVE and incomplete.** GOOD-PCBA attempt 1 is closed as NOT DEMONSTRATED on development data. It closes the first study attempt only, not the milestone. Continue S1 through scientifically justified redesign and a new frozen evaluation while the official OOD-test outcomes remain untouched. S2–S6 remain blocked.
