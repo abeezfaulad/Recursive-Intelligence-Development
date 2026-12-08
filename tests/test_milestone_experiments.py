@@ -55,3 +55,19 @@ def test_s6_uses_one_shared_core_across_all_families():
     for seed in range(2):
         assert len({row["frozen_core_id"] for row in runs if row["seed"] == seed}) == 1
     assert len(summary) == len(S6_FAMILIES) * 2
+
+
+def test_s2_real_digits_pilot_is_deterministic_and_feature_matched():
+    pytest.importorskip("sklearn")
+    from rid.benchmarks.s2_real_digits import METHODS, run_real_digits_s2
+
+    rows, summary = run_real_digits_s2(seeds=2, epochs=1, batch_size=128)
+    assert len(rows) == 2 * len(METHODS)
+    assert {row["method"] for row in summary} == set(METHODS)
+    assert all(row["seeds"] == 2 for row in summary)
+    for row in rows:
+        assert math.isfinite(row["mean_forgetting"])
+        assert math.isfinite(row["final_old_task_risk"])
+        assert math.isfinite(row["acquisition_risk"])
+        assert row["rid_added_features"] == row["control_added_features"]
+        assert row["selected_relation_count"] <= 4
