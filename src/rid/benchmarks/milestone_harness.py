@@ -54,6 +54,7 @@ class RetentionSummary:
     task_ids: tuple[str, ...]
     final_risk: Mapping[str, float]
     baseline_risk: Mapping[str, float]
+    consecutive_risk_changes: Mapping[str, tuple[float, ...]]
     forgetting_by_task: Mapping[str, float]
     mean_forgetting: float
     backward_transfer: float
@@ -98,6 +99,12 @@ def summarize_retention(
         normalized.append(values)
     baseline = normalized[0]
     final = normalized[-1]
+    changes = {
+        task: tuple(normalized[index][task] - normalized[index - 1][task]
+                    for index in range(1, len(normalized)))
+        for task in ids
+    }
+    # Consecutive changes telescope exactly to final risk minus baseline risk.
     forgetting = {
         task: final[task] - min(row[task] for row in normalized[1:])
         for task in ids
@@ -108,7 +115,7 @@ def summarize_retention(
         baseline[t] - min(row[t] for row in normalized[1:]) for t in ids
     ) / len(ids)
     return RetentionSummary(
-        ids, final, baseline, forgetting, mean_forgetting,
+        ids, final, baseline, changes, forgetting, mean_forgetting,
         backward_transfer, acquisition_gain, evaluation_reference_id,
     )
 
