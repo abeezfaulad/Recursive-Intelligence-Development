@@ -138,3 +138,26 @@ A failed hypothesis is useful evidence and must be reported, not tuned away.
 **Novelty status:** not established.
 
 **Publication readiness:** suitable as a transparent prototype/positioned research hypothesis after the protocol and limitations are stated; not yet suitable for a claim of a new mathematical foundation or superior general-purpose AI architecture.
+
+
+### Shapley allocation identity used by the current code
+
+The structural-transfer benchmark allocates each Möbius dividend equally among
+the members of its coalition:
+
+\[
+\phi_i=\sum_{S\ni i}\frac{\Delta(S)}{|S|}.
+\]
+
+This is exactly the ordinary Shapley value of the improvement game
+(v(A)=V(A)-V(\varnothing)). To see this, write
+(v(A)=\sum_{S\subseteq A}\Delta(S)). In a uniformly random permutation,
+the marginal contribution of player (i) includes dividend \(\Delta(S)\)
+if and only if (i) is the last member of (S) to appear. That event has
+probability (1/|S|). Taking the expectation of the marginal contribution
+therefore gives the displayed identity.
+
+A regression test now checks this equality against the direct permutation
+definition for a nontrivial three-player set function. This validates the
+implementation identity; it is not a new Shapley theorem or a new interaction
+index.
