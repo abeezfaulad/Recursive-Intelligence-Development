@@ -141,3 +141,27 @@ def test_s1_rid_and_matched_control_have_equal_encoder_parameter_budgets():
         p.numel() for p in control_model.parameters()
     )
     assert rid_model.rid_structural_feature_dim == control_model.rid_structural_feature_dim
+
+
+
+def test_s1_learned_relation_arm_matches_low_rank_control_parameter_budget():
+    pytest.importorskip("torch")
+    pytest.importorskip("torch_geometric")
+    from rid.benchmarks.s1_goodpcba_fewshot import _make_model
+
+    metadata = {
+        "atom_feature_cardinalities": [5, 6],
+        "bond_feature_cardinalities": [4, 5],
+    }
+    learned = _make_model(
+        metadata, 3, rid_enabled=False, learned_relations=True, hidden_channels=64
+    )
+    control = _make_model(
+        metadata, 3, rid_enabled=False, learned_control=True, hidden_channels=64
+    )
+    assert learned.head.in_features == control.head.in_features == 100
+    assert sum(p.numel() for p in learned.parameters()) == sum(
+        p.numel() for p in control.parameters()
+    )
+    assert learned.learned_relation_channels == 8
+    assert control.nonrelational_adapter_rank == 4
