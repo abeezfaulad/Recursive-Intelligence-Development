@@ -139,8 +139,6 @@ class GoodPCBAGNN:
             raise ValueError("fixed RID, learned RID, and non-relational controls are mutually exclusive")
         if learned_relation_channels and (nonrelational_quadratic_features or nonrelational_adapter_rank):
             raise ValueError("learned RID and non-relational controls are mutually exclusive")
-        if bool(nonrelational_quadratic_features) != bool(nonrelational_adapter_rank):
-            raise ValueError("non-relational quadratic features and adapter rank must be enabled together")
         if rid_structure is not None and len(rid_structure.nodes) != hidden_channels:
             raise ValueError("rid_structure node count must equal hidden_channels")
         if (
