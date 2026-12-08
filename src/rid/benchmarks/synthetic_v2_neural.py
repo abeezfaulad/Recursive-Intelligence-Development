@@ -16,7 +16,7 @@ from pathlib import Path
 
 from .synthetic_v2 import (
     BOUND, SCENARIOS, Config, _actions, _choose, _cost_samples, _make_world,
-    _means, _old_damage_samples, _target_samples, _clip,
+    _means, _old_damage_samples, _target_samples,
 )
 from rid.nn.interaction_net import RIDInteractionNet
 
