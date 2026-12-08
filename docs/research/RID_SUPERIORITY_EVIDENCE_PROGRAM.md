@@ -23,7 +23,7 @@
 
 | ID | Evidence area | State | Exit condition |
 |---|---|---|---|
-| S1 | Future-task adaptation | **CLOSED — NOT DEMONSTRATED** | The GOOD-PCBA development-only study triggered its stop rule; the superiority criterion was not met. No confirmatory OOD test was opened. S2–S6 remain blocked. |
+| S1 | Future-task adaptation | **ACTIVE — redesign/retest required** | GOOD-PCBA attempt 1 did not demonstrate the effect on development data. The S1 milestone remains open; no confirmatory OOD test was opened. S2–S6 remain blocked. |
 | S2 | Knowledge retention | BLOCKED | Lower old-task degradation than matched baselines, without unacceptable new-task regression |
 | S3 | Relational learning / FLIS attribution | BLOCKED | Factorial ablation demonstrates a measurable contribution attributable to relational structure and FLIS |
 | S4 | Efficiency | BLOCKED | Better quality at equal resource budget, or equal quality at lower resource use, on declared workloads |
@@ -32,7 +32,7 @@
 
 The six IDs are **S1–S6 (superiority evidence)**. They are separate from the repository's existing engineering and mathematical M1–M6 numbering.
 
-## 3. S1 — Future-task adaptation (closed: not demonstrated)
+## 3. S1 — Future-task adaptation (active: redesign/retest required)
 
 ### Objective
 
@@ -165,25 +165,43 @@ These are protective measurements in S1, not completion of S2 or S5.
 - [ ] Raw results, code, configs, hashes, and reproduction instructions are published.
 - [ ] An independent reviewer reproduces the principal result or documents any discrepancy.
 
-Only when every applicable item passes may S1 be marked **PASSED** and S2 become active. If RID does not meet the superiority criterion, S1 is closed as **NOT DEMONSTRATED** (not silently kept active or redefined after testing); a revised protocol requires a new version and untouched confirmation.
+Only when every applicable item passes may S1 be marked **PASSED** and S2 become active.
 
-### S1 final development outcome — 2026-12-08
+A failed or inconclusive experiment closes that **study attempt**, not automatically the S1 milestone. Record the attempt as negative/inconclusive, preserve its protocol and evidence, and keep S1 **ACTIVE** while a scientifically valid new design remains feasible. Do not reuse an exposed development set as if it were fresh confirmation; a new candidate may be developed on already-designated development data, but all final confirmatory outcomes must remain untouched until the next protocol and exact source revision are frozen.
 
-The current GOOD-PCBA study design was closed as **NOT DEMONSTRATED** under its predeclared development-only stop rule.
+S1 may be marked **NOT DEMONSTRABLE WITHIN SCOPE** only after a documented feasibility analysis establishes that no valid confirmatory design is available under the declared scope/resources, or the project explicitly retires that scope. A single unsuccessful configuration, one dataset, or one development pilot is not enough to make that determination. Do not move to S2 unless S1 passes.
 
-The feasibility screen passed for 121/128 candidate assay tasks, allocated as 60 meta-training, 30 development, and 31 reserved confirmatory assay identities. The expanded-grid development pilot used three seeds and compared plain GINE with a GINE arm augmented by fixed RID latent-pair relation features. It did not access official OOD-test label values or produce OOD-test predictions.
+### S1 study attempt 1 — GOOD-PCBA development result (2026-12-08)
+
+**Attempt 1 status: CLOSED — NOT DEMONSTRATED on development data.**  
+**Overall S1 milestone status: ACTIVE — redesign/retest required.**
+
+The first GOOD-PCBA attempt evaluated a two-layer plain GINE encoder against a relational GINE arm augmented with eight fixed latent-pair relations and pairwise relation-interaction features. The feasibility screen passed for 121/128 candidate assay tasks, allocated as 60 meta-training, 30 development, and 31 reserved confirmatory assay identities. The expanded-grid development pilot used three seeds. The official OOD-test label values and model outcomes were not accessed, and no confirmatory OOD-test predictions were generated.
 
 Expanded-grid primary result (RID-minus-plain class-balanced query log loss; positive means RID worse):
-- Mean across 30 development assay tasks: **+0.00268984**.
+- Mean across 30 development tasks: **+0.00268984**.
 - Crossed task/scaffold/class bootstrap 95% interval: **[-0.00346884, +0.01172271]**.
 - One-sided 95% upper bound: **+0.00954500**.
 - 12/30 task averages favored RID; 18/30 favored plain GINE.
 
-The interval crosses zero and the point estimate is unfavorable to RID. The bootstrap assumptions were not independently calibrated for the observed task/scaffold/missingness design, and no final practical-margin confirmatory power plan was frozen. The development results therefore do not justify a confirmatory OOD run. The stop rule was applied: do not open the 31 reserved confirmatory assay identities in search of a win, and do not continue tuning against the same development tasks.
+The point estimate is slightly unfavorable and the development interval crosses zero. The bootstrap assumptions were not independently calibrated for the observed task/scaffold/missingness design, and no final practical-margin confirmatory power plan was frozen. The study-specific development stop rule therefore closed this attempt and prohibited opening the confirmatory OOD test merely to search for a win.
 
-The complete evidence, secondary endpoints, per-seed results, artifact checksum, and limitations are recorded in [S1 final development report](S1_FINAL_DEVELOPMENT_RESULT_2026-12-08.md) and [S1 progress log](S1_FUTURE_TASK_PROGRESS.md). The expanded-grid artifact is [workflow run 48072698965](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48072698965).
+This is **not completion of S1**. It establishes only that this particular fixed-relation GINE configuration did not demonstrate the intended effect on this development set. The reserved 31 assay identities and official OOD-test outcomes remain unopened and may only be used after a redesigned candidate and complete protocol are frozen. They must not be used to tune the redesign.
 
-This closes the current study design, not the broader possibility that a different RID design may succeed on a newly preregistered task population. **S1 superiority is not demonstrated; S2–S6 remain blocked.**
+The full data, secondary metrics, per-seed results, artifact checksum, and limitations are recorded in [S1 attempt 1 report](S1_GOODPCBA_ATTEMPT_1_RESULT_2026-12-08.md) and [S1 progress log](S1_FUTURE_TASK_PROGRESS.md). The expanded-grid artifact is [workflow run 48072698965](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48072698965).
+
+### S1 next work — redesign before any confirmation
+
+1. Audit the first attempt's mechanism: the eight fixed latent-pair edges were predeclared channel pairings, not relations discovered from task evidence. Determine whether this representation has a justified task-transfer inductive bias.
+2. Add a parameter-matched conventional control and freeze a fair compute/parameter comparison. The current relational GINE had 40,812 parameters versus 38,652 for plain GINE (2,160 extra; approximately 5.59%).
+3. Design a principled RID relation-construction/selection mechanism using meta-training and discovery data only. It must be specified before using the validation development tasks for any evaluation of that new candidate.
+4. Include a no-relation / first-order-only / full-interaction ablation plan, so the architecture can be diagnosed without claiming FLIS attribution prematurely.
+5. Validate the task/scaffold/class inference procedure by simulation under missingness and dependence patterns matching the permitted development data. Report null rejection and interval coverage; do not call the existing bootstrap a confirmatory guarantee until calibrated.
+6. Reassess whether the current 30 development tasks and 31 reserved task identities can support an adequately powered study. If not, select an additional independent task family under a documented, label-blind feasibility rule before accessing any outcome.
+7. Freeze the primary baseline, margin, task population, support size, compute budget, seeds, analysis, exclusions, source revision, and protocol digest before opening any confirmatory labels or outcomes.
+8. Run the separate confirmatory analysis only after that freeze. If it fails, preserve the failure and continue S1 only through a genuinely new, independently justified study design.
+
+The next work remains within S1. **S2–S6 remain blocked until S1 passes.**
 
 ## 4. S2 — Knowledge retention (blocked)
 
@@ -295,4 +313,4 @@ The following existing materials are prerequisites or evidence inputs, not autom
 - [GOOD-PCBA dataset assessment](second-dataset-assessment.md)
 - [Validation and release gates](VALIDATION_AND_RELEASE_GATES.md)
 
-**Current decision:** the current GOOD-PCBA S1 design is closed as NOT DEMONSTRATED after its expanded-grid development result remained unfavorable/inconclusive on the primary endpoint. S1 has not passed. The official OOD-test labels/outcomes remain unopened for this study. S2–S6 remain blocked. Any new S1 attempt requires a new protocol and untouched confirmatory evidence.
+**Current decision:** S1 remains **ACTIVE**. GOOD-PCBA attempt 1 is closed as **NOT DEMONSTRATED on development data**, but this does not complete or retire the S1 milestone. Redesign and a new frozen evaluation remain required. The official OOD-test outcomes remain unopened. S2–S6 remain blocked until S1 passes, or until a separate documented scope-feasibility decision establishes that demonstration is not possible.
