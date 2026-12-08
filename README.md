@@ -237,7 +237,7 @@ continuous and discrete graph propagation under balanced teacher-task modes. Its
 results show that performance depends on the task generator; neither representation
 wins universally. Results are retained as a workflow artifact.
 
-Read [the synthetic policy benchmark report](docs/research/benchmark-report.md), [the few-shot GNN benchmark report](docs/research/gnn-fewshot-report.md), [the few-shot transfer theorem audit](docs/research/few-shot-transfer-theorem.md) and [the conditional transfer/FLIS guarantees](docs/research/RID_FEWSHOT_TRANSFER_GUARANTEE.md), and [the validation and release gates](docs/research/VALIDATION_AND_RELEASE_GATES.md). The current
+Read [the synthetic policy benchmark report](docs/research/benchmark-report.md), [the few-shot GNN benchmark report](docs/research/gnn-fewshot-report.md), [the few-shot transfer theorem audit](docs/research/few-shot-transfer-theorem.md), [the conditional transfer/FLIS guarantees](docs/research/RID_FEWSHOT_TRANSFER_GUARANTEE.md), and [the validation and release gates](docs/research/VALIDATION_AND_RELEASE_GATES.md). The current
 conservative policy abstains frequently and did not outperform the no-change
 baseline on average. The published 0.3.1a1 GNN extra predates the scikit-learn dependency required by the current adapter; the 1.0.0 candidate includes the corrected metadata and is undergoing exact-wheel extra-install checks. This negative result is part of the research record, not
 something to hide. The benchmark is synthetic and is not a comparison with
