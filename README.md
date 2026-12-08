@@ -383,12 +383,14 @@ caller's responsibility. See
 [the few-shot adaptation guide](docs/architecture/FEW_SHOT_ADAPTATION.md).
 
 
-## RID research v2 (experimental)
+## RID research v2.1 (experimental research release candidate)
 
-The corrected synthetic-v2 benchmark, adaptive FLIS selector, and optional neural proposal scorer are being assembled as a research release candidate. This is an exploratory synthetic benchmark generation, not a claim that RID outperforms established AI systems. See the [v2 release-readiness gates](docs/research/RID_V2_RELEASE_READINESS.md), [neural results audit](docs/research/RID_V2_NEURAL_RESULTS_AUDIT.md), and [corrected v2 protocol](docs/research/SYNTHETIC_BENCHMARK_V2_PROTOCOL.md).
+The corrected v2.1 synthetic benchmark has completed 500-seed classical and neural runs across seven scenarios. Raw CSV/JSON outputs, checksums, negative findings, and the conditional admission theorem are documented in the [v2.1 500-seed results report](docs/research/RID_V2_1_500_SEED_RESULTS.md). The [release-readiness record](docs/research/RID_V2_RELEASE_READINESS.md) tracks what is validated and what remains open.
 
-The neural benchmark currently uses privileged simulator-derived supervision on separate training episodes. Its predicted uncertainty is not a calibrated confidence interval, and the held-out results show substantial abstention and lower utility than some baselines in shifted scenarios. An observable-only training comparison, retention-budget violation reporting, matched-safety baselines, and fresh CI on the combined release commit remain required before stronger claims.
+The results do **not** show RID superiority: risk-adjusted-single has higher mean utility and coverage in the two shifted scenarios, while adaptive FLIS has lower coverage and often abstains entirely in stationary scenarios. The neural scorer uses privileged synthetic supervision and its predicted spread is not a calibrated confidence interval. These experiments do not prove real-world transfer or general safety.
+
+**Versioning:** “RID research v2.1.0” labels the research protocol/results generation. The Python distribution remains `ridpy==1.0.0`; no `ridpy==2.0.0` package is implied or published.
 
 ## Multi-language direction
 
-RID's planned multi-language architecture is a shared, versioned specification with conforming implementations—not independent ports that drift semantically. Python remains the research reference; Rust is the planned deterministic portable core; TypeScript is the planned SDK; C/C++ and other bindings follow only when needed. See the [multi-language implementation plan](docs/architecture/MULTI_LANGUAGE_IMPLEMENTATION_PLAN.md). These are planned targets, not yet published language packages.
+Python remains the research reference. Rust `rid-core` and TypeScript `@rid-ai/core` are 0.1.0 finite-set FLIS kernel prototypes with shared-fixture/test coverage; they are not full ports of all five RID modules or the neural training stack. See the [multi-language implementation plan](docs/architecture/MULTI_LANGUAGE_IMPLEMENTATION_PLAN.md). Do not claim complete cross-language parity until the full public contract is implemented and tested.
