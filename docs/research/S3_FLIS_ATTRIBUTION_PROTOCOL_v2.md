@@ -26,7 +26,7 @@ This is a synthetic generator-based diagnostic, not a population-level p-value f
 ## Metrics
 
 - True-pair interaction sign/recovery rate.
-- No-interaction null familywise exceedance rate and median empirical p-value.
+- Significant attribution rate against the no-interaction null and median empirical p-value.
 - Exact approximation interval containment, maximum absolute error, and maximum certificate width.
 - Exact-FLIS true-pair selection rate.
 - Paired seed-level validation-MSE differences for exact FLIS against no-change, random, greedy, singleton-only, shuffled FLIS, polynomial-crossing, and oracle.
