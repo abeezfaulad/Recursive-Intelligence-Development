@@ -175,9 +175,10 @@ def _select_structure(x, y, pairs, seed):
     }
 
 
-def _make_features(train_domains, query_domains, structure, pairs):
+def _make_features(train_domains, query_domains, external_x, structure, pairs):
     rid_train_raw = [np.asarray(structure.transform(x)) for x in train_domains]
     rid_query_raw = [np.asarray(structure.transform(x)) for x in query_domains]
+    rid_external_raw = np.asarray(structure.transform(external_x))
     k = len(structure.relationships)
     base_dim = train_domains[0].shape[1]
     if k:
@@ -193,8 +194,14 @@ def _make_features(train_domains, query_domains, structure, pairs):
             np.column_stack((x[:, :base_dim], (x[:, base_dim:] - rid_mean) / rid_scale))
             for x in rid_query_raw
         ]
+        rid_external = np.column_stack((
+            rid_external_raw[:, :base_dim],
+            (rid_external_raw[:, base_dim:] - rid_mean) / rid_scale,
+        ))
     else:
-        rid_train, rid_query = rid_train_raw, rid_query_raw
+        rid_train, rid_query, rid_external = (
+            rid_train_raw, rid_query_raw, rid_external_raw
+        )
 
     selected_feature_pairs = [
         (int(relationship.source[1:]), int(relationship.target[1:]))
@@ -223,6 +230,7 @@ def _make_features(train_domains, query_domains, structure, pairs):
     square_scale = np.maximum(first_squares.std(axis=0, keepdims=True), 1e-6)
     control_train_raw = [raw_control(x) for x in train_domains]
     control_query_raw = [raw_control(x) for x in query_domains]
+    control_external_raw = raw_control(external_x)
     if len(selected_feature_pairs) > 1:
         first_sq = (first_squares - square_mean) / square_scale
         first_pairs = np.column_stack([
@@ -240,9 +248,15 @@ def _make_features(train_domains, query_domains, structure, pairs):
             return result
         control_train = normalize_pair(control_train_raw)
         control_query = normalize_pair(control_query_raw)
+        base_external = control_external_raw[:, :base_dim + len(selected_feature_pairs)]
+        pair_external = control_external_raw[:, base_dim + len(selected_feature_pairs):]
+        control_external = np.column_stack((
+            base_external, (pair_external - pair_mean) / pair_scale
+        ))
     else:
         control_train, control_query = control_train_raw, control_query_raw
-    return rid_train, rid_query, control_train, control_query, {
+        control_external = control_external_raw
+    return rid_train, rid_query, rid_external, control_train, control_query, control_external, {
         "rid_added_features": rid_train[0].shape[1] - base_dim,
         "control_added_features": control_train[0].shape[1] - base_dim,
         "matched_feature_count": rid_train[0].shape[1] == control_train[0].shape[1],
@@ -383,23 +397,24 @@ def run_uci_har_s2(data_dir, *, seeds=10, epochs=8, batch_size=64):
         structure, audit = _select_structure(
             train_domains[0], train_labels[0], pairs, seed
         )
-        rid_train, rid_query, ctrl_train, ctrl_query, feature_audit = _make_features(
-            train_domains, query_domains, structure, pairs
-        )
+        (
+            rid_train, rid_query, rid_external,
+            ctrl_train, ctrl_query, ctrl_external, feature_audit
+        ) = _make_features(train_domains, query_domains, x_test, structure, pairs)
         feature_sets = {
-            "finetune": (train_domains, query_domains),
-            "uniform_replay": (train_domains, query_domains),
-            "diagonal_ewc": (train_domains, query_domains),
-            "rid_structure_finetune": (rid_train, rid_query),
-            "matched_nonrelational_finetune": (ctrl_train, ctrl_query),
-            "rid_structure_ewc": (rid_train, rid_query),
-            "matched_nonrelational_ewc": (ctrl_train, ctrl_query),
+            "finetune": (train_domains, query_domains, x_test),
+            "uniform_replay": (train_domains, query_domains, x_test),
+            "diagonal_ewc": (train_domains, query_domains, x_test),
+            "rid_structure_finetune": (rid_train, rid_query, rid_external),
+            "matched_nonrelational_finetune": (ctrl_train, ctrl_query, ctrl_external),
+            "rid_structure_ewc": (rid_train, rid_query, rid_external),
+            "matched_nonrelational_ewc": (ctrl_train, ctrl_query, ctrl_external),
         }
         for method in METHODS:
-            x_domains, q_domains = feature_sets[method]
+            x_domains, q_domains, external_features = feature_sets[method]
             result = _train_stream(
                 x_domains, train_labels, q_domains, query_labels,
-                x_test, y_test, method=method, seed=seed * 1009,
+                external_features, y_test, method=method, seed=seed * 1009,
                 epochs=epochs, batch_size=batch_size,
             )
             rows.append({
