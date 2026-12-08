@@ -1,8 +1,8 @@
 import pytest
 from rid.benchmarks.adaptive_flis import select_adaptive_flis
 
-def samples(values):
-    return {action: [value] * 80 for action, value in values.items()}
+def samples(values, n=10000):
+    return {action: [value] * n for action, value in values.items()}
 
 def test_singleton_remains_eligible_when_pair_is_bad():
     gain = samples({(): 0.0, (0,): 0.7, (1,): 0.1, (0, 1): 0.6})
