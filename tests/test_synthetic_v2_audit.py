@@ -36,3 +36,13 @@ def test_cost_observations_are_unbiased_and_bounded_for_each_action():
         values = [row[action] for row in samples]
         assert all(truth - 0.015 <= value <= truth + 0.015 for value in values)
         assert abs(sum(values) / len(values) - truth) < 0.001
+
+
+def test_noop_has_exactly_zero_damage_and_cost():
+    cfg = Config(candidates=4)
+    world = _make_world(random.Random(37), cfg)
+    damage = _old_damage_samples(random.Random(38), cfg, world, 100)
+    costs = _cost_samples(random.Random(39), cfg, world, 100)
+
+    assert all(row[()] == 0.0 for row in damage)
+    assert all(row[()] == 0.0 for row in costs)
