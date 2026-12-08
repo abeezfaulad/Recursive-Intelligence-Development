@@ -41,5 +41,6 @@ __all__ = [
     "sequential_hoeffding_bounds", "validate_retention_ledger", "StateIntervention", "StateLossEvaluator", "compute_state_flis",
     "Relationship", "RIDStructure", "StructuralIntervention", "StructuralLearningBridge",
     "compute_structural_flis", "RIDStructuralModel", "propose_relationship_additions",
-    "structural_feature_dim", "RidgeFewShotRegressor", "FewShotRegressionTask",\n    "FewShotRegressionEvaluation", "evaluate_few_shot_regression",
+    "structural_feature_dim", "RidgeFewShotRegressor", "FewShotRegressionTask",
+    "FewShotRegressionEvaluation", "evaluate_few_shot_regression",
 ]
