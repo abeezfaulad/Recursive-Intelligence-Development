@@ -1,6 +1,6 @@
 # S1 — Future-task few-shot learning: progress and evidence log
 
-**Status:** CLOSED — NOT DEMONSTRATED (development-only stop rule applied).  
+**Status:** ACTIVE — GOOD-PCBA attempt 1 closed as NOT DEMONSTRATED on development data; redesign/retest required.  
 **Last updated:** 2026-12-08  
 **Branch:** `research/s1-task-feasibility-audit`  
 **Tracking issue:** [#97](https://github.com/abeezfaulad/Recursive-Intelligence-Development/issues/97)  
@@ -161,7 +161,7 @@ On the latest code revision used for the current development pilot:
 
 The smoke and package workflows do not substitute for the S1 experiment.
 
-## 9. Final S1 decision
+## 9. S1 milestone status after GOOD-PCBA attempt 1
 
 The expanded-grid development result remained unfavorable/inconclusive on the declared primary endpoint. The current GOOD-PCBA study design is therefore closed as **NOT DEMONSTRATED** under its predeclared development-only stop rule. The official OOD-test labels/outcomes were not used, and no confirmatory model predictions were generated.
 
@@ -171,7 +171,7 @@ S1's superiority gate is **not passed**. This closes the current study design, n
 
 See the [S1 final development report](S1_FINAL_DEVELOPMENT_RESULT_2026-12-08.md) for the complete results, confidence interval, per-seed summaries, artifact checksum, limitations, and rationale.
 
-## 10. Expanded-grid follow-up — final result
+## 10. GOOD-PCBA attempt 1 — expanded-grid development result
 
 Workflow [48072698965](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48072698965) completed the discovery-only grid expansion to
 `C ∈ {10^{-5},10^{-4},10^{-3},10^{-2},10^{-1},1}`.
@@ -205,3 +205,7 @@ On the later PR head `a5ddaed6cf6b92afee0bf966b92ac4d6211f6b06387cda600f778160e9
 - Package build.
 
 The S1 development script's source blob was identical on the pilot commit `7ce63d982a8d04ff2668f72f3cfbc426a4a53d596621777a22f7285fe9f06913` and later PR head. Passing CI validates code paths and packaging; it does not convert this negative/inconclusive pilot into evidence of RID superiority.
+
+### Overall milestone decision
+
+**S1 remains ACTIVE and incomplete.** The GOOD-PCBA attempt 1 result is preserved as a negative/inconclusive development result; it closes that attempt only. It does not close S1. The next S1 work is mechanism redesign, fair parameter-matched controls, inference calibration, and a new frozen evaluation while the official OOD-test outcomes remain untouched. S2–S6 remain blocked.
