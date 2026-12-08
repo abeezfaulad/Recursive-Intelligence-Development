@@ -116,8 +116,9 @@ episodes to both callbacks.
 - The feature map uses scalar node features and multiplicative interactions.
   It does not yet support arbitrary vector-valued node embeddings, attention,
   typed neural message passing, or sparse interaction selection.
-- The model-facing graph feature map is not yet wired into the MLP API from
-  the separate AI Engine PR.
+- The model-facing wrapper now integrates with the optional RID MLP API and
+  backend registry. The scalar feature map remains a simple representation,
+  not a general message-passing architecture.
 - The bridge does not establish causality, universal transfer, or a guarantee
   that a selected structural edit improves all future tasks.
 - Exact FLIS is exponential in the number of interventions; approximate
