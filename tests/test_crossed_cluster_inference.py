@@ -118,3 +118,37 @@ def test_class_balanced_crossed_bootstrap_rejects_duplicate_cells():
     rows.append(rows[0])
     with pytest.raises(ValueError, match="duplicate"):
         two_way_class_balanced_pigeonhole_bootstrap(rows, n_resamples=100)
+
+
+def test_two_way_cluster_robust_interval_reports_crossed_cluster_sensitivity():
+    from rid.benchmarks.crossed_cluster_inference import (
+        two_way_class_balanced_cluster_robust_interval,
+    )
+
+    rows = _balanced_class_crossed_rows(effect=-0.03)
+    result = two_way_class_balanced_cluster_robust_interval(rows)
+    assert result["point_estimate"] == pytest.approx(-0.03)
+    assert result["task_cluster_count"] == 6
+    assert result["scaffold_cluster_count"] == 30
+    assert result["task_scaffold_intersection_count"] == 180
+    assert result["t_interval"][0] <= result["point_estimate"] <= result["t_interval"][1]
+    assert result["standard_error_two_way_cluster_robust"] >= 0
+
+
+def test_two_way_cluster_robust_interval_handles_sparse_class_cells():
+    from rid.benchmarks.crossed_cluster_inference import (
+        two_way_class_balanced_cluster_robust_interval,
+    )
+
+    rows = [
+        row for row in _balanced_class_crossed_rows()
+        if not (
+            row["task_id"] in (0, 1)
+            and row["scaffold_id"] % 3 == 0
+            and row["class_id"] == "positive"
+        )
+    ]
+    result = two_way_class_balanced_cluster_robust_interval(rows)
+    assert result["observed_task_scaffold_class_cells"] == len(rows)
+    assert np.isfinite(result["standard_error_two_way_cluster_robust"])
+    assert result["degrees_of_freedom"] == 5
