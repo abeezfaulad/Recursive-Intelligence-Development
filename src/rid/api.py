@@ -13,6 +13,9 @@ from rid.lkr import KnowledgeVersion, SQLiteKnowledgeStore, VersionedKnowledgeSt
 from rid.pipeline import PipelineRun, RegisteredProposal, RIDPipeline
 from rid.sdpe import Hypothesis, HypothesisRegistry
 from rid.sfs import evaluate_candidate as evaluate_structural_candidate
+from rid.structure import Relationship, RIDStructure, StructuralIntervention
+from rid.structural_bridge import StructuralLearningBridge, compute_structural_flis
+from rid.structural_model import RIDStructuralModel, propose_relationship_additions, structural_feature_dim
 from rid.nn import (
     BackendCapabilities, LayerState, ModelBackend, ModelState, ParameterTensor, RIDModel, RIDTorchModel, available_backends,
     StateIntervention, StateLossEvaluator, compute_state_flis,
@@ -32,4 +35,7 @@ __all__ = [
     "evaluate_structural_candidate", "explain_candidate_evaluation",
     "get_backend", "rank_candidates", "register_backend",
     "sequential_hoeffding_bounds", "validate_retention_ledger", "StateIntervention", "StateLossEvaluator", "compute_state_flis",
+    "Relationship", "RIDStructure", "StructuralIntervention", "StructuralLearningBridge",
+    "compute_structural_flis", "RIDStructuralModel", "propose_relationship_additions",
+    "structural_feature_dim",
 ]

@@ -29,6 +29,7 @@ Changelog = "https://github.com/abeezfaulad/Recursive-Intelligence-Development/b
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.5", "numpy>=1.26", "build>=1.2", "twine>=5"]
+structural = ["numpy>=1.26"]
 gnn = ["numpy>=1.26", "torch>=2.2", "torch-geometric>=2.5", "scikit-learn>=1.3"]
 ogb = ["numpy>=1.26", "torch>=2.2,<2.6", "torch-geometric>=2.5", "ogb>=1.3.6"]
 nn = ["numpy>=1.26"]
@@ -42,6 +43,8 @@ rid-gnn-lab = "rid.benchmarks.gnn_lab.synthetic:main"
 rid-ogb-molhiv = "rid.benchmarks.gnn_lab.ogb_molhiv:main"
 rid-goodpcba-preflight = "rid.benchmarks.gnn_lab.goodpcba_preflight:main"
 rid-goodpcba-smoke = "rid.benchmarks.gnn_lab.goodpcba_smoke:main"
+rid-structural-transfer = "rid.benchmarks.structural_transfer:main"
+rid-flis-scaling = "rid.benchmarks.flis_scaling:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

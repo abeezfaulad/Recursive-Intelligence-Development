@@ -119,3 +119,45 @@ def test_immutable_flis_result_remains_deepcopy_and_asdict_compatible():
     assert restored.interactions == result.interactions
     with pytest.raises(TypeError, match="immutable"):
         copied.interactions[frozenset({"A"})] = 100.0
+
+
+def test_shapley_allocation_of_mobius_dividends_matches_permutation_definition():
+    items = ("A", "B", "C")
+    improvements = {
+        frozenset(): 0.0,
+        frozenset({"A"}): 1.2,
+        frozenset({"B"}): -0.3,
+        frozenset({"C"}): 0.7,
+        frozenset({"A", "B"}): 2.1,
+        frozenset({"A", "C"}): 0.4,
+        frozenset({"B", "C"}): 1.8,
+        frozenset(items): 3.6,
+    }
+    baseline_loss = 10.0
+    losses = {
+        coalition: baseline_loss - value
+        for coalition, value in improvements.items()
+    }
+    result = compute_flis(losses, items)
+
+    for item in items:
+        dividend_allocation = sum(
+            dividend / len(coalition)
+            for coalition, dividend in result.interactions.items()
+            if item in coalition
+        )
+        permutation_marginals = []
+        for order in permutations(items):
+            predecessors = set()
+            for current in order:
+                if current == item:
+                    before = frozenset(predecessors)
+                    after = frozenset(predecessors | {item})
+                    permutation_marginals.append(
+                        result.improvements[after] - result.improvements[before]
+                    )
+                    break
+                predecessors.add(current)
+        assert dividend_allocation == pytest.approx(
+            sum(permutation_marginals) / len(permutation_marginals)
+        )

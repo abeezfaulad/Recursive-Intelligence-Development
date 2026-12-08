@@ -7,6 +7,46 @@
 - Added an immutable backend-independent ModelState schema, deterministic SHA-256 fingerprints, and compatible NumPy/PyTorch parameter transfer through export_state() and load_state(). Added compute_state_flis() to evaluate exact Möbius interactions across model-state intervention coalitions from a shared starting state, with an explicit exponential-compute cap.
 - Added backend registration, model training, persistence, RNG-isolation tests, an optional PyTorch CI job, a quickstart example, and AI Engine scope/limitations documentation. This remains an early MLP engine, not evidence of RID-specific learning superiority.
 
+- Add a conditional integration test for the structural wrapper's default RID backend-registry factory, ready to run when the separate neural-engine module is merged.
+
+- Validate both relationship identity/order and weights before applying a GINE latent-relationship gate intervention to a candidate model copy.
+
+- Add a regression test proving that the implementation's equal-share allocation of Möbius dividends matches the direct permutation definition of the Shapley value.
+
+- Add a preliminary prior-art/originality audit separating established Möbius/Shapley interaction mathematics, polynomial features, graph structure learning, and GNN methods from RID's candidate systems-level research hypothesis.
+
+- Document the GINE RID relationship map's exact feature dimension, derivative, and local Lipschitz bound, with explicit limits on semantic and global guarantees.
+
+- Add a configurable hard cap on GOOD-PCBA GINE RID structural feature width to prevent uncontrolled quadratic relationship-interaction expansion.
+
+- Restrict the OGB MolHIV development runner to official-validation reporting; it no longer indexes or evaluates the official test partition, with a regression test guarding the holdout boundary.
+
+- Integrate the differentiable RID relationship and pair-interaction feature map into GOOD-PCBA GINE pooled representations, with persistent latent relationship gates and bounded gate-activation candidates for fixed-dimension FLIS coalitions.
+
+- Add bounded label-preserving GOOD-PCBA GINE model-state intervention candidates for bond-embedding and message-MLP parameters. The adapter applies interventions to fresh model copies and leaves molecular graphs/assay labels unchanged; it is not a semantic graph editor.
+
+- Add an exact-versus-Hessian FLIS scaling audit, deterministic synthetic derivative certificate, CLI, and CI artifact. The benchmark profiles exponential coalition counts and verifies approximation errors against a supplied analytically valid third-derivative bound.
+
+- Add discovery-tuned polynomial ridge and RBF kernel-ridge baselines to the structural-transfer simulation. Each receives a 16-configuration budget selected on discovery episodes only; validation episodes remain held out.
+
+- Add a model-facing structural feature wrapper and bounded deterministic relationship-addition proposals. The wrapper accepts a model factory and keeps neural backends optional at core import time.
+
+
+## Unreleased — RID structural learning milestone
+
+### Added
+- Immutable directed, typed, weighted relationship graphs with deterministic relationship and pairwise relationship-interaction feature construction.
+- Structural add/remove/reweight interventions and a validated bridge that commits graph changes only after separate discovery and validation gates.
+- Exact structural FLIS coalition evaluation from a shared immutable starting graph, with an explicit exponential evaluation cap.
+- A reproducible few-shot synthetic experiment designed to test whether exact FLIS can identify useful pairs of individually weak relationships, with random, greedy, singleton-only, all-edge, polynomial-crossing, no-change, and oracle comparators.
+- First 20-seed simulation artifact and report: exact FLIS recovered the designed pair in all 20 seeds; results are explicitly limited to the constructed synthetic task family.
+- Optional `ridpy[structural]` NumPy extra and `rid-structural-transfer` CLI.
+- Structural-learning architecture and simulation protocol documentation.
+
+### Limitations
+- The synthetic experiment has not yet been run and no performance result is claimed.
+- The feature map is a simple scalar multiplicative relationship representation. The backend-neutral structural wrapper now integrates with the optional RID MLP API; this does not yet provide a general message-passing architecture.
+- Candidate discovery is caller-supplied, and no real-world transfer, retention, novelty, or framework superiority is established.
 
 ## 1.0.0 — 2026-12-07 (RIDPy software release)
 

@@ -47,6 +47,7 @@ implementation, manifests, and commit are frozen.
 
 ```python
 from rid.core.evaluation import Candidate
+from rid.core.evaluation import Candidate
 from rid.benchmarks.gnn_lab.goodpcba_gnn import (
     adapt_goodpcba_gnn,
     goodpcba_per_graph_losses,
@@ -224,3 +225,157 @@ and tested before confirmatory test access.
   frozen manifests, and final CI verification on the latest commit.
 
 No dataset archive or graph tensors are bundled by this module.
+
+
+## Label-preserving GINE model-state intervention path
+
+The GINE adapter now provides
+`propose_goodpcba_gine_state_interventions(model)`. It returns a bounded,
+deterministic candidate pool and a `candidate_model_transform_fn` suitable for
+both `make_goodpcba_episode_callbacks` and
+`make_goodpcba_coalition_loss_callback`.
+
+The default pool scales selected bond-embedding and message-MLP weight tensors.
+Each intervention is applied to a fresh copy of the initial GINE model before
+few-shot adaptation. It does not edit molecular graphs or assay labels. The
+pool is capped at eight interventions so exact FLIS remains within its
+256-coalition guard.
+
+Example composition:
+
+```python
+from rid.core.evaluation import Candidate
+from rid.benchmarks.gnn_lab.goodpcba_gnn import (
+    adapt_goodpcba_gnn,
+    goodpcba_per_graph_losses,
+    propose_goodpcba_gine_state_interventions,
+)
+from rid.benchmarks.goodpcba_episode import (
+    make_goodpcba_episode_callbacks,
+    make_goodpcba_coalition_loss_callback,
+)
+from rid.benchmarks.goodpcba_study import run_goodpcba_five_arm_episode
+
+interventions, model_state_transform = propose_goodpcba_gine_state_interventions(
+    initial_model,
+    scales=(0.9, 1.1),
+    max_candidates=8,
+)
+candidates = (Candidate("no-change", "common few-shot adaptation"), *interventions)
+
+def adapt_fn(model, support):
+    return adapt_goodpcba_gnn(
+        model, support, steps=20, batch_size=32,
+        learning_rate=1e-3, weight_decay=1e-5,
+    )
+
+def loss_fn(model, graphs):
+    return goodpcba_per_graph_losses(model, graphs)
+
+paired = make_goodpcba_episode_callbacks(
+    initial_model,
+    no_change_candidate_id="no-change",
+    adapt_fn=adapt_fn,
+    evaluate_losses_fn=loss_fn,
+    candidate_model_transform_fn=model_state_transform,
+    random_seed=2026,
+)
+coalition_loss = make_goodpcba_coalition_loss_callback(
+    initial_model,
+    adapt_fn=adapt_fn,
+    evaluate_losses_fn=loss_fn,
+    candidate_model_transform_fn=model_state_transform,
+    random_seed=2026,
+)
+
+result = run_goodpcba_five_arm_episode(
+    episode,
+    candidates,
+    no_change_candidate_id="no-change",
+    measure_candidate=paired.measure_candidate,
+    query_evaluator=paired.query_evaluator,
+    coalition_loss_evaluator=coalition_loss,
+    random_seed=2026,
+)
+```
+
+These are **parameter-state interventions**, not semantic graph edits and not
+proof that a tensor corresponds to a scientifically meaningful relationship.
+They provide a label-preserving path for testing whether bounded changes to
+bond/message representations affect future-task adaptation while retaining
+previous-task performance. Candidate paths, scales, model initialization,
+adaptation budget, and episode partitions must be frozen before validation.
+The official OOD test remains unopened. This implementation makes the
+experiment executable in principle; it does not report a completed real-data
+result.
+
+
+## Direct RID latent-relationship integration in GINE
+
+`GoodPCBAGNN` now accepts an optional `rid_structure`. Its nodes correspond
+to the GINE pooled hidden channels. After global mean pooling, the model
+applies the same differentiable RID feature map used by
+`RIDStructure.transform`:
+
+[
+z_e=w_e h_{u_e}h_{v_e},\
+z_{e,f}=z_ez_f.
+]
+
+The relationship and pair-interaction features are concatenated with the
+pooled GINE representation before the task head. The constructor checks the
+resulting feature width against `max_structural_features` (default 4,096)
+before allocating the task head, preventing accidental quadratic feature
+expansion from a large relationship superset. The implementation uses
+Torch tensor operations, so gradients flow through the relationship features.
+Relationship indices, weights, and activation gates are persistent model
+buffers and therefore participate in model-state hashing/checkpointing.
+
+To let exact FLIS evaluate candidate latent relationships without changing
+the GINE head dimension, construct a fixed *superset* structure and initialize
+candidate gates to zero:
+
+```python
+from rid.structure import RIDStructure, Relationship
+from rid.benchmarks.gnn_lab.goodpcba_gnn import (
+    GoodPCBAGNN,
+    propose_goodpcba_rid_relationship_gate_interventions,
+)
+
+latent_candidates = RIDStructure(
+    nodes=tuple(f"h{i}" for i in range(64)),
+    relationships=(
+        Relationship("h0", "h7", "latent-candidate-a", 0.8),
+        Relationship("h3", "h11", "latent-candidate-b", 1.1),
+    ),
+)
+initial_model = GoodPCBAGNN(
+    atom_feature_cardinalities=atom_cardinalities,
+    bond_feature_cardinalities=bond_cardinalities,
+    num_tasks=num_tasks,
+    hidden_channels=64,
+    rid_structure=latent_candidates,
+    rid_relationship_gates=(0.0, 0.0),
+)
+candidates, candidate_model_transform_fn = (
+    propose_goodpcba_rid_relationship_gate_interventions(
+        initial_model, target_gate=1.0, max_candidates=8
+    )
+)
+```
+
+Pass `candidate_model_transform_fn` to both GOOD-PCBA callback factories.
+Each coalition starts from the same initial GINE state and activates only its
+selected relationship gates. When two gates are active, their pairwise
+relationship-interaction feature is also present. This keeps model dimensions
+fixed across coalitions and leaves molecular graphs and assay labels
+unchanged.
+
+These are relationships between learned latent channels, not chemical bonds.
+The feature map's endpoint product is symmetric; direction/type are retained
+as metadata but are not separately encoded in the scalar product. The
+candidate superset, channel identities, weights, gate initialization, and
+adaptation budget must be frozen from training-only evidence before
+validation. The code and CPU integration tests establish an executable,
+differentiable path, not a completed GOOD-PCBA scientific result or a claim
+that the latent channels have human-interpretable meaning.
