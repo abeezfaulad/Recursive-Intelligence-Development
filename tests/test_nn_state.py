@@ -50,7 +50,7 @@ def test_parameter_tensor_rejects_non_finite_values(dtype, fmt, invalid):
 
 def test_parameter_tensor_accepts_finite_float32_and_float64():
     for dtype, fmt in (("float32", "=f"), ("float64", "=d")):
-        tensor = ParameterTensor(shape=(2,), dtype=dtype, data=struct.pack(fmt * 0 + fmt, 0.25) + struct.pack(fmt, -1.5))
+        tensor = ParameterTensor(shape=(2,), dtype=dtype, data=struct.pack(fmt, 0.25) + struct.pack(fmt, -1.5))
         assert tensor.shape == (2,)
 
 
