@@ -36,6 +36,21 @@ def test_torch_backend_save_load_round_trip(tmp_path):
     np.testing.assert_allclose(restored.predict_proba(X), expected, rtol=1e-6, atol=1e-6)
 
 
+def test_torch_backend_load_rejects_non_finite_checkpoint(tmp_path):
+    model = create_model(
+        backend="torch", input_dim=2, output_dim=2, hidden_dims=(4,), seed=2
+    )
+    path = tmp_path / "corrupt-torch-model.rid"
+    model.save(path)
+    payload = torch.load(path, map_location="cpu", weights_only=True)
+    first_key = next(iter(payload["state_dict"]))
+    payload["state_dict"][first_key][0, 0] = float("nan")
+    torch.save(payload, path)
+
+    with pytest.raises(ValueError, match="finite tensor"):
+        type(model).load(path)
+
+
 def test_torch_backend_regression():
     X = np.linspace(-1, 1, 60).reshape(-1, 1)
     y = 2.5 * X + 0.25
