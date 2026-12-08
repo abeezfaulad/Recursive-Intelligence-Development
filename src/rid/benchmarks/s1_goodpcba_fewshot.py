@@ -54,7 +54,7 @@ def _rid_latent_structure(hidden_channels: int) -> RIDStructure:
     if hidden_channels < 16:
         raise ValueError("hidden_channels must be at least 16")
     nodes = tuple(f"h{index}" for index in range(hidden_channels))
-    starts = tuple(round(index * (hidden_channels - 2) / 8) for index in range(8))
+    starts = tuple((index * hidden_channels) // 8 for index in range(8))
     relationships = tuple(
         Relationship(
             f"h{start}",
@@ -100,37 +100,67 @@ def _support_sets(
 
     support: dict[int, list[Any]] = {}
     for task_id in task_ids:
-        selected: list[int] = []
-        for label in (1.0, 0.0):
-            candidates = np.flatnonzero(
-                np.isfinite(labels[:, task_id]) & (labels[:, task_id] == label)
+        positive_indices = np.flatnonzero(
+            np.isfinite(labels[:, task_id]) & (labels[:, task_id] == 1.0)
+        )
+        negative_indices = np.flatnonzero(
+            np.isfinite(labels[:, task_id]) & (labels[:, task_id] == 0.0)
+        )
+        rng = np.random.default_rng(seed + 1009 * int(task_id))
+        positive_indices = rng.permutation(positive_indices)
+        negative_indices = rng.permutation(negative_indices)
+
+        positive_by_group: dict[int, int] = {}
+        negative_by_group: dict[int, int] = {}
+        for index in positive_indices:
+            positive_by_group.setdefault(int(groups[index]), int(index))
+        for index in negative_indices:
+            negative_by_group.setdefault(int(groups[index]), int(index))
+
+        positive_only = sorted(set(positive_by_group) - set(negative_by_group))
+        negative_only = sorted(set(negative_by_group) - set(positive_by_group))
+        shared = sorted(set(positive_by_group) & set(negative_by_group))
+        rng.shuffle(positive_only)
+        rng.shuffle(negative_only)
+        rng.shuffle(shared)
+
+        positive_groups = positive_only[:shots_per_class]
+        positive_groups.extend(
+            shared[: max(0, shots_per_class - len(positive_groups))]
+        )
+        chosen_shared_for_positive = set(positive_groups) & set(shared)
+        remaining_shared = [
+            group for group in shared if group not in chosen_shared_for_positive
+        ]
+        negative_groups = negative_only[:shots_per_class]
+        negative_groups.extend(
+            remaining_shared[: max(0, shots_per_class - len(negative_groups))]
+        )
+        if (
+            len(positive_groups) != shots_per_class
+            or len(negative_groups) != shots_per_class
+            or set(positive_groups).intersection(negative_groups)
+        ):
+            raise ValueError(
+                f"task {task_id} cannot supply {shots_per_class} positive and "
+                f"{shots_per_class} negative support examples from ten distinct "
+                "training scaffolds in the selected training split"
             )
-            rng = np.random.default_rng(seed + 1009 * int(task_id) + int(label == 0.0))
-            candidates = rng.permutation(candidates)
-            selected_groups: set[int] = set()
-            for index in candidates:
-                group = int(groups[index])
-                if group in selected_groups:
-                    continue
-                selected.append(int(index))
-                selected_groups.add(group)
-                if len(selected_groups) == shots_per_class:
-                    break
-            if len(selected_groups) != shots_per_class:
-                raise ValueError(
-                    f"task {task_id} cannot supply {shots_per_class} distinct "
-                    f"scaffolds for class {int(label)} in the selected training dataset"
-                )
+
+        selected = [
+            positive_by_group[group] for group in positive_groups
+        ] + [
+            negative_by_group[group] for group in negative_groups
+        ]
         graphs = [train_dataset[index] for index in selected]
         observed = [float(_as_numpy(graph.y).reshape(-1)[task_id]) for graph in graphs]
         if sum(value == 1.0 for value in observed) != shots_per_class:
             raise AssertionError("support sampler did not return the required positive shots")
         if sum(value == 0.0 for value in observed) != shots_per_class:
             raise AssertionError("support sampler did not return the required negative shots")
-        if len({_scaffold_id(graph) for graph in graphs[:shots_per_class]}) != shots_per_class:
-            raise AssertionError("positive support graphs do not have distinct scaffolds")
-        if len({_scaffold_id(graph) for graph in graphs[shots_per_class:]}) != shots_per_class:
-            raise AssertionError("negative support graphs do not have distinct scaffolds")
+        selected_groups = [_scaffold_id(graph) for graph in graphs]
+        if len(set(selected_groups)) != 2 * shots_per_class:
+            raise AssertionError("support examples must use ten distinct scaffolds")
         support[int(task_id)] = graphs
     return support
 
