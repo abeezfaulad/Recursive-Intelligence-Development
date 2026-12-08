@@ -1,0 +1,103 @@
+name: RID v2.1 Long-Run Benchmarks
+
+on:
+  push:
+    branches: [research/v2.1-damage-audit]
+    paths:
+      - ".github/workflows/v2.1-long-run.yml"
+      - "src/rid/benchmarks/**"
+      - "src/rid/nn/**"
+      - "pyproject.toml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  long-run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install package and benchmark dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev,torch]"
+
+      - name: Run 500-seed classical v2.1 benchmark
+        run: |
+          python -m rid.benchmarks.synthetic_v2 \
+            --seeds 500 \
+            --output-dir benchmark-results-v2.1-final-classical
+
+      - name: Run 500-seed neural v2.1 benchmark
+        run: |
+          python -m rid.benchmarks.synthetic_v2_neural \
+            --train-seeds 500 \
+            --validation-seeds 200 \
+            --test-seeds 500 \
+            --epochs 150 \
+            --hidden-dim 128 \
+            --device cpu \
+            --output-dir benchmark-results-v2.1-final-neural
+
+      - name: Validate output metadata and row counts
+        run: |
+          python - <<'PY'
+          import csv
+          import json
+          from pathlib import Path
+
+          checks = [
+              ("benchmark-results-v2.1-final-classical", 24_500, 49),
+              ("benchmark-results-v2.1-final-neural", 28_000, 56),
+          ]
+          for directory, expected_runs, expected_summaries in checks:
+              root = Path(directory)
+              payload = json.loads((root / "summary.json").read_text())
+              with (root / "runs.csv").open(newline="") as stream:
+                  run_count = sum(1 for _ in csv.DictReader(stream))
+              assert payload["config"]["output_dir"] == directory, (
+                  directory, payload["config"]["output_dir"]
+              )
+              assert run_count == expected_runs, (directory, run_count, expected_runs)
+              assert len(payload["summary"]) == expected_summaries, (
+                  directory, len(payload["summary"]), expected_summaries
+              )
+              print(f"{directory}: rows={run_count}, summary_rows={len(payload['summary'])}, output_dir=OK")
+
+          neural = json.loads(Path(checks[1][0], "summary.json").read_text())
+          assert neural["train_episodes"] == 3_500, neural["train_episodes"]
+          assert neural["validation_episodes"] == 1_400, neural["validation_episodes"]
+          assert neural["test_episodes_per_scenario"] == 500
+          print("neural episode counts: OK")
+          PY
+
+      - name: Create SHA-256 checksums
+        run: |
+          sha256sum \
+            benchmark-results-v2.1-final-classical/runs.csv \
+            benchmark-results-v2.1-final-classical/summary.json \
+            benchmark-results-v2.1-final-neural/runs.csv \
+            benchmark-results-v2.1-final-neural/summary.json \
+            > benchmark-results-v2.1-checksums.sha256
+          cat benchmark-results-v2.1-checksums.sha256
+
+      - name: Upload v2.1 benchmark artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: rid-v2.1-500-seed-benchmarks
+          path: |
+            benchmark-results-v2.1-final-classical/
+            benchmark-results-v2.1-final-neural/
+            benchmark-results-v2.1-checksums.sha256
+          if-no-files-found: error
+          retention-days: 30
