@@ -10,10 +10,11 @@ The original synthetic-v2 run remains the historical baseline.
 
 Policy code receives only independent discovery and validation samples for
 target gain, old-task damage, and intervention cost. Simulator truth is used
-only to score held-out test outcomes. Query labels from disjoint synthetic
-training episodes are permitted as supervised training targets; validation
-episode labels are used only for early stopping. Untouched test query outcomes
-are never passed to selection or model fitting.
+for synthetic neural supervision only on disjoint training episodes: their
+query means and latent damage/cost values form supervised utility targets.
+Separate validation episodes supply early-stopping labels. For the baseline
+policy simulator, latent damage and costs are not policy inputs. Untouched test
+query outcomes and latent test scoring values never enter fitting or selection.
 
 The adaptive selector freezes one action using discovery samples and evaluates
 only that action on independent validation samples. Its confidence calculation
