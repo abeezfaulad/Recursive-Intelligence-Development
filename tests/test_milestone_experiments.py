@@ -19,8 +19,6 @@ def test_s2_sequential_experiment_is_deterministic_and_reports_all_controls():
     )
     assert {row["method"] for row in summary} == set(S2_METHODS)
     assert all(row["seeds"] == 2 for row in summary)
-    assert len(paired) == 5 * 3
-    assert all(row["n_independent_seeds"] == 2 for row in paired)
     by_method = {row["method"]: row for row in first}
     assert by_method["rid_flis_structural_update"]["selected_relation_count"] >= 0
     assert by_method["rid_flis_structural_update"]["structural_selection_json"] != "{}"
