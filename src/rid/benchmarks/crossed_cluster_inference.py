@@ -396,6 +396,7 @@ def two_way_class_balanced_cluster_robust_interval(
     critical = float(student_t.ppf(
         0.5 + float(confidence) / 2.0, degrees_freedom
     ))
+    one_sided_critical = float(student_t.ppf(float(confidence), degrees_freedom))
     return {
         "estimand": (
             "equal-task mean of one-half equal-scaffold positive-class effect "
@@ -409,6 +410,9 @@ def two_way_class_balanced_cluster_robust_interval(
             float(point - critical * standard_error),
             float(point + critical * standard_error),
         ],
+        "one_sided_upper_confidence_bound": float(
+            point + one_sided_critical * standard_error
+        ),
         "raw_variance": raw_variance,
         "variance_clipped_to_zero": bool(raw_variance < 0.0),
         "task_cluster_count": n_tasks,
