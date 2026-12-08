@@ -62,7 +62,7 @@ For each family, require:
 - per-dataset and per-family effects, with source clusters—not episodes or seeds—as the inferential unit;
 - a predeclared non-inferiority/harm margin per family and no pooling away a harmed family.
 
-No raw data are downloaded or test partitions opened by this protocol draft.
+The candidate source matrix and exclusions are recorded in docs/research/S6_DATASET_SOURCE_CANDIDATES.md. No raw data are downloaded or test partitions opened by this protocol draft.
 
 ### Required next S6 gate
 1. Complete source, license, provenance, and data-schema review.
