@@ -22,6 +22,7 @@ import numpy as np
 from rid.benchmarks.structural_transfer import run_simulation as run_s3_simulation
 from rid.benchmarks.synthetic import Config as S5Config
 from rid.benchmarks.synthetic import run_benchmark as run_s5_benchmark
+from rid.benchmarks.s2_structural import prepare_s2_structural_arms
 
 
 # S2: sequential learning with fixed old-task evaluation banks ----------------
@@ -31,6 +32,8 @@ S2_METHODS = (
     "uniform_replay",
     "relation_weighted_replay",
     "diagonal_ewc",
+    "rid_flis_structural_update",
+    "matched_nonrelational_capacity_control",
 )
 
 
@@ -46,8 +49,12 @@ def _s2_make_tasks(seed: int, n_tasks: int, n_features: int,
         weight = shared + coefficients @ latent + rng.normal(scale=0.08, size=n_features)
         x_train = rng.normal(size=(train_size, n_features))
         x_eval = rng.normal(size=(eval_size, n_features))
-        y_train = x_train @ weight + rng.normal(scale=0.10, size=train_size)
-        y_eval = x_eval @ weight + rng.normal(scale=0.10, size=eval_size)
+        # Shared planted interaction gives the structural-update arm a
+        # genuine relational signal while retaining task-specific linear drift.
+        y_train = (x_train @ weight + 0.55 * x_train[:, 0] * x_train[:, 1]
+                   + rng.normal(scale=0.10, size=train_size))
+        y_eval = (x_eval @ weight + 0.55 * x_eval[:, 0] * x_eval[:, 1]
+                  + rng.normal(scale=0.10, size=eval_size))
         signature = np.linalg.solve(
             x_train.T @ x_train / train_size + 0.05 * np.eye(n_features),
             x_train.T @ y_train / train_size,
@@ -161,19 +168,35 @@ def _s2_train_one(method: str, tasks, seed: int, *, updates: int,
 def run_s2(*, seeds: int = 30, n_tasks: int = 6, n_features: int = 12,
            train_size: int = 96, eval_size: int = 256, updates: int = 60,
            batch_size: int = 48, replay_per_task: int = 16):
-    if seeds < 2 or n_tasks < 2 or n_features < 2 or updates < 1:
-        raise ValueError("S2 requires >=2 seeds/tasks/features and positive updates")
+    if seeds < 2 or n_tasks < 2 or n_features < 8 or updates < 1:
+        raise ValueError("S2 requires >=2 seeds/tasks, >=8 features, and positive updates")
     runs = []
     for seed in range(seeds):
         tasks = _s2_make_tasks(seed + 71_003, n_tasks, n_features, train_size, eval_size)
+        rid_tasks, matched_control_tasks, structure_audit = prepare_s2_structural_arms(
+            tasks, seed=seed + 19_021
+        )
+        method_tasks = {
+            "rid_flis_structural_update": rid_tasks,
+            "matched_nonrelational_capacity_control": matched_control_tasks,
+        }
         for method_index, method in enumerate(S2_METHODS):
+            training_tasks = method_tasks.get(method, tasks)
             result = _s2_train_one(
-                method, tasks, seed * 1009 + method_index,
+                method, training_tasks, seed * 1009 + method_index,
                 updates=updates, batch_size=batch_size,
                 replay_per_task=replay_per_task, learning_rate=0.025,
             )
             runs.append({
                 "seed": seed, "method": method,
+                "selected_relationships_json": json.dumps(
+                    structure_audit["selected_relationships"]
+                ) if method in method_tasks else "[]",
+                "selected_relation_count": (
+                    structure_audit["selected_relation_count"] if method in method_tasks else 0
+                ),
+                "structural_selection_json": json.dumps(structure_audit, sort_keys=True)
+                    if method == "rid_flis_structural_update" else "{}",
                 **{key: value for key, value in result.items()
                    if key not in {"risk_matrix", "forgetting_by_task"}},
                 "forgetting_by_task_json": json.dumps(result["forgetting_by_task"]),
