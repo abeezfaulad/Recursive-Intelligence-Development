@@ -40,7 +40,7 @@ The default output directory is `benchmark-results-v2/`.
    defined by non-positive realized query net utility, so this remains a
    descriptive simulator metric, not a calibrated population type-I error.
 5. **Bounded inference assumptions.** Target rewards are clipped to
-   `[-5,5]`; old-task damage observations are clipped to `[0,1]`.
+   `[-1,1]`; old-task damage observations are clipped to `[0,1]`.
    The conservative policy uses Hoeffding radii with independent validation
    task samples. This is valid only under the simulator's independent sampling
    and declared bounded-outcome assumptions. It is intentionally conservative.
@@ -76,7 +76,7 @@ claimed to be an autodifferentiated gradient method.
 
 ## Required analysis after execution
 
-Report scenario-level means, standard errors, coverage, admission count,
+Report scenario-level means, standard errors, paired per-seed utility differences against no-change, coverage, admission count,
 conditional false-admission rate, and paired per-seed net-utility differences
 against no-change. Inspect whether any apparent gain is driven by one scenario.
 Do not select a policy based on the final confirmatory seed set.
