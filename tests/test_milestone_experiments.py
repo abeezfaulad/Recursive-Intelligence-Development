@@ -65,6 +65,8 @@ def test_s2_real_digits_pilot_is_deterministic_and_feature_matched():
     assert len(rows) == 2 * len(METHODS)
     assert {row["method"] for row in summary} == set(METHODS)
     assert all(row["seeds"] == 2 for row in summary)
+    assert len(paired) == 5 * 3
+    assert all(row["n_independent_seeds"] == 2 for row in paired)
     for row in rows:
         assert math.isfinite(row["mean_forgetting"])
         assert math.isfinite(row["final_old_task_risk"])
