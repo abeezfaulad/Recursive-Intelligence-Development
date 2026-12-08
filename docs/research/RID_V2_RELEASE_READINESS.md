@@ -35,6 +35,7 @@ The current neural scorer is trained using simulator-derived targets on separate
 - [ ] Retarget the stacked changes to `main` in dependency order and resolve all conflicts.
 - [ ] Run the complete test suite on the final combined commit and supported Python versions.
 - [ ] Run formatting, lint, package build, wheel metadata checks, and install tests for core and optional extras.
+- [ ] Pass the new Rust/TypeScript core workflow on the final head; its initial prototypes are not yet proven cross-language conformant.
 - [ ] Run the synthetic-v2 and neural smoke benchmarks from the built wheel, not only from the source checkout.
 - [ ] Archive exact commands, configuration, seeds, environment, commit SHA, and output hashes.
 - [ ] Verify no generated benchmark output, private data, or restricted dataset content is accidentally included in the source distribution.
