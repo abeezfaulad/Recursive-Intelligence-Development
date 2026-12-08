@@ -98,3 +98,29 @@ def test_few_shot_audit_rejects_non_binary_observed_labels():
     inputs[0][0, 0] = 2.0
     with pytest.raises(ValueError, match="binary"):
         audit_few_shot_task_feasibility(*inputs)
+
+
+def test_five_shot_screen_requires_ten_distinct_support_scaffolds_across_classes():
+    inputs = list(_feasibility_inputs())
+    train_labels = inputs[0]
+    # Five scaffold groups each contain both classes, so class counts are
+    # individually sufficient but ten independent support scaffolds do not exist.
+    inputs[1] = np.repeat(np.arange(5, dtype=np.int64), 2)
+    train_labels = np.vstack([
+        np.asarray([[1.0] * train_labels.shape[1]] * 5),
+        np.asarray([[0.0] * train_labels.shape[1]] * 5),
+    ])
+    inputs[0] = train_labels
+    result = audit_few_shot_task_feasibility(
+        *inputs,
+        seed=3,
+        minimum_eligible_tasks=4,
+    )
+    assert result["eligible_task_count"] == 0
+    assert all(
+        task["train"]["positive_scaffold_groups"] == 5
+        and task["train"]["negative_scaffold_groups"] == 5
+        and task["train"]["distinct_support_scaffold_union"] == 5
+        and not task["support_feasible"]
+        for task in result["task_details"]
+    )
