@@ -60,3 +60,80 @@ def test_rejects_non_finite_values_and_wrong_prediction_dimension():
 def test_model_must_be_fitted_before_prediction():
     with pytest.raises(AttributeError, match="not fitted"):
         RidgeFewShotRegressor().predict([[1.0]])
+
+
+from rid import (
+    FewShotRegressionTask,
+    evaluate_few_shot_regression,
+)
+
+
+def _task(task_id, offset=0.0):
+    return FewShotRegressionTask(
+        task_id,
+        support_features=[[0.0], [1.0], [2.0]],
+        support_targets=[1.0 + offset, 3.0 + offset, 5.0 + offset],
+        query_features=[[3.0], [4.0]],
+        query_targets=[7.0 + offset, 9.0 + offset],
+    )
+
+
+def test_task_evaluation_fits_on_support_and_scores_query():
+    result = evaluate_few_shot_regression([_task("a"), _task("b", 2.0)])
+    assert result.n_tasks == 2
+    assert result.task_ids == ("a", "b")
+    assert len(result.task_mse) == 2
+    assert result.mean_mse >= 0.0
+    assert result.standard_error >= 0.0
+
+
+def test_task_evaluation_uses_a_fresh_estimator_for_each_task():
+    instances = []
+
+    class RecordingEstimator:
+        def __init__(self):
+            self.fit_called = False
+            instances.append(self)
+
+        def fit(self, x, y):
+            self.fit_called = True
+            self.offset = y[0]
+            return self
+
+        def predict(self, x):
+            assert self.fit_called
+            return [self.offset] * len(x)
+
+    evaluate_few_shot_regression(
+        [_task("a"), _task("b")],
+        estimator_factory=RecordingEstimator,
+    )
+    assert len(instances) == 2
+    assert instances[0] is not instances[1]
+    assert all(instance.fit_called for instance in instances)
+
+
+def test_task_validation_rejects_dimension_mismatch_and_nonfinite_values():
+    with pytest.raises(ValueError, match="dimensions must match"):
+        FewShotRegressionTask("bad", [[1.0]], [1.0], [[1.0, 2.0]], [1.0])
+    with pytest.raises(ValueError, match="finite"):
+        FewShotRegressionTask("bad", [[math.inf]], [1.0], [[1.0]], [1.0])
+
+
+def test_task_evaluation_rejects_duplicate_ids_and_empty_task_list():
+    with pytest.raises(ValueError, match="at least one task"):
+        evaluate_few_shot_regression([])
+    with pytest.raises(ValueError, match="unique"):
+        evaluate_few_shot_regression([_task("same"), _task("same")])
+
+
+def test_task_evaluation_rejects_bad_estimator_output():
+    class BadEstimator:
+        def fit(self, x, y):
+            return self
+
+        def predict(self, x):
+            return [math.nan] * len(x)
+
+    with pytest.raises(ValueError, match="finite"):
+        evaluate_few_shot_regression([_task("bad")], estimator_factory=BadEstimator)
