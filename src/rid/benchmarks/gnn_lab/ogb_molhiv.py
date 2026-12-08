@@ -1,8 +1,8 @@
 """OGB ogbg-molhiv scaffold-split development experiment for RID.
 
 All RID selection uses partitions of official train. Official validation is
-reported as an external development metric. The official test split is never
-loaded, indexed, predicted on, or reported by this module.
+reported as an external development metric. This module never indexes,
+predicts on, or reports examples from the official test partition.
 """
 from __future__ import annotations
 
@@ -181,7 +181,7 @@ def _evaluate(kind, candidate, support, future, retention, atom_dims, bond_dims,
 def run_ogb_molhiv(*, seeds=2, epochs=20, root="data/ogb", output_dir="ogb-molhiv-results",
                    device=None, support_size=256, discovery_size=256,
                    validation_size=256, retention_size=256):
-    """Run GCN/GAT RID selection on OGB MolHIV, with official test held out."""
+    """Run GCN/GAT RID selection; report official validation only, never test."""
     started = time.perf_counter()
     (torch, _, _, _, _, _, _, Dataset, Evaluator, atom_dims_fn, bond_dims_fn) = _optional_dependencies()
     from rid import RIDFramework
@@ -302,7 +302,7 @@ def run_ogb_molhiv(*, seeds=2, epochs=20, root="data/ogb", output_dir="ogb-molhi
         "summary": summary, "runs": rows,
         "limitations": [
             "The internal RID gate partitions are random stratified subsets of official train, not scaffold-disjoint from each other.",
-            "The official test split is never loaded or evaluated by this experiment module.",
+            "The official test partition is never indexed, predicted on, or evaluated by this experiment module.",
             "Official validation is a development metric and repeated CI executions are not confirmatory evidence.",
             "Edge thinning is training-time structural regularization, not a general knowledge-graph edit.",
             "Support-only training from scratch is a deliberately constrained few-shot setup and may underfit.",
