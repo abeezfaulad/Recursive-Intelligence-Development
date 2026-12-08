@@ -153,3 +153,23 @@ def test_task_evaluation_accepts_single_output_matrix_predictions():
     )
     assert result.n_tasks == 1
     assert result.standard_error == 0.0
+
+
+def test_task_evaluation_passes_fit_options_to_each_estimator():
+    seen = []
+
+    class ConfigurableEstimator:
+        def fit(self, x, y, *, epochs=0):
+            seen.append(epochs)
+            self.value = float(y[0])
+            return self
+
+        def predict(self, x):
+            return [self.value] * len(x)
+
+    evaluate_few_shot_regression(
+        [_task("a"), _task("b")],
+        estimator_factory=ConfigurableEstimator,
+        fit_kwargs={"epochs": 7},
+    )
+    assert seen == [7, 7]
