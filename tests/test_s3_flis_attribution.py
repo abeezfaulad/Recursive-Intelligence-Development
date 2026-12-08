@@ -8,7 +8,7 @@ from rid.benchmarks.s3_flis_attribution import (
 
 
 def test_exact_flis_recovers_planted_pair_against_no_interaction_null():
-    row = _permutation_attribution(17, permutations=128)
+    row = _null_attribution(17, null_replicates=128)
     assert row["observed_true_pair_dividend"] > 0
     assert row["true_pair_positive"] == 1
     assert 0.0 < row["no_interaction_null_p_value"] <= 0.05
