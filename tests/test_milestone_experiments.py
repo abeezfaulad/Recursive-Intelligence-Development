@@ -1,0 +1,39 @@
+import pytest
+
+from rid.benchmarks.milestone_experiments import (
+    S2_METHODS, S6_FAMILIES, run_s2, run_s4, run_s6,
+)
+
+
+def test_s2_sequential_experiment_is_deterministic_and_reports_all_controls():
+    first, summary = run_s2(seeds=2, n_tasks=3, n_features=4,
+                            train_size=24, eval_size=32, updates=8,
+                            batch_size=12, replay_per_task=4)
+    second, _ = run_s2(seeds=2, n_tasks=3, n_features=4,
+                       train_size=24, eval_size=32, updates=8,
+                       batch_size=12, replay_per_task=4)
+    assert len(first) == 2 * len(S2_METHODS)
+    assert [row["mean_forgetting"] for row in first] == pytest.approx(
+        [row["mean_forgetting"] for row in second]
+    )
+    assert {row["method"] for row in summary} == set(S2_METHODS)
+    assert all(row["seeds"] == 2 for row in summary)
+
+
+def test_s4_fixed_workload_profiles_quality_and_resource_cost():
+    rows = run_s4(repetitions=3, seed=5)
+    assert {row["method"] for row in rows} == {
+        "plain_linear", "six_relation_features"
+    }
+    assert all(row["mean_wall_seconds"] >= 0 for row in rows)
+    assert all(row["peak_traced_python_bytes"] >= 0 for row in rows)
+    assert all(row["query_mse"] >= 0 for row in rows)
+
+
+def test_s6_uses_one_shared_core_across_all_families():
+    runs, summary = run_s6(seeds=2, discovery_episodes_per_family=2,
+                           query_episodes_per_family=2)
+    assert {row["family"] for row in runs} == set(S6_FAMILIES)
+    for seed in range(2):
+        assert len({row["frozen_core_id"] for row in runs if row["seed"] == seed}) == 1
+    assert len(summary) == len(S6_FAMILIES) * 2

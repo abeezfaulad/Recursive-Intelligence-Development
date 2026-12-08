@@ -26,6 +26,8 @@ SCENARIOS = (
     "noisy",
     "partial_shift",
     "major_shift",
+    "missing_at_random",
+    "missing_not_at_random",
 )
 
 
@@ -81,7 +83,27 @@ def _features(rng: random.Random, scenario: str, dimensions: int, future: bool):
         else:
             value = _normal(rng)
         values.append(value + shift)
+    if scenario in {"missing_at_random", "missing_not_at_random"}:
+        observed = []
+        for value in values:
+            probability = (
+                0.20 if scenario == "missing_at_random"
+                else 0.10 + 0.65 * abs(value) / (1.0 + abs(value))
+            )
+            observed.append(0.0 if rng.random() < probability else value)
+        return observed
     return values
+
+
+def _mask_missing_features(values, scenario, rng):
+    observed = []
+    for value in values:
+        probability = (
+            0.20 if scenario == "missing_at_random"
+            else 0.10 + 0.65 * abs(value) / (1.0 + abs(value))
+        )
+        observed.append(0.0 if rng.random() < probability else value)
+    return observed
 
 
 def _dot(left, right):
@@ -130,12 +152,15 @@ def _collect_tasks(rng, scenario, cfg, world, future):
     noise = cfg.noise * (2.5 if scenario == "noisy" else 1.0)
     tasks = []
     for _ in range(cfg.query_tasks if future else cfg.support_tasks):
-        x = _features(rng, scenario, cfg.dimensions, future)
+        latent_x = _features(rng, scenario, cfg.dimensions, future)
+        observed_x = latent_x
+        if scenario in {"missing_at_random", "missing_not_at_random"}:
+            observed_x = _mask_missing_features(latent_x, scenario, rng)
         observed = {
-            action: _action_value(action, x, individual, pair_weights, noise, rng)
+            action: _action_value(action, latent_x, individual, pair_weights, noise, rng)
             for action in _actions(cfg.candidates)
         }
-        tasks.append((x, observed))
+        tasks.append((observed_x, observed))
     return tasks
 
 
@@ -288,6 +313,13 @@ def _aggregate(rows):
             "mean_net_utility": _mean(nets),
             "net_utility_se": _stderr(nets),
             "false_admission_rate": _mean([v.false_admission for v in values]),
+            "false_admission_rate_conditional_on_admission": (
+                sum(v.false_admission for v in values) /
+                sum(v.selected_actions > 0 for v in values)
+                if any(v.selected_actions > 0 for v in values) else None
+            ),
+            "coverage": _mean([float(v.selected_actions > 0) for v in values]),
+            "all_abstain": all(v.selected_actions == 0 for v in values),
             "mean_selected_actions": _mean([v.selected_actions for v in values]),
             "pair_selection_rate": _mean([v.selected_pair_actions for v in values]),
         })

@@ -31,6 +31,14 @@ jobs:
         run: python -m rid.benchmarks.synthetic --seeds 20 --output-dir benchmark-results
       - name: Run few-shot structural transfer simulation
         run: python -m rid.benchmarks.structural_transfer --seeds 20 --output-dir structural-results
+      - name: Run exploratory S2-S6 milestone experiments
+        run: python -m rid.benchmarks.milestone_experiments --s2-seeds 30 --s3-seeds 50 --s4-repetitions 40 --s5-seeds 100 --s6-seeds 30 --output-dir milestone-results
+      - name: Upload S2-S6 exploratory results
+        uses: actions/upload-artifact@v4
+        with:
+          name: rid-s2-s6-exploratory-results
+          path: milestone-results/
+          if-no-files-found: error
       - name: Run exact-versus-approximate FLIS scaling audit
         run: python -m rid.benchmarks.flis_scaling --max-interventions 10 --output-dir flis-scaling-results
       - name: Upload FLIS scaling results
