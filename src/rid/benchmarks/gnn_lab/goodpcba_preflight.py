@@ -172,24 +172,45 @@ def _graph_vector(data, slices: dict, key: str) -> np.ndarray:
     return values
 
 
-def _inspect_split(path: str | Path) -> dict:
+def _inspect_split(
+    path: str | Path,
+    *,
+    inspect_label_values: bool = True,
+) -> dict:
+    """Inspect scaffold metadata; optionally inspect label values for development splits.
+
+    The official OOD-test payload is loaded only because its scaffold IDs are
+    stored in the same PyG collated object. When inspect_label_values=False,
+    this function reads the label tensor shape only and does not compute label
+    counts, class balance, losses, or metrics from the confirmatory split.
+    """
     data, slices = _load_pyg_collated(path)
     group_ids = _graph_vector(data, slices, "domain_id")
     labels = getattr(data, "y", None)
     if labels is None:
         raise ValueError(f"processed split has no labels: {path}")
-    if hasattr(labels, "detach"):
-        labels = labels.detach().cpu().numpy()
-    labels = np.asarray(labels)
-    if labels.ndim == 1:
-        labels = labels.reshape(-1, 1)
-    label_summary = _summarize_labels(labels, group_ids.size, path)
-    return {
+    label_shape = tuple(int(value) for value in labels.shape)
+    if len(label_shape) == 1:
+        label_task_count = 1
+    elif len(label_shape) == 2:
+        label_task_count = label_shape[1]
+    else:
+        raise ValueError(f"label tensor must have one or two dimensions: {path}")
+    result = {
         "graph_count": int(group_ids.size),
         "scaffold_group_count": int(np.unique(group_ids).size),
-        **label_summary,
+        "label_task_count": label_task_count,
         "group_ids": group_ids,
     }
+    if inspect_label_values:
+        if hasattr(labels, "detach"):
+            labels = labels.detach().cpu().numpy()
+        labels = np.asarray(labels)
+        if labels.ndim == 1:
+            labels = labels.reshape(-1, 1)
+        result.update(_summarize_labels(labels, group_ids.size, path))
+        result["labels"] = labels
+    return result
 
 
 def _summarize_labels(labels: np.ndarray, graph_count: int, path: str | Path) -> dict:
@@ -216,6 +237,154 @@ def _summarize_labels(labels: np.ndarray, graph_count: int, path: str | Path) ->
     }
 
 
+def _per_task_class_support(labels: np.ndarray, group_ids: Sequence[int]) -> list[dict]:
+    """Count observed classes and scaffold groups for every assay column."""
+    values = np.asarray(labels, dtype=float)
+    groups = np.asarray(group_ids, dtype=np.int64).reshape(-1)
+    if values.ndim != 2 or values.shape[0] != groups.size:
+        raise ValueError("labels must be a 2D graph-by-task matrix aligned with scaffold IDs")
+    if np.isinf(values).any():
+        raise ValueError("labels contain infinity")
+    observed = np.isfinite(values)
+    if not np.isin(values[observed], [0.0, 1.0]).all():
+        raise ValueError("observed PCBA labels must be binary")
+    rows = []
+    for task_id in range(values.shape[1]):
+        column = values[:, task_id]
+        positive = np.isfinite(column) & (column == 1.0)
+        negative = np.isfinite(column) & (column == 0.0)
+        rows.append({
+            "task_id": int(task_id),
+            "observed_count": int(np.sum(positive | negative)),
+            "positive_count": int(np.sum(positive)),
+            "negative_count": int(np.sum(negative)),
+            "positive_scaffold_groups": int(np.unique(groups[positive]).size),
+            "negative_scaffold_groups": int(np.unique(groups[negative]).size),
+        })
+    return rows
+
+
+def audit_few_shot_task_feasibility(
+    train_labels: np.ndarray,
+    train_group_ids: Sequence[int],
+    discovery_labels: np.ndarray,
+    discovery_group_ids: Sequence[int],
+    validation_labels: np.ndarray,
+    validation_group_ids: Sequence[int],
+    *,
+    seed: int = 2026,
+    support_examples_per_class: int = 5,
+    minimum_support_scaffolds_per_class: int = 5,
+    minimum_query_scaffolds_per_class: int = 2,
+    minimum_eligible_tasks: int = 80,
+) -> dict:
+    """Screen assay columns as held-out few-shot tasks using development labels only.
+
+    A task is eligible only when the training partition can supply the required
+    positive/negative support examples from distinct scaffold groups and both
+    discovery and validation contain each class in enough scaffold groups.
+    Eligible assay identities are deterministically split 50/25/25 into
+    meta-training, development, and confirmatory task identities. The assay
+    split is a feasibility allocation; confirmatory outcomes are not read here.
+    """
+    integer_options = {
+        "seed": seed,
+        "support_examples_per_class": support_examples_per_class,
+        "minimum_support_scaffolds_per_class": minimum_support_scaffolds_per_class,
+        "minimum_query_scaffolds_per_class": minimum_query_scaffolds_per_class,
+        "minimum_eligible_tasks": minimum_eligible_tasks,
+    }
+    for name, value in integer_options.items():
+        if isinstance(value, bool) or not isinstance(value, (int, np.integer)):
+            raise ValueError(f"{name} must be an integer")
+    if seed < 0 or support_examples_per_class < 1:
+        raise ValueError("seed must be non-negative and support examples positive")
+    if minimum_support_scaffolds_per_class < support_examples_per_class:
+        raise ValueError("support scaffold minimum must be at least the per-class shot count")
+    if minimum_query_scaffolds_per_class < 2 or minimum_eligible_tasks < 1:
+        raise ValueError("query scaffold minimum must be at least two and task minimum positive")
+
+    train_rows = _per_task_class_support(train_labels, train_group_ids)
+    discovery_rows = _per_task_class_support(discovery_labels, discovery_group_ids)
+    validation_rows = _per_task_class_support(validation_labels, validation_group_ids)
+    if not (len(train_rows) == len(discovery_rows) == len(validation_rows)):
+        raise ValueError("task/assay dimensions must match across development partitions")
+
+    rows = []
+    eligible = []
+    for train, discovery, validation in zip(train_rows, discovery_rows, validation_rows):
+        task_id = train["task_id"]
+        support_ok = (
+            train["positive_count"] >= support_examples_per_class
+            and train["negative_count"] >= support_examples_per_class
+            and train["positive_scaffold_groups"] >= minimum_support_scaffolds_per_class
+            and train["negative_scaffold_groups"] >= minimum_support_scaffolds_per_class
+        )
+        discovery_ok = (
+            discovery["positive_scaffold_groups"] >= minimum_query_scaffolds_per_class
+            and discovery["negative_scaffold_groups"] >= minimum_query_scaffolds_per_class
+        )
+        validation_ok = (
+            validation["positive_scaffold_groups"] >= minimum_query_scaffolds_per_class
+            and validation["negative_scaffold_groups"] >= minimum_query_scaffolds_per_class
+        )
+        is_eligible = bool(support_ok and discovery_ok and validation_ok)
+        if is_eligible:
+            eligible.append(task_id)
+        rows.append({
+            "task_id": task_id,
+            "train": train,
+            "discovery": discovery,
+            "validation": validation,
+            "support_feasible": bool(support_ok),
+            "discovery_query_feasible": bool(discovery_ok),
+            "validation_query_feasible": bool(validation_ok),
+            "eligible": is_eligible,
+        })
+
+    rng = np.random.default_rng(int(seed))
+    shuffled = [int(value) for value in rng.permutation(np.asarray(eligible, dtype=np.int64))]
+    n_train = int(np.floor(0.50 * len(shuffled)))
+    n_development = int(np.floor(0.25 * len(shuffled)))
+    task_splits = {
+        "meta_train_task_ids": shuffled[:n_train],
+        "development_task_ids": shuffled[n_train:n_train + n_development],
+        "confirmatory_task_ids": shuffled[n_train + n_development:],
+    }
+    eligible_count = len(eligible)
+    enough_tasks = eligible_count >= minimum_eligible_tasks
+    return {
+        "status": (
+            "feasibility_screen_passed_not_preregistered"
+            if enough_tasks else
+            "insufficient_eligible_tasks_for_predeclared_allocation"
+        ),
+        "task_definition": "one PCBA assay column is one binary prediction task",
+        "support_design": {
+            "positive_examples_per_task": int(support_examples_per_class),
+            "negative_examples_per_task": int(support_examples_per_class),
+            "total_support_examples_per_task": int(2 * support_examples_per_class),
+            "minimum_distinct_training_scaffolds_per_class": int(minimum_support_scaffolds_per_class),
+        },
+        "query_design": {
+            "minimum_distinct_scaffolds_per_class_in_discovery": int(minimum_query_scaffolds_per_class),
+            "minimum_distinct_scaffolds_per_class_in_validation": int(minimum_query_scaffolds_per_class),
+        },
+        "minimum_eligible_tasks": int(minimum_eligible_tasks),
+        "eligible_task_count": eligible_count,
+        "task_split_counts": {name: len(values) for name, values in task_splits.items()},
+        "task_splits": task_splits,
+        "task_details": rows,
+        "limitations": [
+            "Task feasibility is screened using training, discovery, and validation labels only.",
+            "Confirmatory OOD-test label values and prediction outcomes are not used by this audit.",
+            "The 50/25/25 task-identity allocation is a design screen, not a completed power analysis.",
+            "Assay tasks may be statistically dependent; the confirmatory inference unit and any crossed task/scaffold dependence must be specified in the frozen protocol.",
+            "Passing this screen does not prove few-shot transfer or RID superiority.",
+        ],
+    }
+
+
 def run_preflight(
     archive: str | Path,
     *,
@@ -228,13 +397,13 @@ def run_preflight(
     output.mkdir(parents=True, exist_ok=True)
     extracted = _extract_selected_files(archive_path, output)
 
-    inspected = {
-        name: _inspect_split(path)
-        for name, path in extracted.items()
-    }
     train_name = "GOODPCBA/scaffold/processed/covariate_train.pt"
     validation_name = "GOODPCBA/scaffold/processed/covariate_val.pt"
     test_name = "GOODPCBA/scaffold/processed/covariate_test.pt"
+    inspected = {
+        name: _inspect_split(path, inspect_label_values=(name != test_name))
+        for name, path in extracted.items()
+    }
 
     group_counts = validate_group_disjointness({
         "train": inspected[train_name]["group_ids"],
@@ -254,6 +423,17 @@ def run_preflight(
         discovery_indices,
         validation_indices,
     ) = partition_validation_groups(inspected[validation_name]["group_ids"], seed=seed)
+
+    validation_labels = inspected[validation_name]["labels"]
+    task_feasibility = audit_few_shot_task_feasibility(
+        inspected[train_name]["labels"],
+        inspected[train_name]["group_ids"],
+        validation_labels[discovery_indices],
+        inspected[validation_name]["group_ids"][discovery_indices],
+        validation_labels[validation_indices],
+        inspected[validation_name]["group_ids"][validation_indices],
+        seed=seed,
+    )
 
     split_indices = {
         "seed": int(seed),
@@ -295,10 +475,19 @@ def run_preflight(
             "validation": len(validation_indices),
         },
         "seed": int(seed),
+        "few_shot_task_feasibility": task_feasibility,
+        "confirmatory_label_policy": {
+            "official_ood_test_values_inspected_for_task_feasibility": False,
+            "official_ood_test_values_used_for_model_selection": False,
+            "official_ood_test_values_used_for_hyperparameter_selection": False,
+            "official_ood_test_values_used_for_primary_metrics": False,
+            "note": "The collated file is loaded to verify scaffold IDs; the label tensor shape is read, but its values are not summarized or used by the feasibility audit."
+        },
         "limitations": [
             "This validates the pinned processed metadata and split integrity only.",
             "No model was trained and no RID performance was measured.",
-            "The discovery/validation partition is a deterministic split of GOOD's OOD validation groups; the official OOD test split remains untouched.",
+            "The discovery/validation partition is a deterministic split of GOOD's OOD validation groups; official OOD-test labels and outcomes are not inspected by this task-feasibility audit.",
+            "The feasibility screen requires five positive and five negative support examples from distinct training scaffold groups per assay, plus at least two query scaffold groups per class in both discovery and validation.",
             "The official ID validation/test subsets are not claimed to be scaffold-disjoint from the training pool.",
             "GOOD-PCBA is a molecular graph dataset and does not establish cross-domain graph generalization.",
         ],
