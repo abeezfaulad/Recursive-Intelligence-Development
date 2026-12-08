@@ -64,6 +64,7 @@ class RunResult:
     old_damage: float
     net_utility: float
     harmful_admission: int
+    retention_budget_violation: int = 0
 
 
 def _clip(x: float, lo: float, hi: float) -> float:
@@ -135,13 +136,14 @@ def _target_samples(rng, scenario, cfg, world, count, noise):
 
 
 def _old_damage_samples(rng, cfg, world, count):
-    # No hidden damage parameter is returned to the policy. Each observation is
-    # an independent noisy old-task loss increase, clipped to [0, 1].
+    # No hidden damage parameter is returned to the policy. For each fixed
+    # action, observations are unbiased and lie in [D(a)-0.08, D(a)+0.08].
+    # The known range width (0.16) is used by the validation confidence bound.
     _, _, damage, _ = world
     rows = []
     for _ in range(count):
         rows.append({
-            a: _clip(sum(damage[i] for i in a) + rng.gauss(0.0, 0.08), 0.0, 1.0)
+            a: (sum(damage[i] for i in a) + rng.uniform(-0.08, 0.08)) if a else 0.0
             for a in _actions(cfg.candidates)
         })
     return rows
@@ -157,7 +159,7 @@ def _cost_samples(rng, cfg, world, count):
     rows = []
     for _ in range(count):
         rows.append({
-            action: _clip(sum(costs[i] for i in action) + rng.gauss(0.0, 0.015), 0.0, 1.0)
+            action: (sum(costs[i] for i in action) + rng.uniform(-0.015, 0.015)) if action else 0.0
             for action in _actions(cfg.candidates)
         })
     return rows
@@ -226,8 +228,8 @@ def _choose(discovery, old_discovery, cost_discovery, validation, old_validation
     val_damage = _mean([row[candidate] for row in old_validation])
     val_cost = _mean([row[candidate] for row in cost_validation])
     gain_radius = _hoeffding_radius(2 * BOUND, len(validation), cfg.delta / 3)
-    damage_radius = _hoeffding_radius(1.0, len(old_validation), cfg.delta / 3)
-    cost_radius = _hoeffding_radius(1.0, len(cost_validation), cfg.delta / 3)
+    damage_radius = _hoeffding_radius(0.16, len(old_validation), cfg.delta / 3)
+    cost_radius = _hoeffding_radius(0.03, len(cost_validation), cfg.delta / 3)
     gain_lower = val_gain - gain_radius
     damage_upper = val_damage + damage_radius
     cost_upper = val_cost + cost_radius
@@ -287,6 +289,7 @@ def run_one(scenario: str, seed: int, cfg: Config) -> list[RunResult]:
         results.append(RunResult(
             scenario, seed, policy, "+".join(map(str, action)) if action else "abstain",
             admitted, gain, damage, net_utility, int(admitted and net_utility <= 0),
+            int(admitted and damage > cfg.retention_budget),
         ))
     return results
 
@@ -298,26 +301,58 @@ def aggregate(rows):
         no_change_by_seed = {
             r.seed: r.net_utility for r in scenario_rows if r.policy == "no_change"
         }
+        risk_adjusted_by_seed = {
+            r.seed: r.net_utility for r in scenario_rows if r.policy == "risk_adjusted_single"
+        }
         for policy in POLICIES:
             group = [r for r in scenario_rows if r.policy == policy]
             if not group:
                 continue
             admitted = sum(r.admitted for r in group)
             harmful = sum(r.harmful_admission for r in group)
+            budget_violations = sum(r.retention_budget_violation for r in group)
+            max_true_damage = max((r.old_damage for r in group), default=0.0)
             nets = [r.net_utility for r in group]
             paired = [r.net_utility - no_change_by_seed[r.seed] for r in group]
+            paired_risk = (
+                [r.net_utility - risk_adjusted_by_seed[r.seed] for r in group]
+                if all(r.seed in risk_adjusted_by_seed for r in group) else []
+            )
+            paired_risk_mean = _mean(paired_risk) if paired_risk else None
+            paired_risk_se = (
+                statistics.stdev(paired_risk) / math.sqrt(len(paired_risk))
+                if len(paired_risk) > 1 else (0.0 if paired_risk else None)
+            )
             summary.append({
                 "scenario": scenario, "policy": policy, "runs": len(group),
                 "mean_net_utility": _mean(nets),
                 "net_utility_se": statistics.stdev(nets) / math.sqrt(len(nets)) if len(nets) > 1 else float("nan"),
                 "paired_vs_no_change_mean": _mean(paired),
                 "paired_vs_no_change_se": statistics.stdev(paired) / math.sqrt(len(paired)) if len(paired) > 1 else float("nan"),
+                "paired_vs_risk_adjusted_single_mean": paired_risk_mean,
+                "paired_vs_risk_adjusted_single_se": paired_risk_se,
+                "paired_vs_risk_adjusted_single_ci95_low": (
+                    paired_risk_mean - 1.96 * paired_risk_se
+                    if paired_risk_mean is not None and paired_risk_se is not None else None
+                ),
+                "paired_vs_risk_adjusted_single_ci95_high": (
+                    paired_risk_mean + 1.96 * paired_risk_se
+                    if paired_risk_mean is not None and paired_risk_se is not None else None
+                ),
+                "paired_vs_risk_adjusted_single_win_rate": (
+                    sum(value > 0 for value in paired_risk) / len(paired_risk)
+                    if paired_risk else None
+                ),
                 "coverage": admitted / len(group),
                 "admissions": admitted,
                 "harmful_admissions": harmful,
                 "conditional_false_admission_rate": harmful / admitted if admitted else None,
+                "retention_budget_violations": budget_violations,
+                "retention_budget_violation_rate": budget_violations / admitted if admitted else None,
+                "abstention_rate": 1.0 - admitted / len(group),
                 "mean_query_gain": _mean([r.query_gain for r in group]),
                 "mean_old_damage": _mean([r.old_damage for r in group]),
+                "max_true_old_damage": max_true_damage,
             })
     return summary
 
