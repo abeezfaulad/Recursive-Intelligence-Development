@@ -19,9 +19,11 @@ The run evaluated five arms:
 
 For arms 4 and 5, the learned relation projection and rank-4 adapter each add 512 parameters at width 64, and both expose 36 appended features. This is parameter-count/head-width matching only; it does not match FLOPs, optimization geometry, inductive bias, or runtime.
 
-## Primary reported contrast
+## Important distinction: the terminal summary's primary contrast
 
-The run summary reports the learned relational RID arm minus its parameter-matched learned adapter control on the class-balanced, equal-task validation query-loss endpoint. Positive values mean RID has higher/worse loss.
+Code inspection after the run revealed that the top-level fields named `paired_validation_mean_rid_minus_matched_control` and `development_two_way_pigeonhole_bootstrap_not_confirmatory` aggregate **fixed-relation RID versus the earlier non-relational quadratic control**. They do **not** aggregate learned RID versus the learned rank-4 adapter control. The latter per-seed paired task and task/scaffold/class rows were generated and retained in the JSON result, but the old terminal summary did not compute a pooled estimate or interval for that contrast.
+
+Therefore the following values must be attributed only to fixed RID versus the earlier quadratic control:
 
 | Quantity | Result |
 |---|---:|
@@ -34,7 +36,9 @@ The run summary reports the learned relational RID arm minus its parameter-match
 | Observed task/scaffold/class cells | 92,699 |
 | Bootstrap resamples | 2,000 |
 
-The point estimate is almost exactly zero and slightly unfavorable to RID. The interval includes both potentially useful benefit and material harm. This is **inconclusive development evidence**, not equivalence, not proof of no effect, and not a pass. The interval is a development-only pigeonhole bootstrap; its independent task/scaffold sampling assumptions and small number of task clusters require simulation-based calibration and sensitivity analysis. It is not a confirmatory confidence interval.
+Positive values mean fixed RID has higher/worse query loss than the quadratic control. This is inconclusive development evidence, not equivalence, not proof of no effect, and not a pass. It is a development-only bootstrap; its independent task/scaffold sampling assumptions and small number of task clusters require simulation-based calibration and sensitivity analysis.
+
+**Learned RID versus matched adapter: not yet numerically reported in the terminal summary.** Do not reuse the fixed-RID estimate above as if it measured the learned-relation mechanism. A code correction is being made so the runner explicitly aggregates the learned-RID versus matched-adapter paired task effects, computes a separate crossed task/scaffold/class bootstrap, and exports the paired cell table. The corrected runner must be rerun before interpreting this central contrast.
 
 ## Data separation and integrity
 
