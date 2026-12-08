@@ -165,3 +165,28 @@ def test_s1_learned_relation_arm_matches_low_rank_control_parameter_budget():
     )
     assert learned.learned_relation_channels == 8
     assert control.nonrelational_adapter_rank == 4
+
+
+def test_s1_learned_relation_ablation_feature_dimensions():
+    pytest.importorskip("torch")
+    pytest.importorskip("torch_geometric")
+    from rid.benchmarks.s1_goodpcba_fewshot import _make_model
+
+    metadata = {
+        "atom_feature_cardinalities": [5, 6],
+        "bond_feature_cardinalities": [4, 5],
+    }
+    first_order = _make_model(
+        metadata, 3, rid_enabled=False, learned_relations=True,
+        learned_relation_first_order=True,
+        learned_relation_interactions=False, hidden_channels=64,
+    )
+    interaction_only = _make_model(
+        metadata, 3, rid_enabled=False, learned_relations=True,
+        learned_relation_first_order=False,
+        learned_relation_interactions=True, hidden_channels=64,
+    )
+    assert first_order.head.in_features == 8
+    assert interaction_only.head.in_features == 28
+    assert first_order.learned_relation_channels == 8
+    assert interaction_only.learned_relation_channels == 8
