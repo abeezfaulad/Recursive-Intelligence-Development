@@ -72,10 +72,9 @@ A direct differentiable RID relationship map is now integrated into the GOOD-PCB
 
 The seven workstreams are partially implemented as above. The remaining hard blockers are:
 1. merge/integrate the separate RID neural-engine PR #76 and run the conditional `RIDStructuralModel` integration test against that concrete backend;
-2. 
-3. run a matched GNN comparison under the same frozen episode protocol;
-4. freeze and independently review the new label-preserving GINE state-intervention protocol, then execute the preregistered study;
-5. complete the independent mathematical/originality review.
+2. run a matched GNN comparison under the same frozen episode protocol;
+3. freeze and independently review the new label-preserving GINE state-intervention protocol, then execute the preregistered study;
+4. complete the independent mathematical/originality review.
 
 RID remains experimental research software. No result in this audit establishes superiority over PyTorch, TensorFlow, GNNs, kernels, or other learning systems.
 
