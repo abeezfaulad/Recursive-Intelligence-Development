@@ -239,8 +239,18 @@ class RIDTorchModel:
         # PyTorch >=2.2 is required by the optional extra; keep restricted
         # deserialization enabled rather than falling back to pickle loading.
         payload = torch.load(Path(path), map_location="cpu", weights_only=True)
+        if not isinstance(payload, dict) or not isinstance(payload.get("config"), dict):
+            raise ValueError("model checkpoint must contain a configuration mapping")
+        state_dict = payload.get("state_dict")
+        if not isinstance(state_dict, dict):
+            raise ValueError("model checkpoint must contain a state_dict mapping")
+        for name, value in state_dict.items():
+            if not torch.is_tensor(value) or not torch.isfinite(value).all():
+                raise ValueError(
+                    f"model checkpoint parameter {name!r} must be a finite tensor"
+                )
         model = cls(**{**payload["config"], "device": device})
-        model.network.load_state_dict(payload["state_dict"], strict=True)
+        model.network.load_state_dict(state_dict, strict=True)
         return model
 
 
