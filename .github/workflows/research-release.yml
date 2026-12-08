@@ -36,10 +36,11 @@ jobs:
         run: pytest -q
       - name: Run Rust FLIS core tests
         run: cargo test --workspace
-      - name: Run TypeScript conformance tests and package dry-run
-        run: |
-          npm test --prefix packages/rid-ts
-          npm pack --dry-run --prefix packages/rid-ts
+      - name: Run TypeScript conformance tests
+        run: npm test --prefix packages/rid-ts
+      - name: Verify TypeScript package archive
+        working-directory: packages/rid-ts
+        run: npm pack --dry-run
       - name: Build and validate the existing Python distribution
         run: |
           python -m build
