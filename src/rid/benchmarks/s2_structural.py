@@ -120,14 +120,35 @@ def prepare_s2_structural_arms(tasks, *, seed: int = 0):
     for task in tasks:
         x_train, x_eval = task["x_train"], task["x_eval"]
         indices = list(range(selected_count))
-        def control_map(x):
-            squares = x[:, indices] ** 2 if indices else np.empty((len(x), 0))
-            pairwise = np.column_stack([
-                squares[:, i] * squares[:, j]
-                for i, j in combinations(range(len(indices)), 2)
-            ]) if selected_count > 1 else np.empty((len(x), 0))
-            return np.column_stack((x, squares, pairwise))
-        train, evaluation = control_map(x_train), control_map(x_eval)
+        if selected_count:
+            raw_square_train = x_train[:, indices] ** 2
+            raw_square_eval = x_eval[:, indices] ** 2
+            square_mean = raw_square_train.mean(axis=0, keepdims=True)
+            square_scale = raw_square_train.std(axis=0, keepdims=True)
+            square_scale = np.maximum(square_scale, 1e-6)
+            square_train = (raw_square_train - square_mean) / square_scale
+            square_eval = (raw_square_eval - square_mean) / square_scale
+        else:
+            square_train = np.empty((len(x_train), 0))
+            square_eval = np.empty((len(x_eval), 0))
+        if selected_count > 1:
+            pair_train = np.column_stack([
+                square_train[:, i] * square_train[:, j]
+                for i, j in combinations(range(selected_count), 2)
+            ])
+            pair_eval = np.column_stack([
+                square_eval[:, i] * square_eval[:, j]
+                for i, j in combinations(range(selected_count), 2)
+            ])
+            pair_mean = pair_train.mean(axis=0, keepdims=True)
+            pair_scale = np.maximum(pair_train.std(axis=0, keepdims=True), 1e-6)
+            pair_train = (pair_train - pair_mean) / pair_scale
+            pair_eval = (pair_eval - pair_mean) / pair_scale
+        else:
+            pair_train = np.empty((len(x_train), 0))
+            pair_eval = np.empty((len(x_eval), 0))
+        train = np.column_stack((x_train, square_train, pair_train))
+        evaluation = np.column_stack((x_eval, square_eval, pair_eval))
         signature = np.linalg.solve(
             train.T @ train / len(train) + 0.05 * np.eye(train.shape[1]),
             train.T @ task["y_train"] / len(train),
