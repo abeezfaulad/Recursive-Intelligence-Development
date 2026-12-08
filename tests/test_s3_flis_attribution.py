@@ -29,7 +29,7 @@ def test_shuffled_relation_selection_is_present_as_learner_negative_control():
     from rid.benchmarks.structural_transfer import run_one
 
     rows = run_one(
-        29, discovery_episodes=4, validation_episodes=5,
+        19, discovery_episodes=4, validation_episodes=5,
         support_size=32, query_size=32, noise=0.05,
     )
     by_method = {row["method"]: row for row in rows}
