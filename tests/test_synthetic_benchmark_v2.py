@@ -56,8 +56,8 @@ def test_summary_reports_paired_difference_against_no_change():
 def test_flis_pair_dividend_is_the_true_second_order_term():
     import random
     world = (
-        [[0.5], [0.25]],
-        {(0, 1): [0.75]},
+        [[0.1], [0.15]],
+        {(0, 1): [0.2]},
         [0.1, 0.1],
         [0.01, 0.01],
     )
@@ -67,4 +67,4 @@ def test_flis_pair_dividend_is_the_true_second_order_term():
     second = _reward((1,), [1.0], world, 0.0, rng)
     pair = _reward((0, 1), [1.0], world, 0.0, rng)
     dividend = pair - first - second + empty
-    assert abs(dividend - 0.75) < 1e-12
+    assert abs(dividend - 0.2) < 1e-12
