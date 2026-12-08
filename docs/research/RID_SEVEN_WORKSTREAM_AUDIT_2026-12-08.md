@@ -145,3 +145,16 @@ was not indexed or evaluated in the corrected runner.
 ## Preliminary originality review
 
 A first prior-art audit now separates established Möbius/Harsanyi and Shapley interaction mathematics, polynomial/factorization-machine features, neural interaction detection, graph structure learning, and GNN methods from the still-unproven RID-specific hypothesis of retention-constrained, interaction-guided few-shot structural updates. See [RID preliminary originality audit](RID_PRELIMINARY_ORIGINALITY_AUDIT_2026-12-08.md). It explicitly avoids claiming a new primitive or general framework superiority.
+
+
+## Latest extension after the corrected seven-workflow pass
+
+The branch now additionally includes:
+- a configurable GINE structural-feature width cap (default 4,096) checked before allocating the task head;
+- a regression test for the feature-width cap;
+- a mathematical note deriving the exact feature dimension, differentiability/gradient, and a local Lipschitz bound on bounded hidden-state domains;
+- a preliminary originality audit with prior-art references and explicit limits on novelty claims;
+- a regression test proving that equal-share Möbius-dividend allocation matches the direct permutation definition of the Shapley value.
+
+The current PR head is `1c30e0e55de09079fc84dc23c3cab595a574c37c7be23096ec3577aa3b177918`.
+A fresh ten-check CI run has been triggered for this head and was queued/in progress at the time of writing. The corrected holdout implementation itself passed the previous seven-workflow suite; the newly added feature-width guard, tests, and theory note need the fresh run to finish before merge.
