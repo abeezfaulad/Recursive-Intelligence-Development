@@ -147,6 +147,25 @@ The two arms therefore have:
 - exactly identical trainable parameter counts (including the prediction head);
 - identical task/data/seed/training loop and support/query protocol.
 
+For (T) meta-training assay outputs, (d) pooled channels, and (q=36) appended features, both heads have
+[
+P_{\rm head}=T(d+q)+T=T(d+q+1)
+]
+trainable parameters (weights plus bias). The shared encoder contributes the same (P_{\rm enc}) parameters, so
+[
+P_{\rm RID}=P_{\rm control}=P_{\rm enc}+T(d+q+1).
+]
+The two feature maps differ only in the appended coordinates:
+[
+\Phi_{\rm RID}(h)=
+[h,\{h_{u_e}h_{v_e}\}_{e=1}^{8},
+\{(h_{u_e}h_{v_e})(h_{u_f}h_{v_f})\}_{e<f}],
+]
+[
+\Phi_{\rm control}(h)=[h,h_1^2,\ldots,h_{36}^2].
+]
+This isolates the empirical value of the chosen cross-channel relationship basis against a same-width coordinate-wise nonlinear expansion, while not equating compute or the inductive bias of the feature maps.
+
 This is an exact **parameter-count match**, not a FLOP, wall-clock, or inductive-bias match. The control is a specified conventional nonlinear feature expansion, not a universal strongest baseline. Development results must compare RID against this control and the plain GINE; any stronger conventional control selected on development data must be frozen before confirmation.
 
 The implementation is in `GoodPCBAGNN(nonrelational_quadratic_features=...)` and the development runner now reports:
