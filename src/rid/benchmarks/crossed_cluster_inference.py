@@ -294,7 +294,138 @@ def two_way_class_balanced_pigeonhole_bootstrap(
     }
 
 
+
+
+def two_way_class_balanced_cluster_robust_interval(
+    rows: Iterable[Mapping],
+    *,
+    task_key: str = "task_id",
+    scaffold_key: str = "scaffold_id",
+    class_key: str = "class_id",
+    effect_key: str = "difference",
+    positive_label: str = "positive",
+    negative_label: str = "negative",
+    confidence: float = 0.95,
+) -> dict:
+    """CR1-style two-way cluster-robust interval for the class-balanced mean.
+
+    Rows are task × scaffold × class paired effects. The point estimate gives
+    tasks equal weight and gives positive/negative classes equal weight within
+    each task, with equal scaffold weights within each task/class. The variance
+    uses task and scaffold cluster score sums minus their task×scaffold
+    intersection, with finite-cluster corrections. This is a sensitivity
+    estimator, not a universal guarantee; independent sampling across both
+    cluster dimensions is still required.
+    """
+    from scipy.stats import t as student_t
+
+    if not 0.5 < float(confidence) < 1.0:
+        raise ValueError("confidence must be between 0.5 and 1")
+    grouped: dict[object, dict[str, dict[object, float]]] = defaultdict(
+        lambda: {positive_label: {}, negative_label: {}}
+    )
+    for row in rows:
+        if not isinstance(row, Mapping):
+            raise TypeError("each row must be a mapping")
+        try:
+            task = row[task_key]
+            scaffold = row[scaffold_key]
+            class_id = row[class_key]
+            effect = float(row[effect_key])
+        except KeyError as exc:
+            raise ValueError(f"row is missing required key {exc.args[0]!r}") from exc
+        if task is None or scaffold is None:
+            raise ValueError("task and scaffold identifiers cannot be null")
+        if class_id not in (positive_label, negative_label):
+            raise ValueError("class_id must be the declared positive or negative label")
+        if not np.isfinite(effect):
+            raise ValueError("effect values must be finite")
+        cell = grouped[task][class_id]
+        if scaffold in cell:
+            raise ValueError("duplicate task/scaffold/class cells are not allowed")
+        cell[scaffold] = effect
+
+    tasks = tuple(sorted(grouped, key=repr))
+    scaffolds = tuple(sorted(
+        {scaffold for classes in grouped.values()
+         for cell in classes.values() for scaffold in cell},
+        key=repr,
+    ))
+    if len(tasks) < 2 or len(scaffolds) < 2:
+        raise ValueError("at least two task and scaffold clusters are required")
+
+    observations = []
+    for task in tasks:
+        for class_id in (positive_label, negative_label):
+            cells = grouped[task][class_id]
+            if not cells:
+                raise ValueError("every task must contain both classes")
+            weight = 1.0 / (len(tasks) * 2.0 * len(cells))
+            for scaffold, effect in cells.items():
+                observations.append((task, scaffold, class_id, effect, weight))
+    point = float(sum(effect * weight for _, _, _, effect, weight in observations))
+    task_scores: dict[object, float] = defaultdict(float)
+    scaffold_scores: dict[object, float] = defaultdict(float)
+    intersection_scores: dict[tuple[object, object], float] = defaultdict(float)
+    for task, scaffold, _class_id, effect, weight in observations:
+        score = weight * (effect - point)
+        task_scores[task] += score
+        scaffold_scores[scaffold] += score
+        intersection_scores[(task, scaffold)] += score
+
+    n_tasks = len(task_scores)
+    n_scaffolds = len(scaffold_scores)
+    n_intersections = len(intersection_scores)
+    if min(n_tasks, n_scaffolds, n_intersections) < 2:
+        raise ValueError("insufficient independent clusters for two-way inference")
+    task_component = (n_tasks / (n_tasks - 1.0)) * sum(
+        value * value for value in task_scores.values()
+    )
+    scaffold_component = (n_scaffolds / (n_scaffolds - 1.0)) * sum(
+        value * value for value in scaffold_scores.values()
+    )
+    intersection_component = (n_intersections / (n_intersections - 1.0)) * sum(
+        value * value for value in intersection_scores.values()
+    )
+    raw_variance = float(
+        task_component + scaffold_component - intersection_component
+    )
+    variance = max(0.0, raw_variance)
+    standard_error = float(np.sqrt(variance))
+    degrees_freedom = min(n_tasks, n_scaffolds) - 1
+    critical = float(student_t.ppf(
+        0.5 + float(confidence) / 2.0, degrees_freedom
+    ))
+    return {
+        "estimand": (
+            "equal-task mean of one-half equal-scaffold positive-class effect "
+            "plus one-half equal-scaffold negative-class effect"
+        ),
+        "point_estimate": point,
+        "standard_error_two_way_cluster_robust": standard_error,
+        "degrees_of_freedom": degrees_freedom,
+        "confidence": float(confidence),
+        "t_interval": [
+            float(point - critical * standard_error),
+            float(point + critical * standard_error),
+        ],
+        "raw_variance": raw_variance,
+        "variance_clipped_to_zero": bool(raw_variance < 0.0),
+        "task_cluster_count": n_tasks,
+        "scaffold_cluster_count": n_scaffolds,
+        "task_scaffold_intersection_count": n_intersections,
+        "observed_task_scaffold_class_cells": len(observations),
+        "limitations": [
+            "CR1-style multiway cluster variance assumes independent task clusters and independent scaffold clusters.",
+            "The interval is a sensitivity analysis; finite-cluster corrections do not fix arbitrary dependence or informative missingness.",
+            "The task-level degrees of freedom are used conservatively when task count is the smaller cluster dimension.",
+            "This is not a confirmatory guarantee without design-specific simulation calibration.",
+        ],
+    }
+
+
 __all__ = [
     "two_way_pigeonhole_bootstrap",
     "two_way_class_balanced_pigeonhole_bootstrap",
+    "two_way_class_balanced_cluster_robust_interval",
 ]
