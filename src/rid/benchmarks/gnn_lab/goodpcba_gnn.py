@@ -97,6 +97,8 @@ class GoodPCBAGNN:
         include_relationship_interactions: bool = True,
         rid_relationship_gates=None,
         nonrelational_quadratic_features: int = 0,
+        learned_relation_channels: int = 0,
+        nonrelational_adapter_rank: int = 0,
         max_structural_features: int = 4096,
     ):
         torch, nn, F, GINEConv, global_mean_pool = _torch_stack()
@@ -119,8 +121,26 @@ class GoodPCBAGNN:
             raise ValueError(
                 "nonrelational_quadratic_features must be an integer between 0 and hidden_channels"
             )
-        if rid_structure is not None and nonrelational_quadratic_features:
-            raise ValueError("RID relational and non-relational control expansions are mutually exclusive")
+        if (
+            isinstance(learned_relation_channels, bool)
+            or not isinstance(learned_relation_channels, int)
+            or learned_relation_channels < 0
+            or learned_relation_channels > hidden_channels
+        ):
+            raise ValueError("learned_relation_channels must be an integer between 0 and hidden_channels")
+        if (
+            isinstance(nonrelational_adapter_rank, bool)
+            or not isinstance(nonrelational_adapter_rank, int)
+            or nonrelational_adapter_rank < 0
+            or nonrelational_adapter_rank > hidden_channels
+        ):
+            raise ValueError("nonrelational_adapter_rank must be an integer between 0 and hidden_channels")
+        if rid_structure is not None and (nonrelational_quadratic_features or learned_relation_channels or nonrelational_adapter_rank):
+            raise ValueError("fixed RID, learned RID, and non-relational controls are mutually exclusive")
+        if learned_relation_channels and (nonrelational_quadratic_features or nonrelational_adapter_rank):
+            raise ValueError("learned RID and non-relational controls are mutually exclusive")
+        if bool(nonrelational_quadratic_features) != bool(nonrelational_adapter_rank):
+            raise ValueError("non-relational quadratic features and adapter rank must be enabled together")
         if rid_structure is not None and len(rid_structure.nodes) != hidden_channels:
             raise ValueError("rid_structure node count must equal hidden_channels")
         if (
@@ -134,9 +154,13 @@ class GoodPCBAGNN:
             relationship_count * (relationship_count - 1) // 2
             if include_relationship_interactions else 0
         )
+        learned_interaction_count = (
+            learned_relation_channels * (learned_relation_channels - 1) // 2
+        )
         structural_feature_dim = (
             hidden_channels + relationship_count + interaction_count
-            + nonrelational_quadratic_features
+            + nonrelational_quadratic_features + learned_relation_channels
+            + learned_interaction_count
         )
         if structural_feature_dim > max_structural_features:
             raise ValueError(
@@ -210,6 +234,20 @@ class GoodPCBAGNN:
                     persistent=True,
                 )
                 self.nonrelational_quadratic_features = nonrelational_quadratic_features
+                self.nonrelational_adapter_rank = nonrelational_adapter_rank
+                self.control_adapter_down = (
+                    nn.Linear(hidden_channels, nonrelational_adapter_rank, bias=False)
+                    if nonrelational_adapter_rank else None
+                )
+                self.control_adapter_up = (
+                    nn.Linear(nonrelational_adapter_rank, hidden_channels, bias=False)
+                    if nonrelational_adapter_rank else None
+                )
+                self.learned_relation_projection = (
+                    nn.Linear(hidden_channels, learned_relation_channels, bias=False)
+                    if learned_relation_channels else None
+                )
+                self.learned_relation_channels = learned_relation_channels
                 self.rid_structural_feature_dim = structural_feature_dim
                 self.max_structural_features = max_structural_features
                 self.head = nn.Linear(self.rid_structural_feature_dim, num_tasks)
@@ -224,6 +262,20 @@ class GoodPCBAGNN:
                     raise ValueError(
                         f"pooled states must have shape (batch, {hidden_channels})"
                     )
+                if self.learned_relation_projection is not None:
+                    relation_channels = self.learned_relation_projection(pooled)
+                    if self.learned_relation_channels > 1:
+                        pair_features = torch.stack(
+                            [
+                                relation_channels[:, left] * relation_channels[:, right]
+                                for left, right in combinations(
+                                    range(self.learned_relation_channels), 2
+                                )
+                            ],
+                            dim=1,
+                        )
+                        return torch.cat((pooled, relation_channels, pair_features), dim=1)
+                    return torch.cat((pooled, relation_channels), dim=1)
                 if self.rid_relationship_indices.shape[0] == 0:
                     return pooled
                 relationship_features = (
@@ -265,6 +317,10 @@ class GoodPCBAGNN:
                 x = F.dropout(x, p=self.dropout, training=self.training)
                 x = F.relu(self.norm2(self.conv2(x, edge_index, edge_attr=edge)))
                 pooled = global_mean_pool(x, batch.batch)
+                if self.control_adapter_down is not None:
+                    pooled = pooled + self.control_adapter_up(
+                        F.relu(self.control_adapter_down(pooled))
+                    )
                 pooled = self.apply_rid_structure_features(pooled)
                 if self.nonrelational_quadratic_features:
                     count = self.nonrelational_quadratic_features
