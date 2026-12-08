@@ -41,6 +41,24 @@ jobs:
           name: rid-s2-real-digits-results
           path: real-s2-results/
           if-no-files-found: error
+      - name: Download UCI HAR dataset
+        run: |
+          curl --fail --location --retry 3 --retry-delay 2 \
+            --output "$RUNNER_TEMP/UCI_HAR.zip" \
+            "https://archive.ics.uci.edu/static/public/240/human+activity+recognition+using+smartphones.zip"
+          mkdir -p "$RUNNER_TEMP/uci-har"
+          unzip -q "$RUNNER_TEMP/UCI_HAR.zip" -d "$RUNNER_TEMP/uci-har"
+          sha256sum "$RUNNER_TEMP/UCI_HAR.zip" | tee uci-har-archive-sha256.txt
+      - name: Run S2 subject-incremental UCI HAR pilot
+        run: python -m rid.benchmarks.s2_uci_har --data-dir "$RUNNER_TEMP/uci-har" --seeds 10 --epochs 8 --batch-size 64 --output-dir uci-har-results
+      - name: Upload S2 UCI HAR results
+        uses: actions/upload-artifact@v4
+        with:
+          name: rid-s2-uci-har-results
+          path: |
+            uci-har-results/
+            uci-har-archive-sha256.txt
+          if-no-files-found: error
       - name: Upload S2-S6 exploratory results
         uses: actions/upload-artifact@v4
         with:
