@@ -94,6 +94,19 @@ def _select_structure(x_train, y_train, seed):
                 ).apply(structure)
             x_d = np.asarray(structure.transform(x_train[discovery]))
             x_v = np.asarray(structure.transform(x_train[validation]))
+            if x_d.shape[1] > x_train.shape[1]:
+                extra_mean = x_d[:, x_train.shape[1]:].mean(axis=0, keepdims=True)
+                extra_scale = np.maximum(
+                    x_d[:, x_train.shape[1]:].std(axis=0, keepdims=True), 1e-6
+                )
+                x_d = np.column_stack((
+                    x_d[:, :x_train.shape[1]],
+                    (x_d[:, x_train.shape[1]:] - extra_mean) / extra_scale,
+                ))
+                x_v = np.column_stack((
+                    x_v[:, :x_train.shape[1]],
+                    (x_v[:, x_train.shape[1]:] - extra_mean) / extra_scale,
+                ))
             coalition = frozenset(f"r{i}" for i in subset)
             losses[coalition] = _fit_probe(
                 x_d, y_train[discovery], x_v, y_train[validation]
@@ -129,9 +142,24 @@ def _select_structure(x_train, y_train, seed):
 
 
 def _make_feature_maps(train_domains, test_domains, structure):
-    rid_train = [np.asarray(structure.transform(x)) for x in train_domains]
-    rid_test = [np.asarray(structure.transform(x)) for x in test_domains]
+    rid_train_raw = [np.asarray(structure.transform(x)) for x in train_domains]
+    rid_test_raw = [np.asarray(structure.transform(x)) for x in test_domains]
     k = len(structure.relationships)
+    if k:
+        rid_mean = rid_train_raw[0][:, 64:].mean(axis=0, keepdims=True)
+        rid_scale = np.maximum(
+            rid_train_raw[0][:, 64:].std(axis=0, keepdims=True), 1e-6
+        )
+        rid_train = [
+            np.column_stack((x[:, :64], (x[:, 64:] - rid_mean) / rid_scale))
+            for x in rid_train_raw
+        ]
+        rid_test = [
+            np.column_stack((x[:, :64], (x[:, 64:] - rid_mean) / rid_scale))
+            for x in rid_test_raw
+        ]
+    else:
+        rid_train, rid_test = rid_train_raw, rid_test_raw
     indices = list(range(k))
     x0 = train_domains[0]
     if k:
@@ -328,11 +356,11 @@ def run_real_digits_s2(*, seeds=10, epochs=8, batch_size=64):
             "rid_structure_ewc": (rid_tr, rid_te),
             "matched_nonrelational_ewc": (ctrl_tr, ctrl_te),
         }
-        for method_index, method in enumerate(METHODS):
+        for method in METHODS:
             x_tr, x_te = feature_sets[method]
             result = _train_stream(
                 x_tr, x_te, y_train, y_test, method=method,
-                seed=seed * 1009 + method_index, epochs=epochs,
+                seed=seed * 1009, epochs=epochs,
                 batch_size=batch_size,
             )
             rows.append({
