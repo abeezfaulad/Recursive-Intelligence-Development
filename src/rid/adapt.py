@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from math import fsum, isfinite, sqrt
 from numbers import Real
 from statistics import fmean, stdev
-from typing import Callable, Iterable, Sequence
+from typing import Callable, Iterable, Mapping, Sequence
 
 
 def _finite_real(value: object, name: str) -> float:
@@ -309,10 +309,11 @@ def evaluate_few_shot_regression(
     tasks: Iterable[FewShotRegressionTask],
     *,
     estimator_factory: Callable[[], object] = RidgeFewShotRegressor,
+    fit_kwargs: Mapping[str, object] | None = None,
 ) -> FewShotRegressionEvaluation:
     """Evaluate a fresh estimator per task using support-only fitting.
 
-    Each estimator must implement fit(X, y) and predict(X). The function
+    Each estimator must implement fit(X, y, **fit_kwargs) and predict(X). The function
     reports one query MSE per task, their arithmetic mean, and the across-task
     standard error (zero for one task). The standard error is descriptive:
     it is not a simultaneous or distribution-free confidence bound, and
@@ -320,6 +321,12 @@ def evaluate_few_shot_regression(
     """
     if not callable(estimator_factory):
         raise TypeError("estimator_factory must be callable")
+    if fit_kwargs is None:
+        fit_options = {}
+    elif isinstance(fit_kwargs, Mapping):
+        fit_options = dict(fit_kwargs)
+    else:
+        raise TypeError("fit_kwargs must be a mapping or None")
     episodes = tuple(tasks)
     if not episodes:
         raise ValueError("at least one task is required")
@@ -336,7 +343,7 @@ def evaluate_few_shot_regression(
             getattr(estimator, "predict", None)
         ):
             raise TypeError("estimators must implement fit(X, y) and predict(X)")
-        estimator.fit(task.support_features, task.support_targets)
+        estimator.fit(task.support_features, task.support_targets, **fit_options)
         predictions = _prediction_vector(estimator.predict(task.query_features))
         if len(predictions) != len(task.query_targets):
             raise ValueError("estimator returned the wrong number of query predictions")
