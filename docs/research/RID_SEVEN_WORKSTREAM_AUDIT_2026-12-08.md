@@ -117,8 +117,8 @@ for candidate selection, this violated the project's stricter holdout rule.
 The old OGB artifact and its official-test metrics are therefore quarantined:
 they must not be cited, used for decisions, or treated as scientific evidence.
 
-The runner has now been corrected to never index, load, predict on, or report
-the official test split. It reports official validation development metrics
+The runner has now been corrected to never index, predict on, evaluate, or report
+examples from the official test partition. It reports official validation development metrics
 only, and a regression test inspects the runner to prevent reintroduction of
 official-test access. The corrected runner still requires a fresh passing CI
 run. Official test data remain reserved for a future separately approved,
