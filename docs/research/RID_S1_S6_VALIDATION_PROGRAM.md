@@ -69,3 +69,11 @@
 | S6 | Multiple adapters/protocols exist | No independent cross-family confirmatory replication | BLOCKED |
 
 **Decision rule:** this file is a validation plan, not evidence that S2-S6 have passed. Update the ledger only after the corresponding protocol, code revision, run artifacts, and analysis are reviewed.
+
+## S1 confirmatory protocol freeze — 2026-12-09
+
+- Frozen protocol: [S1_CONFIRMATORY_PROTOCOL_v1.json](S1_CONFIRMATORY_PROTOCOL_v1.json).
+- Inference calibration workflow [#48135810230](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48135810230) passed with 500 simulations per MCAR missingness condition and empirical coverage 95.0%, 95.4%, 96.2%, and 95.2% at 10%, 30%, 50%, and 70% missingness.
+- The practical superiority boundary is fixed at −0.01 class-balanced query-log-loss units for learned RID minus the parameter-matched adapter control.
+- Confirmatory workflow [#48136787515](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48136787515) has been queued. It will not open the OOD test payload until protocol and calibration checks pass, encoder training and development-only C selection are complete, and the final confirmatory evaluation step begins.
+- S1 remains ACTIVE — NOT PASSED until the confirmatory output is audited. The current development evidence remains inconclusive and its point estimate is unfavorable to learned RID.
