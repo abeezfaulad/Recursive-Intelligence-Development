@@ -173,10 +173,11 @@ def _make_model(
     matched_control: bool = False,
     hidden_channels: int,
 ):
-    structure = _rid_latent_structure(hidden_channels) if rid_enabled else None
+    relation_structure = _rid_latent_structure(hidden_channels)
+    structure = relation_structure if rid_enabled else None
+    relation_count = len(relation_structure.relationships)
     control_features = (
-        len(structure.relationships)
-        + len(structure.relationships) * (len(structure.relationships) - 1) // 2
+        relation_count + relation_count * (relation_count - 1) // 2
         if matched_control else 0
     )
     return GoodPCBAGNN(
