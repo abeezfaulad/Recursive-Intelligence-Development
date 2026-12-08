@@ -761,6 +761,7 @@ def run_development_pilot(
         for (task_id, scaffold_id, class_id), values in sorted(paired_cells_by_key.items())
     ]
     from rid.benchmarks.crossed_cluster_inference import (
+        two_way_class_balanced_cluster_robust_interval,
         two_way_class_balanced_pigeonhole_bootstrap,
     )
     crossed_bootstrap = two_way_class_balanced_pigeonhole_bootstrap(
@@ -797,6 +798,12 @@ def run_development_pilot(
         n_resamples=2000,
         seed=2027,
         confidence=0.95,
+    )
+    learned_cluster_robust = two_way_class_balanced_cluster_robust_interval(
+        learned_paired_cells, confidence=0.95
+    )
+    fixed_cluster_robust = two_way_class_balanced_cluster_robust_interval(
+        paired_cells, confidence=0.95
     )
     ablation_specs = (
         ("first_order_only_minus_adapter", "paired_first_order_only_minus_matched_adapter_validation"),
@@ -838,6 +845,9 @@ def run_development_pilot(
             "task_effects": task_values,
             "task_scaffold_class_cell_count": len(cells),
             "crossed_bootstrap_not_confirmatory": bootstrap,
+            "two_way_cluster_robust_sensitivity_not_confirmatory": (
+                two_way_class_balanced_cluster_robust_interval(cells, confidence=0.95)
+            ),
         }
         ablation_csv_rows.extend({
             "contrast": contrast_name,
@@ -923,6 +933,12 @@ def run_development_pilot(
         ),
         "development_two_way_pigeonhole_bootstrap_learned_rid_vs_adapter_not_confirmatory": (
             learned_crossed_bootstrap
+        ),
+        "development_two_way_cluster_robust_sensitivity_learned_rid_vs_adapter_not_confirmatory": (
+            learned_cluster_robust
+        ),
+        "development_two_way_cluster_robust_sensitivity_fixed_rid_vs_quadratic_control_not_confirmatory": (
+            fixed_cluster_robust
         ),
         "learned_ablation_contrasts_development_only": ablation_results,
         "paired_validation_sd_across_task_ids": sd,
@@ -1045,6 +1061,7 @@ def main() -> None:
             result["paired_validation_mean_rid_minus_matched_control"]
         ),
         "learned_ablation_contrasts_development_only": result["learned_ablation_contrasts_development_only"],
+        "development_two_way_cluster_robust_sensitivity_learned_rid_vs_adapter_not_confirmatory": result["development_two_way_cluster_robust_sensitivity_learned_rid_vs_adapter_not_confirmatory"],
         "paired_validation_mean_learned_rid_minus_matched_adapter": (
             result["paired_validation_mean_learned_rid_minus_matched_adapter"]
         ),
