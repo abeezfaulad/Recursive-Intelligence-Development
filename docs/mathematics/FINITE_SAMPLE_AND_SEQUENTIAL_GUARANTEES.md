@@ -679,3 +679,30 @@ The supplement adds proved conditional results for (i) uniform finite-sample coa
 It does **not** complete the entire scientific programme. The following remain genuinely open: numerical instantiation of the ridge M3 constants for the actual encoder and loss; a general learned/nonconvex GNN few-shot transfer theorem; an implementable omitted-interaction tail certificate; integration of sequential inference into the commit path; a valid task-drift certificate; independent proof review; a systematic originality audit; and confirmatory evidence that RID improves future-task learning.
 
 A complete theory must be internally consistent and honest about its assumptions. It must not claim universal transfer, convergence, causality, novelty, or superiority where the available results establish only conditional statements.
+
+
+### 3.1 Empirical-Bernstein alternative for low-variance validation
+
+The package also provides `sequential_empirical_bernstein_bounds`. It uses the
+same round-wise allocation `delta_t = 6 delta / (pi^2 t^2)` and splits each
+round's error budget between future gain and retention damage. For each claim,
+with at least two fresh independent observations in a declared interval
+([a,b]), it uses the one-sided empirical-Bernstein radius
+
+[
+r_n=
+sqrt{\frac{2s_n^2\log(2/\varepsilon)}{n}}
++\frac{7(b-a)\log(2/\varepsilon)}{3(n-1)},
+]
+
+where (s_n^2) is the unbiased sample variance and
+(arepsilon=\delta_t/2). The resulting future-gain lower bound and
+retention-damage upper bound retain the same simultaneous-over-rounds
+failure-probability allocation under the fresh, conditionally independent,
+bounded-sampling assumptions above.
+
+This can be substantially tighter than Hoeffding when observed variance is
+small relative to the declared range. It is not guaranteed to be tighter for
+every sample and does not improve validity if the ranges, sampling units, or
+freshness assumptions are wrong. It is a standalone bound helper; the RID
+commit engine does not automatically select or enforce it.
