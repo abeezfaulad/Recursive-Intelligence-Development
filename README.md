@@ -228,6 +228,13 @@ Pip selects the latest stable release by default; a version pin or `--pre` is no
 The benchmark writes `runs.csv`, `summary.csv`, and `results.json` into
 `benchmark-results/`.
 
+The corrected exploratory policy simulator is available separately as
+`python -m rid.benchmarks.synthetic_v2 --seeds 100`; it writes to
+`benchmark-results-v2/`. It matches target support/validation/query
+ distributions, estimates retention from independent old-task samples, and
+reports coverage plus conditional false-admission. See the [v2 protocol](docs/research/SYNTHETIC_BENCHMARK_V2_PROTOCOL.md).
+It is not a confirmatory experiment.
+
 ## Benchmark status
 
 The v1.0.0 tag workflow passed the required test suite, package build, exact-wheel base/extra installation checks, and Trusted Publishing upload. The optional GCN/GAT and OGB MolHIV workflows are software/pipeline checks; the OGB run is a one-seed/one-epoch pipeline smoke test, not confirmatory evidence. The official OGB test split is not a future confirmatory holdout.
