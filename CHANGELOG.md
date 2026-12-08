@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Document the GINE RID relationship map's exact feature dimension, derivative, and local Lipschitz bound, with explicit limits on semantic and global guarantees.
+
 - Add a configurable hard cap on GOOD-PCBA GINE RID structural feature width to prevent uncontrolled quadratic relationship-interaction expansion.
 
 - Restrict the OGB MolHIV development runner to official-validation reporting; it no longer indexes or evaluates the official test partition, with a regression test guarding the holdout boundary.
