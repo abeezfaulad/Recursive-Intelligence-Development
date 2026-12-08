@@ -44,3 +44,8 @@ The first valid 30-seed structural run showed a substantial reduction in acquisi
 ## Retention-focused EWC extension
 
 The relation-replay extension did not demonstrate a statistically clear forgetting reduction. A final exploratory arm adds diagonal EWC to the RID structural representation and compares it with the same EWC penalty on the feature-count-matched non-relational representation. The EWC coefficient remains fixed at the existing pilot value (0.12); this is a mechanism check, not discovery-tuned optimization. Both arms share the same task stream, update count, and feature budgets. The experiment will report forgetting and acquisition together because the prior EWC-only arm reduced forgetting while harming acquisition.
+
+
+## Independent real-data extension: rotated handwritten digits
+
+A small domain-incremental benchmark is added in `src/rid/benchmarks/s2_real_digits.py` using scikit-learn's real handwritten-digits dataset (8×8 images). A stratified train/test split is made once per seed; four 90-degree rotations of the training partition form a sequential domain stream, and the correspondingly rotated held-out partition is the fixed evaluation bank. The first domain's training partition alone selects among four candidate pixel-interaction edges by exact FLIS. The benchmark compares fine-tuning, uniform replay, diagonal EWC, RID structure, feature-count-matched non-relational controls, and RID/non-relational EWC variants. It records the full 4×4 domain-risk matrix, forgetting, final old-domain risk, and acquisition risk. This is real source data under controlled synthetic domain transformations, not a natural task-incremental benchmark; it is an initial external-data check, not sufficient to pass S2.
