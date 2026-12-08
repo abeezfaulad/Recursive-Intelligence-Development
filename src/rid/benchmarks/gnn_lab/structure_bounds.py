@@ -81,6 +81,8 @@ def rid_aligned_structure_perturbation_bound(
     coefficients_a: Any,
     coefficients_b: Any,
     head_weight: Any,
+    *,
+    include_interactions: bool = True,
 ) -> dict[str, float | int]:
     """Bound same-pooled-state logit/loss change for aligned relationship slots.
 
@@ -100,9 +102,12 @@ def rid_aligned_structure_perturbation_bound(
         raise ValueError("coefficient vectors must have identical aligned shapes")
     if weight.ndim != 2 or not np.all(np.isfinite(weight)):
         raise ValueError("head_weight must be a finite 2D matrix")
+    if not isinstance(include_interactions, bool):
+        raise TypeError("include_interactions must be a bool")
     m = ca.size
+    pair_count = m * (m - 1) // 2 if include_interactions else 0
     expected_features = weight.shape[1]
-    base_feature_count = weight.shape[1] - m - (m * (m - 1) // 2)
+    base_feature_count = weight.shape[1] - m - pair_count
     if base_feature_count < 1:
         raise ValueError("head_weight width is incompatible with the relationship feature layout")
 
@@ -110,7 +115,8 @@ def rid_aligned_structure_perturbation_bound(
     max_coeff_norm = max(float(np.linalg.norm(ca)), float(np.linalg.norm(cb)))
     relationship_delta = (b ** 2) * delta
     interaction_delta = (
-        sqrt(m - 1) * (b ** 4) * max_coeff_norm * delta if m > 1 else 0.0
+        sqrt(m - 1) * (b ** 4) * max_coeff_norm * delta
+        if include_interactions and m > 1 else 0.0
     )
     feature_delta = sqrt(relationship_delta ** 2 + interaction_delta ** 2)
     head_operator_norm = float(np.linalg.norm(weight, ord=2))
@@ -127,6 +133,7 @@ def rid_aligned_structure_perturbation_bound(
         "per_example_masked_bce_difference_bound": logit_delta,
         "head_input_width": int(expected_features),
         "base_feature_count": int(base_feature_count),
+        "includes_interactions": include_interactions,
     }
 
 
