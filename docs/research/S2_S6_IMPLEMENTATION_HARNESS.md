@@ -21,7 +21,9 @@ F_i = R_i(final) - min_{t >= 1} R_i(t)
 
 where lower risk is better. Backward transfer is the mean final-minus-baseline
 risk; acquisition gain is the mean baseline-minus-best-post-update risk.
-These are descriptive quantities, not causal estimates. The function cannot
+The helper also returns each task's consecutive checkpoint risk changes; those
+changes telescope exactly to final-minus-baseline risk. They are descriptive
+quantities, not causal estimates. The function cannot
 verify that the supplied rows really use the same old-task examples. The
 existing `rid.core.retention` ledger remains the cumulative-bound enforcement
 mechanism and requires valid consecutive risk-increment bounds from its caller.
