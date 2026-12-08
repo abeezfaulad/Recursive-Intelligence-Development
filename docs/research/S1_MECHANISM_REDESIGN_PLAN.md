@@ -137,6 +137,25 @@ S1 passes only if the frozen confirmatory analysis demonstrates the predeclared 
 
 A failed attempt closes that attempt, not the overall milestone. S1 remains ACTIVE while a valid, non-leaking, feasible design remains. It may be designated NOT DEMONSTRABLE WITHIN SCOPE only after a documented feasibility analysis shows no valid confirmatory design under the declared scope/resources, or the project explicitly retires that scope.
 
+## 9A. Implemented development control (not yet experimentally validated)
+
+The first mechanism-redesign implementation adds a non-relational quadratic-feature control to the same GOOD-PCBA GINE backbone. For hidden width (d=64), the RID arm appends eight fixed latent-pair products and their 28 pairwise products, for 36 extra head inputs. The control appends 36 coordinate-wise squared pooled channels instead.
+
+The two arms therefore have:
+- identical GINE encoder architecture and hidden width;
+- identical head input width (100 in the default configuration);
+- exactly identical trainable parameter counts (including the prediction head);
+- identical task/data/seed/training loop and support/query protocol.
+
+This is an exact **parameter-count match**, not a FLOP, wall-clock, or inductive-bias match. The control is a specified conventional nonlinear feature expansion, not a universal strongest baseline. Development results must compare RID against this control and the plain GINE; any stronger conventional control selected on development data must be frozen before confirmation.
+
+The implementation is in `GoodPCBAGNN(nonrelational_quadratic_features=...)` and the development runner now reports:
+- `plain_gine`;
+- `matched_nonrelational_control`;
+- `rid_relational_gine`.
+
+Tests assert equal head dimensions and exact parameter counts, forward-shape compatibility, invalid-configuration rejection, and S1 factory-level parameter equality. These are software-contract tests only. **No new GOOD-PCBA development or confirmatory experiment has been run by this commit.**
+
 ## 10. Immediate implementation order
 
 1. Audit the current GINE model and expose exact parameter/FLOP accounting for every arm.
