@@ -4,6 +4,7 @@ import pytest
 
 from rid.benchmarks.s1_goodpcba_confirmatory import (
     _calibration_gate,
+    _load_frozen_protocol,
     _paired_contrast,
     _primary_contrast_spec,
 )
@@ -97,3 +98,16 @@ def test_primary_contrast_rejects_stale_top_level_schema():
     }
     with pytest.raises(ValueError, match="model.primary_contrast"):
         _primary_contrast_spec(protocol)
+
+
+def test_protocol_loader_rejects_bad_contrast_schema_before_archive_check(tmp_path):
+    protocol = {
+        "protocol_id": "RID-S1-GOODPCBA-CONFIRMATORY-v1",
+        "status": "frozen_before_confirmatory_ood_test_label_access",
+        "dataset": {"archive_sha256": "not-the-pinned-hash"},
+        "primary_contrast": {"candidate": "candidate", "control": "control"},
+    }
+    path = tmp_path / "protocol.json"
+    path.write_text(json.dumps(protocol))
+    with pytest.raises(ValueError, match="model.primary_contrast"):
+        _load_frozen_protocol(path)
