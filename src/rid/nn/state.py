@@ -4,8 +4,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from hashlib import sha256
 import json
-import math
-import struct
 from typing import Literal
 
 
@@ -31,16 +29,6 @@ class ParameterTensor:
             expected *= size
         if not isinstance(self.data, bytes) or len(self.data) != expected:
             raise ValueError("parameter data length does not match shape and dtype")
-
-        # Model parameters must be finite before they can enter either backend.
-        # The snapshot format stores native-endian float32/float64 byte records,
-        # matching NumPy's and PyTorch's current export_state implementations.
-        scalar_format = "=f" if self.dtype == "float32" else "=d"
-        if any(
-            not math.isfinite(value[0])
-            for value in struct.iter_unpack(scalar_format, self.data)
-        ):
-            raise ValueError("parameter data must contain only finite values")
 
 
 @dataclass(frozen=True)
