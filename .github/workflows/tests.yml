@@ -33,6 +33,14 @@ jobs:
         run: python -m rid.benchmarks.structural_transfer --seeds 20 --output-dir structural-results
       - name: Run exploratory S2-S6 milestone experiments
         run: python -m rid.benchmarks.milestone_experiments --s2-seeds 30 --s3-seeds 50 --s4-repetitions 40 --s5-seeds 100 --s6-seeds 30 --output-dir milestone-results
+      - name: Run S2 real-data domain-incremental digits pilot
+        run: python -m rid.benchmarks.s2_real_digits --seeds 10 --epochs 8 --batch-size 64 --output-dir real-s2-results
+      - name: Upload S2 real-data results
+        uses: actions/upload-artifact@v4
+        with:
+          name: rid-s2-real-digits-results
+          path: real-s2-results/
+          if-no-files-found: error
       - name: Upload S2-S6 exploratory results
         uses: actions/upload-artifact@v4
         with:
