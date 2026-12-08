@@ -692,7 +692,22 @@ def run_development_pilot(
         ]))
         for task_id in development_ids
     }
+    # The learned relation hypothesis must be analysed against its own
+    # parameter-matched adapter control. Do not mistake the fixed-RID versus
+    # quadratic-control contrast above for this learned-mechanism comparison.
+    learned_paired_by_task = {
+        str(task_id): float(np.mean([
+            per_seed[str(seed)][
+                "paired_learned_rid_minus_matched_adapter_control_validation_by_task"
+            ][str(task_id)]
+            for seed in seeds
+        ]))
+        for task_id in development_ids
+    }
     paired_values = np.asarray(list(paired_by_task.values()), dtype=float)
+    learned_paired_values = np.asarray(
+        list(learned_paired_by_task.values()), dtype=float
+    )
     sd = float(np.std(paired_values, ddof=1)) if paired_values.size > 1 else float("nan")
     paired_cells_by_key: dict[tuple[int, int, str], list[float]] = {}
     for seed in seeds:
@@ -721,7 +736,36 @@ def run_development_pilot(
         seed=2026,
         confidence=0.95,
     )
-    # Keep the potentially large task/scaffold/class table only in the CSV.
+    learned_paired_cells_by_key: dict[tuple[int, int, str], list[float]] = {}
+    for seed in seeds:
+        for row in per_seed[str(seed)][
+            "paired_learned_rid_minus_matched_adapter_control_validation_by_task_scaffold_class"
+        ]:
+            key = (
+                int(row["task_id"]),
+                int(row["scaffold_id"]),
+                str(row["class_id"]),
+            )
+            learned_paired_cells_by_key.setdefault(key, []).append(
+                float(row["difference"])
+            )
+    learned_paired_cells = [
+        {
+            "task_id": task_id,
+            "scaffold_id": scaffold_id,
+            "class_id": class_id,
+            "difference": float(np.mean(values)),
+        }
+        for (task_id, scaffold_id, class_id), values
+        in sorted(learned_paired_cells_by_key.items())
+    ]
+    learned_crossed_bootstrap = two_way_class_balanced_pigeonhole_bootstrap(
+        learned_paired_cells,
+        n_resamples=2000,
+        seed=2027,
+        confidence=0.95,
+    )
+    # Keep the potentially large task/scaffold/class tables only in CSV files.
     # The JSON artifact retains per-task effects and all aggregate statistics.
     for seed_result in per_seed.values():
         seed_result.pop(
@@ -783,6 +827,20 @@ def run_development_pilot(
         "paired_validation_mean_rid_minus_matched_control": float(paired_values.mean()),
         "paired_validation_rid_minus_plain_by_task_secondary": paired_plain_by_task,
         "paired_validation_mean_rid_minus_plain_secondary": float(np.mean(list(paired_plain_by_task.values()))),
+        "paired_validation_learned_rid_minus_matched_adapter_by_task": learned_paired_by_task,
+        "paired_validation_mean_learned_rid_minus_matched_adapter": float(
+            learned_paired_values.mean()
+        ),
+        "paired_validation_sd_learned_rid_minus_matched_adapter_across_task_ids": (
+            float(np.std(learned_paired_values, ddof=1))
+            if learned_paired_values.size > 1 else float("nan")
+        ),
+        "paired_validation_learned_task_scaffold_class_cell_count": len(
+            learned_paired_cells
+        ),
+        "development_two_way_pigeonhole_bootstrap_learned_rid_vs_adapter_not_confirmatory": (
+            learned_crossed_bootstrap
+        ),
         "paired_validation_sd_across_task_ids": sd,
         "paired_validation_task_scaffold_class_cell_count": len(paired_cells),
         "development_two_way_pigeonhole_bootstrap_not_confirmatory": crossed_bootstrap,
@@ -867,6 +925,19 @@ def main() -> None:
         "model": result["model"],
         "paired_validation_mean_rid_minus_matched_control": (
             result["paired_validation_mean_rid_minus_matched_control"]
+        ),
+        "paired_validation_mean_learned_rid_minus_matched_adapter": (
+            result["paired_validation_mean_learned_rid_minus_matched_adapter"]
+        ),
+        "paired_validation_sd_learned_rid_minus_matched_adapter_across_task_ids": (
+            result[
+                "paired_validation_sd_learned_rid_minus_matched_adapter_across_task_ids"
+            ]
+        ),
+        "development_two_way_pigeonhole_bootstrap_learned_rid_vs_adapter_not_confirmatory": (
+            result[
+                "development_two_way_pigeonhole_bootstrap_learned_rid_vs_adapter_not_confirmatory"
+            ]
         ),
         "paired_validation_sd_across_task_ids": (
             result["paired_validation_sd_across_task_ids"]
