@@ -49,4 +49,5 @@ jobs:
       - name: Run conformance tests
         run: npm test --prefix packages/rid-ts
       - name: Verify package archive
-        run: npm pack --dry-run --prefix packages/rid-ts
+        working-directory: packages/rid-ts
+        run: npm pack --dry-run
