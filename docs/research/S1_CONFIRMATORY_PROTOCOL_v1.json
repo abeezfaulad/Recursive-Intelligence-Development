@@ -1,0 +1,86 @@
+{
+  "protocol_id": "RID-S1-GOODPCBA-CONFIRMATORY-v1",
+  "status": "frozen_before_confirmatory_ood_test_label_access",
+  "dataset": {
+    "name": "GOOD-PCBA scaffold/covariate OOD",
+    "archive_sha256": "fea58cf7450da618768bb739c381acd2d059aa49285257deecaa739800b0e234",
+    "confirmatory_task_identities": "Use the deterministic 31 task IDs assigned to confirmatory_task_ids in the pinned preflight summary; do not substitute or reselect tasks after test-label access."
+  },
+  "task_split": {
+    "seed": 2026,
+    "meta_train_fraction": 0.50,
+    "development_fraction": 0.25,
+    "confirmatory_fraction": 0.25,
+    "expected_confirmatory_task_count": 31
+  },
+  "few_shot_design": {
+    "positive_support_examples_per_task": 5,
+    "negative_support_examples_per_task": 5,
+    "support_source": "official training split only",
+    "support_scaffold_rule": "Ten support examples must come from ten distinct scaffold groups, with five examples from each class.",
+    "query_source": "official covariate OOD test split",
+    "query_use": "evaluation only; never used for model fitting, feature selection, C selection, early stopping, or task filtering"
+  },
+  "model": {
+    "encoder": "two-layer bond-aware GINE",
+    "hidden_channels": 64,
+    "training_graph_limit": 50000,
+    "epochs": 5,
+    "batch_size": 128,
+    "device": "cpu",
+    "seeds": [2026, 2027, 2028],
+    "arms": [
+      "learned_rid_relational_gine",
+      "learned_rid_matched_adapter_control",
+      "rid_relational_gine",
+      "plain_gine"
+    ],
+    "primary_contrast": {
+      "candidate": "learned_rid_relational_gine",
+      "control": "learned_rid_matched_adapter_control",
+      "parameter_match": "At hidden width 64 both add 512 encoder parameters and 36 head input features. FLOPs, inductive bias, and optimization geometry are not claimed to be matched."
+    },
+    "readout": "Fresh L2 logistic regression fitted on the ten support examples for each task."
+  },
+  "hyperparameter_selection": {
+    "logistic_C_grid": [0.00001, 0.0001, 0.001, 0.01, 0.1, 1.0],
+    "selection_partition": "development assay identities evaluated on the discovery scaffold partition only",
+    "selection_rule": "For each arm and seed, choose the C minimizing the equal-task mean class-balanced discovery query log loss across the 30 development tasks; freeze that C before confirmatory query evaluation."
+  },
+  "primary_endpoint": {
+    "name": "equal-task mean class-balanced query log loss difference",
+    "per_task_risk": "One half the mean positive-class log loss across observed query scaffold groups plus one half the mean negative-class log loss across observed query scaffold groups.",
+    "contrast": "learned RID minus matched adapter control",
+    "sign": "negative values favor learned RID",
+    "practical_superiority_margin": -0.01,
+    "hypothesis": "H0: mean difference >= -0.01; H1: mean difference < -0.01."
+  },
+  "primary_inference": {
+    "method": "CR1-style two-way task/scaffold cluster-robust t interval",
+    "confidence": 0.95,
+    "decision_statistic": "one-sided 95% upper confidence bound",
+    "success_rule": "The one-sided upper bound must be strictly below -0.01, all 31 preassigned confirmatory tasks must be evaluable, the inference calibration gate must pass, and no protocol deviation may occur.",
+    "sensitivity": "Two-way class-balanced pigeonhole bootstrap with 5000 resamples; report its interval and upper bound. A material conflict with the primary interval blocks a pass and requires review.",
+    "unevaluable_task_rule": "Do not replace, drop-and-reselect, or impute. Report every preassigned task; any unevaluable task means the confirmatory success rule is not met."
+  },
+  "secondary_contrasts": [
+    "fixed-relation RID minus plain GINE",
+    "learned RID minus plain GINE",
+    "matched adapter control minus plain GINE"
+  ],
+  "multiplicity": "Only the learned-RID versus matched-adapter contrast is primary. Secondary contrasts are descriptive and cannot rescue a failed primary endpoint.",
+  "stopping_and_integrity": [
+    "No model, endpoint, margin, task identity, or analysis change after confirmatory test labels are accessed.",
+    "The official OOD test labels are opened only by the confirmatory runner after this protocol is validated.",
+    "No early stopping or hyperparameter selection uses confirmatory query results.",
+    "Report all seeds, all 31 task identities, all unevaluable tasks, and every protocol deviation.",
+    "A failed superiority test is a valid negative result; do not reclassify it as proof of equivalence or impossibility."
+  ],
+  "margin_rationale": "The -0.01 query-log-loss margin is an investigator-selected practical threshold for this research protocol. It is not externally validated or claimed to be universally meaningful. It is fixed before confirmatory outcome access to prevent post hoc threshold selection.",
+  "known_scope_limitations": [
+    "GOOD-PCBA is one molecular prediction benchmark and does not establish broad AI capability.",
+    "Task and scaffold cluster independence assumptions require study-specific scrutiny.",
+    "The CR1 calibration covers crossed random effects and MCAR missingness only; informative missingness can invalidate population-level interpretation.",
+    "A pass would support this narrow few-shot transfer claim only, not superiority over general-purpose AI systems."
+  ]
+}
