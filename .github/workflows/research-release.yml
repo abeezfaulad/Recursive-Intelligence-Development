@@ -23,14 +23,30 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Install research dependencies and run release checks
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install research dependencies
         run: |
           python -m pip install --upgrade pip
           python -m pip install -e ".[dev,torch]"
-          pytest -q
-          cargo --version || true
-          node --version
+      - name: Run Python test suite
+        run: pytest -q
+      - name: Run Rust FLIS core tests
+        run: cargo test --workspace
+      - name: Run TypeScript conformance tests and package dry-run
+        run: |
           npm test --prefix packages/rid-ts
+          npm pack --dry-run --prefix packages/rid-ts
+      - name: Build and validate the existing Python distribution
+        run: |
+          python -m build
+          python -m twine check dist/*
+          python -m venv /tmp/rid-wheel-check
+          /tmp/rid-wheel-check/bin/python -m pip install --upgrade pip
+          /tmp/rid-wheel-check/bin/python -m pip install dist/*.whl
+          /tmp/rid-wheel-check/bin/python -c "import rid; print(rid.__version__)"
       - name: Download validated 500-seed benchmark artifact
         uses: actions/download-artifact@v4
         with:
