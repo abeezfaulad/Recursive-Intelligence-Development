@@ -8,8 +8,8 @@ This is an implementation audit, not a claim that RID is complete or scientifica
 ## 1. Recheck structural bridge PR and CI
 
 - PR #78 remains open and mergeable.
-- Code head `3a9bb736` passed all seven workflows: core tests/benchmark, Python 3.10–3.13 compatibility, optional GCN-GAT, OGB MolHIV, GOOD-PCBA CPU smoke, package build, and GOOD-PCBA adapter tests. This included the structural model wrapper, tuned-baseline implementation before its compact-basis correction, FLIS scaling audit, and initial GINE state-intervention tests.
-- The latest code head `907803bb` adds the compact square-free polynomial basis and direct differentiable RID latent-relationship features/gates inside GINE. Its seven workflows have been triggered but remain queued/in progress; the final status must be checked before merge.
+- Code head `61c9bede` passed all seven workflows, including the compact square-free polynomial baseline and direct differentiable RID latent-relationship features/gates inside GINE.
+- The corrected OGB holdout code revision `cb2e7ee3` also passed all seven workflows. Later changes through the current PR head only clarified the holdout guarantee and updated research documentation/changelog. PR #78 remains open and mergeable.
 
 ## 2. Connect structural features to a trainable model
 
@@ -39,7 +39,7 @@ Implemented in the structural-transfer simulation:
 - 16 hyperparameter configurations per baseline;
 - tuning uses discovery episodes only; final metrics use separate validation episodes.
 
-The older fixed-penalty polynomial crossing remains as a historical comparator. Fresh numerical results must come from the latest CI artifact. The repository also has a categorical GOOD-PCBA GINE adapter, but a matched end-to-end RID-versus-GNN real-data result has not yet been run.
+The older fixed-penalty polynomial crossing remains as a comparator. The latest 20-seed artifact is recorded in the simulation results report: exact FLIS 0.0830, fixed sparse crossing 0.1371, tuned square-free polynomial 0.6394, and tuned RBF kernel 1.0404. The repository also has a categorical GOOD-PCBA GINE adapter, but a matched end-to-end RID-versus-GNN real-data result has not yet been run.
 
 ## 5. Measure retention
 
@@ -71,8 +71,8 @@ A direct differentiable RID relationship map is now integrated into the GOOD-PCB
 ## Decision
 
 The seven workstreams are partially implemented as above. The remaining hard blockers are:
-1. complete and inspect CI on the latest PR #78 head;
-2. integrate and test `RIDStructuralModel` against the concrete RID neural backend;
+1. merge/integrate the separate RID neural-engine PR #76 and run the conditional `RIDStructuralModel` integration test against that concrete backend;
+2. 
 3. run a matched GNN comparison under the same frozen episode protocol;
 4. freeze and independently review the new label-preserving GINE state-intervention protocol, then execute the preregistered study;
 5. complete the independent mathematical/originality review.
