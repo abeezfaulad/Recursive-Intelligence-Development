@@ -10,8 +10,10 @@ The original synthetic-v2 run remains the historical baseline.
 
 Policy code receives only independent discovery and validation samples for
 target gain, old-task damage, and intervention cost. Simulator truth is used
-only to score held-out query outcomes. Query outcomes are never passed to
-selection or model fitting.
+only to score held-out test outcomes. Query labels from disjoint synthetic
+training episodes are permitted as supervised training targets; validation
+episode labels are used only for early stopping. Untouched test query outcomes
+are never passed to selection or model fitting.
 
 The adaptive selector freezes one action using discovery samples and evaluates
 only that action on independent validation samples. Its confidence calculation
@@ -48,8 +50,9 @@ independent statistical admission gate remains authoritative.
 
 ## Known limits
 
-- The selector accepts caller-supplied sample maps; simulator wiring and
-  end-to-end benchmark comparisons remain future work.
+- The generic selector accepts caller-supplied sample maps. The corrected
+  synthetic-v2 simulator wires in observed cost samples and the adaptive policy;
+  the neural benchmark is a separate train/validation/test experiment.
 - Neural uncertainty is a learned variance estimate, not a distribution-free
   guarantee.
 - This does not establish transfer to real tasks or superiority over existing
