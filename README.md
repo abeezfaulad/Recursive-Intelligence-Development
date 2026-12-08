@@ -299,7 +299,7 @@ self-modification pathways.
 - [x] Audit GOOD-PCBA as the next graph-level dataset candidate and document its pinned archive provenance, scaffold-domain metadata, and split semantics.
 - [x] Implement and execute the pinned GOOD-PCBA archive/metadata preflight; verify scaffold group disjointness and create discovery/validation indices.
 - [x] Implement and CI-test the masked multi-label GNN adapter, split-preserving loader, and CPU smoke workflow; execute a one-epoch pinned-data CPU smoke. Dataset-scale experiments and license/attribution review remain pending.
-- [ ] Extend the GCN/GAT lab to a second graph-level dataset.
+- [x] Extend the GCN/GAT lab to the OGB MolHIV graph-level molecular dataset with scaffold-split development-only validation and a manual experiment workflow; the official test partition remains untouched.
 - [x] Add a checksummed SQLite WAL persistence adapter with backup and rollback.
 - [x] Add automated tests for concurrent SQLite writers, injected transaction failure, and process-exit recovery.
 - [ ] Complete production database operations review, including multi-process contention, disk/I/O failure behavior, schema migrations, backup/restore drills, and external reliability review.
