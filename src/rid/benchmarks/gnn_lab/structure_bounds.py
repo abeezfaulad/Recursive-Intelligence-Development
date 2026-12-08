@@ -76,6 +76,70 @@ def rid_relationship_feature_lipschitz_bound(
     }
 
 
+
+def goodpcba_gine_relationship_diagnostics(model: Any) -> dict[str, Any]:
+    """Extract the exact post-pooling RID-map bounds from a GoodPCBAGNN model.
+
+    The model must expose the attributes created by GoodPCBAGNN:
+    norm2, rid_relationship_weights, rid_relationship_gates,
+    include_relationship_interactions, and head. Tensor values are detached
+    and copied to CPU NumPy arrays; model state is never modified.
+    """
+    required = (
+        "norm2", "rid_relationship_weights", "rid_relationship_gates",
+        "include_relationship_interactions", "head",
+    )
+    missing = [name for name in required if not hasattr(model, name)]
+    if missing:
+        raise TypeError(f"model is missing GoodPCBAGNN attributes: {', '.join(missing)}")
+
+    def as_numpy(value: Any, name: str) -> np.ndarray:
+        if hasattr(value, "detach"):
+            value = value.detach()
+        if hasattr(value, "cpu"):
+            value = value.cpu()
+        if hasattr(value, "numpy"):
+            value = value.numpy()
+        array = np.asarray(value, dtype=float)
+        if not np.all(np.isfinite(array)):
+            raise ValueError(f"{name} must contain only finite values")
+        return array
+
+    norm = model.norm2
+    if getattr(norm, "weight", None) is None or getattr(norm, "bias", None) is None:
+        raise ValueError("GoodPCBAGNN final LayerNorm must have affine weight and bias")
+    gamma = as_numpy(norm.weight, "norm2.weight")
+    beta = as_numpy(norm.bias, "norm2.bias")
+    weights = _finite_vector(as_numpy(model.rid_relationship_weights, "relationship weights"),
+                             "relationship weights")
+    gates = _finite_vector(as_numpy(model.rid_relationship_gates, "relationship gates"),
+                           "relationship gates")
+    if weights.shape != gates.shape:
+        raise ValueError("relationship weights and gates must have matching shapes")
+    coefficients = weights * gates
+    head_weight = as_numpy(model.head.weight, "head.weight")
+    pooled_bound = rid_layernorm_pooled_bound(gamma, beta)
+    feature = rid_relationship_feature_lipschitz_bound(
+        pooled_bound,
+        coefficients,
+        include_interactions=model.include_relationship_interactions,
+    )
+    head_norm = float(np.linalg.norm(head_weight, ord=2))
+    return {
+        "pooled_state_bound": pooled_bound,
+        "relationship_coefficients": tuple(float(value) for value in coefficients),
+        "feature_map": feature,
+        "head_spectral_norm": head_norm,
+        "pooled_state_to_logit_lipschitz_bound": head_norm * float(
+            feature["full_feature_map_lipschitz"]
+        ),
+        "scope": (
+            "Bounds the GoodPCBAGNN post-pooling RID relationship map and shared "
+            "linear head only; does not bound upstream GINE message passing."
+        ),
+    }
+
+
 def rid_aligned_structure_perturbation_bound(
     pooled_bound: float,
     coefficients_a: Any,
@@ -138,7 +202,7 @@ def rid_aligned_structure_perturbation_bound(
 
 
 __all__ = [
-    "rid_aligned_structure_perturbation_bound",
+    "goodpcba_gine_relationship_diagnostics",\n    "rid_aligned_structure_perturbation_bound",
     "rid_layernorm_pooled_bound",
     "rid_relationship_feature_lipschitz_bound",
 ]
