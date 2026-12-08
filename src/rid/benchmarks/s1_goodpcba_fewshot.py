@@ -165,8 +165,20 @@ def _support_sets(
     return support
 
 
-def _make_model(metadata: dict, task_count: int, *, rid_enabled: bool, hidden_channels: int):
+def _make_model(
+    metadata: dict,
+    task_count: int,
+    *,
+    rid_enabled: bool,
+    matched_control: bool = False,
+    hidden_channels: int,
+):
     structure = _rid_latent_structure(hidden_channels) if rid_enabled else None
+    control_features = (
+        len(structure.relationships)
+        + len(structure.relationships) * (len(structure.relationships) - 1) // 2
+        if matched_control else 0
+    )
     return GoodPCBAGNN(
         atom_feature_cardinalities=tuple(metadata["atom_feature_cardinalities"]),
         bond_feature_cardinalities=tuple(metadata["bond_feature_cardinalities"]),
@@ -175,6 +187,7 @@ def _make_model(metadata: dict, task_count: int, *, rid_enabled: bool, hidden_ch
         dropout=0.2,
         rid_structure=structure,
         include_relationship_interactions=True,
+        nonrelational_quadratic_features=control_features,
     )
 
 
@@ -188,6 +201,7 @@ def _train_encoder(
     batch_size: int,
     hidden_channels: int,
     rid_enabled: bool,
+    matched_control: bool = False,
     device: str,
 ):
     torch, DataLoader, _, _ = _torch_stack()
@@ -197,6 +211,7 @@ def _train_encoder(
         metadata,
         len(meta_train_task_ids),
         rid_enabled=rid_enabled,
+        matched_control=matched_control,
         hidden_channels=hidden_channels,
     ).to(device)
     generator = torch.Generator().manual_seed(seed)
@@ -417,7 +432,12 @@ def _run_one_seed(
     support = _support_sets(support_dataset, development_ids, seed=seed)
     arm_results = {}
 
-    for arm, rid_enabled in (("plain_gine", False), ("rid_relational_gine", True)):
+    arms = (
+        ("plain_gine", False, False),
+        ("matched_nonrelational_control", False, True),
+        ("rid_relational_gine", True, False),
+    )
+    for arm, rid_enabled, matched_control in arms:
         model, train_history = _train_encoder(
             train_dataset,
             metadata,
@@ -427,6 +447,7 @@ def _run_one_seed(
             batch_size=batch_size,
             hidden_channels=hidden_channels,
             rid_enabled=rid_enabled,
+            matched_control=matched_control,
             device=device,
         )
         support_features = {
@@ -492,45 +513,57 @@ def _run_one_seed(
                 parameter.numel() for parameter in model.parameters()
             )),
             "rid_enabled": rid_enabled,
+            "matched_nonrelational_control": matched_control,
+            "head_input_feature_count": int(model.head.in_features),
+            "total_parameter_count": int(sum(parameter.numel() for parameter in model.parameters())),
         }
         del model
 
-    paired = {}
-    paired_cells = []
-    for task_id in development_ids:
-        rid_by_class = arm_results["rid_relational_gine"]["validation_by_task"][
-            task_id
-        ]["query_class_balanced_log_loss_by_scaffold_and_class"]
-        plain_by_class = arm_results["plain_gine"]["validation_by_task"][
-            task_id
-        ]["query_class_balanced_log_loss_by_scaffold_and_class"]
-        class_means = {}
-        for class_id in ("positive", "negative"):
-            rid_groups = rid_by_class[class_id]
-            plain_groups = plain_by_class[class_id]
-            if set(rid_groups) != set(plain_groups):
-                raise ValueError(
-                    f"paired validation {class_id} scaffold cells differ for assay {task_id}"
-                )
-            cell_differences = {
-                scaffold: float(rid_groups[scaffold] - plain_groups[scaffold])
-                for scaffold in rid_groups
-            }
-            class_means[class_id] = float(np.mean(list(cell_differences.values())))
-            paired_cells.extend({
-                "task_id": int(task_id),
-                "scaffold_id": int(scaffold),
-                "class_id": class_id,
-                "difference": difference,
-            } for scaffold, difference in cell_differences.items())
-        paired[str(task_id)] = 0.5 * (
-            class_means["positive"] + class_means["negative"]
-        )
-    arm_results["paired_rid_minus_plain_validation_by_task"] = paired
-    arm_results["paired_rid_minus_plain_validation_by_task_scaffold_class"] = paired_cells
-    # The aggregate paired-cell CSV is persisted once at the run level. Remove
-    # the large arm-level cell maps from the in-memory summary after pairing.
-    for arm in ("plain_gine", "rid_relational_gine"):
+    def paired_difference(candidate_arm: str, baseline_arm: str, output_key: str):
+        paired = {}
+        paired_cells = []
+        for task_id in development_ids:
+            candidate_by_class = arm_results[candidate_arm]["validation_by_task"][
+                task_id
+            ]["query_class_balanced_log_loss_by_scaffold_and_class"]
+            baseline_by_class = arm_results[baseline_arm]["validation_by_task"][
+                task_id
+            ]["query_class_balanced_log_loss_by_scaffold_and_class"]
+            class_means = {}
+            for class_id in ("positive", "negative"):
+                candidate_groups = candidate_by_class[class_id]
+                baseline_groups = baseline_by_class[class_id]
+                if set(candidate_groups) != set(baseline_groups):
+                    raise ValueError(
+                        f"paired validation {class_id} scaffold cells differ for assay {task_id}"
+                    )
+                cell_differences = {
+                    scaffold: float(candidate_groups[scaffold] - baseline_groups[scaffold])
+                    for scaffold in candidate_groups
+                }
+                class_means[class_id] = float(np.mean(list(cell_differences.values())))
+                paired_cells.extend({
+                    "task_id": int(task_id),
+                    "scaffold_id": int(scaffold),
+                    "class_id": class_id,
+                    "difference": difference,
+                } for scaffold, difference in cell_differences.items())
+            paired[str(task_id)] = 0.5 * (
+                class_means["positive"] + class_means["negative"]
+            )
+        arm_results[output_key + "_by_task"] = paired
+        arm_results[output_key + "_by_task_scaffold_class"] = paired_cells
+
+    paired_difference(
+        "rid_relational_gine", "plain_gine", "paired_rid_minus_plain_validation"
+    )
+    paired_difference(
+        "rid_relational_gine",
+        "matched_nonrelational_control",
+        "paired_rid_minus_matched_control_validation",
+    )
+    # Remove per-arm cell maps after both paired comparisons are constructed.
+    for arm, _, _ in arms:
         for task_result in arm_results[arm]["validation_by_task"].values():
             task_result.pop(
                 "query_class_balanced_log_loss_by_scaffold_and_class", None
@@ -623,6 +656,13 @@ def run_development_pilot(
     development_ids = [int(value) for value in task_splits["development_task_ids"]]
     paired_by_task = {
         str(task_id): float(np.mean([
+            per_seed[str(seed)]["paired_rid_minus_matched_control_validation_by_task"][str(task_id)]
+            for seed in seeds
+        ]))
+        for task_id in development_ids
+    }
+    paired_plain_by_task = {
+        str(task_id): float(np.mean([
             per_seed[str(seed)]["paired_rid_minus_plain_validation_by_task"][str(task_id)]
             for seed in seeds
         ]))
@@ -632,7 +672,7 @@ def run_development_pilot(
     sd = float(np.std(paired_values, ddof=1)) if paired_values.size > 1 else float("nan")
     paired_cells_by_key: dict[tuple[int, int, str], list[float]] = {}
     for seed in seeds:
-        for row in per_seed[str(seed)]["paired_rid_minus_plain_validation_by_task_scaffold_class"]:
+        for row in per_seed[str(seed)]["paired_rid_minus_matched_control_validation_by_task_scaffold_class"]:
             key = (
                 int(row["task_id"]),
                 int(row["scaffold_id"]),
@@ -661,7 +701,8 @@ def run_development_pilot(
     # The JSON artifact retains per-task effects and all aggregate statistics.
     for seed_result in per_seed.values():
         seed_result.pop(
-            "paired_rid_minus_plain_validation_by_task_scaffold_class", None
+            "paired_rid_minus_plain_validation_by_task_scaffold_class",
+            "paired_rid_minus_matched_control_validation_by_task_scaffold_class", None
         )
     result = {
         "status": "development_pilot_completed_not_confirmatory",
@@ -673,7 +714,8 @@ def run_development_pilot(
         "primary_development_metric": (
             "equal-task mean of class-balanced query log loss, where positive "
             "and negative class losses are each averaged equally across their "
-            "observed scaffold groups; negative RID-minus-plain difference favors RID"
+            "observed scaffold groups; negative RID-minus-parameter-matched-control "
+            "difference favors RID"
         ),
         "secondary_metric": (
             "natural-prevalence query binary log loss with equal scaffold weighting"
@@ -695,14 +737,22 @@ def run_development_pilot(
             "C_grid": [float(value) for value in c_values],
             "arms": [
                 "plain_gine",
-                "rid_relational_gine (8 fixed latent-pair relations plus pairwise relation interactions)",
+                "matched_nonrelational_control (same GINE backbone and same head input width as RID; append 36 coordinate-wise squared pooled channels)",
+                "rid_relational_gine (8 fixed latent-pair relations plus 28 pairwise relation interactions)",
             ],
+            "parameter_matching": (
+                "RID and matched nonrelational control have identical head input dimensions "
+                "and therefore identical total parameter counts under the shared encoder; "
+                "this matches parameter count, not FLOPs or inductive bias"
+            ),
             "random_seeds": [int(value) for value in seeds],
             "device": device,
         },
         "per_seed_results": per_seed,
-        "paired_validation_rid_minus_plain_by_task": paired_by_task,
-        "paired_validation_mean_rid_minus_plain": float(paired_values.mean()),
+        "paired_validation_rid_minus_matched_control_by_task": paired_by_task,
+        "paired_validation_mean_rid_minus_matched_control": float(paired_values.mean()),
+        "paired_validation_rid_minus_plain_by_task_secondary": paired_plain_by_task,
+        "paired_validation_mean_rid_minus_plain_secondary": float(np.mean(list(paired_plain_by_task.values()))),
         "paired_validation_sd_across_task_ids": sd,
         "paired_validation_task_scaffold_class_cell_count": len(paired_cells),
         "development_two_way_pigeonhole_bootstrap_not_confirmatory": crossed_bootstrap,
@@ -729,10 +779,10 @@ def run_development_pilot(
     with (destination / "paired-validation-by-task.csv").open(
         "w", newline="", encoding="utf-8"
     ) as handle:
-        writer = csv.DictWriter(handle, fieldnames=("task_id", "rid_minus_plain_query_log_loss"))
+        writer = csv.DictWriter(handle, fieldnames=("task_id", "rid_minus_matched_control_query_log_loss"))
         writer.writeheader()
         for task_id, value in paired_by_task.items():
-            writer.writerow({"task_id": task_id, "rid_minus_plain_query_log_loss": value})
+            writer.writerow({"task_id": task_id, "rid_minus_matched_control_query_log_loss": value})
     with (destination / "paired-validation-by-task-scaffold-class.csv").open(
         "w", newline="", encoding="utf-8"
     ) as handle:
@@ -740,7 +790,7 @@ def run_development_pilot(
             handle,
             fieldnames=(
                 "task_id", "scaffold_id", "class_id",
-                "rid_minus_plain_class_balanced_log_loss",
+                "rid_minus_matched_control_class_balanced_log_loss",
             ),
         )
         writer.writeheader()
@@ -749,7 +799,7 @@ def run_development_pilot(
                 "task_id": row["task_id"],
                 "scaffold_id": row["scaffold_id"],
                 "class_id": row["class_id"],
-                "rid_minus_plain_class_balanced_log_loss": row["difference"],
+                "rid_minus_matched_control_class_balanced_log_loss": row["difference"],
             })
     return result
 
@@ -785,8 +835,8 @@ def main() -> None:
         "task_splits": result["task_splits"],
         "primary_development_metric": result["primary_development_metric"],
         "model": result["model"],
-        "paired_validation_mean_rid_minus_plain": (
-            result["paired_validation_mean_rid_minus_plain"]
+        "paired_validation_mean_rid_minus_matched_control": (
+            result["paired_validation_mean_rid_minus_matched_control"]
         ),
         "paired_validation_sd_across_task_ids": (
             result["paired_validation_sd_across_task_ids"]
