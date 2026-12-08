@@ -91,3 +91,47 @@ same 16-configuration degree/regularization tuning budget and discovery-only
 selection. The table above is historical and must not be presented as the
 result of this revised polynomial comparator. Fresh results from the updated
 CI artifact are required.
+
+
+## Actual results from the revised 20-seed CI artifact
+
+**Latest artifact:** workflow run 47919637387, code head
+`61c9bede3fb0b77738a44079766ac4bfca34bbd57cab5c64ac54968d0c3b37b6`.
+The revised experiment uses the compact square-free polynomial feature basis
+(30 non-constant features for five raw inputs) and the 16-configuration
+discovery-only tuning budget.
+
+| Method | Mean validation MSE | SE across seeds | Selected pair |
+|---|---:|---:|---:|
+| Exact FLIS | **0.0830** | 0.0038 | Designed pair 100% |
+| Oracle pair | **0.0830** | 0.0038 | Designed pair 100% |
+| Fixed degree-four crossing + main effects | 0.1371 | 0.0046 | N/A |
+| All four RID relationships | 0.2764 | 0.0089 | 4 relationships |
+| Greedy pair | 0.6233 | 0.1734 | Designed pair 65% |
+| Tuned square-free polynomial ridge | 0.6394 | 0.0118 | N/A |
+| Tuned RBF kernel ridge | 1.0404 | 0.0248 | N/A |
+| No change | 1.4040 | 0.0461 | N/A |
+| Random pair | 1.5313 | 0.1753 | Designed pair 20% |
+| Singleton-only | 1.6873 | 0.1421 | Designed pair 10% |
+
+Paired seed-level differences (exact FLIS minus comparator; approximate
+normal 95% intervals) were:
+- fixed degree-four crossing: -0.0540, [-0.0635, -0.0446];
+- tuned square-free polynomial: -0.5564, [-0.5798, -0.5330];
+- tuned RBF kernel: -0.9574, [-1.0065, -0.9082].
+
+The tuned polynomial selected degree 4 in all 20 seeds, with ridge penalties
+0.1 in 11 seeds and 1.0 in 9. The RBF tuner selected length scale 1.0 in all
+20 seeds, with alpha 0.1 or 1.0. The tuned polynomial's poorer performance
+than the sparse fixed crossing is a warning: adding all pairwise and
+three-way terms under a 24-example support budget introduces estimation
+variance. It is not evidence that a properly regularized or selected
+polynomial/kernel method is inherently inferior. The fixed crossing is
+actually the strongest non-RID comparator in this run.
+
+The result supports a narrower conclusion: in this task generator, the
+selected RID representation is more sample-efficient than the tested
+non-structural feature maps. The generator was deliberately constructed so
+that the target is the product of two relationship features. This is not a
+general superiority result and needs independent task families, stronger
+regularization baselines, and a matched GNN comparison.
