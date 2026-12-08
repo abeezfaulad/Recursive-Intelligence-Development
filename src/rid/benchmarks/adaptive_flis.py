@@ -89,8 +89,8 @@ def select_adaptive_flis(
         utility_dividends[pair] = utility[pair] - utility[left] - utility[right]
     scores = dict(utility)
     for pair, dividend in utility_dividends.items():
-        if dividend > minimum_interaction:
-            scores[pair] += dividend
+        if dividend <= minimum_interaction:
+            scores[pair] = -math.inf
     candidate = max(scores, key=scores.get)
     if scores[candidate] <= 0:
         return AdaptiveFLISResult((), candidate, scores, -math.inf,
