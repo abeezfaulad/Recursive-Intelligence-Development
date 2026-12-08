@@ -64,7 +64,7 @@ class RunResult:
     old_damage: float
     net_utility: float
     harmful_admission: int
-    retention_budget_violation: int
+    retention_budget_violation: int = 0
 
 
 def _clip(x: float, lo: float, hi: float) -> float:
