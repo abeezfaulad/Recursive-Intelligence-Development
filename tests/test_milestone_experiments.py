@@ -9,7 +9,7 @@ def test_s2_sequential_experiment_is_deterministic_and_reports_all_controls():
     first, summary = run_s2(seeds=2, n_tasks=3, n_features=8,
                             train_size=24, eval_size=32, updates=8,
                             batch_size=12, replay_per_task=4)
-    second, _ = run_s2(seeds=2, n_tasks=3, n_features=4,
+    second, _ = run_s2(seeds=2, n_tasks=3, n_features=8,
                        train_size=24, eval_size=32, updates=8,
                        batch_size=12, replay_per_task=4)
     assert len(first) == 2 * len(S2_METHODS)
