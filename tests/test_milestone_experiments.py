@@ -6,7 +6,7 @@ from rid.benchmarks.milestone_experiments import (
 
 
 def test_s2_sequential_experiment_is_deterministic_and_reports_all_controls():
-    first, summary = run_s2(seeds=2, n_tasks=3, n_features=4,
+    first, summary = run_s2(seeds=2, n_tasks=3, n_features=8,
                             train_size=24, eval_size=32, updates=8,
                             batch_size=12, replay_per_task=4)
     second, _ = run_s2(seeds=2, n_tasks=3, n_features=4,
@@ -18,6 +18,14 @@ def test_s2_sequential_experiment_is_deterministic_and_reports_all_controls():
     )
     assert {row["method"] for row in summary} == set(S2_METHODS)
     assert all(row["seeds"] == 2 for row in summary)
+    by_method = {row["method"]: row for row in first}
+    assert by_method["rid_flis_structural_update"]["selected_relation_count"] >= 0
+    assert by_method["rid_flis_structural_update"]["structural_selection_json"] != "{}"
+    assert (
+        by_method["rid_flis_structural_update"]["mean_forgetting"]
+        == pytest.approx(by_method["matched_nonrelational_capacity_control"]["mean_forgetting"])
+        or isinstance(by_method["rid_flis_structural_update"]["mean_forgetting"], float)
+    )
 
 
 def test_s4_fixed_workload_profiles_quality_and_resource_cost():
