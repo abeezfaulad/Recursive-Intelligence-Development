@@ -92,3 +92,13 @@ The corrected learned-RID versus adapter contrast from workflow #48114610724 is 
 The final feature-count-matched handwritten-digits pilot completed in [workflow #48137151534](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48137151534), artifact #16201373480. RID minus matched control forgetting was −0.00120 (paired 95% t interval [−0.00620, +0.00381]); final old-domain risk was +0.05458 [+0.04653, +0.06264], and acquisition risk was +0.04914 [+0.04366, +0.05461]. This fails the frozen −0.02 forgetting margin and the +0.02 acquisition guardrail. The two earlier digits artifacts are invalidated for feature-control mismatches.
 
 The second independent real-data pilot uses UCI HAR with the official subject-disjoint train/test partition. The dataset download and nested-archive extraction passed in workflow #48137151534; subject-incremental training is in progress. The frozen joint decision criteria are in [S2_REAL_DATA_DECISION_PROTOCOL_v1.json](S2_REAL_DATA_DECISION_PROTOCOL_v1.json). Both datasets must pass; the digits result cannot be rescued by the UCI result.
+
+
+## S2 v1 decision — 2026-12-09
+
+The full S2 pilot suite is now complete for the frozen v1 protocol. Workflow [#48137151534](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48137151534) passed both CI jobs and produced the corrected digits artifact #16201373480 and UCI HAR artifact #16202671756.
+
+- Handwritten digits: RID-minus-matched-control forgetting −0.00120 [−0.00620, +0.00381], acquisition risk +0.04914 [+0.04366, +0.05461].
+- UCI HAR: RID-minus-matched-control forgetting +0.01764 [+0.00450, +0.03078], acquisition risk −0.05887 [−0.06804, −0.04970], external-subject risk +0.01312 [−0.00504, +0.03129].
+
+The frozen joint rule required forgetting's one-sided 95% upper bound below −0.02 on both datasets and acquisition harm below +0.02. Neither dataset met the retention rule; digits also failed acquisition non-inferiority. **S2 is CLOSED FOR THE V1 EVALUATION — NOT PASSED.** The evidence indicates an acquisition/retention tradeoff, not the claimed reliable retention improvement. Any redesigned S2 mechanism requires a new protocol and fresh evaluation; do not retune against these query outcomes.
