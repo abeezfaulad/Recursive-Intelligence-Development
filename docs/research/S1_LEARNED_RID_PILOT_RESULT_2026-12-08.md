@@ -44,3 +44,23 @@ The runner reports `official_ood_test_file_opened_by_this_script = false`. The 3
 6. Freeze exact source commit, data manifest, analysis code, endpoint, margins, and stop rules before any confirmatory test access.
 
 No claim is made that the architecture outperforms general-purpose AI frameworks.
+
+
+## Inference calibration and frozen confirmatory protocol — 2026-12-09
+
+A separate two-way task/scaffold CR1-style cluster-robust sensitivity interval was added alongside the existing pigeonhole bootstrap. The estimator's finite-sample behavior was checked in a crossed random-effects Monte Carlo calibration with 30 task clusters, 100 scaffold clusters, positive/negative class balancing, and 500 replicates per missingness condition.
+
+Workflow [#48135810230](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48135810230) passed. Artifact #16201846767 reports nominal 95% interval coverage:
+- 10% MCAR missingness: **95.0%**
+- 30% MCAR missingness: **95.4%**
+- 50% MCAR missingness: **96.2%**
+- 70% MCAR missingness: **95.2%**
+- No negative variance estimates were clipped in any scenario.
+
+This calibration supports the CR1 interval under the stated crossed random-effects model and MCAR missingness only. It does not establish validity under MNAR assay missingness, nested dependencies, or arbitrary task/scaffold dependence.
+
+The confirmatory analysis plan is now frozen in [S1_CONFIRMATORY_PROTOCOL_v1.json](S1_CONFIRMATORY_PROTOCOL_v1.json). The primary contrast is learned RID minus its parameter-matched adapter control; the predeclared practical superiority margin is −0.01 class-balanced query-log-loss units. A pass requires all 31 preassigned confirmatory assay tasks to be evaluable, the one-sided 95% CR1 upper bound below −0.01, a non-conflicting two-way bootstrap sensitivity result, and a passed calibration gate. The −0.01 margin is an investigator-selected operational threshold, not an externally validated domain standard.
+
+The frozen confirmatory workflow [#48136787515](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48136787515) has been queued. It runs training and development-only C selection first, then opens the official OOD test payload and copies only the 31 preassigned confirmatory assay label columns for query evaluation. The reserved outcomes have not yet been accessed as of this report.
+
+**S1 remains ACTIVE — NOT PASSED pending the confirmatory result.** A completed negative test will close this specific GOOD-PCBA claim as unsupported; it will not prove that all RID formulations or datasets are impossible.
