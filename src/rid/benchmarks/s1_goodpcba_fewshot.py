@@ -889,6 +889,24 @@ def run_development_pilot(
                 "class_id": row["class_id"],
                 "rid_minus_matched_control_class_balanced_log_loss": row["difference"],
             })
+    with (destination / "learned-rid-vs-adapter-by-task-scaffold-class.csv").open(
+        "w", newline="", encoding="utf-8"
+    ) as handle:
+        writer = csv.DictWriter(
+            handle,
+            fieldnames=(
+                "task_id", "scaffold_id", "class_id",
+                "learned_rid_minus_matched_adapter_class_balanced_log_loss",
+            ),
+        )
+        writer.writeheader()
+        for row in learned_paired_cells:
+            writer.writerow({
+                "task_id": row["task_id"],
+                "scaffold_id": row["scaffold_id"],
+                "class_id": row["class_id"],
+                "learned_rid_minus_matched_adapter_class_balanced_log_loss": row["difference"],
+            })
     return result
 
 
@@ -953,6 +971,7 @@ def main() -> None:
             "s1-development-summary.json",
             "paired-validation-by-task.csv",
             "paired-validation-by-task-scaffold-class.csv",
+            "learned-rid-vs-adapter-by-task-scaffold-class.csv",
         ],
     }
     print(json.dumps(printable, indent=2, allow_nan=False))
