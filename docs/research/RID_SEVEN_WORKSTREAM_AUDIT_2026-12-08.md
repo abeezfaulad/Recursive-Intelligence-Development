@@ -19,7 +19,7 @@ Implemented in `rid.structural_model.RIDStructuralModel`:
 - imports the optional neural factory lazily if no factory is supplied;
 - checks interaction-feature growth before constructing the model.
 
-The interface is backend-neutral and is compatible with the RID MLP model factory. The separate neural-engine PR #76 has all seven workflows passing but remains open/unmerged; a conditional integration test is included and will run once that module is present. Separately, GOOD-PCBA GINE now directly applies the differentiable RID feature map to pooled latent channels.
+The interface is backend-neutral and is compatible with the RID MLP model factory. PR #76 has since been merged into main; this updated branch includes that engine and its conditional integration test now exercises the concrete backend when the optional dependencies are installed. Separately, GOOD-PCBA GINE directly applies the differentiable RID feature map to pooled latent channels.
 
 ## 3. Add a usable relationship proposal mechanism
 
