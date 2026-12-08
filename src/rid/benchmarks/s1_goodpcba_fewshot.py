@@ -456,7 +456,7 @@ def _run_one_seed(
             )
             discovery_by_c[str(c_value)] = per_task
         mean_by_c = {
-            c: float(np.mean([item["query_log_loss"] for item in task_results.values()]))
+            c: float(np.mean([item["query_class_balanced_log_loss"] for item in task_results.values()]))
             for c, task_results in discovery_by_c.items()
         }
         selected_c_text = min(mean_by_c, key=lambda c: (mean_by_c[c], float(c)))
@@ -474,11 +474,11 @@ def _run_one_seed(
         arm_results[arm] = {
             "training_loss_by_epoch": train_history,
             "selected_logistic_C": selected_c,
-            "discovery_mean_query_log_loss_by_C": mean_by_c,
-            "discovery_mean_query_log_loss_selected_C": mean_by_c[selected_c_text],
+            "discovery_mean_class_balanced_log_loss_by_C": mean_by_c,
+            "discovery_mean_class_balanced_log_loss_selected_C": mean_by_c[selected_c_text],
             "validation_by_task": validation_by_task,
-            "validation_mean_query_log_loss": float(np.mean([
-                item["query_log_loss"] for item in validation_by_task.values()
+            "validation_mean_class_balanced_log_loss": float(np.mean([
+                item["query_class_balanced_log_loss"] for item in validation_by_task.values()
             ])),
             "validation_mean_average_precision": float(np.nanmean([
                 np.nan if item["query_average_precision"] is None
@@ -620,18 +620,23 @@ def run_development_pilot(
     }
     paired_values = np.asarray(list(paired_by_task.values()), dtype=float)
     sd = float(np.std(paired_values, ddof=1)) if paired_values.size > 1 else float("nan")
-    paired_cells_by_key: dict[tuple[int, int], list[float]] = {}
+    paired_cells_by_key: dict[tuple[int, int, str], list[float]] = {}
     for seed in seeds:
-        for row in per_seed[str(seed)]["paired_rid_minus_plain_validation_by_task_scaffold"]:
-            key = (int(row["task_id"]), int(row["scaffold_id"]))
+        for row in per_seed[str(seed)]["paired_rid_minus_plain_validation_by_task_scaffold_class"]:
+            key = (
+                int(row["task_id"]),
+                int(row["scaffold_id"]),
+                str(row["class_id"]),
+            )
             paired_cells_by_key.setdefault(key, []).append(float(row["difference"]))
     paired_cells = [
         {
             "task_id": task_id,
             "scaffold_id": scaffold_id,
+            "class_id": class_id,
             "difference": float(np.mean(values)),
         }
-        for (task_id, scaffold_id), values in sorted(paired_cells_by_key.items())
+        for (task_id, scaffold_id, class_id), values in sorted(paired_cells_by_key.items())
     ]
     from rid.benchmarks.crossed_cluster_inference import (
         two_way_class_balanced_pigeonhole_bootstrap,
@@ -719,7 +724,7 @@ def run_development_pilot(
             handle,
             fieldnames=(
                 "task_id", "scaffold_id", "class_id",
-                "rid_minus_plain_class_loss",
+                "rid_minus_plain_class_balanced_log_loss",
             ),
         )
         writer.writeheader()
@@ -728,7 +733,7 @@ def run_development_pilot(
                 "task_id": row["task_id"],
                 "scaffold_id": row["scaffold_id"],
                 "class_id": row["class_id"],
-                "rid_minus_plain_class_loss": row["difference"],
+                "rid_minus_plain_class_balanced_log_loss": row["difference"],
             })
     return result
 
