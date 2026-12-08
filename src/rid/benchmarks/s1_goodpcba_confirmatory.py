@@ -74,6 +74,50 @@ def _calibration_gate(path):
     }
 
 
+
+
+def _encode_confirmatory_query(model, dataset, task_ids, task_count, *, batch_size, device):
+    """Encode graphs and copy only preassigned confirmatory label columns."""
+    torch, _, DataLoader, _ = _torch_stack()
+    captured = []
+
+    def capture_head_input(_module, arguments):
+        captured.append(arguments[0].detach().cpu().numpy())
+
+    handle = model.head.register_forward_pre_hook(capture_head_input)
+    features, labels, groups = [], [], []
+    columns = torch.as_tensor(list(task_ids), dtype=torch.long)
+    model.eval()
+    try:
+        with torch.no_grad():
+            for batch in DataLoader(dataset, batch_size=batch_size, shuffle=False):
+                captured.clear()
+                batch = batch.to(device)
+                model(batch)
+                if len(captured) != 1:
+                    raise RuntimeError("confirmatory feature hook did not capture one head input")
+                features.append(captured[0])
+                selected = batch.y.float().index_select(1, columns.to(device))
+                label_matrix = np.full(
+                    (selected.shape[0], int(task_count)), np.nan, dtype=np.float32
+                )
+                label_matrix[:, list(task_ids)] = selected.detach().cpu().numpy()
+                labels.append(label_matrix)
+                group_values = getattr(batch, "domain_id", None)
+                if group_values is None:
+                    raise ValueError("confirmatory query batch is missing scaffold domain_id")
+                groups.append(group_values.detach().cpu().numpy().reshape(-1))
+    finally:
+        handle.remove()
+    if not features:
+        raise ValueError("confirmatory OOD test dataset is empty")
+    return (
+        np.concatenate(features, axis=0).astype(np.float32, copy=False),
+        np.concatenate(labels, axis=0).astype(np.float32, copy=False),
+        np.concatenate(groups, axis=0).astype(np.int64, copy=False),
+    )
+
+
 def _arm_configuration(name):
     if name == "learned_rid_relational_gine":
         return dict(
@@ -297,6 +341,7 @@ def run_confirmatory(
             model_objects[(seed, arm)] = {
                 "model": model,
                 "support_features": confirm_support_features,
+                "support_graphs": confirm_support,
                 "selected_C": float(selected_c_text),
             }
         per_seed[str(seed)] = seed_result
@@ -307,14 +352,12 @@ def run_confirmatory(
     for seed in seeds:
         for arm in arms:
             item = model_objects[(seed, arm)]
-            test_features, test_labels, test_groups = _encode_dataset(
-                item["model"], confirmatory_dataset,
-                batch_size=batch_size, device="cpu",
+            test_features, test_labels, test_groups = _encode_confirmatory_query(
+                item["model"], confirmatory_dataset, confirmatory_ids,
+                metadata["num_tasks"], batch_size=batch_size, device="cpu",
             )
             arm_result = _fit_task_heads(
-                confirm_support if False else _support_sets(
-                    full_train_dataset, confirmatory_ids, seed=seed
-                ),
+                item["support_graphs"],
                 item["support_features"],
                 test_features, test_labels, test_groups,
                 confirmatory_ids, c_value=item["selected_C"],
