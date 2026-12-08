@@ -85,3 +85,10 @@ The complete synthetic S2 engineering suite is implemented and executed, but the
 ## S1 current evidence addendum — 2026-12-08
 
 The corrected learned-RID versus adapter contrast from workflow #48114610724 is now audited in [S1_LEARNED_RID_PILOT_RESULT_2026-12-08.md](S1_LEARNED_RID_PILOT_RESULT_2026-12-08.md). A preliminary 31-task feasibility sensitivity screen is in [S1_CONFIRMATORY_FEASIBILITY_SCREEN_2026-12-08.md](S1_CONFIRMATORY_FEASIBILITY_SCREEN_2026-12-08.md); it is explicitly not a power certificate. The seven-arm first-order/interaction ablation run #48130431292 remains development-only and is currently running. S1 remains ACTIVE — NOT PASSED; reserved confirmatory identities stay unopened.
+
+
+## S2 corrected real-data pilot status — 2026-12-09
+
+The final feature-count-matched handwritten-digits pilot completed in [workflow #48137151534](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48137151534), artifact #16201373480. RID minus matched control forgetting was −0.00120 (paired 95% t interval [−0.00620, +0.00381]); final old-domain risk was +0.05458 [+0.04653, +0.06264], and acquisition risk was +0.04914 [+0.04366, +0.05461]. This fails the frozen −0.02 forgetting margin and the +0.02 acquisition guardrail. The two earlier digits artifacts are invalidated for feature-control mismatches.
+
+The second independent real-data pilot uses UCI HAR with the official subject-disjoint train/test partition. The dataset download and nested-archive extraction passed in workflow #48137151534; subject-incremental training is in progress. The frozen joint decision criteria are in [S2_REAL_DATA_DECISION_PROTOCOL_v1.json](S2_REAL_DATA_DECISION_PROTOCOL_v1.json). Both datasets must pass; the digits result cannot be rescued by the UCI result.
