@@ -1,0 +1,39 @@
+name: RID S1 Crossed-Cluster Inference Calibration
+
+on:
+  push:
+    branches:
+      - research/s1-mechanism-redesign
+    paths:
+      - src/rid/benchmarks/crossed_cluster_inference.py
+      - src/rid/benchmarks/s1_inference_calibration.py
+      - tests/test_crossed_cluster_inference.py
+      - .github/workflows/s1-inference-calibration.yml
+
+permissions:
+  contents: read
+
+jobs:
+  calibrate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configure Git SHA-256 object format
+        run: git config --global init.defaultObjectFormat sha256
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install package and inference dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+      - name: Run crossed-cluster coverage calibration
+        run: python -m rid.benchmarks.s1_inference_calibration --replicates 500 --tasks 30 --scaffolds 100 --seed 2026 --output s1-inference-calibration.json
+      - name: Upload calibration result
+        uses: actions/upload-artifact@v4
+        with:
+          name: rid-s1-inference-calibration
+          path: s1-inference-calibration.json
+          if-no-files-found: error
