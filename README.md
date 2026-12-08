@@ -381,3 +381,14 @@ The reported across-task standard error is descriptive, not a confidence
 certificate. Correct task sampling and support/query separation remain the
 caller's responsibility. See
 [the few-shot adaptation guide](docs/architecture/FEW_SHOT_ADAPTATION.md).
+
+
+## RID research v2 (experimental)
+
+The corrected synthetic-v2 benchmark, adaptive FLIS selector, and optional neural proposal scorer are being assembled as a research release candidate. This is an exploratory synthetic benchmark generation, not a claim that RID outperforms established AI systems. See the [v2 release-readiness gates](docs/research/RID_V2_RELEASE_READINESS.md), [neural results audit](docs/research/RID_V2_NEURAL_RESULTS_AUDIT.md), and [corrected v2 protocol](docs/research/SYNTHETIC_BENCHMARK_V2_PROTOCOL.md).
+
+The neural benchmark currently uses privileged simulator-derived supervision on separate training episodes. Its predicted uncertainty is not a calibrated confidence interval, and the held-out results show substantial abstention and lower utility than some baselines in shifted scenarios. An observable-only training comparison, retention-budget violation reporting, matched-safety baselines, and fresh CI on the combined release commit remain required before stronger claims.
+
+## Multi-language direction
+
+RID's planned multi-language architecture is a shared, versioned specification with conforming implementations—not independent ports that drift semantically. Python remains the research reference; Rust is the planned deterministic portable core; TypeScript is the planned SDK; C/C++ and other bindings follow only when needed. See the [multi-language implementation plan](docs/architecture/MULTI_LANGUAGE_IMPLEMENTATION_PLAN.md). These are planned targets, not yet published language packages.
