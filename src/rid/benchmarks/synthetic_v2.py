@@ -229,17 +229,24 @@ def run_one(scenario: str, seed: int, cfg: Config) -> list[RunResult]:
 def aggregate(rows):
     summary = []
     for scenario in SCENARIOS:
+        scenario_rows = [r for r in rows if r.scenario == scenario]
+        no_change_by_seed = {
+            r.seed: r.net_utility for r in scenario_rows if r.policy == "no_change"
+        }
         for policy in POLICIES:
-            group = [r for r in rows if r.scenario == scenario and r.policy == policy]
+            group = [r for r in scenario_rows if r.policy == policy]
             if not group:
                 continue
             admitted = sum(r.admitted for r in group)
             harmful = sum(r.harmful_admission for r in group)
             nets = [r.net_utility for r in group]
+            paired = [r.net_utility - no_change_by_seed[r.seed] for r in group]
             summary.append({
                 "scenario": scenario, "policy": policy, "runs": len(group),
                 "mean_net_utility": _mean(nets),
                 "net_utility_se": statistics.stdev(nets) / math.sqrt(len(nets)) if len(nets) > 1 else float("nan"),
+                "paired_vs_no_change_mean": _mean(paired),
+                "paired_vs_no_change_se": statistics.stdev(paired) / math.sqrt(len(paired)) if len(paired) > 1 else float("nan"),
                 "coverage": admitted / len(group),
                 "admissions": admitted,
                 "harmful_admissions": harmful,
@@ -248,7 +255,6 @@ def aggregate(rows):
                 "mean_old_damage": _mean([r.old_damage for r in group]),
             })
     return summary
-
 
 def run_benchmark(cfg: Config = Config(), scenarios=SCENARIOS):
     rows = []
