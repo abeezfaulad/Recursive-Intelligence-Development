@@ -1,7 +1,7 @@
 import pytest
 
 from rid.benchmarks.milestone_harness import (
-    FamilyEpisode,
+    FamilyEpisode,\n    TaskStream,
     RELIABILITY_STRESS_SCENARIOS,
     audit_relational_attribution,
     make_task_stream,
@@ -140,3 +140,21 @@ def test_family_effects_are_reported_separately_not_pooled():
     assert result["graph"]["mean"] == pytest.approx(0.0)
     assert result["tabular"]["mean"] == pytest.approx(0.4)
     assert result["graph"]["n"] == 2
+
+
+def test_task_stream_rejects_invalid_direct_construction():
+    with pytest.raises(ValueError, match="non-empty strings"):
+        TaskStream(("", "B"), 1, "bank")
+    with pytest.raises(ValueError, match="non-negative"):
+        TaskStream(("A",), -1, "bank")
+
+
+def test_retention_risk_values_reject_booleans():
+    with pytest.raises(ValueError, match="not booleans"):
+        summarize_retention(("A",), [{"A": True}, {"A": 0.5}],
+                            evaluation_reference_id="bank")
+
+
+def test_family_episode_rejects_empty_partition_identifiers():
+    with pytest.raises(ValueError, match="non-empty strings"):
+        FamilyEpisode("tabular", "task", ("",), ("query",), "core", "adapter")
