@@ -161,3 +161,30 @@ A regression test now checks this equality against the direct permutation
 definition for a nontrivial three-player set function. This validates the
 implementation identity; it is not a new Shapley theorem or a new interaction
 index.
+
+
+### Additional adjacent prior art: baseline-relative safe improvement
+
+The discovery/validation/retention commit gate also has conceptual overlap with
+safe policy improvement (SPI) in offline reinforcement learning. SPIBB
+(Laroche et al., ICML 2019) uses a baseline-relative rule and uncertainty-aware
+fallback to avoid adopting changes that cannot be supported by available
+data. Simão et al. (AAMAS 2020) study safe improvement relative to an estimated
+baseline. These methods solve policy-improvement problems in MDPs, not RID's
+specific structural-intervention selection problem, so they are not identical
+algorithms. They nevertheless establish that baseline-relative, uncertainty-
+constrained acceptance of a learned change is an existing research idea.
+
+References:
+- Laroche, R., Trichelair, P. and Tachet des Combes, R. (2019), “Safe Policy
+  Improvement with Baseline Bootstrapping,” ICML/PMLR 97, 3652–3661.
+  [Paper](https://proceedings.mlr.press/v97/laroche19a.html).
+- Simão, T. D., Laroche, R. and Tachet des Combes, R. (2020), “Safe Policy
+  Improvement with an Estimated Baseline Policy,” AAMAS.
+  [Paper](https://arxiv.org/abs/1909.05236).
+
+Therefore RID's validation gate cannot be claimed as novel merely because it
+uses a baseline and a reject/accept decision. A defensible difference would
+need to come from the structural-intervention objective, interaction-based
+coalition search, task-transfer setting, or a new guarantee that is not
+already implied by existing safe-improvement theory.
