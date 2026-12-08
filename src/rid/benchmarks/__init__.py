@@ -1,11 +1,29 @@
-"""Reproducible RID synthetic and graph-learning benchmarks."""
+"""Reproducible RID synthetic, graph-learning, and milestone benchmarks."""
 
 def run_gnn_fewshot_benchmark(*args, **kwargs):
     """Lazily run the optional NumPy few-shot GNN benchmark."""
     from .gnn_fewshot import run_benchmark
     return run_benchmark(*args, **kwargs)
 
-from .milestone_harness import (\n    EfficiencyMeasurement,\n    FLISAttributionAudit,\n    FamilyEpisode,\n    RELIABILITY_STRESS_SCENARIOS,\n    REQUIRED_FAMILY_FAMILIES,\n    ReliabilitySummary,\n    RetentionSummary,\n    TaskStream,\n    audit_relational_attribution,\n    make_task_stream,\n    measure_efficiency,\n    paired_family_effects,\n    summarize_reliability,\n    summarize_retention,\n    validate_cross_family_suite,\n)\n\nfrom .structural_episode import (
+
+from .milestone_harness import (
+    EfficiencyMeasurement,
+    FLISAttributionAudit,
+    FamilyEpisode,
+    RELIABILITY_STRESS_SCENARIOS,
+    REQUIRED_FAMILY_FAMILIES,
+    ReliabilitySummary,
+    RetentionSummary,
+    TaskStream,
+    audit_relational_attribution,
+    make_task_stream,
+    measure_efficiency,
+    paired_family_effects,
+    summarize_reliability,
+    summarize_retention,
+    validate_cross_family_suite,
+)
+from .structural_episode import (
     MethodOutcome,
     StructuralEpisode,
     StructuralEpisodeResult,
@@ -13,7 +31,22 @@ from .milestone_harness import (\n    EfficiencyMeasurement,\n    FLISAttributio
 )
 
 __all__ = [
-    "EfficiencyMeasurement",\n    "FLISAttributionAudit",\n    "FamilyEpisode",\n    "RELIABILITY_STRESS_SCENARIOS",\n    "REQUIRED_FAMILY_FAMILIES",\n    "ReliabilitySummary",\n    "RetentionSummary",\n    "TaskStream",\n    "audit_relational_attribution",\n    "make_task_stream",\n    "measure_efficiency",\n    "paired_family_effects",\n    "summarize_reliability",\n    "summarize_retention",\n    "validate_cross_family_suite",\n    "MethodOutcome",
+    "EfficiencyMeasurement",
+    "FLISAttributionAudit",
+    "FamilyEpisode",
+    "RELIABILITY_STRESS_SCENARIOS",
+    "REQUIRED_FAMILY_FAMILIES",
+    "ReliabilitySummary",
+    "RetentionSummary",
+    "TaskStream",
+    "audit_relational_attribution",
+    "make_task_stream",
+    "measure_efficiency",
+    "paired_family_effects",
+    "summarize_reliability",
+    "summarize_retention",
+    "validate_cross_family_suite",
+    "MethodOutcome",
     "StructuralEpisode",
     "StructuralEpisodeResult",
     "run_gnn_fewshot_benchmark",
