@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add a conditional integration test for the structural wrapper's default RID backend-registry factory, ready to run when the separate neural-engine module is merged.
+
 - Validate both relationship identity/order and weights before applying a GINE latent-relationship gate intervention to a candidate model copy.
 
 - Add a regression test proving that the implementation's equal-share allocation of Möbius dividends matches the direct permutation definition of the Shapley value.
