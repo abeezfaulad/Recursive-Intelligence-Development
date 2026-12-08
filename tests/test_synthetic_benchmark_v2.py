@@ -37,3 +37,17 @@ def test_metrics_use_conditional_false_admission_denominator():
     assert no_change["conditional_false_admission_rate"] is None
     assert greedy["coverage"] == 1
     assert greedy["conditional_false_admission_rate"] == 0.5
+
+
+def test_summary_reports_paired_difference_against_no_change():
+    from rid.benchmarks.synthetic_v2 import RunResult
+    rows = [
+        RunResult("gaussian", 0, "no_change", "abstain", 0, 0, 0, 0, 0),
+        RunResult("gaussian", 1, "no_change", "abstain", 0, 0, 0, 0, 0),
+        RunResult("gaussian", 0, "greedy", "0", 1, 1, 0, 0.4, 0),
+        RunResult("gaussian", 1, "greedy", "1", 1, 1, 0, -0.2, 1),
+    ]
+    result = aggregate(rows)
+    greedy = next(x for x in result if x["scenario"] == "gaussian" and x["policy"] == "greedy")
+    assert greedy["paired_vs_no_change_mean"] == 0.1
+    assert greedy["paired_vs_no_change_se"] > 0
