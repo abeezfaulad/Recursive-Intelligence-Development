@@ -1,6 +1,8 @@
 # RID multi-language implementation plan
 
-**Status:** architecture proposal for implementation from research v2 onward.  
+**Status:** initial Rust and TypeScript FLIS prototypes added on the v2 candidate branch; conformance and publication are pending.
+
+The repository now contains a dependency-free Rust crate prototype at `crates/rid-core` and an initial Node.js/TypeScript-typed package at `packages/rid-ts`. Both implement exact finite-set FLIS and Shapley allocation for caller-supplied complete coalition-loss tables. A shared pair fixture is in `spec/v2/fixtures/flis-pair.json`. These are limited kernel prototypes, not complete ports of RID's five modules or neural training stack.  
 **Principle:** one RID specification, multiple conforming language implementations. The Python implementation remains the research reference until another implementation passes the same conformance suite.
 
 ## 1. Language roles
