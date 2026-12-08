@@ -16,7 +16,10 @@ from rid.sfs import evaluate_candidate as evaluate_structural_candidate
 from rid.structure import Relationship, RIDStructure, StructuralIntervention
 from rid.structural_bridge import StructuralLearningBridge, compute_structural_flis
 from rid.structural_model import RIDStructuralModel, propose_relationship_additions, structural_feature_dim
-from rid.adapt import (\n    RidgeFewShotRegressor, FewShotRegressionTask, FewShotRegressionEvaluation,\n    evaluate_few_shot_regression,\n)
+from rid.adapt import (
+    RidgeFewShotRegressor, FewShotRegressionTask, FewShotRegressionEvaluation,
+    evaluate_few_shot_regression,
+)
 from rid.nn import (
     BackendCapabilities, LayerState, ModelBackend, ModelState, ParameterTensor, RIDModel, RIDTorchModel, available_backends,
     StateIntervention, StateLossEvaluator, compute_state_flis,
