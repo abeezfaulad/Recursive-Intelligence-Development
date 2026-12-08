@@ -5,7 +5,8 @@ from rid.core import (
     FLISApproximation, FLISResult, approximate_flis_from_loss_derivatives,
     append_retention_record, audit_flis_approximation, compute_flis,
     explain_candidate_evaluation, validate_retention_ledger,
-    RetentionBudgetExceeded, sequential_hoeffding_bounds, sequential_empirical_bernstein_bounds,
+    RetentionBudgetExceeded, sequential_hoeffding_bounds,
+    sequential_empirical_bernstein_bounds,
 )
 from rid.core.evaluation import Candidate, CandidateEvaluation, evaluate_candidate
 from rid.engine import RIDFramework, RIDRun
@@ -16,6 +17,10 @@ from rid.sfs import evaluate_candidate as evaluate_structural_candidate
 from rid.structure import Relationship, RIDStructure, StructuralIntervention
 from rid.structural_bridge import StructuralLearningBridge, compute_structural_flis
 from rid.structural_model import RIDStructuralModel, propose_relationship_additions, structural_feature_dim
+from rid.adapt import (
+    RidgeFewShotRegressor, FewShotRegressionTask, FewShotRegressionEvaluation,
+    evaluate_few_shot_regression,
+)
 from rid.nn import (
     BackendCapabilities, LayerState, ModelBackend, ModelState, ParameterTensor, RIDModel, RIDTorchModel, available_backends,
     StateIntervention, StateLossEvaluator, compute_state_flis,
@@ -34,8 +39,10 @@ __all__ = [
     "compute_flis", "create_model", "evaluate_candidate",
     "evaluate_structural_candidate", "explain_candidate_evaluation",
     "get_backend", "rank_candidates", "register_backend",
-    "sequential_hoeffding_bounds", "sequential_empirical_bernstein_bounds", "validate_retention_ledger", "StateIntervention", "StateLossEvaluator", "compute_state_flis",
+    "sequential_hoeffding_bounds", "sequential_empirical_bernstein_bounds",
+    "validate_retention_ledger", "StateIntervention", "StateLossEvaluator", "compute_state_flis",
     "Relationship", "RIDStructure", "StructuralIntervention", "StructuralLearningBridge",
     "compute_structural_flis", "RIDStructuralModel", "propose_relationship_additions",
-    "structural_feature_dim",
+    "structural_feature_dim", "RidgeFewShotRegressor", "FewShotRegressionTask",
+    "FewShotRegressionEvaluation", "evaluate_few_shot_regression",
 ]
