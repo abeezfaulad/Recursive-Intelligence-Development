@@ -71,6 +71,28 @@ def test_torch_load_state_rejects_non_finite_parameters_atomically():
     assert model.export_state().fingerprint == before
 
 
+def test_torch_load_state_rejects_values_that_overflow_target_dtype():
+    pytest.importorskip("torch")
+    from rid.nn import RIDTorchModel
+
+    model = RIDTorchModel(2, 2, hidden_dims=(4,), seed=1, device="cpu")
+    state = model.export_state()
+    first = state.layers[0]
+    huge = np.full(first.weight.shape, np.finfo(np.float64).max, dtype=np.float64)
+    weight = ParameterTensor(
+        shape=first.weight.shape,
+        dtype="float64",
+        data=huge.tobytes(order="C"),
+    )
+    invalid_state = replace(
+        state, layers=(LayerState(weight, first.bias), *state.layers[1:])
+    )
+    before = model.export_state().fingerprint
+    with pytest.raises(ValueError, match="target dtype"):
+        model.load_state(invalid_state)
+    assert model.export_state().fingerprint == before
+
+
 def test_numpy_to_torch_and_torch_to_numpy_state_transfer():
     pytest.importorskip("torch")
     source = RIDModel(2, 2, hidden_dims=(4,), seed=8)
