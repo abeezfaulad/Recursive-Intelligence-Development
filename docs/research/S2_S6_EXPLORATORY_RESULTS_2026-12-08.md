@@ -105,3 +105,17 @@ The current stress suite does not yet include all proposed operational failures 
 6. Freeze practical margins and analysis before any confirmatory run.
 
 **Overall:** S2-S6 now have a first reproducible synthetic outcome baseline. None is complete as a scientific milestone. S1 remains ACTIVE — NOT PASSED, and its reserved confirmatory identities remain sealed.
+
+
+## S2 v1 closeout addendum — 2026-12-09
+
+The S2 programme was extended from synthetic pilots to two corrected real-data pilots under the frozen decision protocol `S2_REAL_DATA_DECISION_PROTOCOL_v1.json`.
+
+- Handwritten digits (10 seeds): RID-minus-matched-control forgetting −0.00120 [−0.00620, +0.00381]; acquisition-risk difference +0.04914 [+0.04366, +0.05461].
+- UCI HAR (10 seeds, 21 training subjects, 9 official held-out subjects): forgetting difference +0.01764 [+0.00450, +0.03078]; acquisition-risk difference −0.05887 [−0.06804, −0.04970]; official external-subject risk difference +0.01312 [−0.00504, +0.03129].
+
+Both datasets fail the frozen −0.02 forgetting-superiority rule. Digits also fails the +0.02 acquisition-harm guardrail. UCI HAR shows better acquisition and final old-subject risk but worse forgetting, with no external-subject advantage established.
+
+**S2 is CLOSED FOR THE V1 EVALUATION — NOT PASSED.** The seed-level intervals quantify split/training randomness conditional on these fixed datasets; they are not population-level intervals over independently sampled people or datasets.
+
+S3-S6 remain synthetic exploratory pilots and are not scientifically passed.
