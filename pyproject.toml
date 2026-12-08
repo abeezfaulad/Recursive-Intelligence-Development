@@ -46,6 +46,7 @@ rid-goodpcba-smoke = "rid.benchmarks.gnn_lab.goodpcba_smoke:main"
 rid-structural-transfer = "rid.benchmarks.structural_transfer:main"
 rid-flis-scaling = "rid.benchmarks.flis_scaling:main"
 rid-s2-real-digits = "rid.benchmarks.s2_real_digits:main"
+rid-s2-uci-har = "rid.benchmarks.s2_uci_har:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
