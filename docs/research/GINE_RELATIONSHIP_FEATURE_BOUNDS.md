@@ -90,7 +90,7 @@ and the pairwise interaction difference is bounded by
 le sqrt{m-1}B^4 Cdelta_c.
 ]
 
-For the concatenated features and shared linear head (W),
+For the concatenated features and shared linear head (W), with interactions enabled,
 
 [
 oxed{
@@ -100,7 +100,7 @@ sqrt{1+(m-1)B^4C^2}.
 }
 ]
 
-A per-example binary cross-entropy averaged over observed tasks is
+When pairwise interactions are disabled, the square-root factor in this bound is 1. A per-example binary cross-entropy averaged over observed tasks is
 1-Lipschitz in the logit vector under the Euclidean norm, so the same right-hand
 side bounds its loss difference. This gives a direct structural query-loss
 bound for this restricted, aligned relationship-map change.
