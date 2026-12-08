@@ -126,3 +126,19 @@ frozen confirmatory protocol; no test result is reported here.
 
 This correction is a material improvement to the experiment's integrity and
 is explicitly recorded rather than silently discarding the earlier issue.
+
+
+### Corrected OGB smoke artifact
+
+The corrected OGB run (one seed, one epoch, CPU; support 64, discovery 256,
+validation 256, retention 256 per gate) completed successfully and contains
+no official-test predictions or metrics. On its official-validation
+development metric, neither GCN nor GAT committed an intervention:
+- GCN validation ROC-AUC: baseline 0.6287, RID 0.6287;
+- GAT validation ROC-AUC: baseline 0.5266, RID 0.5266;
+- RID commit rate: 0/1 for each architecture.
+
+This is a pipeline smoke test, not a useful estimate of generalization. It
+shows that this very small pilot did not find an intervention that passed the
+current gates; it does not show an improvement. The official test partition
+was not indexed or evaluated in the corrected runner.
