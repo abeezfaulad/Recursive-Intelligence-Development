@@ -19,7 +19,7 @@ from rid.structural_bridge import StructuralLearningBridge, compute_structural_f
 from rid.structural_model import RIDStructuralModel, propose_relationship_additions, structural_feature_dim
 from rid.adapt import (
     RidgeFewShotRegressor, FewShotRegressionTask, FewShotRegressionEvaluation,
-    evaluate_few_shot_regression,
+    evaluate_few_shot_regression, FewShotComparison, compare_few_shot_regression,
 )
 from rid.nn import (
     BackendCapabilities, LayerState, ModelBackend, ModelState, ParameterTensor, RIDModel, RIDTorchModel, available_backends,
@@ -44,5 +44,5 @@ __all__ = [
     "Relationship", "RIDStructure", "StructuralIntervention", "StructuralLearningBridge",
     "compute_structural_flis", "RIDStructuralModel", "propose_relationship_additions",
     "structural_feature_dim", "RidgeFewShotRegressor", "FewShotRegressionTask",
-    "FewShotRegressionEvaluation", "evaluate_few_shot_regression",
+    "FewShotRegressionEvaluation", "evaluate_few_shot_regression",\n    "FewShotComparison", "compare_few_shot_regression",
 ]
