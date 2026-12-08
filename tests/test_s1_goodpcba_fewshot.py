@@ -80,10 +80,12 @@ def test_task_risk_uses_equal_scaffold_weighting():
     query_labels = np.asarray([[0.0], [0.0], [1.0], [1.0], [1.0]])
     # Scaffold 10 contains three examples, scaffold 20 contains one example.
     query_groups = np.asarray([10, 10, 10, 20, 20])
-    risk, ap, observed, clusters = _task_risk(
+    risk, ap, observed, clusters, group_losses = _task_risk(
         estimator, query_features, query_labels, query_groups, 0
     )
     assert np.isfinite(risk)
     assert ap == pytest.approx(1.0)
     assert observed == 5
     assert clusters == 2
+    assert set(group_losses) == {10, 20}
+    assert np.mean(list(group_losses.values())) == pytest.approx(risk)
