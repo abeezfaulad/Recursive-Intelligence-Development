@@ -39,3 +39,8 @@ The first full 30-seed execution of the new arm showed that the unstandardized n
 ## Retention-focused matched replay extension
 
 The first valid 30-seed structural run showed a substantial reduction in acquisition risk and final old-task risk, but **no reduction in the forgetting metric** versus fine-tuning. This means the structural representation helps fit the planted shared relation, but does not yet demonstrate improved retention. The next pilot therefore adds two matched arms: (a) FLIS-selected RID structure plus relation-weighted replay, and (b) the feature-count-matched non-relational control plus the same relation-weighted replay algorithm. Both use the same 80-example memory cap and same SGD schedule. This isolates whether the structural representation adds retention benefit when paired with replay. It remains a synthetic exploratory test, not a milestone pass.
+
+
+## Retention-focused EWC extension
+
+The relation-replay extension did not demonstrate a statistically clear forgetting reduction. A final exploratory arm adds diagonal EWC to the RID structural representation and compares it with the same EWC penalty on the feature-count-matched non-relational representation. The EWC coefficient remains fixed at the existing pilot value (0.12); this is a mechanism check, not discovery-tuned optimization. Both arms share the same task stream, update count, and feature budgets. The experiment will report forgetting and acquisition together because the prior EWC-only arm reduced forgetting while harming acquisition.
