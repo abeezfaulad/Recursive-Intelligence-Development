@@ -23,7 +23,7 @@
 
 | ID | Evidence area | State | Exit condition |
 |---|---|---|---|
-| S1 | Future-task adaptation | **ACTIVE — incomplete** | RID beats the frozen strongest conventional baseline on held-out few-shot tasks by a predeclared practical margin, with valid task-level uncertainty and guardrails |
+| S1 | Future-task adaptation | **CLOSED — NOT DEMONSTRATED** | The GOOD-PCBA development-only study triggered its stop rule; the superiority criterion was not met. No confirmatory OOD test was opened. S2–S6 remain blocked. |
 | S2 | Knowledge retention | BLOCKED | Lower old-task degradation than matched baselines, without unacceptable new-task regression |
 | S3 | Relational learning / FLIS attribution | BLOCKED | Factorial ablation demonstrates a measurable contribution attributable to relational structure and FLIS |
 | S4 | Efficiency | BLOCKED | Better quality at equal resource budget, or equal quality at lower resource use, on declared workloads |
@@ -32,7 +32,7 @@
 
 The six IDs are **S1–S6 (superiority evidence)**. They are separate from the repository's existing engineering and mathematical M1–M6 numbering.
 
-## 3. S1 — Future-task adaptation (the only active milestone)
+## 3. S1 — Future-task adaptation (closed: not demonstrated)
 
 ### Objective
 
@@ -167,6 +167,24 @@ These are protective measurements in S1, not completion of S2 or S5.
 
 Only when every applicable item passes may S1 be marked **PASSED** and S2 become active. If RID does not meet the superiority criterion, S1 is closed as **NOT DEMONSTRATED** (not silently kept active or redefined after testing); a revised protocol requires a new version and untouched confirmation.
 
+### S1 final development outcome — 2026-12-08
+
+The current GOOD-PCBA study design was closed as **NOT DEMONSTRATED** under its predeclared development-only stop rule.
+
+The feasibility screen passed for 121/128 candidate assay tasks, allocated as 60 meta-training, 30 development, and 31 reserved confirmatory assay identities. The expanded-grid development pilot used three seeds and compared plain GINE with a GINE arm augmented by fixed RID latent-pair relation features. It did not access official OOD-test label values or produce OOD-test predictions.
+
+Expanded-grid primary result (RID-minus-plain class-balanced query log loss; positive means RID worse):
+- Mean across 30 development assay tasks: **+0.00268984**.
+- Crossed task/scaffold/class bootstrap 95% interval: **[-0.00346884, +0.01172271]**.
+- One-sided 95% upper bound: **+0.00954500**.
+- 12/30 task averages favored RID; 18/30 favored plain GINE.
+
+The interval crosses zero and the point estimate is unfavorable to RID. The bootstrap assumptions were not independently calibrated for the observed task/scaffold/missingness design, and no final practical-margin confirmatory power plan was frozen. The development results therefore do not justify a confirmatory OOD run. The stop rule was applied: do not open the 31 reserved confirmatory assay identities in search of a win, and do not continue tuning against the same development tasks.
+
+The complete evidence, secondary endpoints, per-seed results, artifact checksum, and limitations are recorded in [S1 final development report](S1_FINAL_DEVELOPMENT_RESULT_2026-12-08.md) and [S1 progress log](S1_FUTURE_TASK_PROGRESS.md). The expanded-grid artifact is [workflow run 48072698965](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48072698965).
+
+This closes the current study design, not the broader possibility that a different RID design may succeed on a newly preregistered task population. **S1 superiority is not demonstrated; S2–S6 remain blocked.**
+
 ## 4. S2 — Knowledge retention (blocked)
 
 ### Objective
@@ -277,4 +295,4 @@ The following existing materials are prerequisites or evidence inputs, not autom
 - [GOOD-PCBA dataset assessment](second-dataset-assessment.md)
 - [Validation and release gates](VALIDATION_AND_RELEASE_GATES.md)
 
-**Current decision:** S1 is active and incomplete. S2–S6 remain blocked. The existing GOOD-PCBA CPU smoke is not an S1 pass. The confirmatory test partition must remain untouched until the S1 protocol is frozen.
+**Current decision:** the current GOOD-PCBA S1 design is closed as NOT DEMONSTRATED after its expanded-grid development result remained unfavorable/inconclusive on the primary endpoint. S1 has not passed. The official OOD-test labels/outcomes remain unopened for this study. S2–S6 remain blocked. Any new S1 attempt requires a new protocol and untouched confirmatory evidence.
