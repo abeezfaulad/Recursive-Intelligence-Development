@@ -354,10 +354,10 @@ def test_learned_relation_configuration_rejects_conflicting_controls():
     pytest.importorskip("torch_geometric")
     from rid.benchmarks.gnn_lab.goodpcba_gnn import GoodPCBAGNN
 
-    with pytest.raises(ValueError, match="must be enabled together"):
+    with pytest.raises(ValueError, match="between 0 and hidden_channels"):
         GoodPCBAGNN(
             [4], [3], num_tasks=1, hidden_channels=8,
-            nonrelational_quadratic_features=4,
+            nonrelational_adapter_rank=9,
         )
     with pytest.raises(ValueError, match="mutually exclusive"):
         GoodPCBAGNN(
