@@ -62,3 +62,22 @@ Paired RID-replay minus matched-control-replay differences across 30 seeds:
 Comparing RID+replay directly with RID without replay shows essentially no additional retention benefit: forgetting delta **−0.00462** [−0.01173, +0.00249], final old-task risk delta **−0.00390** [−0.01050, +0.00270], and acquisition-risk delta **+0.00046** [−0.00188, +0.00280]. These are exploratory paired t intervals over independent generated streams.
 
 **Decision remains S2 NOT PASSED.** The relational representation substantially improves the planted-signal prediction and final old-task risk relative to the matched non-relational control, but the forgetting confidence interval still includes zero. Adding relation-weighted replay does not materially improve on RID structure alone. The synthetic task family is designed to contain the exact planted interaction; it is not an independent natural continual-learning benchmark. Online structure revision, real data, and a preregistered retention margin remain required.
+
+
+## RID-structure plus EWC extension — run 48132000262
+
+The final synthetic retention pilot added diagonal EWC to both the RID structural representation and the matched non-relational representation. Workflow [48132000262](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48132000262) completed successfully; benchmark-and-test and PyTorch backend both passed. Artifact #16201260566.
+
+| Method | Mean forgetting | Final old-task risk | New-task acquisition risk |
+|---|---:|---:|---:|
+| RID structure + diagonal EWC | 0.79435 | 0.99375 | 0.20832 |
+| Matched non-relational + diagonal EWC | 0.78764 | 1.32364 | 0.54525 |
+
+Paired RID-EWC minus matched-control-EWC differences over 30 streams:
+- Forgetting: **+0.00671**, 95% interval **[−0.01796, +0.03138]** — no demonstrated retention advantage.
+- Final old-task risk: **−0.32989**, 95% interval **[−0.34977, −0.31001]**.
+- Acquisition risk: **−0.33692**, 95% interval **[−0.35059, −0.32326]**.
+
+Within the RID representation, adding EWC versus no EWC reduced forgetting by **0.32036** [−0.41543, −0.22528], but increased acquisition risk by **0.07048** [+0.05674, +0.08422]. This reproduces the retention/acquisition tradeoff already observed with EWC. The RID representation substantially reduces the acquisition penalty relative to the matched non-relational EWC arm, but does not reduce forgetting relative to that control.
+
+**Final S2 decision: NOT PASSED.** None of the tested RID structural variants has demonstrated a reliable forgetting reduction over its matched control. The structural representation improves task fit/final old-task risk on the planted synthetic interaction, and it mitigates EWC's acquisition penalty, but the primary retention claim is still unsupported. The complete S2 synthetic pilot suite is now implemented and executed; scientific S2 completion still requires a predeclared practical forgetting margin, independent real continual-learning datasets, online graph revisions, and compute/capacity-matched comparisons. The EWC coefficient was fixed rather than discovery-tuned, so these results are exploratory.
