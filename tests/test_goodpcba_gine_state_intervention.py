@@ -415,3 +415,34 @@ def test_rid_relationship_gate_proposer_rejects_no_inactive_edges_and_bad_pool()
         propose_goodpcba_rid_relationship_gate_interventions(
             oversized_model, max_candidates=8
         )
+
+
+def test_goodpcba_gine_bounds_structural_feature_expansion_before_model_creation():
+    pytest.importorskip("torch")
+    pytest.importorskip("torch_geometric")
+    structure = RIDStructure(
+        tuple(f"h{index}" for index in range(8)),
+        (
+            Relationship("h0", "h1", "edge-a"),
+            Relationship("h2", "h3", "edge-b"),
+            Relationship("h4", "h5", "edge-c"),
+        ),
+    )
+    with pytest.raises(ValueError, match="structural feature count 14 exceeds"):
+        GoodPCBAGNN(
+            atom_feature_cardinalities=(5, 4),
+            bond_feature_cardinalities=(4, 3),
+            num_tasks=3,
+            hidden_channels=8,
+            rid_structure=structure,
+            max_structural_features=13,
+        )
+    model = GoodPCBAGNN(
+        atom_feature_cardinalities=(5, 4),
+        bond_feature_cardinalities=(4, 3),
+        num_tasks=3,
+        hidden_channels=8,
+        rid_structure=structure,
+        max_structural_features=14,
+    )
+    assert model.rid_structural_feature_dim == 14
