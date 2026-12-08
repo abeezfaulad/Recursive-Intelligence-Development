@@ -782,10 +782,10 @@ def run_development_pilot(
         "archive_sha256": summary["archive_sha256"],
         "task_splits": task_splits,
         "primary_development_metric": (
-            "equal-task mean of class-balanced query log loss, where positive "
-            "and negative class losses are each averaged equally across their "
-            "observed scaffold groups; negative RID-minus-parameter-matched-control "
-            "difference favors RID"
+            "fixed-relation RID minus parameter-matched non-relational quadratic "
+            "control: equal-task mean of class-balanced query log loss, with "
+            "positive and negative class losses averaged equally across observed "
+            "scaffold groups; negative difference favors fixed RID"
         ),
         "secondary_metric": (
             "natural-prevalence query binary log loss with equal scaffold weighting"
@@ -847,6 +847,13 @@ def run_development_pilot(
         "sample_size_sensitivity_not_a_power_certificate": (
             _sample_size_sensitivity(sd, PILOT_MARGIN_SENSITIVITY)
             if math.isfinite(sd) else {}
+        ),
+        "sample_size_sensitivity_learned_rid_not_a_power_certificate": (
+            _sample_size_sensitivity(
+                float(np.std(learned_paired_values, ddof=1)),
+                PILOT_MARGIN_SENSITIVITY,
+            )
+            if learned_paired_values.size > 1 else {}
         ),
         "limitations": [
             "Development-only pilot; no official OOD-test labels or predictions are accessed.",
@@ -965,6 +972,9 @@ def main() -> None:
         ),
         "sample_size_sensitivity_not_a_power_certificate": (
             result["sample_size_sensitivity_not_a_power_certificate"]
+        ),
+        "sample_size_sensitivity_learned_rid_not_a_power_certificate": (
+            result["sample_size_sensitivity_learned_rid_not_a_power_certificate"]
         ),
         "official_ood_test_file_opened_by_this_script": False,
         "evidence_files": [
