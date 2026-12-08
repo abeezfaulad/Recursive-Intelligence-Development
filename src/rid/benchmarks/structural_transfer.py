@@ -131,6 +131,17 @@ def _select_methods(losses, seed):
     flis = compute_flis(losses, ids)
     shapley = _shapley_from_dividends(flis, ids)
     exact = tuple(sorted(ids, key=lambda item: (-shapley[item], item))[:2])
+    # Negative control: permute relation labels while preserving measured coalition outcomes.
+    shuffle_rng = np.random.default_rng(seed + 91_337)
+    shuffled_labels = shuffle_rng.permutation(np.asarray(ids, dtype=object)).tolist()
+    label_map = dict(zip(ids, shuffled_labels))
+    shuffled_losses = {
+        frozenset(label_map[item] for item in coalition): loss
+        for coalition, loss in losses.items()
+    }
+    shuffled_result = compute_flis(shuffled_losses, ids)
+    shuffled_shapley = _shapley_from_dividends(shuffled_result, ids)
+    shuffled = tuple(sorted(ids, key=lambda item: (-shuffled_shapley[item], item))[:2])
     singleton = tuple(sorted(
         ids,
         key=lambda item: (-flis.improvements[frozenset((item,))], item)
@@ -157,6 +168,7 @@ def _select_methods(losses, seed):
         "greedy_pair": tuple(greedy),
         "singleton_only": singleton,
         "exact_flis": exact,
+        "shuffled_flis": shuffled,
         "all_edges": ids,
         "polynomial_crossing": (),
         "polynomial_tuned": (),
