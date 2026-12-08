@@ -218,3 +218,23 @@ The S1 development script's source blob was identical on the pilot commit `7ce63
 ### Overall milestone decision
 
 **S1 remains ACTIVE and incomplete.** GOOD-PCBA attempt 1 is closed as NOT DEMONSTRATED on development data. It closes the first study attempt only, not the milestone. Continue S1 through scientifically justified redesign and a new frozen evaluation while the official OOD-test outcomes remain untouched. S2–S6 remain blocked.
+
+
+## 11. Learned-relation five-arm development pilot — completed 2026-12-08
+
+The five-arm development pilot completed successfully in [workflow 48108611967](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48108611967); its [evidence artifact](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48108611967/artifacts/16191024100) was uploaded. The run used the pinned GOOD-PCBA snapshot, 60 meta-training tasks, 30 development tasks, 31 reserved confirmatory task identities, three seeds (2026–2028), 50,000 training graphs, five epochs, batch size 128, hidden width 64, and CPU execution.
+
+Five arms were included: plain GINE; parameter/head-width-matched non-relational quadratic control; fixed-relation RID; learned eight-channel RID relation dictionary; and learned-RID matched rank-4 adapter control. The learned relation projection and rank-4 adapter each add 512 parameters at width 64 and expose 36 appended features. This is parameter-count/head-width matching only, not FLOP, runtime, optimization-geometry, or inductive-bias matching.
+
+The run summary's primary reported contrast is learned RID minus its parameter-matched learned adapter control:
+- Mean paired class-balanced query-loss difference: **+0.0000314012** (positive means RID worse).
+- SD across 30 task-level paired differences: **0.01197963**.
+- 95% two-sided development crossed/pigeonhole bootstrap interval: **[−0.00544046, +0.00876492]**.
+- One-sided 95% upper bound: **+0.00684597**.
+- 4,749 scaffold clusters; 92,699 observed task/scaffold/class cells; 2,000 bootstrap resamples.
+
+This is effectively a zero point estimate with uncertainty spanning both benefit and harm. It is **inconclusive development evidence** and does not demonstrate an improvement. It is not evidence of equivalence or impossibility. The interval is development-only; task/scaffold sampling assumptions and the small task-cluster count still require calibration and sensitivity analysis. The run log states that the official OOD-test file was not opened by the learner script and its label values were not used for feasibility, selection, or metrics. No confirmatory outcome was generated.
+
+Detailed result and next-work requirements: [S1_LEARNED_RELATION_PILOT_RESULT_2026-12-08.md](S1_LEARNED_RELATION_PILOT_RESULT_2026-12-08.md).
+
+**Updated decision:** S1 remains **ACTIVE — NOT PASSED**. Do not open the 31 reserved task identities until the analysis is frozen. Next work is artifact-level arm-by-arm analysis, relation-shuffle and first-order/interaction ablations, compute profiling, simulation calibration of the uncertainty procedure, practical-margin and power/assurance specification, then a frozen confirmatory protocol. S2–S6 remain blocked.
