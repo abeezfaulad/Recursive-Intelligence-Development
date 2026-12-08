@@ -99,6 +99,8 @@ class GoodPCBAGNN:
         nonrelational_quadratic_features: int = 0,
         learned_relation_channels: int = 0,
         nonrelational_adapter_rank: int = 0,
+        learned_relation_first_order: bool = True,
+        learned_relation_interactions: bool = True,
         max_structural_features: int = 4096,
     ):
         torch, nn, F, GINEConv, global_mean_pool = _torch_stack()
@@ -135,6 +137,10 @@ class GoodPCBAGNN:
             or nonrelational_adapter_rank > hidden_channels
         ):
             raise ValueError("nonrelational_adapter_rank must be an integer between 0 and hidden_channels")
+        if not isinstance(learned_relation_first_order, bool) or not isinstance(learned_relation_interactions, bool):
+            raise TypeError("learned relation feature switches must be booleans")
+        if learned_relation_channels and not (learned_relation_first_order or learned_relation_interactions):
+            raise ValueError("learned RID must include first-order channels, interactions, or both")
         if rid_structure is not None and (nonrelational_quadratic_features or learned_relation_channels or nonrelational_adapter_rank):
             raise ValueError("fixed RID, learned RID, and non-relational controls are mutually exclusive")
         if learned_relation_channels and (nonrelational_quadratic_features or nonrelational_adapter_rank):
@@ -154,10 +160,14 @@ class GoodPCBAGNN:
         )
         learned_interaction_count = (
             learned_relation_channels * (learned_relation_channels - 1) // 2
+            if learned_relation_interactions else 0
+        )
+        learned_first_order_count = (
+            learned_relation_channels if learned_relation_first_order else 0
         )
         structural_feature_dim = (
             hidden_channels + relationship_count + interaction_count
-            + nonrelational_quadratic_features + learned_relation_channels
+            + nonrelational_quadratic_features + learned_first_order_count
             + learned_interaction_count
         )
         if structural_feature_dim > max_structural_features:
@@ -246,6 +256,8 @@ class GoodPCBAGNN:
                     if learned_relation_channels else None
                 )
                 self.learned_relation_channels = learned_relation_channels
+                self.learned_relation_first_order = learned_relation_first_order
+                self.learned_relation_interactions = learned_relation_interactions
                 self.rid_structural_feature_dim = structural_feature_dim
                 self.max_structural_features = max_structural_features
                 self.head = nn.Linear(self.rid_structural_feature_dim, num_tasks)
@@ -262,7 +274,10 @@ class GoodPCBAGNN:
                     )
                 if self.learned_relation_projection is not None:
                     relation_channels = self.learned_relation_projection(pooled)
-                    if self.learned_relation_channels > 1:
+                    feature_parts = [pooled]
+                    if self.learned_relation_first_order:
+                        feature_parts.append(relation_channels)
+                    if self.learned_relation_interactions and self.learned_relation_channels > 1:
                         pair_features = torch.stack(
                             [
                                 relation_channels[:, left] * relation_channels[:, right]
@@ -272,8 +287,8 @@ class GoodPCBAGNN:
                             ],
                             dim=1,
                         )
-                        return torch.cat((pooled, relation_channels, pair_features), dim=1)
-                    return torch.cat((pooled, relation_channels), dim=1)
+                        feature_parts.append(pair_features)
+                    return torch.cat(feature_parts, dim=1)
                 if self.rid_relationship_indices.shape[0] == 0:
                     return pooled
                 relationship_features = (
