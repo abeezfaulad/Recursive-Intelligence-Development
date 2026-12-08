@@ -57,7 +57,7 @@ def _null_attribution(seed: int, null_replicates: int):
         "true_pair_positive": int(observed > 0),
         "null_max_abs_pair_interaction_q95": float(np.quantile(null, 0.95)),
         "no_interaction_null_p_value": float(p_value),
-        "null_exceedance": int(p_value <= 0.05),
+        "significant_attribution": int(p_value <= 0.05),
     }
 
 
@@ -155,7 +155,7 @@ def run_s3(*, seeds: int = 50, null_replicates: int = 256):
         "configuration": {"seeds": seeds, "null_replicates_per_seed": null_replicates},
         "attribution": {
             "positive_true_pair_rate": statistics.fmean(row["true_pair_positive"] for row in attribution),
-            "no_interaction_null_exceedance_rate": statistics.fmean(row["null_exceedance"] for row in attribution),
+            "significant_attribution_rate": statistics.fmean(row["significant_attribution"] for row in attribution),
             "median_no_interaction_null_p_value": statistics.median(row["no_interaction_null_p_value"] for row in attribution),
             "runs": attribution,
         },
