@@ -202,7 +202,8 @@ def rid_aligned_structure_perturbation_bound(
 
 
 __all__ = [
-    "goodpcba_gine_relationship_diagnostics",\n    "rid_aligned_structure_perturbation_bound",
+    "goodpcba_gine_relationship_diagnostics",
+    "rid_aligned_structure_perturbation_bound",
     "rid_layernorm_pooled_bound",
     "rid_relationship_feature_lipschitz_bound",
 ]
