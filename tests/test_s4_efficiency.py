@@ -21,3 +21,6 @@ def test_s4_fixed_quality_curve_is_paired():
 def test_s4_rejects_invalid_configuration(kwargs):
     with pytest.raises(ValueError):
         run_s4_fixed_quality(**kwargs)
+
+
+# The CI workflow also executes the full fixed-quality pilot after these contract tests.
