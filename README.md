@@ -246,11 +246,9 @@ transfer or superiority. See
 and the [v2 protocol](docs/research/SYNTHETIC_BENCHMARK_V2_PROTOCOL.md).
 
 
-`python -m rid.benchmarks.synthetic_v2 --seeds 100`; it writes to
-`benchmark-results-v2/`. It matches target support/validation/query
- distributions, estimates retention from independent old-task samples, and
-reports coverage plus conditional false-admission. See the [v2 protocol](docs/research/SYNTHETIC_BENCHMARK_V2_PROTOCOL.md).
-It is not a confirmatory experiment.
+The simulator matches target support/validation/query distributions, estimates
+retention and cost from independent noisy observations, and reports coverage
+plus conditional false-admission. It is exploratory, not confirmatory.
 
 ## Benchmark status
 
