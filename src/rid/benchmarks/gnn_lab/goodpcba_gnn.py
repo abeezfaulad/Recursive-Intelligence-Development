@@ -2,7 +2,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from itertools import combinations
 import numpy as np
+
+from rid.structure import RIDStructure
 
 
 def _torch_stack():
@@ -90,6 +93,10 @@ class GoodPCBAGNN:
         num_tasks: int,
         hidden_channels: int = 64,
         dropout: float = 0.2,
+        rid_structure: RIDStructure | None = None,
+        include_relationship_interactions: bool = True,
+        rid_relationship_gates=None,
+        max_structural_features: int = 4096,
     ):
         torch, nn, F, GINEConv, global_mean_pool = _torch_stack()
         if not atom_feature_cardinalities or any(int(x) < 1 for x in atom_feature_cardinalities):
@@ -98,7 +105,29 @@ class GoodPCBAGNN:
             raise ValueError("bond feature cardinalities must be positive")
         if num_tasks < 1 or hidden_channels < 4:
             raise ValueError("num_tasks must be positive and hidden_channels at least four")
-
+        if rid_structure is not None and not isinstance(rid_structure, RIDStructure):
+            raise TypeError("rid_structure must be a RIDStructure or None")
+        if not isinstance(include_relationship_interactions, bool):
+            raise TypeError("include_relationship_interactions must be a bool")
+        if rid_structure is not None and len(rid_structure.nodes) != hidden_channels:
+            raise ValueError("rid_structure node count must equal hidden_channels")
+        if (
+            isinstance(max_structural_features, bool)
+            or not isinstance(max_structural_features, int)
+            or max_structural_features < hidden_channels
+        ):
+            raise ValueError("max_structural_features must be an integer >= hidden_channels")
+        relationship_count = 0 if rid_structure is None else len(rid_structure.relationships)
+        interaction_count = (
+            relationship_count * (relationship_count - 1) // 2
+            if include_relationship_interactions else 0
+        )
+        structural_feature_dim = hidden_channels + relationship_count + interaction_count
+        if structural_feature_dim > max_structural_features:
+            raise ValueError(
+                f"RID structural feature count {structural_feature_dim} exceeds "
+                f"max_structural_features={max_structural_features}"
+            )
         class Model(nn.Module):
             def __init__(self):
                 super().__init__()
@@ -123,11 +152,86 @@ class GoodPCBAGNN:
                 self.norm1 = nn.LayerNorm(hidden_channels)
                 self.norm2 = nn.LayerNorm(hidden_channels)
                 self.dropout = float(dropout)
-                self.head = nn.Linear(hidden_channels, num_tasks)
+                self.rid_structure = rid_structure
+                self.include_relationship_interactions = include_relationship_interactions
+                if rid_structure is None:
+                    self.rid_relationship_specs = ()
+                else:
+                    node_index = {name: index for index, name in enumerate(rid_structure.nodes)}
+                    self.rid_relationship_specs = tuple(
+                        (node_index[item.source], node_index[item.target], float(item.weight))
+                        for item in rid_structure.relationships
+                    )
+                self.register_buffer(
+                    "rid_relationship_indices",
+                    torch.tensor(
+                        [(source, target) for source, target, _ in self.rid_relationship_specs],
+                        dtype=torch.long,
+                    ).reshape(-1, 2),
+                    persistent=True,
+                )
+                self.register_buffer(
+                    "rid_relationship_weights",
+                    torch.tensor(
+                        [weight for _, _, weight in self.rid_relationship_specs],
+                        dtype=torch.float32,
+                    ),
+                    persistent=True,
+                )
+                relationship_count = len(self.rid_relationship_specs)
+                if rid_relationship_gates is None:
+                    gate_values = (1.0,) * relationship_count
+                else:
+                    if not isinstance(rid_relationship_gates, (tuple, list)):
+                        raise TypeError("rid_relationship_gates must be a tuple/list or None")
+                    if len(rid_relationship_gates) != relationship_count:
+                        raise ValueError("rid_relationship_gates length must match relationship count")
+                    gate_values = tuple(float(value) for value in rid_relationship_gates)
+                    if any(not np.isfinite(value) or value < 0.0 for value in gate_values):
+                        raise ValueError("RID relationship gates must be finite and non-negative")
+                self.register_buffer(
+                    "rid_relationship_gates",
+                    torch.tensor(gate_values, dtype=torch.float32),
+                    persistent=True,
+                )
+                self.rid_structural_feature_dim = structural_feature_dim
+                self.max_structural_features = max_structural_features
+                self.head = nn.Linear(self.rid_structural_feature_dim, num_tasks)
 
             def _sum_embeddings(self, values, embeddings, cardinalities):
                 encoded = _encode_categories(values, cardinalities)
                 return sum(embedding(encoded[:, i]) for i, embedding in enumerate(embeddings))
+
+            def apply_rid_structure_features(self, pooled):
+                """Apply the differentiable RID relationship map to pooled GINE states."""
+                if pooled.ndim != 2 or pooled.shape[1] != hidden_channels:
+                    raise ValueError(
+                        f"pooled states must have shape (batch, {hidden_channels})"
+                    )
+                if self.rid_relationship_indices.shape[0] == 0:
+                    return pooled
+                relationship_features = (
+                    pooled.index_select(1, self.rid_relationship_indices[:, 0])
+                    * pooled.index_select(1, self.rid_relationship_indices[:, 1])
+                    * self.rid_relationship_weights.unsqueeze(0)
+                    * self.rid_relationship_gates.unsqueeze(0)
+                )
+                feature_parts = [pooled, relationship_features]
+                if (
+                    self.include_relationship_interactions
+                    and relationship_features.shape[1] > 1
+                ):
+                    interaction_features = torch.stack(
+                        [
+                            relationship_features[:, left] * relationship_features[:, right]
+                            for left, right in combinations(
+                                range(relationship_features.shape[1]), 2
+                            )
+                        ],
+                        dim=1,
+                    )
+                    feature_parts.append(interaction_features)
+                return torch.cat(feature_parts, dim=1)
 
             def forward(self, batch):
                 x = self._sum_embeddings(
@@ -144,7 +248,9 @@ class GoodPCBAGNN:
                 x = F.relu(self.norm1(self.conv1(x, edge_index, edge_attr=edge)))
                 x = F.dropout(x, p=self.dropout, training=self.training)
                 x = F.relu(self.norm2(self.conv2(x, edge_index, edge_attr=edge)))
-                return self.head(global_mean_pool(x, batch.batch))
+                pooled = global_mean_pool(x, batch.batch)
+                pooled = self.apply_rid_structure_features(pooled)
+                return self.head(pooled)
 
         return Model()
 
@@ -362,3 +468,244 @@ def goodpcba_per_graph_losses(model, partition, *, device: str = "cpu") -> np.nd
     if not finite.any():
         raise ValueError("partition contains no graphs with observed assay labels")
     return values[finite].astype(float, copy=False)
+
+
+def make_goodpcba_gine_state_transform(interventions):
+    """Create label-preserving internal-state interventions for a GOOD-PCBA GINE.
+
+    `interventions` maps candidate IDs to (parameter_name, positive_scale).
+    Only bond-embedding tables and GINE message MLP weights are eligible. The
+    transform edits a freshly copied model, never the molecular graph or its
+    assay labels. This is a parameter-state intervention, not a graph edit or
+    evidence that the chosen parameter has a semantic relationship meaning.
+
+    Example:
+        transform = make_goodpcba_gine_state_transform({
+            "bond-embedding-attenuation": ("bond_embeddings.0.weight", 0.9),
+            "message-1-amplification": ("conv1.nn.0.weight", 1.1),
+        })
+    """
+    import math
+    from collections.abc import Mapping
+
+    if not isinstance(interventions, Mapping) or not interventions:
+        raise ValueError("interventions must be a non-empty mapping")
+    normalized = {}
+    for candidate_id, specification in interventions.items():
+        if not isinstance(candidate_id, str) or not candidate_id.strip():
+            raise ValueError("candidate IDs must be non-empty strings")
+        if (
+            not isinstance(specification, (tuple, list))
+            or len(specification) != 2
+        ):
+            raise ValueError("each intervention must be (parameter_name, scale)")
+        parameter_name, scale = specification
+        if not isinstance(parameter_name, str) or not parameter_name.strip():
+            raise ValueError("parameter_name must be a non-empty string")
+        if not (
+            (
+                parameter_name.startswith("bond_embeddings.")
+                or parameter_name.startswith("conv1.nn.")
+                or parameter_name.startswith("conv2.nn.")
+            )
+            and parameter_name.endswith(".weight")
+        ):
+            raise ValueError(
+                "only bond_embeddings and conv1/conv2 message MLP parameters "
+                "may be structurally intervened"
+            )
+        if isinstance(scale, bool):
+            raise ValueError("scale must be a finite positive number different from one")
+        scale = float(scale)
+        if not math.isfinite(scale) or scale <= 0.0 or scale == 1.0:
+            raise ValueError("scale must be finite, positive, and different from one")
+        normalized[candidate_id] = (parameter_name, scale)
+
+    def transform(model, candidate):
+        candidate_id = getattr(candidate, "candidate_id", None)
+        if candidate_id not in normalized:
+            raise ValueError(f"no GINE state intervention registered for {candidate_id!r}")
+        if not callable(getattr(model, "named_parameters", None)):
+            raise TypeError("model must expose named_parameters()")
+        parameter_name, scale = normalized[candidate_id]
+        parameters = dict(model.named_parameters())
+        if parameter_name not in parameters:
+            raise ValueError(f"model has no parameter named {parameter_name!r}")
+        torch, _, _, _, _ = _torch_stack()
+        with torch.no_grad():
+            parameters[parameter_name].mul_(scale)
+        return model
+
+    return transform
+
+
+def propose_goodpcba_gine_state_interventions(
+    model,
+    *,
+    parameter_names=None,
+    scales=(0.9, 1.1),
+    max_candidates: int = 8,
+):
+    """Build a bounded, deterministic candidate pool of GINE message-state edits.
+
+    By default, the pool covers the first two bond-embedding tables and the
+    first message-MLP weight in each GINE layer, when present. Each candidate
+    multiplicatively scales exactly one parameter before few-shot adaptation.
+    The returned transform leaves every molecular graph and assay label
+    unchanged. This is a parameter-state proposal pool, not a semantic graph
+    editor; its scientific value must be evaluated on independent episodes.
+
+    Returns:
+        (candidates, candidate_model_transform_fn)
+    """
+    import math
+    from rid.core.evaluation import Candidate
+
+    if not callable(getattr(model, "named_parameters", None)):
+        raise TypeError("model must expose named_parameters()")
+    if isinstance(max_candidates, bool) or not isinstance(max_candidates, int) or max_candidates < 1:
+        raise ValueError("max_candidates must be a positive integer")
+    parameters = dict(model.named_parameters())
+    eligible = {
+        name for name in parameters
+        if (
+            name.startswith("bond_embeddings.") and name.endswith(".weight")
+        ) or name in {"conv1.nn.0.weight", "conv2.nn.0.weight"}
+    }
+    if parameter_names is None:
+        preferred = (
+            "bond_embeddings.0.weight",
+            "bond_embeddings.1.weight",
+            "conv1.nn.0.weight",
+            "conv2.nn.0.weight",
+        )
+        selected_names = tuple(name for name in preferred if name in eligible)
+    else:
+        if isinstance(parameter_names, (str, bytes)):
+            raise ValueError("parameter_names must be a sequence of parameter paths")
+        selected_names = tuple(parameter_names)
+        if any(not isinstance(name, str) or not name.strip() for name in selected_names):
+            raise ValueError("parameter_names must contain non-empty parameter paths")
+        if not selected_names or len(set(selected_names)) != len(selected_names):
+            raise ValueError("parameter_names must be non-empty and unique")
+        if any(name not in eligible for name in selected_names):
+            raise ValueError("parameter_names contains a non-eligible GINE parameter")
+
+    try:
+        normalized_scales = tuple(sorted(float(value) for value in scales))
+    except (TypeError, ValueError) as exc:
+        raise ValueError("scales must contain finite positive values different from one") from exc
+    if not normalized_scales or any(
+        not math.isfinite(value) or value <= 0.0 or value == 1.0
+        for value in normalized_scales
+    ):
+        raise ValueError("scales must contain finite positive values different from one")
+    if len(set(normalized_scales)) != len(normalized_scales):
+        raise ValueError("scales must be unique")
+    if not selected_names:
+        raise ValueError("model exposes no eligible GINE message-state parameters")
+
+    specifications = {}
+    candidates = []
+    for name in selected_names:
+        for scale in normalized_scales:
+            candidate_id = f"gine-state:{name}:scale={scale:g}"
+            specifications[candidate_id] = (name, scale)
+            candidates.append(Candidate(
+                candidate_id,
+                f"Scale GINE message-state parameter {name} by {scale:g}",
+            ))
+            if len(candidates) > max_candidates:
+                raise ValueError(
+                    f"GINE state candidate pool exceeds max_candidates={max_candidates}"
+                )
+    return tuple(candidates), make_goodpcba_gine_state_transform(specifications)
+
+
+def propose_goodpcba_rid_relationship_gate_interventions(
+    model,
+    *,
+    target_gate: float = 1.0,
+    max_candidates: int = 8,
+):
+    """Propose activation interventions for predeclared, currently inactive RID edges.
+
+    The model must have been constructed with a superset RIDStructure and
+    zero-initialized gates for candidate relationships. Activating a gate
+    changes only the differentiable RID latent feature map; it does not alter
+    the molecular graph or assay labels. Keeping the superset fixed preserves
+    the GINE head dimension across every coalition, so exact FLIS can evaluate
+    all subsets from the same model initialization.
+
+    Returns:
+        (candidates, candidate_model_transform_fn)
+    """
+    import math
+    from rid.core.evaluation import Candidate
+
+    structure = getattr(model, "rid_structure", None)
+    gates = getattr(model, "rid_relationship_gates", None)
+    if not isinstance(structure, RIDStructure) or gates is None:
+        raise TypeError("model must be a GOOD-PCBA GINE with an RIDStructure")
+    if isinstance(max_candidates, bool) or not isinstance(max_candidates, int) or max_candidates < 1:
+        raise ValueError("max_candidates must be a positive integer")
+    if isinstance(target_gate, bool):
+        raise ValueError("target_gate must be finite and positive")
+    target_gate = float(target_gate)
+    if not math.isfinite(target_gate) or target_gate <= 0.0:
+        raise ValueError("target_gate must be finite and positive")
+
+    current = tuple(float(value) for value in gates.detach().cpu().tolist())
+    if len(current) != len(structure.relationships):
+        raise ValueError("model gate state does not match RIDStructure relationships")
+    inactive = [index for index, value in enumerate(current) if value == 0.0]
+    if not inactive:
+        raise ValueError("RIDStructure has no inactive relationship gates to propose")
+    if len(inactive) > max_candidates:
+        raise ValueError(
+            f"inactive relationship count {len(inactive)} exceeds "
+            f"max_candidates={max_candidates}"
+        )
+
+    specifications = {}
+    candidates = []
+    for index in inactive:
+        relationship = structure.relationships[index]
+        candidate_id = (
+            f"rid-edge-activate:{index}:{relationship.source!r}->"
+            f"{relationship.target!r}:{relationship.relation_type!r}"
+        )
+        specifications[candidate_id] = (index, target_gate)
+        candidates.append(Candidate(
+            candidate_id,
+            "Activate predeclared RID relationship "
+            f"{relationship.source!r} -> {relationship.target!r} "
+            f"({relationship.relation_type})",
+        ))
+
+    def transform(candidate_model, candidate):
+        candidate_id = getattr(candidate, "candidate_id", None)
+        if candidate_id not in specifications:
+            raise ValueError(f"no RID relationship gate intervention for {candidate_id!r}")
+        candidate_structure = getattr(candidate_model, "rid_structure", None)
+        candidate_gates = getattr(candidate_model, "rid_relationship_gates", None)
+        if candidate_structure is None or candidate_gates is None:
+            raise TypeError("candidate model is missing RID relationship gate state")
+        if len(candidate_structure.relationships) != len(structure.relationships):
+            raise ValueError("candidate model RIDStructure does not match proposal structure")
+        if any(
+            actual.key != expected.key or actual.weight != expected.weight
+            for actual, expected in zip(candidate_structure.relationships, structure.relationships)
+        ):
+            raise ValueError(
+                "candidate model RID relationship ordering/weights do not match proposal structure"
+            )
+        index, value = specifications[candidate_id]
+        if index >= candidate_gates.numel():
+            raise ValueError("candidate model relationship gate index is out of range")
+        torch, _, _, _, _ = _torch_stack()
+        with torch.no_grad():
+            candidate_gates[index] = value
+        return candidate_model
+
+    return tuple(candidates), transform

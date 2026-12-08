@@ -152,16 +152,16 @@ def compute_flis(
     # sum, but avoids recomputing all sub-subsets independently (O(3**n)).
     n_items = len(items)
     subset_values = [0.0] * (1 << n_items)
-    coalition_by_mask = []
     for mask in range(1 << n_items):
         coalition = frozenset(
             items[index] for index in range(n_items) if mask & (1 << index)
         )
-        coalition_by_mask.append(coalition)
         subset_values[mask] = improvements[coalition]
     _mobius_transform(subset_values, n_items)
     interactions = {
-        coalition_by_mask[mask]: subset_values[mask]
+        frozenset(
+            items[index] for index in range(n_items) if mask & (1 << index)
+        ): subset_values[mask]
         for mask in range(1, 1 << n_items)
     }
 

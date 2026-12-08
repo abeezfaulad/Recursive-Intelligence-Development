@@ -1,8 +1,8 @@
-"""OGB ogbg-molhiv scaffold-split experiment for RID.
+"""OGB ogbg-molhiv scaffold-split development experiment for RID.
 
-The official OGB train split is subdivided into support/discovery/validation/
-retention pools. Official validation and test splits are never used by the RID
-gate; official test is evaluated only after the intervention decision.
+All RID selection uses partitions of official train. Official validation is
+reported as an external development metric. This module never indexes,
+predicts on, or reports examples from the official test partition.
 """
 from __future__ import annotations
 
@@ -181,7 +181,7 @@ def _evaluate(kind, candidate, support, future, retention, atom_dims, bond_dims,
 def run_ogb_molhiv(*, seeds=2, epochs=20, root="data/ogb", output_dir="ogb-molhiv-results",
                    device=None, support_size=256, discovery_size=256,
                    validation_size=256, retention_size=256):
-    """Run GCN/GAT RID selection on OGB MolHIV, with official test held out."""
+    """Run GCN/GAT RID selection; report official validation only, never test."""
     started = time.perf_counter()
     (torch, _, _, _, _, _, _, Dataset, Evaluator, atom_dims_fn, bond_dims_fn) = _optional_dependencies()
     from rid import RIDFramework
@@ -199,7 +199,6 @@ def run_ogb_molhiv(*, seeds=2, epochs=20, root="data/ogb", output_dir="ogb-molhi
     split = dataset.get_idx_split()
     train_idx = np.asarray(split["train"], dtype=np.int64)
     official_valid = [dataset[int(i)] for i in split["valid"].tolist()]
-    official_test = [dataset[int(i)] for i in split["test"].tolist()]
     train_labels = np.asarray([float(dataset[int(i)].y.view(-1)[0]) for i in train_idx])
     required = support_size + discovery_size + validation_size + 2 * retention_size
     if required > len(train_idx):
@@ -258,39 +257,33 @@ def run_ogb_molhiv(*, seeds=2, epochs=20, root="data/ogb", output_dir="ogb-molhi
             rid_model = _fit(kind, support, atom_dims, bond_dims, seed=seed + 300,
                              epochs=epochs, device=device, keep_probability=keep)
             valid_pred, valid_y, _ = _predictions(baseline_model, official_valid, device)
-            test_pred, test_y, _ = _predictions(baseline_model, official_test, device)
             rid_valid_pred, _, _ = _predictions(rid_model, official_valid, device)
-            rid_test_pred, _, _ = _predictions(rid_model, official_test, device)
             valid_base_auc = evaluator.eval({"y_true": valid_y.reshape(-1, 1), "y_pred": valid_pred.reshape(-1, 1)})["rocauc"]
-            test_base_auc = evaluator.eval({"y_true": test_y.reshape(-1, 1), "y_pred": test_pred.reshape(-1, 1)})["rocauc"]
             valid_rid_auc = evaluator.eval({"y_true": valid_y.reshape(-1, 1), "y_pred": rid_valid_pred.reshape(-1, 1)})["rocauc"]
-            test_rid_auc = evaluator.eval({"y_true": test_y.reshape(-1, 1), "y_pred": rid_test_pred.reshape(-1, 1)})["rocauc"]
             rows.append({
                 "seed": seed, "architecture": kind, "selected_edge_keep_probability": keep,
                 "rid_committed": decision.committed_version is not None,
                 "official_valid_roc_auc_baseline": float(valid_base_auc),
                 "official_valid_roc_auc_rid": float(valid_rid_auc),
-                "official_test_roc_auc_baseline": float(test_base_auc),
-                "official_test_roc_auc_rid": float(test_rid_auc),
-                "official_test_roc_auc_difference": float(test_rid_auc - test_base_auc),
+                "official_valid_roc_auc_difference": float(valid_rid_auc - valid_base_auc),
                 "support_graphs": len(support), "discovery_graphs": len(discovery),
                 "validation_graphs": len(validation), "retention_graphs_per_gate": retention_size,
-                "official_valid_graphs": len(official_valid), "official_test_graphs": len(official_test),
+                "official_valid_graphs": len(official_valid),
                 "epochs": epochs,
             })
 
     summary = {}
     for kind in ("gcn", "gat"):
         group = [r for r in rows if r["architecture"] == kind]
-        differences = np.asarray([r["official_test_roc_auc_difference"] for r in group])
+        differences = np.asarray([r["official_valid_roc_auc_difference"] for r in group])
         mean = float(differences.mean())
         se = float(differences.std(ddof=1) / math.sqrt(len(differences))) if len(differences) > 1 else float("nan")
         summary[kind] = {
-            "episodes": len(group), "mean_test_roc_auc_difference": mean,
+            "episodes": len(group), "mean_validation_roc_auc_difference": mean,
             "descriptive_normal_95pct_interval": [mean - 1.96 * se, mean + 1.96 * se] if math.isfinite(se) else None,
             "rid_commit_rate": float(np.mean([r["rid_committed"] for r in group])),
-            "mean_test_roc_auc_baseline": float(np.mean([r["official_test_roc_auc_baseline"] for r in group])),
-            "mean_test_roc_auc_rid": float(np.mean([r["official_test_roc_auc_rid"] for r in group])),
+            "mean_validation_roc_auc_baseline": float(np.mean([r["official_valid_roc_auc_baseline"] for r in group])),
+            "mean_validation_roc_auc_rid": float(np.mean([r["official_valid_roc_auc_rid"] for r in group])),
         }
     try:
         ogb_version = importlib.metadata.version("ogb")
@@ -309,7 +302,8 @@ def run_ogb_molhiv(*, seeds=2, epochs=20, root="data/ogb", output_dir="ogb-molhi
         "summary": summary, "runs": rows,
         "limitations": [
             "The internal RID gate partitions are random stratified subsets of official train, not scaffold-disjoint from each other.",
-            "Official validation and test are scaffold-held-out; official test is evaluated only after the RID decision.",
+            "The official test partition is never indexed, predicted on, or evaluated by this experiment module.",
+            "Official validation is a development metric and repeated CI executions are not confirmatory evidence.",
             "Edge thinning is training-time structural regularization, not a general knowledge-graph edit.",
             "Support-only training from scratch is a deliberately constrained few-shot setup and may underfit.",
             "Seed-level intervals are descriptive; graph-level uncertainty and multiple-testing corrections are still required.",
