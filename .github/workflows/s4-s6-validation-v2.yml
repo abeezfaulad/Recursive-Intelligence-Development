@@ -9,6 +9,9 @@ on:
       - scripts/run_s4_fixed_quality.py
       - tests/test_s4_efficiency.py
       - tests/test_s5_operational_reliability.py
+      - tests/test_lkr_sqlite.py
+      - tests/test_milestone_experiments.py
+      - tests/test_milestone_harness.py
       - .github/workflows/s4-s6-validation-v2.yml
   pull_request:
     branches:
@@ -38,7 +41,7 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -e ".[dev]"
       - name: Run S4 and S5 focused tests
-        run: python -m pytest -q tests/test_s4_efficiency.py tests/test_s5_operational_reliability.py
+        run: python -m pytest -q tests/test_s4_efficiency.py tests/test_s5_operational_reliability.py tests/test_lkr_sqlite.py tests/test_milestone_experiments.py tests/test_milestone_harness.py
       - name: Run 20-seed S4 fixed-quality pilot
         run: python scripts/run_s4_fixed_quality.py --seeds 20 --repetitions 7 --output s4-fixed-quality-results.json
       - name: Upload S4 exploratory artifact
