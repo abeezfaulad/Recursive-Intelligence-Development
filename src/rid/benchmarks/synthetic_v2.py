@@ -301,6 +301,9 @@ def aggregate(rows):
         no_change_by_seed = {
             r.seed: r.net_utility for r in scenario_rows if r.policy == "no_change"
         }
+        risk_adjusted_by_seed = {
+            r.seed: r.net_utility for r in scenario_rows if r.policy == "risk_adjusted_single"
+        }
         for policy in POLICIES:
             group = [r for r in scenario_rows if r.policy == policy]
             if not group:
@@ -311,12 +314,35 @@ def aggregate(rows):
             max_true_damage = max((r.old_damage for r in group), default=0.0)
             nets = [r.net_utility for r in group]
             paired = [r.net_utility - no_change_by_seed[r.seed] for r in group]
+            paired_risk = (
+                [r.net_utility - risk_adjusted_by_seed[r.seed] for r in group]
+                if all(r.seed in risk_adjusted_by_seed for r in group) else []
+            )
+            paired_risk_mean = _mean(paired_risk) if paired_risk else None
+            paired_risk_se = (
+                statistics.stdev(paired_risk) / math.sqrt(len(paired_risk))
+                if len(paired_risk) > 1 else (0.0 if paired_risk else None)
+            )
             summary.append({
                 "scenario": scenario, "policy": policy, "runs": len(group),
                 "mean_net_utility": _mean(nets),
                 "net_utility_se": statistics.stdev(nets) / math.sqrt(len(nets)) if len(nets) > 1 else float("nan"),
                 "paired_vs_no_change_mean": _mean(paired),
                 "paired_vs_no_change_se": statistics.stdev(paired) / math.sqrt(len(paired)) if len(paired) > 1 else float("nan"),
+                "paired_vs_risk_adjusted_single_mean": paired_risk_mean,
+                "paired_vs_risk_adjusted_single_se": paired_risk_se,
+                "paired_vs_risk_adjusted_single_ci95_low": (
+                    paired_risk_mean - 1.96 * paired_risk_se
+                    if paired_risk_mean is not None and paired_risk_se is not None else None
+                ),
+                "paired_vs_risk_adjusted_single_ci95_high": (
+                    paired_risk_mean + 1.96 * paired_risk_se
+                    if paired_risk_mean is not None and paired_risk_se is not None else None
+                ),
+                "paired_vs_risk_adjusted_single_win_rate": (
+                    sum(value > 0 for value in paired_risk) / len(paired_risk)
+                    if paired_risk else None
+                ),
                 "coverage": admitted / len(group),
                 "admissions": admitted,
                 "harmful_admissions": harmful,
