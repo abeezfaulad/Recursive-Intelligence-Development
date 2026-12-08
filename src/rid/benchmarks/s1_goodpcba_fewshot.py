@@ -528,6 +528,13 @@ def _run_one_seed(
         )
     arm_results["paired_rid_minus_plain_validation_by_task"] = paired
     arm_results["paired_rid_minus_plain_validation_by_task_scaffold_class"] = paired_cells
+    # The aggregate paired-cell CSV is persisted once at the run level. Remove
+    # the large arm-level cell maps from the in-memory summary after pairing.
+    for arm in ("plain_gine", "rid_relational_gine"):
+        for task_result in arm_results[arm]["validation_by_task"].values():
+            task_result.pop(
+                "query_class_balanced_log_loss_by_scaffold_and_class", None
+            )
     return arm_results
 
 
@@ -650,6 +657,12 @@ def run_development_pilot(
         seed=2026,
         confidence=0.95,
     )
+    # Keep the potentially large task/scaffold/class table only in the CSV.
+    # The JSON artifact retains per-task effects and all aggregate statistics.
+    for seed_result in per_seed.values():
+        seed_result.pop(
+            "paired_rid_minus_plain_validation_by_task_scaffold_class", None
+        )
     result = {
         "status": "development_pilot_completed_not_confirmatory",
         "dataset": "GOOD-PCBA scaffold/covariate",
@@ -766,7 +779,32 @@ def main() -> None:
         device=args.device,
         c_values=c_values,
     )
-    print(json.dumps(result, indent=2, allow_nan=False))
+    printable = {
+        "status": result["status"],
+        "dataset": result["dataset"],
+        "task_splits": result["task_splits"],
+        "primary_development_metric": result["primary_development_metric"],
+        "model": result["model"],
+        "paired_validation_mean_rid_minus_plain": (
+            result["paired_validation_mean_rid_minus_plain"]
+        ),
+        "paired_validation_sd_across_task_ids": (
+            result["paired_validation_sd_across_task_ids"]
+        ),
+        "development_two_way_pigeonhole_bootstrap_not_confirmatory": (
+            result["development_two_way_pigeonhole_bootstrap_not_confirmatory"]
+        ),
+        "sample_size_sensitivity_not_a_power_certificate": (
+            result["sample_size_sensitivity_not_a_power_certificate"]
+        ),
+        "official_ood_test_file_opened_by_this_script": False,
+        "evidence_files": [
+            "s1-development-summary.json",
+            "paired-validation-by-task.csv",
+            "paired-validation-by-task-scaffold-class.csv",
+        ],
+    }
+    print(json.dumps(printable, indent=2, allow_nan=False))
 
 
 if __name__ == "__main__":
