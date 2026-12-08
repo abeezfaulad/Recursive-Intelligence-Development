@@ -75,8 +75,12 @@ def _s2_train_one(method: str, tasks, seed: int, *, updates: int,
         for task in tasks
     ]]
     acquisition_losses = []
+    max_memory_examples = 0
 
     for task_index, task in enumerate(tasks):
+        max_memory_examples = max(
+            max_memory_examples, len(memory_by_task) * replay_per_task
+        )
         x_current, y_current = task["x_train"], task["y_train"]
         current_signature = task["signature"]
         for _ in range(updates):
@@ -150,7 +154,7 @@ def _s2_train_one(method: str, tasks, seed: int, *, updates: int,
         "mean_backward_transfer": float(np.mean(final_risk - risks[0])),
         "forgetting_by_task": forgetting,
         "risk_matrix": risks.tolist(),
-        "memory_examples_max": len(memory_by_task) * replay_per_task,
+        "memory_examples_max": max_memory_examples,
     }
 
 
@@ -187,6 +191,20 @@ def run_s2(*, seeds: int = 30, n_tasks: int = 6, n_features: int = 12,
             item[metric] = mean
             item[metric + "_normal_95ci"] = [mean - 1.96 * se, mean + 1.96 * se]
         item["max_memory_examples"] = max(int(row["memory_examples_max"]) for row in group)
+        baseline = {row["seed"]: row for row in runs
+                    if row["method"] == "sequential_finetune"}
+        for metric in ("mean_forgetting", "mean_final_old_task_risk",
+                       "mean_acquisition_risk", "mean_backward_transfer"):
+            paired = [
+                float(row[metric]) - float(baseline[int(row["seed"])][metric])
+                for row in group
+            ]
+            paired_mean = statistics.fmean(paired)
+            paired_se = statistics.stdev(paired) / math.sqrt(len(paired))
+            item[metric + "_paired_delta_vs_finetune"] = paired_mean
+            item[metric + "_paired_delta_normal_95ci_vs_finetune"] = [
+                paired_mean - 1.96 * paired_se, paired_mean + 1.96 * paired_se
+            ]
         summary.append(item)
     return runs, summary
 
@@ -366,17 +384,28 @@ def run_s6(*, seeds: int = 30, discovery_episodes_per_family: int = 6,
             ("shared_relation_core", "paired_gain_shared_core"),
             ("all_pairwise", "paired_gain_all_pairs"),
         ):
-            values = [row[key] for row in group]
-            mean = statistics.fmean(values)
-            se = statistics.stdev(values) / math.sqrt(len(values))
+            # Query episodes share the discovery-selected core within a seed.
+            # Aggregate within seed first; seeds are the independent replicates.
+            seed_means = [
+                statistics.fmean(row[key] for row in group if row["seed"] == seed)
+                for seed in range(seeds)
+            ]
+            mean = statistics.fmean(seed_means)
+            se = statistics.stdev(seed_means) / math.sqrt(len(seed_means))
+            loss_key = (
+                "shared_relation_core_query_mse" if method == "shared_relation_core"
+                else "all_pairwise_query_mse"
+            )
+            seed_loss_means = [
+                statistics.fmean(row[loss_key] for row in group if row["seed"] == seed)
+                for seed in range(seeds)
+            ]
             summaries.append({
-                "family": family, "method": method, "episodes": len(values),
+                "family": family, "method": method,
+                "query_episodes": len(group), "independent_seed_clusters": seeds,
                 "mean_gain_over_linear": mean,
-                "normal_95ci": [mean - 1.96 * se, mean + 1.96 * se],
-                "mean_query_mse": statistics.fmean([
-                    row["shared_relation_core_query_mse" if method == "shared_relation_core"
-                         else "all_pairwise_query_mse"] for row in group
-                ]),
+                "seed_cluster_normal_95ci": [mean - 1.96 * se, mean + 1.96 * se],
+                "mean_query_mse": statistics.fmean(seed_loss_means),
             })
     return runs, summaries
 

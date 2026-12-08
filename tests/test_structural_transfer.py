@@ -27,10 +27,20 @@ def test_simulation_reports_all_comparison_methods():
         query_size=32,
         noise=0.05,
     )
-    assert len(runs) == 3 * 10
+    assert len(runs) == 3 * 11
     assert {row["method"] for row in summary} == {
         "no_change", "random_pair", "greedy_pair", "singleton_only",
-        "exact_flis", "all_edges", "polynomial_crossing", "polynomial_tuned",
+        "exact_flis", "shuffled_flis", "all_edges", "polynomial_crossing", "polynomial_tuned",
         "rbf_kernel_tuned", "oracle",
     }
     assert all(row["mean_validation_mse"] >= 0 for row in summary)
+
+
+def test_shuffled_flis_is_a_distinct_deterministic_negative_control():
+    rows = run_one(
+        19, discovery_episodes=4, validation_episodes=5,
+        support_size=32, query_size=32, noise=0.05,
+    )
+    shuffled = next(row for row in rows if row["method"] == "shuffled_flis")
+    exact = next(row for row in rows if row["method"] == "exact_flis")
+    assert shuffled["selected_relationships"] != exact["selected_relationships"]
