@@ -1,5 +1,8 @@
 # RID v2 neural benchmark: results audit
 
+> **Superseded for current v2.1 release reporting:** the 100/40/100-seed tables below are historical candidate-preparation results. The completed 500-train / 200-validation / 500-test-per-scenario run is reported in [RID_V2_1_500_SEED_RESULTS.md](RID_V2_1_500_SEED_RESULTS.md). Use that report for current release claims; retain this document as the earlier audit trail.
+
+
 **Status:** exploratory synthetic experiment.  
 **Data provenance:** summary statistics supplied for the 100-train / 40-validation / 100-test seed run. Preserve the raw CSV/JSON artifacts with the release; this document is not a substitute for them.
 
