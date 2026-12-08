@@ -1,9 +1,9 @@
 # S2–S6 exploratory research kickoff
 
-**Status:** ENGINEERING / PROTOCOL DEVELOPMENT ACTIVE  
+**Status:** EXPLORATORY ENGINEERING AND SYNTHETIC OUTCOME PILOTS ACTIVE  
 **Date:** 2026-12-08  
 **Branch:** `research/s2-s6-exploratory-kickoff`  
-**S1 dependency:** S1 remains ACTIVE and NOT PASSED. This kickoff authorizes preparation of S2–S6 protocols, code, tests, and synthetic fixtures only. It does not open confirmatory data or authorize outcome-generating milestone claims. Any future S2–S6 empirical run must be explicitly released from the S1 gate or separately authorized by the project owner.
+**S1 dependency:** S1 remains ACTIVE and NOT PASSED. On 2026-12-08, the project owner explicitly authorized S2–S6 exploratory outcome pilots. Synthetic pilots are now run and reported separately; they do not open S1 confirmatory data or authorize confirmatory S2–S6 claims. Real-task and confirmatory evaluations still require their own frozen protocols, data provenance, and gate release.
 
 ## 0. Scope and evidence labels
 
@@ -14,7 +14,7 @@ The five tracks test distinct properties. A result on one track cannot substitut
 - **Development experiment:** may diagnose methods and tune a protocol; not confirmatory.
 - **Confirmatory experiment:** only after data identities, exclusions, code revision, analysis, practical margins, and stopping rules are frozen.
 
-All results must retain the exact model revision, dataset version/hash, task/episode IDs, random seeds, hardware/software environment, and raw per-unit outputs. Seeds are not independent scientific units when tasks, episodes, or datasets are the sampling units.
+All results must retain the exact model revision, dataset version/hash, task/episode IDs, random seeds, hardware/software environment, and raw per-unit outputs. Seeds are not independent scientific units when tasks, episodes, or datasets are the sampling units. The first synthetic pilot suite is documented in [S2-S6 exploratory results](S2_S6_EXPLORATORY_RESULTS_2026-12-08.md).
 
 ## 1. S2 — Sequential knowledge retention
 
