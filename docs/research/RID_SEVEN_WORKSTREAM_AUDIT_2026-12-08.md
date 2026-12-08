@@ -71,7 +71,7 @@ A direct differentiable RID relationship map is now integrated into the GOOD-PCB
 ## Decision
 
 The seven workstreams are partially implemented as above. The remaining hard blockers are:
-1. merge/integrate the separate RID neural-engine PR #76 and run the conditional `RIDStructuralModel` integration test against that concrete backend;
+1. complete the fresh CI run and verify the conditional `RIDStructuralModel` integration test against the merged neural backend;
 2. run a matched GNN comparison under the same frozen episode protocol;
 3. freeze and independently review the new label-preserving GINE state-intervention protocol, then execute the preregistered study;
 4. complete the independent mathematical/originality review.
@@ -163,6 +163,8 @@ A fresh ten-check CI run has been triggered for this head and was queued/in prog
 The subsequent branch head also adds a strict relationship-weight match check
 before applying a GINE gate intervention, with a mismatch regression test,
 and a conditional test that exercises the structural wrapper's default RID
-backend-registry factory once PR #76 is merged. These two new tests are newer
-than the 1c30e0e CI run and remain unverified by CI. The originality audit
-was expanded to cover baseline-relative safe policy improvement literature.
+backend-registry factory. PR #76 has since been merged, so the concrete backend
+is now present on this branch. A fresh CI run is required to verify these
+latest changes and confirm the integration test executes rather than skips.
+The originality audit was expanded to cover baseline-relative safe policy
+improvement literature.
