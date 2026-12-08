@@ -68,9 +68,10 @@ The separate command
 python -m rid.benchmarks.synthetic_v2_neural
 trains a DeepSets-style PyTorch interaction scorer on disjoint synthetic
 training episodes, uses a separate validation partition for early stopping,
-and evaluates on held-out test seeds. Query outcomes from training episodes
-may provide supervised labels; untouched test query outcomes are used only
-for final scoring. The neural model's predicted variance is a ranking signal,
+and evaluates on held-out test seeds. Query outcomes and latent utility values from disjoint training episodes
+provide supervised labels; separate validation episodes provide early-stopping
+labels. Untouched test query outcomes and latent test utility values are used
+only for final scoring. The neural model's predicted variance is a ranking signal,
 not a calibrated confidence interval. An independent statistical admission
 gate remains authoritative.
 
