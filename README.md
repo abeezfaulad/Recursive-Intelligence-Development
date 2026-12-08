@@ -230,6 +230,23 @@ The benchmark writes `runs.csv`, `summary.csv`, and `results.json` into
 
 The corrected exploratory policy simulator is available separately as
 `python -m rid.benchmarks.synthetic_v2 --seeds 100`; it writes to
+`benchmark-results-v2/`. The adaptive-FLIS update adds observable cost
+estimates and a singleton-plus-pair policy. A separate optional PyTorch
+experiment trains a DeepSets-style interaction scorer on disjoint synthetic
+training episodes and evaluates on held-out test seeds:
+
+```bash
+python -m pip install -e ".[torch]"
+python -m rid.benchmarks.synthetic_v2_neural --train-seeds 100 --validation-seeds 40 --test-seeds 100
+```
+
+This neural experiment is synthetic research, not evidence of real-world
+transfer or superiority. See
+[adaptive FLIS and neural scorer](docs/research/ADAPTIVE_FLIS_AND_NEURAL_SCORER.md)
+and the [v2 protocol](docs/research/SYNTHETIC_BENCHMARK_V2_PROTOCOL.md).
+
+
+`python -m rid.benchmarks.synthetic_v2 --seeds 100`; it writes to
 `benchmark-results-v2/`. It matches target support/validation/query
  distributions, estimates retention from independent old-task samples, and
 reports coverage plus conditional false-admission. See the [v2 protocol](docs/research/SYNTHETIC_BENCHMARK_V2_PROTOCOL.md).
