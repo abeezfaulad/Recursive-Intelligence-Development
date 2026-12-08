@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add a regression test proving that the implementation's equal-share allocation of Möbius dividends matches the direct permutation definition of the Shapley value.
+
 - Add a preliminary prior-art/originality audit separating established Möbius/Shapley interaction mathematics, polynomial features, graph structure learning, and GNN methods from RID's candidate systems-level research hypothesis.
 
 - Document the GINE RID relationship map's exact feature dimension, derivative, and local Lipschitz bound, with explicit limits on semantic and global guarantees.
