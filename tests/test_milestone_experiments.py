@@ -22,10 +22,10 @@ def test_s2_sequential_experiment_is_deterministic_and_reports_all_controls():
     assert by_method["rid_flis_structural_update"]["selected_relation_count"] >= 0
     assert by_method["rid_flis_structural_update"]["structural_selection_json"] != "{}"
     assert (
-        by_method["rid_flis_structural_update"]["mean_forgetting"]
-        == pytest.approx(by_method["matched_nonrelational_capacity_control"]["mean_forgetting"])
-        or isinstance(by_method["rid_flis_structural_update"]["mean_forgetting"], float)
+        by_method["rid_flis_structural_update"]["rid_added_feature_count"]
+        == by_method["rid_flis_structural_update"]["matched_control_added_feature_count"]
     )
+    assert by_method["rid_flis_structural_update"]["selected_relation_count"] <= 4
 
 
 def test_s4_fixed_workload_profiles_quality_and_resource_cost():
