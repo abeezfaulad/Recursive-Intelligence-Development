@@ -85,3 +85,44 @@ counts reached 1,024 at (k=10), the synthetic objective's observed
 approximation error remained 0.002, and all requested errors were below their
 analytic bounds. The largest reported bound was 4.0035, so the certificate is
 valid but very conservative at larger (k).
+
+
+## Latest CI verification and protocol correction (2026-12-08)
+
+The latest branch head at the time of this audit was
+`61c9bede3fb0b77738a44079766ac4bfca34bbd57cab5c64ac54968d0c3b37b6`.
+All seven GitHub Actions workflows completed successfully:
+- RID Benchmark and Tests;
+- RID Python compatibility;
+- RID Optional GCN-GAT Lab;
+- RID OGB MolHIV Real-Data Experiment;
+- RID GOOD-PCBA CPU Smoke Test;
+- RID Package Build;
+- RID GOOD-PCBA Adapter Tests.
+
+The revised 20-seed synthetic structural-transfer artifact is now recorded
+in `STRUCTURAL_TRANSFER_SIMULATION_RESULTS_2026-12-07.md`. Exact FLIS mean
+validation MSE is 0.0830; fixed degree-four crossing is 0.1371; the revised
+tuned square-free polynomial and RBF baselines are 0.6394 and 1.0404,
+respectively. The poorer tuned-baseline results are reported as observed,
+not interpreted as evidence of general inferiority; the fixed sparse crossing
+is the strongest non-RID comparator.
+
+### Official OGB test-split quarantine and correction
+
+Inspection of the OGB MolHIV CI artifact exposed a protocol defect in the
+previous runner: after the RID selection decision, it also loaded and
+evaluated the official OGB test split. Although those values were not used
+for candidate selection, this violated the project's stricter holdout rule.
+The old OGB artifact and its official-test metrics are therefore quarantined:
+they must not be cited, used for decisions, or treated as scientific evidence.
+
+The runner has now been corrected to never index, load, predict on, or report
+the official test split. It reports official validation development metrics
+only, and a regression test inspects the runner to prevent reintroduction of
+official-test access. The corrected runner still requires a fresh passing CI
+run. Official test data remain reserved for a future separately approved,
+frozen confirmatory protocol; no test result is reported here.
+
+This correction is a material improvement to the experiment's integrity and
+is explicitly recorded rather than silently discarding the earlier issue.
