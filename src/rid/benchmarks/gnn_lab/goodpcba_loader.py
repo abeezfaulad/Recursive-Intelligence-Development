@@ -224,3 +224,36 @@ def build_goodpcba_loaders(
         "preflight_inspected_ood_test_metadata": True,
     }
     return loaders, metadata
+
+
+def load_goodpcba_confirmatory_dataset(preflight_dir: str | Path):
+    """Load the official OOD test graphs for a frozen confirmatory run only.
+
+    Unlike build_goodpcba_loaders, this function intentionally opens the
+    covariate_test payload. Call it only after the confirmatory protocol and
+    analysis code have been frozen and recorded.
+    """
+    root = Path(preflight_dir)
+    summary_path = root / "preflight-summary.json"
+    if not summary_path.is_file():
+        raise FileNotFoundError("GOOD-PCBA preflight summary is required")
+    summary = json.loads(summary_path.read_text(encoding="utf-8"))
+    if summary.get("status") != "metadata_preflight_passed_not_an_experiment":
+        raise ValueError("unrecognized or incomplete GOOD-PCBA preflight status")
+    if summary.get("archive_sha256") != ARCHIVE_SHA256:
+        raise ValueError("preflight archive hash does not match the pinned dataset")
+    test_key = "GOODPCBA/scaffold/processed/covariate_test.pt"
+    if test_key not in summary.get("selected_processed_files", {}):
+        raise ValueError("preflight summary is missing the official OOD test file")
+    test_path = root / "processed" / "covariate_test.pt"
+    if not test_path.is_file():
+        raise FileNotFoundError(test_path)
+    expected_size = SELECTED_MEMBERS[test_key][0]
+    if test_path.stat().st_size != expected_size:
+        raise ValueError("official OOD test file size mismatch")
+    dataset = _load_collated_dataset(test_path)
+    groups = _graph_vector(dataset.data, dataset.slices, "domain_id")
+    labels = getattr(dataset.data, "y", None)
+    if labels is None or len(groups) != len(dataset):
+        raise ValueError("official OOD test payload is malformed")
+    return dataset
