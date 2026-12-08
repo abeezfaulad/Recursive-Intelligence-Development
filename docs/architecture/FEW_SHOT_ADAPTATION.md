@@ -25,7 +25,8 @@ print(result.mean_mse, result.standard_error, result.n_tasks)
 The evaluator constructs a fresh estimator for every task, fits only on that
 task's support partition, and evaluates only on its query partition. A custom
 estimator can be supplied through estimator_factory; it must implement
-fit(X, y) and predict(X).
+fit(X, y) and predict(X). Scalar predictions and single-output column matrices
+(such as the (n, 1) arrays returned by RID's regression backends) are accepted.
 
 ## Reported quantities
 
