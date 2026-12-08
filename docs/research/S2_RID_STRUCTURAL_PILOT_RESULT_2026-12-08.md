@@ -81,3 +81,24 @@ Paired RID-EWC minus matched-control-EWC differences over 30 streams:
 Within the RID representation, adding EWC versus no EWC reduced forgetting by **0.32036** [−0.41543, −0.22528], but increased acquisition risk by **0.07048** [+0.05674, +0.08422]. This reproduces the retention/acquisition tradeoff already observed with EWC. The RID representation substantially reduces the acquisition penalty relative to the matched non-relational EWC arm, but does not reduce forgetting relative to that control.
 
 **Final S2 decision: NOT PASSED.** None of the tested RID structural variants has demonstrated a reliable forgetting reduction over its matched control. The structural representation improves task fit/final old-task risk on the planted synthetic interaction, and it mitigates EWC's acquisition penalty, but the primary retention claim is still unsupported. The complete S2 synthetic pilot suite is now implemented and executed; scientific S2 completion still requires a predeclared practical forgetting margin, independent real continual-learning datasets, online graph revisions, and compute/capacity-matched comparisons. The EWC coefficient was fixed rather than discovery-tuned, so these results are exploratory.
+
+
+## Real-data domain-incremental pilot — first execution audited, comparison invalidated
+
+The first 10-seed execution on scikit-learn's handwritten-digits dataset completed in workflow [#48133708058](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48133708058), artifact #16201192449. It used four 90-degree rotations as sequential domains and a stratified held-out image split. The code executed, but **the comparative result is not accepted**: the RID relation features were left on their raw product scale while the non-relational polynomial control was standardized to unit scale. This made the optimization conditions materially different and the control performed implausibly poorly. The apparent RID advantage must not be used as evidence.
+
+The audit found all four candidate pixel edges selected in all ten pilot seeds. That selection stability is descriptive only; the edge set is small and preselected.
+
+### Corrective implementation
+
+The corrected runner now:
+- standardizes RID-added relation and interaction features using only the first-domain training partition;
+- applies those frozen statistics unchanged to later training domains and held-out query domains;
+- standardizes the matched non-relational control from the same first-domain training partition;
+- uses the same per-seed minibatch/replay random stream across compared methods;
+- reports paired seed-level differences and 95% Student-t intervals for forgetting, final old-domain risk, and acquisition risk;
+- writes standards-compliant JSON with unobserved upper-triangle risk cells represented as null.
+
+Corrected workflow [#48134478411](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48134478411) is running the 10-seed, 8-epoch pilot. Its automated test suite passed before the benchmark step. No corrected real-data outcome is claimed until its artifact is audited.
+
+**S2 remains NOT PASSED.** Even if this controlled real-data pilot is favorable, it is not a natural task-incremental benchmark: all four domains are rotations of the same handwritten-digit source dataset, and the structural dictionary is selected once on the first domain and frozen. Independent real continual-learning datasets, online structure revision, and a preregistered retention margin are still needed.
