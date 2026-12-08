@@ -1,8 +1,8 @@
 # RID S1-S6 scientific validation programme
 
 **Status snapshot:** 2026-12-08 (after learned-relation five-arm development pilot)
-**Current gate:** S1 ACTIVE — the latest learned-relation development pilot completed but did not demonstrate improvement over its parameter-matched learned adapter control. S2-S6 remain design-ready only; all outcome-generating milestone claims remain BLOCKED until S1 passes or the user explicitly retires the gate.
-**Latest S1 evidence:** [learned-relation pilot report](S1_LEARNED_RELATION_PILOT_RESULT_2026-12-08.md), [workflow #48108611967](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48108611967).
+**Current gate:** S1 ACTIVE — the latest five-arm development pilot completed, but code review found its terminal aggregate reports fixed RID versus the quadratic control rather than pooling the learned-RID versus matched-adapter contrast. The runner is being corrected and must be rerun before that learned-mechanism contrast can be interpreted. S2-S6 remain design-ready only; all outcome-generating milestone claims remain BLOCKED until S1 passes or the user explicitly retires the gate.
+**Latest S1 evidence:** [five-arm pilot report](S1_LEARNED_RELATION_PILOT_RESULT_2026-12-08.md), [workflow #48108611967](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48108611967).
 **Scope:** this programme evaluates RID algorithms against matched learning-system controls. It does not compare RIDPy as a Python package against TensorFlow or PyTorch as general-purpose frameworks.
 
 ## Shared rules
@@ -61,7 +61,7 @@
 ## Current execution ledger
 | Milestone | Engineering assets | Scientific evidence | State |
 |---|---|---|---|
-| S1 | GOOD-PCBA five-arm few-shot pipeline; learned relation and matched adapter controls implemented | Latest learned-RID minus matched-adapter class-balanced query-loss difference +0.0000314; 95% development bootstrap interval [−0.00544, +0.00876]; no improvement demonstrated; confirmatory evaluation not run | ACTIVE |
+| S1 | GOOD-PCBA five-arm few-shot pipeline; learned relation and matched adapter controls implemented | Five-arm development run completed; fixed-RID minus quadratic-control aggregate +0.0000314 (95% development interval [−0.00544, +0.00876]); learned-RID versus matched-adapter aggregate omitted by original summary and now being added to runner; confirmatory evaluation not run | ACTIVE |
 | S2 | Retention ledger and episode infrastructure exist | No gated sequential-learning confirmatory result | BLOCKED |
 | S3 | Exact/approximate FLIS utilities and structural intervention tools exist | No gated held-out attribution/intervention result | BLOCKED |
 | S4 | Model and benchmark code available | No matched hardware/compute study | BLOCKED |
