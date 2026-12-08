@@ -51,6 +51,29 @@ def test_torch_backend_load_rejects_non_finite_checkpoint(tmp_path):
         type(model).load(path)
 
 
+def test_torch_training_rejects_non_finite_update_atomically():
+    model = create_model(
+        backend="torch", input_dim=1, output_dim=2, hidden_dims=(),
+        seed=1, device="cpu",
+    )
+    with torch.no_grad():
+        for parameter in model.network.parameters():
+            parameter.zero_()
+    before = model.export_state().fingerprint
+
+    with pytest.raises(FloatingPointError, match="parameter update"):
+        model.fit(
+            np.array([[10.0]], dtype=np.float32),
+            np.array([1], dtype=np.int64),
+            epochs=1,
+            batch_size=1,
+            learning_rate=1e38,
+            shuffle=False,
+        )
+
+    assert model.export_state().fingerprint == before
+
+
 def test_torch_backend_regression():
     X = np.linspace(-1, 1, 60).reshape(-1, 1)
     y = 2.5 * X + 0.25

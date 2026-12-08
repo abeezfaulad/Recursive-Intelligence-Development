@@ -143,10 +143,36 @@ class RIDModel:
             order = self._rng.permutation(len(X)) if shuffle else np.arange(len(X))
             for start in range(0, len(X), batch_size):
                 indices = order[start : start + batch_size]
-                _, grad_w, grad_b = self._loss_and_gradient(X[indices], y[indices])
-                for layer in range(len(self.weights)):
-                    self.weights[layer] -= learning_rate * grad_w[layer]
-                    self.biases[layer] -= learning_rate * grad_b[layer]
+                with np.errstate(over="ignore", invalid="ignore", divide="ignore"):
+                    loss, grad_w, grad_b = self._loss_and_gradient(
+                        X[indices], y[indices]
+                    )
+                if not np.isfinite(loss) or any(
+                    not np.isfinite(gradient).all()
+                    for gradient in (*grad_w, *grad_b)
+                ):
+                    raise FloatingPointError(
+                        "non-finite loss or gradient; batch update was not applied"
+                    )
+                with np.errstate(over="ignore", invalid="ignore"):
+                    next_weights = [
+                        weight - learning_rate * gradient
+                        for weight, gradient in zip(self.weights, grad_w)
+                    ]
+                    next_biases = [
+                        bias - learning_rate * gradient
+                        for bias, gradient in zip(self.biases, grad_b)
+                    ]
+                if any(
+                    not np.isfinite(parameter).all()
+                    for parameter in (*next_weights, *next_biases)
+                ):
+                    raise FloatingPointError(
+                        "non-finite parameter update; batch update was not applied"
+                    )
+                # Commit the batch only after every candidate parameter is valid.
+                self.weights = next_weights
+                self.biases = next_biases
             record = self.evaluate(X, y)
             record["epoch"] = float(epoch + 1)
             self.history.append(record)

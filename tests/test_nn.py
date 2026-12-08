@@ -52,6 +52,25 @@ def test_numpy_model_load_rejects_non_finite_checkpoint(tmp_path):
         RIDModel.load(path)
 
 
+def test_numpy_training_rejects_non_finite_update_atomically():
+    model = RIDModel(1, 2, hidden_dims=(), seed=1)
+    model.weights[0].fill(0.0)
+    model.biases[0].fill(0.0)
+    before = model.export_state().fingerprint
+
+    with pytest.raises(FloatingPointError, match="parameter update"):
+        model.fit(
+            np.array([[10.0]]),
+            np.array([1], dtype=np.int64),
+            epochs=1,
+            batch_size=1,
+            learning_rate=1e308,
+            shuffle=False,
+        )
+
+    assert model.export_state().fingerprint == before
+
+
 def test_regression_training():
     X = np.linspace(-2, 2, 80).reshape(-1, 1)
     y = 3.0 * X - 0.5
