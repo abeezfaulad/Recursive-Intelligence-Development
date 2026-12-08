@@ -45,7 +45,7 @@
 
 ### Limitations
 - The synthetic experiment has not yet been run and no performance result is claimed.
-- The feature map is a simple scalar multiplicative relationship representation; it is not yet connected to the separate neural-network engine PR.
+- The feature map is a simple scalar multiplicative relationship representation. The backend-neutral structural wrapper now integrates with the optional RID MLP API; this does not yet provide a general message-passing architecture.
 - Candidate discovery is caller-supplied, and no real-world transfer, retention, novelty, or framework superiority is established.
 
 ## 1.0.0 — 2026-12-07 (RIDPy software release)
