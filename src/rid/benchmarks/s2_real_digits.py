@@ -15,7 +15,8 @@ from pathlib import Path
 import numpy as np
 from sklearn.datasets import load_digits
 from sklearn.model_selection import train_test_split
-from sklearn.metrics import log_loss, accuracy_score
+from sklearn.metrics import log_loss
+from scipy.stats import t as student_t
 
 from rid.core import compute_flis
 from rid.structure import RIDStructure, Relationship, StructuralIntervention
@@ -200,7 +201,6 @@ def _train_stream(train_domains, test_domains, y_train, y_test, *, method, seed,
     memory_x, memory_y = [], []
     risk_matrix = np.full((4, 4), np.nan)
     acquisition = []
-    fisher_sum = np.zeros_like(weights)
     for task_idx in range(4):
         x_current = train_domains[task_idx]
         y_current = y_train
@@ -253,9 +253,60 @@ def _train_stream(train_domains, test_domains, y_train, y_test, *, method, seed,
         "final_old_task_risk": float(np.mean(final[old])),
         "acquisition_risk": float(np.mean(acquisition)),
         "final_mean_all_domain_risk": float(np.mean(final)),
-        "risk_matrix": risk_matrix.tolist(),
+        "risk_matrix": [
+            [float(value) if np.isfinite(value) else None for value in row]
+            for row in risk_matrix
+        ],
         "max_memory_examples": int(sum(len(x) for x in memory_x)),
     }
+
+
+def _paired_seed_contrasts(rows):
+    from collections import defaultdict
+
+    by_seed = defaultdict(dict)
+    for row in rows:
+        by_seed[int(row["seed"])][row["method"]] = row
+    comparisons = (
+        ("rid_structure_finetune", "matched_nonrelational_finetune"),
+        ("rid_structure_ewc", "matched_nonrelational_ewc"),
+        ("rid_structure_ewc", "rid_structure_finetune"),
+        ("diagonal_ewc", "finetune"),
+        ("uniform_replay", "finetune"),
+    )
+    metrics = ("mean_forgetting", "final_old_task_risk", "acquisition_risk")
+    output = []
+    for left, right in comparisons:
+        shared = sorted(
+            seed for seed, methods in by_seed.items()
+            if left in methods and right in methods
+        )
+        for metric in metrics:
+            differences = np.asarray([
+                by_seed[seed][left][metric] - by_seed[seed][right][metric]
+                for seed in shared
+            ], dtype=float)
+            if differences.size < 2:
+                mean = lower = upper = float("nan")
+            else:
+                mean = float(differences.mean())
+                standard_error = float(differences.std(ddof=1) / np.sqrt(differences.size))
+                critical = float(student_t.ppf(0.975, differences.size - 1))
+                lower = mean - critical * standard_error
+                upper = mean + critical * standard_error
+            output.append({
+                "left_method": left,
+                "right_method": right,
+                "metric": metric,
+                "estimand": "paired left-minus-right difference; independent unit is split seed",
+                "n_independent_seeds": int(differences.size),
+                "mean_difference": mean,
+                "t_interval_95_lower": float(lower),
+                "t_interval_95_upper": float(upper),
+                "positive_favors": right,
+                "negative_favors": left,
+            })
+    return output
 
 
 def run_real_digits_s2(*, seeds=10, epochs=8, batch_size=64):
@@ -305,7 +356,8 @@ def run_real_digits_s2(*, seeds=10, epochs=8, batch_size=64):
                 row["max_memory_examples"] for row in values
             ])),
         })
-    return rows, summary
+    paired_comparisons = _paired_seed_contrasts(rows)
+    return rows, summary, paired_comparisons
 
 
 def main(argv=None):
@@ -315,7 +367,7 @@ def main(argv=None):
     parser.add_argument("--batch-size", type=int, default=64)
     parser.add_argument("--output-dir", default="s2-real-digits-results")
     args = parser.parse_args(argv)
-    rows, summary = run_real_digits_s2(
+    rows, summary, paired_comparisons = run_real_digits_s2(
         seeds=args.seeds, epochs=args.epochs, batch_size=args.batch_size
     )
     out = Path(args.output_dir)
@@ -328,14 +380,21 @@ def main(argv=None):
         writer = csv.DictWriter(handle, fieldnames=list(summary[0]))
         writer.writeheader()
         writer.writerows(summary)
+    with (out / "paired-comparisons.csv").open("w", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(paired_comparisons[0]))
+        writer.writeheader()
+        writer.writerows(paired_comparisons)
     (out / "results.json").write_text(json.dumps({
-        "dataset": "sklearn.datasets.load_digits",
+        "dataset": "scikit-learn handwritten digits",
         "domain_stream": "four 90-degree rotations",
         "seeds": args.seeds, "epochs": args.epochs,
-        "summary": summary, "runs": rows,
-    }, indent=2) + "\n")
+        "summary": summary, "paired_comparisons": paired_comparisons, "runs": rows,
+    }, indent=2, allow_nan=False) + "\n")
     print("S2 real-data exploratory pilot completed.")
     for row in summary:
+        print(row)
+    print("Paired seed-level contrasts:")
+    for row in paired_comparisons:
         print(row)
 
 
