@@ -188,7 +188,7 @@ The point estimate is slightly unfavorable and the development interval crosses 
 
 This is **not completion of S1**. It establishes only that this particular fixed-relation GINE configuration did not demonstrate the intended effect on this development set. The reserved 31 assay identities and official OOD-test outcomes remain unopened and may only be used after a redesigned candidate and complete protocol are frozen. They must not be used to tune the redesign.
 
-The full data, secondary metrics, per-seed results, artifact checksum, and limitations are recorded in [S1 attempt 1 report](S1_GOODPCBA_ATTEMPT_1_RESULT_2026-12-08.md) and [S1 progress log](S1_FUTURE_TASK_PROGRESS.md). The expanded-grid artifact is [workflow run 48072698965](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48072698965).
+The full data, secondary metrics, per-seed results, artifact checksum, and limitations are recorded in [S1 attempt 1 report](https://github.com/abeezfaulad/Recursive-Intelligence-Development/blob/research/s1-task-feasibility-audit/docs/research/S1_GOODPCBA_ATTEMPT_1_RESULT_2026-12-08.md) and [S1 progress log](https://github.com/abeezfaulad/Recursive-Intelligence-Development/blob/research/s1-task-feasibility-audit/docs/research/S1_FUTURE_TASK_PROGRESS.md). The expanded-grid artifact is [workflow run 48072698965](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48072698965).
 
 ### S1 next work — redesign before any confirmation
 
