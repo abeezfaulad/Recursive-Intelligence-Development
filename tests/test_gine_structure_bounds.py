@@ -52,3 +52,38 @@ def test_aligned_structure_perturbation_bounds_logits_and_bce():
 def test_rejects_misaligned_relationship_vectors():
     with pytest.raises(ValueError, match="identical aligned shapes"):
         rid_aligned_structure_perturbation_bound(1.0, [1.0], [1.0, 2.0], np.ones((1, 3)))
+
+
+def test_interaction_free_head_uses_only_base_and_relationship_features():
+    result = rid_aligned_structure_perturbation_bound(
+        1.0, [0.5, 0.25], [0.4, 0.2], np.ones((2, 6)),
+        include_interactions=False,
+    )
+    assert result["interaction_feature_difference_bound"] == 0.0
+    assert result["base_feature_count"] == 4
+    assert not result["includes_interactions"]
+
+
+def test_feature_map_bound_dominates_sampled_finite_differences():
+    rng = np.random.default_rng(7)
+    pooled_bound = 1.4
+    sources = np.array([0, 1, 2, 3])
+    targets = np.array([1, 1, 4, 0])  # includes a self-relationship
+    coefficients = rng.normal(size=4)
+    result = rid_relationship_feature_lipschitz_bound(
+        pooled_bound, coefficients, include_interactions=True
+    )
+
+    def feature_map(x):
+        relationships = coefficients * x[sources] * x[targets]
+        interactions = np.array([
+            relationships[i] * relationships[j]
+            for i in range(4) for j in range(i + 1, 4)
+        ])
+        return np.concatenate((x, relationships, interactions))
+
+    for _ in range(200):
+        x = rng.uniform(0.0, pooled_bound, size=5)
+        y = rng.uniform(0.0, pooled_bound, size=5)
+        ratio = np.linalg.norm(feature_map(x) - feature_map(y)) / np.linalg.norm(x - y)
+        assert ratio <= result["full_feature_map_lipschitz"] + 1e-10
