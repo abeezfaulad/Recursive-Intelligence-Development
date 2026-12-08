@@ -6,9 +6,11 @@ it is not a meta-learning algorithm and makes no transfer guarantee by itself.
 """
 from __future__ import annotations
 
+from dataclasses import dataclass
 from math import fsum, isfinite, sqrt
 from numbers import Real
-from typing import Sequence
+from statistics import fmean, stdev
+from typing import Callable, Iterable, Sequence
 
 
 def _finite_real(value: object, name: str) -> float:
@@ -210,11 +212,6 @@ class RidgeFewShotRegressor:
             raise ValueError("targets must be non-empty")
         return fsum((pred - target) ** 2 for pred, target in zip(predictions, actual)) / len(actual)
 
-
-
-from dataclasses import dataclass
-from statistics import fmean, stdev
-from typing import Callable, Iterable
 
 
 def _target_vector(values: Sequence[float], name: str) -> tuple[float, ...]:
