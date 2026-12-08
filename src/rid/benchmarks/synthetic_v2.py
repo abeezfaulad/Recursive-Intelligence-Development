@@ -37,6 +37,21 @@ class Config:
     delta: float = 0.05
     output_dir: str = "benchmark-results-v2"
 
+    def __post_init__(self):
+        count_fields = (
+            self.seeds, self.discovery_tasks, self.validation_tasks,
+            self.query_tasks, self.old_discovery_tasks, self.old_validation_tasks,
+            self.candidates, self.dimensions,
+        )
+        if any(value < 1 for value in count_fields):
+            raise ValueError("all sample counts, candidates, and dimensions must be positive")
+        if self.candidates < 2:
+            raise ValueError("at least two candidates are required for pair interactions")
+        if not 0.0 < self.delta < 1.0:
+            raise ValueError("delta must lie strictly between zero and one")
+        if self.retention_budget < 0.0 or self.retention_weight < 0.0:
+            raise ValueError("retention budget and weight must be non-negative")
+
 
 @dataclass
 class RunResult:
