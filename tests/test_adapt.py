@@ -137,3 +137,19 @@ def test_task_evaluation_rejects_bad_estimator_output():
 
     with pytest.raises(ValueError, match="finite"):
         evaluate_few_shot_regression([_task("bad")], estimator_factory=BadEstimator)
+
+
+def test_task_evaluation_accepts_single_output_matrix_predictions():
+    class MatrixEstimator:
+        def fit(self, x, y):
+            self.value = float(y[0])
+            return self
+
+        def predict(self, x):
+            return [[self.value] for _ in x]
+
+    result = evaluate_few_shot_regression(
+        [_task("matrix")], estimator_factory=MatrixEstimator
+    )
+    assert result.n_tasks == 1
+    assert result.standard_error == 0.0
