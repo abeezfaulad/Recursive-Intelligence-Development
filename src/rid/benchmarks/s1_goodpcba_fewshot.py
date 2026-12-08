@@ -480,6 +480,9 @@ def _run_one_seed(
             "validation_mean_class_balanced_log_loss": float(np.mean([
                 item["query_class_balanced_log_loss"] for item in validation_by_task.values()
             ])),
+            "validation_mean_natural_prevalence_log_loss": float(np.mean([
+                item["query_natural_prevalence_log_loss"] for item in validation_by_task.values()
+            ])),
             "validation_mean_average_precision": float(np.nanmean([
                 np.nan if item["query_average_precision"] is None
                 else item["query_average_precision"]
