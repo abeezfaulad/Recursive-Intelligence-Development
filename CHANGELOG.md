@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Validate both relationship identity/order and weights before applying a GINE latent-relationship gate intervention to a candidate model copy.
+
 - Add a regression test proving that the implementation's equal-share allocation of Möbius dividends matches the direct permutation definition of the Shapley value.
 
 - Add a preliminary prior-art/originality audit separating established Möbius/Shapley interaction mathematics, polynomial features, graph structure learning, and GNN methods from RID's candidate systems-level research hypothesis.
