@@ -191,7 +191,7 @@ def _choose(discovery, old_discovery, cost_discovery, validation, old_validation
 
     greedy = max(singles, key=lambda a: gain[a])
     # Risk-adjusted singleton baseline. This is deliberately not labelled a
-    # gradient method: it prices the estimated retention damage and known cost.
+    # gradient method: it prices the estimated retention damage and observed cost estimate.
     risk_adjusted = max(singles, key=lambda action: net[action])
 
     # FLIS: pair dividend Δ_ij = F({i,j}) - F({i}) - F({j}) + F(∅).
