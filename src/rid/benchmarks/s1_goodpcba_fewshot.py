@@ -599,6 +599,26 @@ def _run_one_seed(
         "learned_rid_matched_adapter_control",
         "paired_learned_rid_minus_matched_adapter_control_validation",
     )
+    paired_difference(
+        "learned_rid_first_order_only",
+        "learned_rid_matched_adapter_control",
+        "paired_first_order_only_minus_matched_adapter_validation",
+    )
+    paired_difference(
+        "learned_rid_interaction_only",
+        "learned_rid_matched_adapter_control",
+        "paired_interaction_only_minus_matched_adapter_validation",
+    )
+    paired_difference(
+        "learned_rid_relational_gine",
+        "learned_rid_first_order_only",
+        "paired_full_learned_minus_first_order_only_validation",
+    )
+    paired_difference(
+        "learned_rid_relational_gine",
+        "learned_rid_interaction_only",
+        "paired_full_learned_minus_interaction_only_validation",
+    )
     # Remove per-arm cell maps after paired comparisons are constructed.
     for arm, *_ in arms:
         for task_result in arm_results[arm]["validation_by_task"].values():
@@ -778,6 +798,54 @@ def run_development_pilot(
         seed=2027,
         confidence=0.95,
     )
+    ablation_specs = (
+        ("first_order_only_minus_adapter", "paired_first_order_only_minus_matched_adapter_validation"),
+        ("interaction_only_minus_adapter", "paired_interaction_only_minus_matched_adapter_validation"),
+        ("full_learned_minus_first_order_only", "paired_full_learned_minus_first_order_only_validation"),
+        ("full_learned_minus_interaction_only", "paired_full_learned_minus_interaction_only_validation"),
+    )
+    ablation_results = {}
+    ablation_csv_rows = []
+    for offset, (contrast_name, key) in enumerate(ablation_specs, start=2030):
+        task_values = {
+            str(task_id): float(np.mean([
+                per_seed[str(seed)][key + "_by_task"][str(task_id)]
+                for seed in seeds
+            ]))
+            for task_id in development_ids
+        }
+        cell_values: dict[tuple[int, int, str], list[float]] = {}
+        for seed in seeds:
+            for row in per_seed[str(seed)][key + "_by_task_scaffold_class"]:
+                cell = (int(row["task_id"]), int(row["scaffold_id"]), str(row["class_id"]))
+                cell_values.setdefault(cell, []).append(float(row["difference"]))
+        cells = [
+            {"task_id": task, "scaffold_id": scaffold, "class_id": class_id,
+             "difference": float(np.mean(values))}
+            for (task, scaffold, class_id), values in sorted(cell_values.items())
+        ]
+        bootstrap = two_way_class_balanced_pigeonhole_bootstrap(
+            cells, n_resamples=2000, seed=offset, confidence=0.95
+        )
+        task_array = np.asarray(list(task_values.values()), dtype=float)
+        ablation_results[contrast_name] = {
+            "contrast": key,
+            "positive_difference_favors_control_or_right_hand_arm": True,
+            "mean_across_development_tasks": float(task_array.mean()),
+            "sd_across_development_tasks": (
+                float(task_array.std(ddof=1)) if task_array.size > 1 else float("nan")
+            ),
+            "task_effects": task_values,
+            "task_scaffold_class_cell_count": len(cells),
+            "crossed_bootstrap_not_confirmatory": bootstrap,
+        }
+        ablation_csv_rows.extend({
+            "contrast": contrast_name,
+            "task_id": row["task_id"],
+            "scaffold_id": row["scaffold_id"],
+            "class_id": row["class_id"],
+            "difference": row["difference"],
+        } for row in cells)
     # Keep the potentially large task/scaffold/class tables only in CSV files.
     # The JSON artifact retains per-task effects and all aggregate statistics.
     for seed_result in per_seed.values():
@@ -856,6 +924,7 @@ def run_development_pilot(
         "development_two_way_pigeonhole_bootstrap_learned_rid_vs_adapter_not_confirmatory": (
             learned_crossed_bootstrap
         ),
+        "learned_ablation_contrasts_development_only": ablation_results,
         "paired_validation_sd_across_task_ids": sd,
         "paired_validation_task_scaffold_class_cell_count": len(paired_cells),
         "development_two_way_pigeonhole_bootstrap_not_confirmatory": crossed_bootstrap,
@@ -929,6 +998,15 @@ def run_development_pilot(
                 "class_id": row["class_id"],
                 "learned_rid_minus_matched_adapter_class_balanced_log_loss": row["difference"],
             })
+    with (destination / "learned-ablation-comparisons-by-task-scaffold-class.csv").open(
+        "w", newline="", encoding="utf-8"
+    ) as handle:
+        writer = csv.DictWriter(
+            handle,
+            fieldnames=("contrast", "task_id", "scaffold_id", "class_id", "difference"),
+        )
+        writer.writeheader()
+        writer.writerows(ablation_csv_rows)
     return result
 
 
@@ -966,6 +1044,7 @@ def main() -> None:
         "paired_validation_mean_rid_minus_matched_control": (
             result["paired_validation_mean_rid_minus_matched_control"]
         ),
+        "learned_ablation_contrasts_development_only": result["learned_ablation_contrasts_development_only"],
         "paired_validation_mean_learned_rid_minus_matched_adapter": (
             result["paired_validation_mean_learned_rid_minus_matched_adapter"]
         ),
@@ -997,6 +1076,7 @@ def main() -> None:
             "paired-validation-by-task.csv",
             "paired-validation-by-task-scaffold-class.csv",
             "learned-rid-vs-adapter-by-task-scaffold-class.csv",
+            "learned-ablation-comparisons-by-task-scaffold-class.csv",
         ],
     }
     print(json.dumps(printable, indent=2, allow_nan=False))
