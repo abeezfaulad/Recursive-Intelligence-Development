@@ -114,6 +114,27 @@ then a maximizer of F_hat has utility regret at most 2 eta_FLIS:
 
 This is the standard finite-family argmax inequality. To turn it into a transfer theorem, the candidate-set comparison must be evaluated on the same target/task distribution and the final selected set must be accounted for in the statistical complexity term. If FLIS is used to choose A on the final support set, use a joint finite-family bound or sample splitting. A ranking score alone does not imply positive transfer.
 
+
+
+### FLIS-to-risk corollary
+
+Let C be a finite family of admissible interaction sets. For each B in C, let A_R(B) be its best bounded-grid approximation error, and define F(B)=A_B-A_R(B). Suppose FLIS produces estimates satisfying
+  max_{B in C} |F_hat(B)-F(B)| <= eta_FLIS,
+and choose A_hat in argmax_{B in C} F_hat(B). If A* maximizes F over C, then
+  F(A*)-F(A_hat) <= 2 eta_FLIS,
+so
+  A_R(A_hat) <= A_R(A*) + 2 eta_FLIS.
+
+Combining this with the few-shot theorem gives, with probability at least 1-delta (conditional on the stated uniform FLIS event, or with its failure probability added by a union bound),
+
+  R(g_tilde)-E[epsilon^2]
+    <= A_R(A*) + 2 eta_FLIS + E_fewshot + epsilon_opt.
+
+Therefore, the selected RID interaction model is guaranteed to beat every degree-r baseline predictor whenever
+  A_B > A_R(A*) + 2 eta_FLIS + E_fewshot + epsilon_opt.
+
+This is the explicit FLIS-to-transfer bridge: FLIS estimation error consumes part of the available approximation gap. It does not guarantee that the best candidate set has positive utility; that must be established for the task family. If the uniform FLIS event holds with probability at least 1-delta_FLIS and the support-sample bound holds with probability at least 1-delta_stat, the combined guarantee holds with probability at least 1-delta_FLIS-delta_stat by the union bound. Independence between those events is not required for this union-bound statement.
+
 ## 7. A concrete XOR separation
 
 Let d=2, f*(x)=x_1 x_2, and M=1. Take r=1. Then theta_{ {1,2} }=1 and all other coefficients are zero. Every degree-one polynomial bounded by 1 has A_B=1. If A={{1,2}} and the grid contains coefficient 1, then A_R(A)=0. In the noiseless case, the RID interaction predictor x_1x_2 has zero population risk, while every bounded affine degree-one predictor has excess squared risk at least 1.
