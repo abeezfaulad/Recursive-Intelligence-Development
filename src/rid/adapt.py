@@ -211,4 +211,139 @@ class RidgeFewShotRegressor:
         return fsum((pred - target) ** 2 for pred, target in zip(predictions, actual)) / len(actual)
 
 
-__all__ = ["RidgeFewShotRegressor"]
+
+from dataclasses import dataclass
+from statistics import fmean, stdev
+from typing import Callable, Iterable
+
+
+def _target_vector(values: Sequence[float], name: str) -> tuple[float, ...]:
+    if isinstance(values, (str, bytes)):
+        raise ValueError(f"{name} must be a non-empty vector")
+    try:
+        result = tuple(_finite_real(value, name) for value in values)
+    except TypeError as exc:
+        raise ValueError(f"{name} must be a non-empty vector") from exc
+    if not result:
+        raise ValueError(f"{name} must be a non-empty vector")
+    return result
+
+
+@dataclass(frozen=True)
+class FewShotRegressionTask:
+    """One regression episode with support and query partitions.
+
+    The evaluator fits only on support data. Query features and targets are
+    retained solely for post-fit scoring. This class cannot prove that the
+    caller's underlying examples are independent or correctly partitioned.
+    """
+
+    task_id: str
+    support_features: tuple[tuple[float, ...], ...]
+    support_targets: tuple[float, ...]
+    query_features: tuple[tuple[float, ...], ...]
+    query_targets: tuple[float, ...]
+
+    def __init__(
+        self,
+        task_id: str,
+        support_features: Sequence[Sequence[float]],
+        support_targets: Sequence[float],
+        query_features: Sequence[Sequence[float]],
+        query_targets: Sequence[float],
+    ) -> None:
+        if not isinstance(task_id, str) or not task_id.strip():
+            raise ValueError("task_id must be a non-empty string")
+        sx = _matrix(support_features, "support_features")
+        sy = _target_vector(support_targets, "support_targets")
+        qx = _matrix(query_features, "query_features")
+        qy = _target_vector(query_targets, "query_targets")
+        if len(sx) != len(sy):
+            raise ValueError("support feature and target counts must match")
+        if len(qx) != len(qy):
+            raise ValueError("query feature and target counts must match")
+        if len(sx[0]) != len(qx[0]):
+            raise ValueError("support and query feature dimensions must match")
+        object.__setattr__(self, "task_id", task_id)
+        object.__setattr__(self, "support_features", sx)
+        object.__setattr__(self, "support_targets", sy)
+        object.__setattr__(self, "query_features", qx)
+        object.__setattr__(self, "query_targets", qy)
+
+
+@dataclass(frozen=True)
+class FewShotRegressionEvaluation:
+    """Descriptive task-level query-MSE summary; not a confidence certificate."""
+
+    task_ids: tuple[str, ...]
+    task_mse: tuple[float, ...]
+    mean_mse: float
+    standard_error: float
+
+    @property
+    def n_tasks(self) -> int:
+        return len(self.task_mse)
+
+
+def evaluate_few_shot_regression(
+    tasks: Iterable[FewShotRegressionTask],
+    *,
+    estimator_factory: Callable[[], object] = RidgeFewShotRegressor,
+) -> FewShotRegressionEvaluation:
+    """Evaluate a fresh estimator per task using support-only fitting.
+
+    Each estimator must implement fit(X, y) and predict(X). The function
+    reports one query MSE per task, their arithmetic mean, and the across-task
+    standard error (zero for one task). The standard error is descriptive:
+    it is not a simultaneous or distribution-free confidence bound, and
+    tasks must be independently sampled for inferential use.
+    """
+    if not callable(estimator_factory):
+        raise TypeError("estimator_factory must be callable")
+    episodes = tuple(tasks)
+    if not episodes:
+        raise ValueError("at least one task is required")
+    if any(not isinstance(task, FewShotRegressionTask) for task in episodes):
+        raise TypeError("tasks must contain FewShotRegressionTask values")
+    ids = tuple(task.task_id for task in episodes)
+    if len(set(ids)) != len(ids):
+        raise ValueError("task_id values must be unique")
+
+    scores = []
+    for task in episodes:
+        estimator = estimator_factory()
+        if not callable(getattr(estimator, "fit", None)) or not callable(
+            getattr(estimator, "predict", None)
+        ):
+            raise TypeError("estimators must implement fit(X, y) and predict(X)")
+        estimator.fit(task.support_features, task.support_targets)
+        predictions = tuple(
+            _finite_real(value, "predictions")
+            for value in estimator.predict(task.query_features)
+        )
+        if len(predictions) != len(task.query_targets):
+            raise ValueError("estimator returned the wrong number of query predictions")
+        score = fsum(
+            (prediction - target) ** 2
+            for prediction, target in zip(predictions, task.query_targets)
+        ) / len(task.query_targets)
+        if not isfinite(score):
+            raise ArithmeticError("query MSE is non-finite")
+        scores.append(score)
+
+    mean = fmean(scores)
+    standard_error = stdev(scores) / sqrt(len(scores)) if len(scores) > 1 else 0.0
+    return FewShotRegressionEvaluation(
+        task_ids=ids,
+        task_mse=tuple(scores),
+        mean_mse=mean,
+        standard_error=standard_error,
+    )
+
+
+__all__ = [
+    "RidgeFewShotRegressor",
+    "FewShotRegressionTask",
+    "FewShotRegressionEvaluation",
+    "evaluate_few_shot_regression",
+]
