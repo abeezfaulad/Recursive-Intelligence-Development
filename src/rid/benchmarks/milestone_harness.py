@@ -236,7 +236,7 @@ def summarize_reliability(
         raise ValueError("beneficial, admitted, and net_utility need equal non-zero lengths")
     if any(type(value) is not bool for value in beneficial):
         raise ValueError("beneficial labels must be booleans")
-    if any(value not in (True, False, None) for value in admitted):
+    if any(value is not True and value is not False and value is not None for value in admitted):
         raise ValueError("admitted values must be True, False, or None")
     utilities = tuple(float(value) for value in net_utility)
     if any(not isfinite(value) for value in utilities):
