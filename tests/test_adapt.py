@@ -288,3 +288,20 @@ def test_paired_comparison_confidently_accepts_large_consistent_gain():
         baseline, candidate, difference_bounds=(-1.0, 1.0)
     )
     assert result.confidently_improves is True
+
+
+def test_paired_comparison_rejects_malformed_evaluation_records():
+    from rid import FewShotRegressionEvaluation, compare_few_shot_regression
+
+    malformed = FewShotRegressionEvaluation(("a", "a"), (1.0, 1.0), 1.0, 0.0)
+    valid = FewShotRegressionEvaluation(("a", "a"), (0.5, 0.5), 0.5, 0.0)
+    with pytest.raises(ValueError, match="unique task IDs"):
+        compare_few_shot_regression(
+            malformed, valid, difference_bounds=(-1.0, 1.0)
+        )
+    negative = FewShotRegressionEvaluation(("a",), (-1.0,), -1.0, 0.0)
+    positive = FewShotRegressionEvaluation(("a",), (0.0,), 0.0, 0.0)
+    with pytest.raises(ValueError, match="non-negative"):
+        compare_few_shot_regression(
+            negative, positive, difference_bounds=(-1.0, 1.0)
+        )
