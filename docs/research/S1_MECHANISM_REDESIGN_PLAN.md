@@ -168,22 +168,30 @@ This isolates the empirical value of the chosen cross-channel relationship basis
 
 This is an exact **parameter-count match**, not a FLOP, wall-clock, or inductive-bias match. The control is a specified conventional nonlinear feature expansion, not a universal strongest baseline. Development results must compare RID against this control and the plain GINE; any stronger conventional control selected on development data must be frozen before confirmation.
 
-The implementation is in `GoodPCBAGNN(nonrelational_quadratic_features=...)` and the development runner now reports:
-- `plain_gine`;
-- `matched_nonrelational_control`;
-- `rid_relational_gine`.
+The implementation now exposes three distinct structural configurations:
+- fixed RID: `GoodPCBAGNN(rid_structure=...)`, retaining the original fixed latent-pair feature map;
+- learned RID: `GoodPCBAGNN(learned_relation_channels=8)`, learning an 8-channel linear relation dictionary and appending its 28 pairwise products;
+- matched conventional control: `GoodPCBAGNN(nonrelational_quadratic_features=36, nonrelational_adapter_rank=4)`, applying a rank-4 residual adapter and appending 36 coordinate-wise squares.
 
-Tests assert equal head dimensions and exact parameter counts, forward-shape compatibility, invalid-configuration rejection, and S1 factory-level parameter equality. These are software-contract tests only. **No new GOOD-PCBA development or confirmatory experiment has been run by this commit.**
+At hidden width 64, the learned relation projection has 8*64=512 weights. The control adapter has 4*64 + 64*4=512 weights. Both append 36 features, so their prediction heads have equal dimensions and the complete models have exactly equal trainable parameter counts. This is a parameter-count/head-width match only; it does not match FLOPs, wall-clock cost, inductive bias, or optimization geometry.
+
+The development runner now includes five arms:
+- `plain_gine`;
+- `matched_nonrelational_control` (the prior fixed-RID-width quadratic control);
+- `rid_relational_gine` (fixed relation slots);
+- `learned_rid_relational_gine`;
+- `learned_rid_matched_adapter_control`.
+
+The primary learned-mechanism development contrast is learned RID versus its low-rank adapter control. The older fixed-RID comparison remains diagnostic. The code includes tests for feature dimensions, exact parameter equality, forward compatibility, gradient flow through the learned dictionary, and invalid configurations. These are software-contract tests only. The development runner has been updated, but its corrected workflow run must finish and its artifacts must be inspected before any experimental claim is made.
 
 ## 10. Immediate implementation order
 
-1. Audit the current GINE model and expose exact parameter/FLOP accounting for every arm.
-2. Implement the capacity-matched conventional control and tests proving matched initialization/data/compute contracts.
-3. Implement the learned relation dictionary and first-/second-order ablations; train relation parameters only on meta-training tasks.
-4. Add shuffled-relation negative control and deterministic evaluation mode.
-5. Build simulation-based calibration for the primary task/scaffold inference procedure.
-6. Run development-only comparison; select the strongest conventional control and freeze the candidate.
-7. Reassess confirmatory task count and power without opening the 31 reserved outcomes.
-8. Preregister and hash the protocol, then run the confirmatory study.
+1. Measure parameter counts, FLOPs, and wall-clock cost for every arm; the current match is parameter-only.
+2. Add a shuffled-relation negative control and first-order-only ablation.
+3. Verify that learned relation parameters are trained only on meta-training assay identities and audit query-label isolation.
+4. Calibrate the task/scaffold inference procedure by simulation under plausible dependence and missingness.
+5. Inspect the five-arm development results and select the strongest conventional control using development data only.
+6. Reassess confirmatory task count and power without opening the 31 reserved outcomes.
+7. Freeze and hash the full protocol, then run confirmatory evaluation only after the freeze.
 
 **No S2 experiment is authorized by this design note. S2 remains blocked until S1 passes.**
