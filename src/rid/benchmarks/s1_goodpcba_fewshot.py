@@ -340,6 +340,7 @@ def _run_one_seed(
     *,
     seed: int,
     train_dataset: Any,
+    support_dataset: Any,
     discovery_dataset: Any,
     validation_dataset: Any,
     metadata: dict,
@@ -352,7 +353,7 @@ def _run_one_seed(
 ):
     meta_train_ids = [int(x) for x in task_splits["meta_train_task_ids"]]
     development_ids = [int(x) for x in task_splits["development_task_ids"]]
-    support = _support_sets(train_dataset, development_ids, seed=seed)
+    support = _support_sets(support_dataset, development_ids, seed=seed)
     arm_results = {}
 
     for arm, rid_enabled in (("plain_gine", False), ("rid_relational_gine", True)):
@@ -511,6 +512,7 @@ def run_development_pilot(
         per_seed[str(seed)] = _run_one_seed(
             seed=int(seed),
             train_dataset=train_dataset,
+            support_dataset=full_train_dataset,
             discovery_dataset=discovery_dataset,
             validation_dataset=validation_dataset,
             metadata=loader_metadata,
