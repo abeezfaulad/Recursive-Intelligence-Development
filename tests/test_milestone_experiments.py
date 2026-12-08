@@ -27,7 +27,11 @@ def test_s2_sequential_experiment_is_deterministic_and_reports_all_controls():
         == by_method["rid_flis_structural_update"]["matched_control_added_feature_count"]
     )
     assert by_method["rid_flis_structural_update"]["selected_relation_count"] <= 4
-    for method in ("rid_flis_structural_update", "matched_nonrelational_capacity_control"):
+    for method in (
+        "rid_flis_structural_update", "matched_nonrelational_capacity_control",
+        "rid_flis_structural_relation_replay",
+        "matched_nonrelational_relation_replay_control",
+    ):
         assert math.isfinite(by_method[method]["mean_forgetting"])
         assert math.isfinite(by_method[method]["mean_final_old_task_risk"])
         assert math.isfinite(by_method[method]["mean_acquisition_risk"])
