@@ -113,3 +113,22 @@ The next 10-seed execution, [workflow #48134478411](https://github.com/abeezfaul
 For each selected relationship (a,b), the non-relational control now creates one channel from the average of the endpoint squares, (x_a² + x_b²)/2, then adds all pairwise products among those k channels. RID creates k relation products and the same k(k−1)/2 pairwise interactions. Both families are standardized using first-domain training statistics only and applied unchanged to later domains and held-out queries. This yields equal augmented feature counts and a much more defensible feature-family control.
 
 The corrected code is in the S2 branch; its next workflow run is pending. The two prior digits artifacts remain archived but are explicitly invalidated for comparative claims. No result from them contributes to an S2 pass decision.
+
+
+## Corrected handwritten-digits results — 2026-12-09
+
+The final feature-count-matched digits runner completed successfully in workflow [#48137151534](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48137151534), artifact #16201373480. Configuration: 10 split seeds, 8 epochs, four 90-degree rotation domains, support/query split by source image, FLIS structure selected on the first-domain training partition and frozen. The corrected control has exactly the same ten augmented features as RID (four endpoint-square channels plus six pairwise interactions; RID has four relation channels plus six interactions). Both are standardized from first-domain training data only, and methods share the per-seed training random stream.
+
+Primary comparison, RID minus matched non-relational control (negative favors RID):
+- Mean forgetting difference: **−0.00120**, paired 95% t interval **[−0.00620, +0.00381]**.
+- Final old-domain query-risk difference: **+0.05458**, interval **[+0.04653, +0.06264]**.
+- Acquisition-risk difference: **+0.04914**, interval **[+0.04366, +0.05461]**.
+
+The forgetting estimate is close to zero and its interval is nowhere near the frozen −0.02 superiority threshold. RID also has worse final old-domain risk and worse acquisition risk against this matched control. **The handwritten-digits dataset fails the S2 decision rule.**
+
+Additional findings:
+- RID+EWC versus matched-control+EWC: forgetting difference **−0.00663** [−0.01107, −0.00219], but acquisition-risk difference **+0.05088** [+0.04547, +0.05630] and final old-domain risk difference **+0.05044** [+0.04279, +0.05810]. This does not meet the −0.02 forgetting margin and worsens acquisition.
+- Uniform replay versus fine-tuning reduces forgetting by **−0.01940** [−0.02165, −0.01714], while increasing acquisition risk by **+0.01173** [+0.01077, +0.01269]. This is a replay baseline effect, not evidence for RID structure.
+- FLIS selected all four candidate pixel relationships in all ten seeds. This is descriptive stability within this small predeclared candidate set, not proof of general relation discovery.
+
+The digits dataset is still a controlled domain-transformation pilot, not a natural task-incremental benchmark. The second independent dataset, UCI HAR with official held-out subjects, is running in the same workflow after the digits artifact. S2 remains NOT PASSED pending that independent result; the digits outcome cannot be rescued by post hoc tuning.
