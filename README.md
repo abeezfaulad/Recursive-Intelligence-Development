@@ -383,9 +383,11 @@ caller's responsibility. See
 [the few-shot adaptation guide](docs/architecture/FEW_SHOT_ADAPTATION.md).
 
 
-## RID research v2.1 (experimental research release candidate)
+## RID research v2.1 (experimental research release)
 
-The corrected v2.1 synthetic benchmark has completed 500-seed classical and neural runs across seven scenarios. Raw CSV/JSON outputs, checksums, negative findings, and the conditional admission theorem are documented in the [v2.1 500-seed results report](docs/research/RID_V2_1_500_SEED_RESULTS.md). The [release-readiness record](docs/research/RID_V2_RELEASE_READINESS.md) tracks what is validated and what remains open.
+**Published:** [RID Research v2.1.0 — Experimental](https://github.com/abeezfaulad/Recursive-Intelligence-Development/releases/tag/research-v2.1.0). The release includes the reproducibility evidence archive and is explicitly a prerelease.
+
+The corrected v2.1 synthetic benchmark completed 500-seed classical and neural runs across seven scenarios. Raw CSV/JSON outputs, checksums, negative findings, and the conditional admission theorem are documented in the [v2.1 500-seed results report](docs/research/RID_V2_1_500_SEED_RESULTS.md). See the [release-readiness record](docs/research/RID_V2_RELEASE_READINESS.md).
 
 The results do **not** show RID superiority: risk-adjusted-single has higher mean utility and coverage in the two shifted scenarios, while adaptive FLIS has lower coverage and often abstains entirely in stationary scenarios. The neural scorer uses privileged synthetic supervision and its predicted spread is not a calibrated confidence interval. These experiments do not prove real-world transfer or general safety.
 
@@ -393,4 +395,4 @@ The results do **not** show RID superiority: risk-adjusted-single has higher mea
 
 ## Multi-language direction
 
-Python remains the research reference. Rust `rid-core` and TypeScript `@rid-ai/core` are 0.1.0 finite-set FLIS kernel prototypes with shared-fixture/test coverage; they are not full ports of all five RID modules or the neural training stack. See the [multi-language implementation plan](docs/architecture/MULTI_LANGUAGE_IMPLEMENTATION_PLAN.md). Do not claim complete cross-language parity until the full public contract is implemented and tested.
+Python remains the research reference. Rust `rid-core` and TypeScript `@rid-ai/core` are 0.1.0 finite-set FLIS kernel prototypes. Their shared-fixture tests and package dry-run pass, but they are not full ports of all five RID modules or the neural training stack. See the [multi-language implementation plan](docs/architecture/MULTI_LANGUAGE_IMPLEMENTATION_PLAN.md).

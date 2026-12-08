@@ -10,6 +10,7 @@ This is a **research-generation label**, not a `ridpy` Python package version. T
 - Corrected damage/cost observation bounds and Hoeffding radii, exact no-op observations, retention-budget audit metrics, abstention reporting, and paired-seed baseline comparisons.
 - Added the conditional fixed-action admission proposition and proof with explicit assumptions and limitations.
 - CI validated output metadata, expected row counts, episode counts, SHA-256 checksums, and uploaded raw CSV/JSON evidence. See [the 500-seed results report](docs/research/RID_V2_1_500_SEED_RESULTS.md) and [workflow run 48035908423](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48035908423).
+- Published [RID Research v2.1.0 (Experimental)](https://github.com/abeezfaulad/Recursive-Intelligence-Development/releases/tag/research-v2.1.0) with the evidence bundle attached. The dedicated release workflow passed the full Python suite (643 passed, 1 skipped), Rust tests, TypeScript conformance and package dry-run, Python build/Twine checks, clean wheel installation, and benchmark checksum verification.
 
 ### Negative findings and limitations
 - Risk-adjusted-single outperformed adaptive FLIS and neural interaction-net on mean utility and coverage in both shifted scenarios. Adaptive variants had zero observed harmful admissions and retention-budget violations in those finite runs, but materially lower coverage and utility.
@@ -20,7 +21,7 @@ This is a **research-generation label**, not a `ridpy` Python package version. T
 
 ### Versioning and multi-language status
 - RID research v2.1.0 is distinct from the Python package semantic version. The Rust crate and TypeScript SDK remain 0.1.0 kernel prototypes implementing finite-set FLIS, not full five-module RID implementations.
-- The Python, Rust, and TypeScript conformance/test workflows are being enabled on the release-candidate branch. Do not claim complete cross-language feature parity or publish those packages as full RID ports.
+- Release-candidate CI passed on Python 3.10–3.13, the Python/PyTorch test workflows, Rust workspace tests, TypeScript shared-fixture tests, npm package dry-run, package build, exact-wheel base and GNN/OGB extra installation, and the OGB/GCN-GAT/GOOD-PCBA smoke workflows. Rust and TypeScript remain finite-set FLIS kernel prototypes; do not claim complete five-module parity or publish them as full RID ports.
 
 ## Unreleased
 

@@ -81,3 +81,4 @@ jobs:
           make_latest: false
           generate_release_notes: true
           files: rid-research-v2.1-evidence.zip
+          overwrite_files: true
