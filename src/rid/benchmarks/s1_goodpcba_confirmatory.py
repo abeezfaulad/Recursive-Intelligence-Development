@@ -35,6 +35,23 @@ from rid.benchmarks.s1_goodpcba_fewshot import (
 )
 
 
+def _primary_contrast_spec(protocol):
+    """Read and validate the primary contrast at its frozen schema location."""
+    model_spec = protocol.get("model")
+    if not isinstance(model_spec, dict):
+        raise ValueError("confirmatory protocol must define a model object")
+    contrast = model_spec.get("primary_contrast")
+    if not isinstance(contrast, dict):
+        raise ValueError("confirmatory protocol must define model.primary_contrast")
+    candidate = contrast.get("candidate")
+    control = contrast.get("control")
+    if not isinstance(candidate, str) or not candidate:
+        raise ValueError("model.primary_contrast.candidate must be a non-empty string")
+    if not isinstance(control, str) or not control:
+        raise ValueError("model.primary_contrast.control must be a non-empty string")
+    return contrast
+
+
 def _load_frozen_protocol(path):
     protocol_path = Path(path)
     protocol_bytes = protocol_path.read_bytes()
@@ -43,6 +60,7 @@ def _load_frozen_protocol(path):
         raise ValueError("unrecognized S1 confirmatory protocol")
     if protocol.get("status") != "frozen_before_confirmatory_ood_test_label_access":
         raise ValueError("confirmatory protocol is not marked frozen")
+    _primary_contrast_spec(protocol)  # fail closed before any test payload can be opened
     expected_hash = protocol["dataset"]["archive_sha256"]
     from rid.benchmarks.gnn_lab.goodpcba_preflight import ARCHIVE_SHA256
     if expected_hash != ARCHIVE_SHA256:
@@ -369,7 +387,7 @@ def run_confirmatory(
             del item["model"]
 
     primary = protocol["primary_inference"]
-    primary_spec = protocol["primary_contrast"]
+    primary_spec = _primary_contrast_spec(protocol)
     comparisons = {
         "primary_learned_rid_vs_adapter": _paired_contrast(
             per_seed, seeds, confirmatory_ids,
