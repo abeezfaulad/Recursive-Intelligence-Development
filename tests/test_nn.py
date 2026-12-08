@@ -84,3 +84,27 @@ def test_backpropagation_matches_finite_differences():
             model.biases[layer][index] = original
             numerical = (plus - minus) / (2 * epsilon)
             assert numerical == pytest.approx(grad_b[layer][index], abs=2e-5)
+
+
+
+def test_single_logit_classification_is_rejected():
+    with pytest.raises(ValueError, match="output_dim >= 2"):
+        RIDModel(2, 1, task="classification")
+
+
+@pytest.mark.parametrize("labels", [
+    np.array([0.0, 1.0]),
+    np.array([-1, 1]),
+    np.array([0, 2]),
+])
+def test_evaluate_rejects_invalid_classification_labels(labels):
+    model = RIDModel(2, 2, hidden_dims=(), seed=2)
+    X = np.array([[0.0, 1.0], [1.0, 0.0]])
+    with pytest.raises(ValueError, match="classification"):
+        model.evaluate(X, labels)
+
+
+def test_evaluate_rejects_non_finite_regression_targets():
+    model = RIDModel(1, 1, hidden_dims=(), task="regression")
+    with pytest.raises(ValueError, match="finite"):
+        model.evaluate(np.array([[0.0], [1.0]]), np.array([[0.0], [np.nan]]))
