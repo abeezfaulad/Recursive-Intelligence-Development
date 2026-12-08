@@ -59,6 +59,7 @@ A task is a single assay/property prediction problem. Meta-training tasks, devel
 - draw support examples only from allowed training scaffold groups;
 - draw discovery/validation queries from disjoint allowed scaffold groups;
 - reserve the official OOD test scaffold groups as the final confirmatory query source;
+- permit only the already documented metadata-level integrity audit of the OOD-test partition (group identity/disjointness); confirmatory label values and model outcomes remain sealed until protocol freeze;
 - never use query labels for adaptation, model selection, threshold selection, or early stopping.
 
 Before training, run a **label/task feasibility audit** using the permitted training and development partitions. Record for every assay the number of observed positive and negative labels by scaffold group and partition, missing-label rate, and effective independent scaffold count. Define task eligibility using these counts, without inspecting confirmatory test outcomes.
@@ -154,7 +155,7 @@ These are protective measurements in S1, not completion of S2 or S5.
 
 - [ ] Task definition and eligible-task population are frozen.
 - [ ] Support/query and scaffold-group isolation are verified.
-- [ ] Confirmatory test source remained unopened until freeze.
+- [ ] Confirmatory test outcomes remained sealed until freeze; any metadata-only integrity inspection is documented and did not expose labels or model results.
 - [ ] Strong conventional baselines are implemented and comparably tuned.
 - [ ] Full RID and no-FLIS comparator run end-to-end.
 - [ ] Primary metric, practical margin, sample size, and analysis are preregistered.
