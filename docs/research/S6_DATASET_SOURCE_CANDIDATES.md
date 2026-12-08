@@ -9,9 +9,12 @@
 | Molecular graphs | ESOL; FreeSolv | MoleculeNet / PyG dataset loaders | Both are small graph-regression datasets. Freeze one graph featurizer, invalid-SMILES handling, duplicate-compound policy, scaffold split algorithm, and exact source archive hashes. Do not reuse OGB MolHIV's quarantined official test. |
 | Non-molecular graphs | COLLAB; IMDB-BINARY | TU Dortmund graph benchmark collection | Social-network graph classification. Verify graph provenance, node/edge feature semantics, duplicate/isomorphic graphs, and source-group split rules. The TUDataset catalog classifies COLLAB under social networks. |
 | Tabular | Adult; Bank Marketing | UCI IDs 2 and 222 | Adult has missing categorical values and demographic attributes; predeclare feature exclusions and fairness reporting. Bank Marketing has chronological structure and a known post-call duration leakage variable; exclude duration for a prospective prediction claim and use a time-aware split. |
-| Sequence / time series | BasicMotions; NATOPS | UEA multivariate time-series archive | Verify per-series subject/session identity, archive version, channel semantics, unequal-length handling, and each dataset's own license/citation. Preserve official splits where meaningful; otherwise define source-group splits before modeling. |
+| Sequence / time series | BasicMotions; NATOPS | UEA time-series classification archive | BasicMotions has 40 train and 40 test series, four classes and six sensor channels; the source describes recordings by four students, so subject/session grouping and the tiny sample size need special handling. NATOPS has 180 train and 180 test series, six classes. Verify subject/session identity, archive version, channel semantics, and each dataset's own license/citation before use. |
 
 ## Source review notes
+
+- The UEA archive lists BasicMotions and NATOPS with official train/test counts; BasicMotions is a very small wearable-activity dataset, so it may be unsuitable as a primary inferential unit unless the subject/session grouping can be recovered. The official description identifies four student participants.
+- The TU Dortmund catalog lists both COLLAB (5,000 graphs, three classes) and IMDB-BINARY (1,000 graphs, two classes) under social networks. These are graph collections, but dataset-level provenance and any overlapping source graph identities still require audit.
 
 - UCI Adult is listed as 48,842 instances and 14 features, with missing values and CC BY 4.0 on the repository page.
 - UCI Bank Marketing is listed as 45,211 instances and 16 features, with a CC BY 4.0 license. The full dataset includes campaign variables; the duration feature is known to be unavailable before a call is completed and must be excluded for a pre-call prediction estimand.
