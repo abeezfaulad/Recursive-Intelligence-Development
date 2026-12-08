@@ -11,7 +11,7 @@ import json
 import math
 import random
 import statistics
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 
 from .synthetic_v2 import (
@@ -85,8 +85,8 @@ def _validation_admit(action, episode, cfg):
     damage = _means(old_validation)[action]
     cost = _means(cost_validation)[action]
     rg = 2 * BOUND * math.sqrt(math.log(3 / cfg.delta) / (2 * len(validation)))
-    rd = math.sqrt(math.log(3 / cfg.delta) / (2 * len(old_validation)))
-    rc = math.sqrt(math.log(3 / cfg.delta) / (2 * len(cost_validation)))
+    rd = 0.16 * math.sqrt(math.log(3 / cfg.delta) / (2 * len(old_validation)))
+    rc = 0.03 * math.sqrt(math.log(3 / cfg.delta) / (2 * len(cost_validation)))
     return (
         gain - rg - cfg.retention_weight * (damage + rd) - (cost + rc) > 0
         and damage + rd <= cfg.retention_budget
@@ -98,7 +98,7 @@ def run_benchmark(*, train_seeds=100, validation_seeds=40, test_seeds=100,
                   cfg: Config | None = None, scenarios=SCENARIOS,
                   output_dir="benchmark-results-v2-neural"):
     import numpy as np
-    cfg = cfg or Config()
+    cfg = replace(cfg or Config(), output_dir=str(output_dir))
     if min(train_seeds, validation_seeds, test_seeds) < 2:
         raise ValueError("train, validation, and test seeds must each be at least two")
     if epochs < 1:
@@ -134,6 +134,7 @@ def run_benchmark(*, train_seeds=100, validation_seeds=40, test_seeds=100,
                 "query_gain": query_means[action],
                 "old_damage": sum(true_damage[i] for i in action),
                 "harmful_admission": int(bool(action) and net <= 0),
+                "retention_budget_violation": int(bool(action) and sum(true_damage[i] for i in action) > cfg.retention_budget),
             })
             for policy, baseline_action in episode["baseline"].items():
                 a = baseline_action
@@ -145,6 +146,7 @@ def run_benchmark(*, train_seeds=100, validation_seeds=40, test_seeds=100,
                     "query_gain": query_means[a],
                     "old_damage": sum(true_damage[i] for i in a),
                     "harmful_admission": int(bool(a) and score <= 0),
+                    "retention_budget_violation": int(bool(a) and sum(true_damage[i] for i in a) > cfg.retention_budget),
                 })
     summary = []
     for scenario in scenarios:
@@ -155,6 +157,8 @@ def run_benchmark(*, train_seeds=100, validation_seeds=40, test_seeds=100,
             values = [r["net_utility"] for r in group]
             admitted = sum(r["admitted"] for r in group)
             harmful = sum(r["harmful_admission"] for r in group)
+            budget_violations = sum(r["retention_budget_violation"] for r in group)
+            admitted_damage = [r["old_damage"] for r in group if r["admitted"]]
             summary.append({
                 "scenario": scenario, "policy": policy, "runs": len(group),
                 "mean_net_utility": statistics.fmean(values),
@@ -162,6 +166,11 @@ def run_benchmark(*, train_seeds=100, validation_seeds=40, test_seeds=100,
                 "coverage": admitted / len(group), "admissions": admitted,
                 "harmful_admissions": harmful,
                 "conditional_false_admission_rate": harmful / admitted if admitted else None,
+                "retention_budget_violations": budget_violations,
+                "retention_budget_violation_rate": budget_violations / admitted if admitted else None,
+                "abstention_rate": 1.0 - admitted / len(group),
+                "mean_old_damage_when_admitted": statistics.fmean(admitted_damage) if admitted_damage else None,
+                "max_true_old_damage_when_admitted": max(admitted_damage) if admitted_damage else None,
             })
     paired = []
     for scenario in scenarios:
