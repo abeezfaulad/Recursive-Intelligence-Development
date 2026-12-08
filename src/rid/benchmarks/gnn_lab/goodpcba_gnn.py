@@ -96,6 +96,7 @@ class GoodPCBAGNN:
         rid_structure: RIDStructure | None = None,
         include_relationship_interactions: bool = True,
         rid_relationship_gates=None,
+        nonrelational_quadratic_features: int = 0,
         max_structural_features: int = 4096,
     ):
         torch, nn, F, GINEConv, global_mean_pool = _torch_stack()
@@ -109,6 +110,17 @@ class GoodPCBAGNN:
             raise TypeError("rid_structure must be a RIDStructure or None")
         if not isinstance(include_relationship_interactions, bool):
             raise TypeError("include_relationship_interactions must be a bool")
+        if (
+            isinstance(nonrelational_quadratic_features, bool)
+            or not isinstance(nonrelational_quadratic_features, int)
+            or nonrelational_quadratic_features < 0
+            or nonrelational_quadratic_features > hidden_channels
+        ):
+            raise ValueError(
+                "nonrelational_quadratic_features must be an integer between 0 and hidden_channels"
+            )
+        if rid_structure is not None and nonrelational_quadratic_features:
+            raise ValueError("RID relational and non-relational control expansions are mutually exclusive")
         if rid_structure is not None and len(rid_structure.nodes) != hidden_channels:
             raise ValueError("rid_structure node count must equal hidden_channels")
         if (
@@ -122,7 +134,10 @@ class GoodPCBAGNN:
             relationship_count * (relationship_count - 1) // 2
             if include_relationship_interactions else 0
         )
-        structural_feature_dim = hidden_channels + relationship_count + interaction_count
+        structural_feature_dim = (
+            hidden_channels + relationship_count + interaction_count
+            + nonrelational_quadratic_features
+        )
         if structural_feature_dim > max_structural_features:
             raise ValueError(
                 f"RID structural feature count {structural_feature_dim} exceeds "
@@ -194,6 +209,7 @@ class GoodPCBAGNN:
                     torch.tensor(gate_values, dtype=torch.float32),
                     persistent=True,
                 )
+                self.nonrelational_quadratic_features = nonrelational_quadratic_features
                 self.rid_structural_feature_dim = structural_feature_dim
                 self.max_structural_features = max_structural_features
                 self.head = nn.Linear(self.rid_structural_feature_dim, num_tasks)
@@ -250,6 +266,10 @@ class GoodPCBAGNN:
                 x = F.relu(self.norm2(self.conv2(x, edge_index, edge_attr=edge)))
                 pooled = global_mean_pool(x, batch.batch)
                 pooled = self.apply_rid_structure_features(pooled)
+                if self.nonrelational_quadratic_features:
+                    count = self.nonrelational_quadratic_features
+                    control_features = pooled[:, :count].square()
+                    pooled = torch.cat((pooled, control_features), dim=1)
                 return self.head(pooled)
 
         return Model()
