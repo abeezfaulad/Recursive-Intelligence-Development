@@ -173,6 +173,8 @@ def _make_model(
     matched_control: bool = False,
     learned_relations: bool = False,
     learned_control: bool = False,
+    learned_relation_first_order: bool = True,
+    learned_relation_interactions: bool = True,
     hidden_channels: int,
 ):
     relation_structure = _rid_latent_structure(hidden_channels)
@@ -197,6 +199,8 @@ def _make_model(
         nonrelational_quadratic_features=control_features,
         learned_relation_channels=relation_count if learned_relations else 0,
         nonrelational_adapter_rank=4 if learned_control else 0,
+        learned_relation_first_order=learned_relation_first_order,
+        learned_relation_interactions=learned_relation_interactions,
     )
 
 
@@ -213,6 +217,8 @@ def _train_encoder(
     matched_control: bool = False,
     learned_relations: bool = False,
     learned_control: bool = False,
+    learned_relation_first_order: bool = True,
+    learned_relation_interactions: bool = True,
     device: str,
 ):
     torch, DataLoader, _, _ = _torch_stack()
@@ -225,6 +231,8 @@ def _train_encoder(
         matched_control=matched_control,
         learned_relations=learned_relations,
         learned_control=learned_control,
+        learned_relation_first_order=learned_relation_first_order,
+        learned_relation_interactions=learned_relation_interactions,
         hidden_channels=hidden_channels,
     ).to(device)
     generator = torch.Generator().manual_seed(seed)
@@ -446,13 +454,16 @@ def _run_one_seed(
     arm_results = {}
 
     arms = (
-        ("plain_gine", False, False, False, False),
-        ("matched_nonrelational_control", False, True, False, False),
-        ("rid_relational_gine", True, False, False, False),
-        ("learned_rid_relational_gine", False, False, True, False),
-        ("learned_rid_matched_adapter_control", False, False, False, True),
+        ("plain_gine", False, False, False, False, True, True),
+        ("matched_nonrelational_control", False, True, False, False, True, True),
+        ("rid_relational_gine", True, False, False, False, True, True),
+        ("learned_rid_relational_gine", False, False, True, False, True, True),
+        ("learned_rid_matched_adapter_control", False, False, False, True, True, True),
+        ("learned_rid_first_order_only", False, False, True, False, True, False),
+        ("learned_rid_interaction_only", False, False, True, False, False, True),
     )
-    for arm, rid_enabled, matched_control, learned_relations, learned_control in arms:
+    for (arm, rid_enabled, matched_control, learned_relations, learned_control,
+         learned_first_order, learned_interactions) in arms:
         model, train_history = _train_encoder(
             train_dataset,
             metadata,
@@ -465,6 +476,8 @@ def _run_one_seed(
             matched_control=matched_control,
             learned_relations=learned_relations,
             learned_control=learned_control,
+            learned_relation_first_order=learned_first_order,
+            learned_relation_interactions=learned_interactions,
             device=device,
         )
         support_features = {
@@ -811,6 +824,8 @@ def run_development_pilot(
                 "rid_relational_gine (8 fixed latent-pair relations plus 28 pairwise relation interactions)",
                 "learned_rid_relational_gine (8 trainable linear relation channels plus all 28 pairwise products)",
                 "learned_rid_matched_adapter_control (rank-4 residual adapter plus 36 coordinate-wise squared channels)",
+                "learned_rid_first_order_only (8 trainable relation channels; no pairwise products)",
+                "learned_rid_interaction_only (28 pairwise products; no first-order relation channels)",
             ],
             "parameter_matching": (
                 "The learned relation projection has 8*hidden_channels trainable weights; "
