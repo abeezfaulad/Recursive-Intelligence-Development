@@ -12,6 +12,7 @@
 
 
 ### Added
+- Added paired few-shot comparison with task-ID alignment, caller-declared bounded paired improvements, and a per-comparison Hoeffding interval; multiple-comparison alpha allocation remains the caller's responsibility.
 - Added dependency-free RidgeFewShotRegressor with primal/dual Cholesky solvers and strict support/prediction validation.
 - Added FewShotRegressionTask and evaluate_few_shot_regression for support-only fitting, query-only scoring, fresh estimator instances, and descriptive task-level summaries; compatible with RID NumPy and PyTorch single-output regression backends.
 - Added sequential empirical-Bernstein lower/upper bounds with the same alpha-spending schedule as the Hoeffding helper, enabling variance-adaptive fresh-validation decisions under bounded independent sampling assumptions.
