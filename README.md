@@ -290,7 +290,7 @@ self-modification pathways.
 - [x] Implement and execute the first synthetic benchmark.
 - [x] Formalize the conditional few-shot representation-stability theorem and add a numerical audit protocol.
 - [x] Add a one-layer message-passing few-shot GNN benchmark comparing continuous and discrete graph representations.
-- [ ] Improve conservative-policy power without increasing false admissions.
+- [x] Add sequential empirical-Bernstein bounds as a lower-variance alternative to Hoeffding; they can tighten low-variance decisions while preserving alpha-spending coverage under bounded, fresh, independent sampling assumptions (not a universal power improvement).
 - [x] Add an optional two-layer GCN/GAT synthetic few-shot lab with a RID discovery/validation adapter.
 - [x] Run and archive the optional GCN/GAT synthetic workflow.
 - [x] Implement the OGB MolHIV official-scaffold-split experiment adapter and manual workflow.
