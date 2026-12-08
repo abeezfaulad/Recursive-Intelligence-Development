@@ -299,7 +299,7 @@ self-modification pathways.
 - [x] Audit GOOD-PCBA as the next graph-level dataset candidate and document its pinned archive provenance, scaffold-domain metadata, and split semantics.
 - [x] Implement and execute the pinned GOOD-PCBA archive/metadata preflight; verify scaffold group disjointness and create discovery/validation indices.
 - [x] Implement and CI-test the masked multi-label GNN adapter, split-preserving loader, and CPU smoke workflow; execute a one-epoch pinned-data CPU smoke. Dataset-scale experiments and license/attribution review remain pending.
-- [ ] Extend the GCN/GAT lab to a second graph-level dataset.
+- [x] Extend the GCN/GAT lab to the OGB MolHIV graph-level molecular dataset with scaffold-split development-only validation and a manual experiment workflow; the official test partition remains untouched.
 - [x] Add a checksummed SQLite WAL persistence adapter with backup and rollback.
 - [x] Add automated tests for concurrent SQLite writers, injected transaction failure, and process-exit recovery.
 - [ ] Complete production database operations review, including multi-process contention, disk/I/O failure behavior, schema migrations, backup/restore drills, and external reliability review.
@@ -308,7 +308,7 @@ self-modification pathways.
 - [x] Add an optional fixed-reference cumulative retention ledger that blocks commits exceeding the configured sum of supplied per-update upper bounds.
 - [x] Add candidate decision explanations and FLIS approximation internal-consistency audits.
 - [x] Add write-once run-provenance manifests for source revision, configuration/data hashes, seed, and environment metadata.
-- [ ] Establish time-uniform or otherwise simultaneously valid statistical bounds for sequential retention accounting.
+- [x] Implement time-uniform alpha-spending Hoeffding bounds for sequential fresh-validation rounds (`sequential_hoeffding_bounds`); the guarantee requires frozen pre-round candidates, fresh conditionally independent sampling units, and valid declared ranges.
 - [x] Prepare package metadata, optional extras, console entry points, citation metadata, changelog, and tag-triggered release automation.
 - [x] Verify package build on CI, configure PyPI Trusted Publishing, and publish RID `0.3.1a1` through the successful tag-triggered release workflow.
 - [x] Verify clean public PyPI base installation, core import, and `rid-benchmark --help` in an isolated Python 3.11 environment.
@@ -334,3 +334,28 @@ implemented or a hypothesis as proven.
 ## License
 
 Apache License 2.0. See [LICENSE](LICENSE).
+
+## Few-shot regression adaptation (experimental)
+
+RIDPy includes a dependency-free ridge baseline and a support/query task
+evaluator. Each task gets a fresh estimator; fitting uses support data only,
+and query data is used only for scoring.
+
+```python
+from rid import FewShotRegressionTask, evaluate_few_shot_regression
+
+tasks = [FewShotRegressionTask(
+    "task-1",
+    support_features=[[0.0], [1.0], [2.0]],
+    support_targets=[1.0, 3.0, 5.0],
+    query_features=[[3.0], [4.0]],
+    query_targets=[7.0, 9.0],
+)]
+result = evaluate_few_shot_regression(tasks)
+print(result.mean_mse)
+```
+
+The reported across-task standard error is descriptive, not a confidence
+certificate. Correct task sampling and support/query separation remain the
+caller's responsibility. See
+[the few-shot adaptation guide](docs/architecture/FEW_SHOT_ADAPTATION.md).
