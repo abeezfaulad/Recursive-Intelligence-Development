@@ -1,10 +1,23 @@
 name: RID S1 GOOD-PCBA Few-Shot Development Pilot
 
 on:
-  push:
-    branches:
-      - research/s1-task-feasibility-audit
   workflow_dispatch:
+    inputs:
+      seeds:
+        description: Comma-separated development seeds
+        required: true
+        default: "2026,2027,2028"
+        type: string
+      train_graphs:
+        description: Number of training graphs sampled from the official training split
+        required: true
+        default: "50000"
+        type: string
+      epochs:
+        description: Encoder training epochs
+        required: true
+        default: "5"
+        type: string
 
 permissions:
   contents: read
@@ -52,9 +65,9 @@ jobs:
           python -m rid.benchmarks.s1_goodpcba_fewshot \
             --preflight-dir goodpcba-preflight-results \
             --output-dir s1-goodpcba-development \
-            --seeds 2026,2027,2028 \
-            --train-graphs 50000 \
-            --epochs 5 \
+            --seeds "${{ inputs.seeds }}" \
+            --train-graphs "${{ inputs.train_graphs }}" \
+            --epochs "${{ inputs.epochs }}" \
             --batch-size 128 \
             --hidden-channels 64 \
             --device cpu
