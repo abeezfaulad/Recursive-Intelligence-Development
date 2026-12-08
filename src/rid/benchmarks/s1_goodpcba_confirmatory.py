@@ -39,7 +39,7 @@ def _primary_contrast_spec(protocol):
     """Read and validate the primary contrast at its frozen schema location."""
     model_spec = protocol.get("model")
     if not isinstance(model_spec, dict):
-        raise ValueError("confirmatory protocol must define a model object")
+        raise ValueError("confirmatory protocol must define model.primary_contrast in a model object")
     contrast = model_spec.get("primary_contrast")
     if not isinstance(contrast, dict):
         raise ValueError("confirmatory protocol must define model.primary_contrast")
