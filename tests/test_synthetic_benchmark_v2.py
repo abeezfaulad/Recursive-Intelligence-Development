@@ -46,11 +46,17 @@ def test_summary_reports_paired_difference_against_no_change():
         RunResult("gaussian", 1, "no_change", "abstain", 0, 0, 0, 0, 0),
         RunResult("gaussian", 0, "greedy", "0", 1, 1, 0, 0.4, 0),
         RunResult("gaussian", 1, "greedy", "1", 1, 1, 0, -0.2, 1),
+        RunResult("gaussian", 0, "risk_adjusted_single", "0", 1, 1, 0, 0.1, 0),
+        RunResult("gaussian", 1, "risk_adjusted_single", "1", 1, 1, 0, 0.2, 0),
     ]
     result = aggregate(rows)
     greedy = next(x for x in result if x["scenario"] == "gaussian" and x["policy"] == "greedy")
     assert abs(greedy["paired_vs_no_change_mean"] - 0.1) < 1e-12
     assert greedy["paired_vs_no_change_se"] > 0
+    assert abs(greedy["paired_vs_risk_adjusted_single_mean"] - (-0.05)) < 1e-12
+    assert greedy["paired_vs_risk_adjusted_single_se"] > 0
+    assert greedy["paired_vs_risk_adjusted_single_ci95_low"] < greedy["paired_vs_risk_adjusted_single_ci95_high"]
+    assert greedy["paired_vs_risk_adjusted_single_win_rate"] == 0.5
 
 
 def test_flis_pair_dividend_is_the_true_second_order_term():
