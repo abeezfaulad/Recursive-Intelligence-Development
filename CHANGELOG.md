@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Fixed
+- Reject NaN and infinite parameters when importing portable model states or loading NumPy/PyTorch checkpoints; validate all parameters before mutating the destination model and reject finite values that overflow the PyTorch target dtype.
+- Replace the public-PyPI verification workflow's undeclared `packaging` dependency with Python's standard-library distribution metadata API.
+
+### Verification
+- The post-merge public-PyPI clean-install workflow passed for the core package and the `[gnn]` and `[ogb]` optional install paths.
+
+
 ### Added
 - Added optional `ridpy[nn]` (NumPy) and `ridpy[torch]` backends behind a common model factory and backend registry. Both provide MLP classification/regression, mini-batch SGD, prediction, evaluation, and persistence; the PyTorch adapter uses autograd and supports CPU/CUDA when available.
 - Added an immutable backend-independent ModelState schema, deterministic SHA-256 fingerprints, and compatible NumPy/PyTorch parameter transfer through export_state() and load_state(). Added compute_state_flis() to evaluate exact Möbius interactions across model-state intervention coalitions from a shared starting state, with an explicit exponential-compute cap.
@@ -61,7 +69,7 @@
 - This is a stable software/API release of an experimental research framework, not validation of the RID scientific hypothesis.
 - The conditional mathematical results do not prove universal future-task transfer, deep-network stability, novelty, or superiority over established AI systems.
 - The confirmatory GOOD-PCBA study, independent mathematical review, external security/reliability review, and full five-module scientific validation remain incomplete.
-- The release workflow's PyPI Trusted Publishing job succeeded; a separate clean install from the public PyPI index should still be recorded before claiming end-to-end public-install verification.
+- The release workflow's PyPI Trusted Publishing job succeeded. A separate post-merge clean install from public PyPI subsequently passed for the core package and the GNN/OGB optional install paths.
 ### Additional changes included in 1.0.0
 
 #### Added
