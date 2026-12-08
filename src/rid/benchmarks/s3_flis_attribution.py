@@ -19,7 +19,7 @@ from rid.benchmarks.structural_transfer import run_simulation
 from rid.core import approximate_flis_from_loss_derivatives, compute_flis
 
 
-def _coalition_table(seed: int, *, noise: float = 0.015):
+def _coalition_table(seed: int, *, noise: float = 0.015, interaction: float = 0.65):
     rng = np.random.default_rng(seed)
     items = ("r0", "r1", "r2", "r3")
     true_pair = frozenset(("r0", "r1"))
@@ -31,32 +31,33 @@ def _coalition_table(seed: int, *, noise: float = 0.015):
             coalition = frozenset(coalition_tuple)
             improvement = sum(main_effects[item] for item in coalition)
             if true_pair <= coalition:
-                improvement += 0.65
+                improvement += interaction
             losses[coalition] = baseline - improvement + float(rng.normal(0.0, noise))
     return items, true_pair, losses
 
 
-def _permutation_attribution(seed: int, permutations: int):
+def _null_attribution(seed: int, null_replicates: int):
     items, true_pair, losses = _coalition_table(seed)
     exact = compute_flis(losses, items)
     observed = exact.interactions[true_pair]
-    coalitions = list(losses)
-    values = [losses[key] for key in coalitions]
-    rng = np.random.default_rng(seed + 91_337)
     null = []
-    for _ in range(permutations):
-        shuffled = rng.permutation(values)
-        permuted_losses = {key: float(value) for key, value in zip(coalitions, shuffled)}
-        result = compute_flis(permuted_losses, items)
-        null.append(abs(result.interactions[true_pair]))
-    p_value = (1 + sum(value >= abs(observed) for value in null)) / (permutations + 1)
+    pair_sets = [frozenset(pair) for pair in combinations(items, 2)]
+    for replicate in range(null_replicates):
+        # A genuine no-interaction null: preserve additive main effects and
+        # noise, but remove the planted pair dividend. Use independent seeds.
+        null_items, _, null_losses = _coalition_table(
+            seed + 1_000_003 + replicate, interaction=0.0
+        )
+        null_result = compute_flis(null_losses, null_items)
+        null.append(max(abs(null_result.interactions[pair]) for pair in pair_sets))
+    p_value = (1 + sum(value >= abs(observed) for value in null)) / (null_replicates + 1)
     return {
         "seed": seed,
         "observed_true_pair_dividend": float(observed),
         "true_pair_positive": int(observed > 0),
-        "null_abs_interaction_q95": float(np.quantile(null, 0.95)),
-        "permutation_p_value": float(p_value),
-        "permutation_exceedance": int(p_value <= 0.05),
+        "null_max_abs_pair_interaction_q95": float(np.quantile(null, 0.95)),
+        "no_interaction_null_p_value": float(p_value),
+        "null_exceedance": int(p_value <= 0.05),
     }
 
 
@@ -125,10 +126,10 @@ def _mean_ci(values):
     return {"mean": mean, "se": se, "ci95_normal": [mean - 1.96 * se, mean + 1.96 * se]}
 
 
-def run_s3(*, seeds: int = 50, permutations: int = 256):
-    if seeds < 2 or permutations < 99:
-        raise ValueError("S3 requires >=2 seeds and >=99 permutations per seed")
-    attribution = [_permutation_attribution(seed, permutations) for seed in range(seeds)]
+def run_s3(*, seeds: int = 50, null_replicates: int = 256):
+    if seeds < 2 or null_replicates < 99:
+        raise ValueError("S3 requires >=2 seeds and >=99 no-interaction null replicates per seed")
+    attribution = [_null_attribution(seed, null_replicates) for seed in range(seeds)]
     approximation = [_approximation_audit(seed) for seed in range(seeds)]
     learner_runs, learner_summary = run_simulation(
         seeds=seeds, discovery_episodes=10, validation_episodes=20,
@@ -151,7 +152,7 @@ def run_s3(*, seeds: int = 50, permutations: int = 256):
             "Synthetic mechanism and learner evidence only; no real-world, causal, "
             "population-generalization, or novelty claim is established."
         ),
-        "configuration": {"seeds": seeds, "coalition_label_permutations_per_seed": permutations},
+        "configuration": {"seeds": seeds, "null_replicates_per_seed": null_replicates},
         "attribution": {
             "positive_true_pair_rate": statistics.fmean(row["true_pair_positive"] for row in attribution),
             "permutation_exceedance_rate": statistics.fmean(row["permutation_exceedance"] for row in attribution),
@@ -203,10 +204,10 @@ def write_results(result, output_dir):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seeds", type=int, default=50)
-    parser.add_argument("--permutations", type=int, default=256)
+    parser.add_argument("--null-replicates", type=int, default=256)
     parser.add_argument("--output-dir", default="benchmark-results/s3")
     args = parser.parse_args(argv)
-    result = run_s3(seeds=args.seeds, permutations=args.permutations)
+    result = run_s3(seeds=args.seeds, null_replicates=args.null_replicates)
     path = write_results(result, args.output_dir)
     print(json.dumps({
         "attribution": {key: value for key, value in result["attribution"].items() if key != "runs"},
