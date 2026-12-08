@@ -1,0 +1,64 @@
+name: RID research release
+
+on:
+  push:
+    tags:
+      - "research-v*"
+
+permissions:
+  contents: read
+
+jobs:
+  research-release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Configure Git SHA-256 object format
+        run: git config --global init.defaultObjectFormat sha256
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install research dependencies and run release checks
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev,torch]"
+          pytest -q
+          cargo --version || true
+          node --version
+          npm test --prefix packages/rid-ts
+      - name: Download validated 500-seed benchmark artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: rid-v2.1-500-seed-benchmarks
+          run-id: 48035908423
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          path: research-evidence
+      - name: Verify benchmark checksums
+        run: |
+          cd research-evidence
+          sha256sum -c benchmark-results-v2.1-checksums.sha256
+      - name: Build research evidence archive
+        run: |
+          mkdir -p release-bundle
+          cp docs/research/RID_V2_1_500_SEED_RESULTS.md release-bundle/
+          cp docs/research/v2.1-synthetic-admission-guarantee.md release-bundle/
+          cp docs/research/RID_V2_RELEASE_READINESS.md release-bundle/
+          cp CHANGELOG.md release-bundle/
+          cp -R research-evidence release-bundle/benchmarks
+          cd release-bundle
+          zip -qr ../rid-research-v2.1-evidence.zip .
+      - name: Publish experimental research GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: RID Research v2.1.0 (Experimental)
+          tag_name: ${{ github.ref_name }}
+          prerelease: true
+          make_latest: false
+          generate_release_notes: true
+          files: rid-research-v2.1-evidence.zip
