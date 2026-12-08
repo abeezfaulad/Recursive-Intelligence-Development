@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add a configurable hard cap on GOOD-PCBA GINE RID structural feature width to prevent uncontrolled quadratic relationship-interaction expansion.
+
 - Restrict the OGB MolHIV development runner to official-validation reporting; it no longer indexes or evaluates the official test partition, with a regression test guarding the holdout boundary.
 
 - Integrate the differentiable RID relationship and pair-interaction feature map into GOOD-PCBA GINE pooled representations, with persistent latent relationship gates and bounded gate-activation candidates for fixed-dimension FLIS coalitions.
