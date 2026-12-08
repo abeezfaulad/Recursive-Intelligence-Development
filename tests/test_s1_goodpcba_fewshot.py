@@ -65,7 +65,7 @@ def test_five_shot_support_rejects_insufficient_distinct_class_scaffolds():
     labels = np.asarray([[1.0, 0.0]] * 5 + [[0.0, 1.0]] * 5)
     groups = np.asarray([1, 1, 1, 2, 2, 3, 4, 5, 6, 7])
     dataset = FakeTrainDataset(labels, groups)
-    with pytest.raises(ValueError, match="distinct scaffolds"):
+    with pytest.raises(ValueError, match="ten distinct training scaffolds"):
         _support_sets(dataset, (0,), seed=1)
 
 
