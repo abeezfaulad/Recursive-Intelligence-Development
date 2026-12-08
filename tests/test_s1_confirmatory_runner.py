@@ -1,5 +1,7 @@
 import json
 
+import pytest
+
 from rid.benchmarks.s1_goodpcba_confirmatory import _calibration_gate, _paired_contrast
 
 
@@ -28,9 +30,9 @@ def test_confirmatory_pairing_uses_same_scaffold_class_cells():
         }
     result = _paired_contrast(per_seed, (1, 2), (0, 1), "candidate", "control")
     assert result["evaluable_task_count"] == 2
-    assert result["mean_across_evaluable_tasks"] == -0.1
+    assert result["mean_across_evaluable_tasks"] == pytest.approx(-0.1)
     assert result["task_scaffold_class_cell_count"] == 8
-    assert result["primary_two_way_cluster_robust_interval"]["one_sided_upper_confidence_bound"] == -0.1
+    assert result["primary_two_way_cluster_robust_interval"]["one_sided_upper_confidence_bound"] == pytest.approx(-0.1)
 
 
 def test_confirmatory_pairing_never_reselects_unevaluable_tasks():
