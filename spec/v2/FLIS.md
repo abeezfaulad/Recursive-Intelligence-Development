@@ -37,7 +37,7 @@ Thus (\sum_i\phi_i=F(N)), up to floating-point rounding.
 
 ## Algorithm and limits
 
-Given the complete coalition table, implementations should use the in-place subset Möbius transform in (O(n2^n)) arithmetic and (O(2^n)) memory. Coalition measurement itself is external and generally requires (2^n) evaluations. Implementations in this initial specification reject more than 20 interventions by default; this is a defensive operational limit, not a mathematical limit.
+Given the complete coalition table, implementations should use the in-place subset Möbius transform in (O(n2^n)) arithmetic and (O(2^n)) memory. Coalition measurement itself is external and generally requires (2^n) evaluations. The initial Rust and TypeScript prototypes reject more than 20 interventions by default; this is a defensive operational limit, not a mathematical limit. The Python reference currently has its own operational behavior, so cross-language conformance is defined on the shared supported domain (0–20 interventions) until a versioned cap policy is adopted consistently.
 
 ## Ordering and numeric semantics
 
