@@ -226,14 +226,14 @@ The five-arm development pilot completed successfully in [workflow 48108611967](
 
 Five arms were included: plain GINE; parameter/head-width-matched non-relational quadratic control; fixed-relation RID; learned eight-channel RID relation dictionary; and learned-RID matched rank-4 adapter control. The learned relation projection and rank-4 adapter each add 512 parameters at width 64 and expose 36 appended features. This is parameter-count/head-width matching only, not FLOP, runtime, optimization-geometry, or inductive-bias matching.
 
-The run summary's primary reported contrast is learned RID minus its parameter-matched learned adapter control:
+The run's terminal summary headline was initially misattributed. Code inspection showed its top-level aggregate is fixed-relation RID minus the earlier non-relational quadratic control, not learned RID minus its matched adapter control. The reported aggregate is:
 - Mean paired class-balanced query-loss difference: **+0.0000314012** (positive means RID worse).
 - SD across 30 task-level paired differences: **0.01197963**.
 - 95% two-sided development crossed/pigeonhole bootstrap interval: **[−0.00544046, +0.00876492]**.
 - One-sided 95% upper bound: **+0.00684597**.
 - 4,749 scaffold clusters; 92,699 observed task/scaffold/class cells; 2,000 bootstrap resamples.
 
-This is effectively a zero point estimate with uncertainty spanning both benefit and harm. It is **inconclusive development evidence** and does not demonstrate an improvement. It is not evidence of equivalence or impossibility. The interval is development-only; task/scaffold sampling assumptions and the small task-cluster count still require calibration and sensitivity analysis. The run log states that the official OOD-test file was not opened by the learner script and its label values were not used for feasibility, selection, or metrics. No confirmatory outcome was generated.
+This fixed-RID contrast is effectively zero with uncertainty spanning both benefit and harm. It is **inconclusive development evidence** and does not demonstrate an improvement. The learned-RID versus matched-adapter paired cells exist in per-seed results, but the original run did not pool them into a separate estimate or interval. A runner correction now explicitly aggregates that learned contrast, computes its own crossed bootstrap, and exports its paired cell CSV; the corrected runner must be rerun before the learned-mechanism result can be interpreted. It is not evidence of equivalence or impossibility. The interval is development-only; task/scaffold sampling assumptions and the small task-cluster count still require calibration and sensitivity analysis. The run log states that the official OOD-test file was not opened by the learner script and its label values were not used for feasibility, selection, or metrics. No confirmatory outcome was generated.
 
 Detailed result and next-work requirements: [S1_LEARNED_RELATION_PILOT_RESULT_2026-12-08.md](S1_LEARNED_RELATION_PILOT_RESULT_2026-12-08.md).
 
