@@ -36,6 +36,8 @@ S2_METHODS = (
     "matched_nonrelational_capacity_control",
     "rid_flis_structural_relation_replay",
     "matched_nonrelational_relation_replay_control",
+    "rid_flis_structural_ewc",
+    "matched_nonrelational_ewc_control",
 )
 
 
@@ -131,7 +133,10 @@ def _s2_train_one(method: str, tasks, seed: int, *, updates: int,
                 xb, yb = x_current[indices], y_current[indices]
 
             gradient = xb.T @ (xb @ theta - yb) / len(xb)
-            if method == "diagonal_ewc" and ewc_anchors:
+            if method in {
+                "diagonal_ewc", "rid_flis_structural_ewc",
+                "matched_nonrelational_ewc_control",
+            } and ewc_anchors:
                 penalty_gradient = np.zeros_like(theta)
                 for anchor, importance in ewc_anchors:
                     penalty_gradient += importance * (theta - anchor)
@@ -146,7 +151,10 @@ def _s2_train_one(method: str, tasks, seed: int, *, updates: int,
             indices = rng.choice(len(x_current), size=min(replay_per_task, len(x_current)), replace=False)
             memory_by_task[task_index] = (x_current[indices].copy(), y_current[indices].copy())
             signatures[task_index] = current_signature.copy()
-        elif method == "diagonal_ewc":
+        elif method in {
+            "diagonal_ewc", "rid_flis_structural_ewc",
+            "matched_nonrelational_ewc_control",
+        }:
             importance = np.mean(x_current ** 2, axis=0)
             ewc_anchors.append((theta.copy(), importance.copy()))
 
@@ -191,6 +199,8 @@ def run_s2(*, seeds: int = 30, n_tasks: int = 6, n_features: int = 12,
             "matched_nonrelational_capacity_control": matched_control_tasks,
             "rid_flis_structural_relation_replay": rid_tasks,
             "matched_nonrelational_relation_replay_control": matched_control_tasks,
+            "rid_flis_structural_ewc": rid_tasks,
+            "matched_nonrelational_ewc_control": matched_control_tasks,
         }
         for method_index, method in enumerate(S2_METHODS):
             training_tasks = method_tasks.get(method, tasks)
