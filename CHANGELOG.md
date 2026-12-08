@@ -1,5 +1,29 @@
 # Changelog
 
+## RID research v2.1.0 — 2026-12-08 (experimental research release)
+
+This is a **research-generation label**, not a `ridpy` Python package version. The Python distribution remains `ridpy==1.0.0`; no PyPI 2.0.0 package is published by this entry.
+
+### Validated
+- Completed the corrected classical benchmark with 500 seeds in each of seven synthetic scenarios (24,500 policy rows).
+- Completed the neural experiment with 500 training seeds, 200 validation seeds, and 500 held-out test seeds per scenario (3,500 train episodes, 1,400 validation episodes, 3,500 test episodes; 28,000 policy rows).
+- Corrected damage/cost observation bounds and Hoeffding radii, exact no-op observations, retention-budget audit metrics, abstention reporting, and paired-seed baseline comparisons.
+- Added the conditional fixed-action admission proposition and proof with explicit assumptions and limitations.
+- CI validated output metadata, expected row counts, episode counts, SHA-256 checksums, and uploaded raw CSV/JSON evidence. See [the 500-seed results report](docs/research/RID_V2_1_500_SEED_RESULTS.md) and [workflow run 48035908423](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48035908423).
+
+### Negative findings and limitations
+- Risk-adjusted-single outperformed adaptive FLIS and neural interaction-net on mean utility and coverage in both shifted scenarios. Adaptive variants had zero observed harmful admissions and retention-budget violations in those finite runs, but materially lower coverage and utility.
+- Adaptive/conservative policies abstained on all seeds in five of seven stationary/no-shift scenarios. Zero violations at zero coverage is not useful adaptation.
+- Risk-adjusted-single itself incurred nonzero retention-budget violations under shifts; the experiment establishes no uniformly safe winner.
+- The neural scorer uses privileged simulator-derived training targets; observable-only supervision remains untested, and its predicted spread is not calibrated uncertainty.
+- All results are synthetic and do not establish real-world transfer, general safety, FLIS optimality, or superiority over established AI frameworks.
+
+### Versioning and multi-language status
+- RID research v2.1.0 is distinct from the Python package semantic version. The Rust crate and TypeScript SDK remain 0.1.0 kernel prototypes implementing finite-set FLIS, not full five-module RID implementations.
+- The Python, Rust, and TypeScript conformance/test workflows are being enabled on the release-candidate branch. Do not claim complete cross-language feature parity or publish those packages as full RID ports.
+
+## Unreleased
+
 ## Unreleased — RID research v2 candidate
 
 ### Added
