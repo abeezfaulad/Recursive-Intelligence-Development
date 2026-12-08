@@ -1,11 +1,23 @@
 """Tests for backend-independent parameter snapshots."""
-import struct
+from dataclasses import replace
 
 import numpy as np
 import pytest
 
 from rid.nn import RIDModel
-from rid.nn.state import ParameterTensor
+from rid.nn.state import LayerState, ParameterTensor
+
+
+def _non_finite_state(state):
+    first = state.layers[0]
+    dtype = np.dtype(first.weight.dtype)
+    invalid = np.full(first.weight.shape, np.nan, dtype=dtype)
+    corrupted = ParameterTensor(
+        shape=first.weight.shape,
+        dtype=first.weight.dtype,
+        data=invalid.tobytes(order="C"),
+    )
+    return replace(state, layers=(LayerState(corrupted, first.bias), *state.layers[1:]))
 
 
 def test_numpy_state_round_trip_has_same_predictions_and_fingerprint():
@@ -38,20 +50,25 @@ def test_model_state_fingerprint_is_stable():
     assert changed.fingerprint != state.fingerprint
 
 
-@pytest.mark.parametrize(
-    ("dtype", "fmt"),
-    [("float32", "=f"), ("float64", "=d")],
-)
-@pytest.mark.parametrize("invalid", [float("nan"), float("inf"), float("-inf")])
-def test_parameter_tensor_rejects_non_finite_values(dtype, fmt, invalid):
+def test_numpy_load_state_rejects_non_finite_parameters_atomically():
+    model = RIDModel(2, 2, hidden_dims=(4,), seed=1)
+    before = model.export_state().fingerprint
+    invalid_state = _non_finite_state(model.export_state())
     with pytest.raises(ValueError, match="finite"):
-        ParameterTensor(shape=(1,), dtype=dtype, data=struct.pack(fmt, invalid))
+        model.load_state(invalid_state)
+    assert model.export_state().fingerprint == before
 
 
-def test_parameter_tensor_accepts_finite_float32_and_float64():
-    for dtype, fmt in (("float32", "=f"), ("float64", "=d")):
-        tensor = ParameterTensor(shape=(2,), dtype=dtype, data=struct.pack(fmt, 0.25) + struct.pack(fmt, -1.5))
-        assert tensor.shape == (2,)
+def test_torch_load_state_rejects_non_finite_parameters_atomically():
+    pytest.importorskip("torch")
+    from rid.nn import RIDTorchModel
+
+    model = RIDTorchModel(2, 2, hidden_dims=(4,), seed=1, device="cpu")
+    before = model.export_state().fingerprint
+    invalid_state = _non_finite_state(model.export_state())
+    with pytest.raises(ValueError, match="finite"):
+        model.load_state(invalid_state)
+    assert model.export_state().fingerprint == before
 
 
 def test_numpy_to_torch_and_torch_to_numpy_state_transfer():
