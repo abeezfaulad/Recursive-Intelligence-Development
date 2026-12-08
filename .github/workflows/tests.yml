@@ -46,8 +46,17 @@ jobs:
           curl --fail --location --retry 3 --retry-delay 2 \
             --output "$RUNNER_TEMP/UCI_HAR.zip" \
             "https://archive.ics.uci.edu/static/public/240/human+activity+recognition+using+smartphones.zip"
-          mkdir -p "$RUNNER_TEMP/uci-har"
-          unzip -q "$RUNNER_TEMP/UCI_HAR.zip" -d "$RUNNER_TEMP/uci-har"
+          mkdir -p "$RUNNER_TEMP/uci-har-outer" "$RUNNER_TEMP/uci-har"
+          unzip -q "$RUNNER_TEMP/UCI_HAR.zip" -d "$RUNNER_TEMP/uci-har-outer"
+          echo "Archive top-level entries:"
+          find "$RUNNER_TEMP/uci-har-outer" -maxdepth 2 -type f | head -30
+          if find "$RUNNER_TEMP/uci-har-outer" -name features.txt -print -quit | grep -q .; then
+            cp -a "$RUNNER_TEMP/uci-har-outer/." "$RUNNER_TEMP/uci-har/"
+          else
+            inner_zip="$(find "$RUNNER_TEMP/uci-har-outer" -iname 'UCI HAR Dataset.zip' -print -quit)"
+            test -n "$inner_zip"
+            unzip -q "$inner_zip" -d "$RUNNER_TEMP/uci-har"
+          fi
           echo "c00b803081a5c797cd5e4b83700a9810b38d53d9d84e01917e090e1fdbc81031  $RUNNER_TEMP/UCI_HAR.zip" | sha256sum --check
           sha256sum "$RUNNER_TEMP/UCI_HAR.zip" | tee uci-har-archive-sha256.txt
       - name: Run S2 subject-incremental UCI HAR pilot
