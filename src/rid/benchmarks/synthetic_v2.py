@@ -18,7 +18,7 @@ from pathlib import Path
 
 SCENARIOS = ("gaussian", "heavy_tailed", "skewed", "correlated", "noisy", "partial_shift", "major_shift")
 POLICIES = ("no_change", "random", "greedy", "risk_adjusted_single", "flis", "rid_conservative")
-BOUND = 5.0
+BOUND = 1.0
 
 
 @dataclass(frozen=True)
