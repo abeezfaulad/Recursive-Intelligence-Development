@@ -45,7 +45,8 @@ def test_numpy_model_load_rejects_non_finite_checkpoint(tmp_path):
     with np.load(path, allow_pickle=False) as archive:
         payload = {name: archive[name].copy() for name in archive.files}
     payload["weight_0"][0, 0] = np.nan
-    np.savez_compressed(path, **payload)
+    with path.open("wb") as stream:
+        np.savez_compressed(stream, **payload)
 
     with pytest.raises(ValueError, match="finite"):
         RIDModel.load(path)
