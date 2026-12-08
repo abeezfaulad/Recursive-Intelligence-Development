@@ -5,6 +5,7 @@ Initial Rust implementation of RID's deterministic finite-set FLIS kernel.
 ```rust
 use rid_core::{compute_flis, CoalitionLoss};
 
+fn main() -> Result<(), Box<dyn std::error::Error>> {
 let interventions = vec!["a".to_string(), "b".to_string()];
 let losses = vec![
     CoalitionLoss { coalition: vec![], loss: 10.0 },
@@ -14,7 +15,8 @@ let losses = vec![
 ];
 let result = compute_flis(&interventions, &losses)?;
 assert_eq!(result.shapley_values[0].1, 2.5);
-# Ok::<(), Box<dyn std::error::Error>>(())
+Ok(())
+}
 ```
 
 This crate requires a complete coalition-loss table. It computes deterministic
