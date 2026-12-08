@@ -158,3 +158,8 @@ The frozen S2 protocol required both real datasets to have a one-sided 95% upper
 **S2 is now CLOSED FOR THIS V1 EVALUATION — NOT PASSED.** The complete planned synthetic and two-real-dataset pilot suite has executed, and the retention claim is not supported. The results reveal a useful but different pattern: the relational representation can improve acquisition and final old-task risk in the UCI HAR stream while worsening the change-from-initial-risk forgetting metric; on rotated digits it is worse on acquisition and final old-domain risk. This tradeoff needs a redesigned algorithm and a new preregistered study, not post hoc threshold changes to this one.
 
 UCI source: Reyes-Ortiz et al., *Human Activity Recognition Using Smartphones*, UCI Machine Learning Repository, DOI 10.24432/C54S4K. The dataset contains 10,299 windows from 30 volunteers and preserves the official subject-disjoint training/test split.
+
+
+### Interpretation limit for seed-level intervals
+
+The reported paired t intervals use ten independent random seeds/split orders as the replication unit. They quantify variability from the seeded subject order, within-subject split, minibatch order, and replay sampling **conditional on these fixed datasets**. They are not population-level confidence intervals over independently sampled people, molecules, or datasets. In UCI HAR, the same 21 training subjects and 9 official test subjects are reused across seeds; the official external-subject risk is therefore the more relevant held-out-subject check, and its interval crosses zero. This limitation further prevents a broad retention or cross-population claim.
