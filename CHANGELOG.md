@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased — RID research v2 candidate
+
+### Added
+- Corrected synthetic-v2 policy benchmark with matched target-task discovery, validation, and query distributions and observable cost estimates.
+- Adaptive FLIS selection over singleton and pair candidates, with independent validation gating.
+- Optional DeepSets-style PyTorch interaction proposal scorer and a separate synthetic train/validation/test protocol.
+- Conditional few-shot transfer and interaction-based theorem notes with explicit assumptions and claim boundaries.
+- Initial Rust and TypeScript-typed FLIS kernel prototypes, a shared v2 specification fixture, and multi-language CI workflow.
+
+### Research limitations
+- Synthetic-v2 results are exploratory and do not establish real-world transfer or superiority over established AI systems.
+- The neural scorer currently uses privileged simulator-derived training targets on disjoint training episodes; an observable-only training arm remains required.
+- The neural predicted variance is not a calibrated confidence interval; retention-budget violation reporting, matched-safety baselines, risk–coverage calibration, and fresh confirmatory seeds remain outstanding.
+- Rust and TypeScript implementations cover only the deterministic finite-set FLIS kernel and are not yet declared cross-language conformant or published.
+
+
 ## Unreleased
 
 ### Fixed
