@@ -2,9 +2,9 @@ name: RID Benchmark and Tests
 
 on:
   push:
-    branches: [main, research/s1-mechanism-redesign]
+    branches: [main, research/s1-mechanism-redesign, research/s2-s6-exploratory-kickoff]
   pull_request:
-    branches: [main]
+    branches: [main, research/s1-mechanism-redesign]
 
 permissions:
   contents: read
