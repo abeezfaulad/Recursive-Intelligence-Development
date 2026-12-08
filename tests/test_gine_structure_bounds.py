@@ -87,3 +87,24 @@ def test_feature_map_bound_dominates_sampled_finite_differences():
         y = rng.uniform(0.0, pooled_bound, size=5)
         ratio = np.linalg.norm(feature_map(x) - feature_map(y)) / np.linalg.norm(x - y)
         assert ratio <= result["full_feature_map_lipschitz"] + 1e-10
+
+
+def test_model_adapter_extracts_bounds_from_goodpcba_gine_attributes():
+    from types import SimpleNamespace
+    from rid.benchmarks.gnn_lab.structure_bounds import goodpcba_gine_relationship_diagnostics
+
+    model = SimpleNamespace(
+        norm2=SimpleNamespace(
+            weight=np.array([1.0, 0.5, 1.2, 0.8]),
+            bias=np.array([0.0, 0.1, -0.1, 0.2]),
+        ),
+        rid_relationship_weights=np.array([0.5, -0.25]),
+        rid_relationship_gates=np.array([1.0, 0.5]),
+        include_relationship_interactions=True,
+        head=SimpleNamespace(weight=np.ones((3, 7))),
+    )
+    result = goodpcba_gine_relationship_diagnostics(model)
+    assert result["pooled_state_bound"] > 0
+    assert result["feature_map"]["relationship_count"] == 2
+    assert result["feature_map"]["interaction_count"] == 1
+    assert result["pooled_state_to_logit_lipschitz_bound"] > 0
