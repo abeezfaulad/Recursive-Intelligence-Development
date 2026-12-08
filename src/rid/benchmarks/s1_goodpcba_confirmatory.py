@@ -78,7 +78,7 @@ def _calibration_gate(path):
 
 def _encode_confirmatory_query(model, dataset, task_ids, task_count, *, batch_size, device):
     """Encode graphs and copy only preassigned confirmatory label columns."""
-    torch, _, DataLoader, _ = _torch_stack()
+    torch, DataLoader, _, _ = _torch_stack()
     captured = []
 
     def capture_head_input(_module, arguments):
