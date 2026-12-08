@@ -1,0 +1,23 @@
+{
+  "name": "@rid-ai/core",
+  "version": "0.1.0",
+  "description": "Deterministic finite-set FLIS primitives for RID",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "import": "./src/index.js"
+    }
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "files": [
+    "src",
+    "README.md"
+  ]
+}
