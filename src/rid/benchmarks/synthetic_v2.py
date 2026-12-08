@@ -109,12 +109,14 @@ def _reward(action, x, world, noise, rng):
 
 def _target_samples(rng, scenario, cfg, world, count, noise):
     # For shifted scenarios, discovery, validation, and query all sample the
-    # same target-task distribution. Old-task retention samples are separate.
-    return [
-        {a: _reward(a, _features(rng, scenario, cfg.dimensions, True), world, noise, rng)
-         for a in _actions(cfg.candidates)}
-        for _ in range(count)
-    ]
+    # same target-task distribution. Every candidate is evaluated on the same
+    # feature vector within each task (paired action comparison).
+    samples = []
+    for _ in range(count):
+        x = _features(rng, scenario, cfg.dimensions, True)
+        samples.append({action: _reward(action, x, world, noise, rng)
+                        for action in _actions(cfg.candidates)})
+    return samples
 
 
 def _old_damage_samples(rng, cfg, world, count):
@@ -157,13 +159,9 @@ def _choose(discovery, old_discovery, validation, old_validation, world, cfg, rn
     net = {a: gain[a] - cfg.retention_weight * old[a] - _action_cost(a, world) for a in actions}
 
     greedy = max(singles, key=lambda a: gain[a])
-    # Linear proxy: estimate signed first-order response along mean target
-    # feature direction; unlike the previous norm-only score, retain sign.
-    # It is a deliberately simple baseline, not autodiff.
-    proxy_scores = {}
-    for a in singles:
-        proxy_scores[a] = gain[a] - cfg.retention_weight * old[a] - _action_cost(a, world)
-    gradient = max(singles, key=proxy_scores.get)
+    # Risk-adjusted singleton baseline. This is deliberately not labelled a
+    # gradient method: it prices the estimated retention damage and known cost.
+    risk_adjusted = max(singles, key=lambda action: net[action])
 
     # FLIS: pair dividend Δ_ij = F({i,j}) - F({i}) - F({j}) + F(∅).
     # Select the pair with largest positive interaction dividend, but only
