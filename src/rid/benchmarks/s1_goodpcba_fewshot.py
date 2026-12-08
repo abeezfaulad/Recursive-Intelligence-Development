@@ -315,20 +315,38 @@ def _task_risk(
         + (1.0 - observed_target) * np.log(1.0 - probability)
     )
     observed_groups = groups[mask]
-    group_losses = {
-        int(group): float(np.mean(loss[observed_groups == group]))
-        for group in np.unique(observed_groups)
+    positive_mask = observed_target == 1.0
+    negative_mask = observed_target == 0.0
+    if not positive_mask.any() or not negative_mask.any():
+        raise ValueError(
+            f"query partition for assay {task_id} must contain both observed classes"
+        )
+    group_losses_by_class = {
+        "positive": {
+            int(group): float(np.mean(loss[(observed_groups == group) & positive_mask]))
+            for group in np.unique(observed_groups[positive_mask])
+        },
+        "negative": {
+            int(group): float(np.mean(loss[(observed_groups == group) & negative_mask]))
+            for group in np.unique(observed_groups[negative_mask])
+        },
     }
-    risk = float(np.mean(list(group_losses.values())))
-    ap = None
-    if np.unique(observed_target).size == 2:
-        ap = float(average_precision_score(observed_target, probability))
+    positive_risk = float(np.mean(list(group_losses_by_class["positive"].values())))
+    negative_risk = float(np.mean(list(group_losses_by_class["negative"].values())))
+    # Primary endpoint: class-balanced loss, with equal scaffold weight within class.
+    risk = 0.5 * (positive_risk + negative_risk)
+    natural_risk = float(np.mean([
+        np.mean(loss[observed_groups == group])
+        for group in np.unique(observed_groups)
+    ]))
+    ap = float(average_precision_score(observed_target, probability))
     return (
         risk,
+        natural_risk,
         ap,
         int(mask.sum()),
         int(np.unique(observed_groups).size),
-        group_losses,
+        group_losses_by_class,
     )
 
 
@@ -360,16 +378,20 @@ def _fit_task_heads(
             random_state=int(seed),
         )
         estimator.fit(support_features[int(task_id)], target)
-        risk, ap, observed_count, cluster_count, group_losses = _task_risk(
+        risk, natural_risk, ap, observed_count, cluster_count, group_losses = _task_risk(
             estimator, query_features, query_labels, query_groups, int(task_id)
         )
         results[int(task_id)] = {
-            "query_log_loss": risk,
+            "query_class_balanced_log_loss": risk,
+            "query_natural_prevalence_log_loss": natural_risk,
             "query_average_precision": ap,
             "observed_query_graphs": observed_count,
             "query_scaffold_groups": cluster_count,
-            "query_log_loss_by_scaffold": {
-                str(group): value for group, value in group_losses.items()
+            "query_class_balanced_log_loss_by_scaffold_and_class": {
+                class_id: {
+                    str(group): value for group, value in class_losses.items()
+                }
+                for class_id, class_losses in group_losses.items()
             },
         }
     return results
@@ -473,28 +495,36 @@ def _run_one_seed(
     paired = {}
     paired_cells = []
     for task_id in development_ids:
-        rid_groups = arm_results["rid_relational_gine"]["validation_by_task"][
+        rid_by_class = arm_results["rid_relational_gine"]["validation_by_task"][
             task_id
-        ]["query_log_loss_by_scaffold"]
-        plain_groups = arm_results["plain_gine"]["validation_by_task"][
+        ]["query_class_balanced_log_loss_by_scaffold_and_class"]
+        plain_by_class = arm_results["plain_gine"]["validation_by_task"][
             task_id
-        ]["query_log_loss_by_scaffold"]
-        if set(rid_groups) != set(plain_groups):
-            raise ValueError(
-                f"paired validation scaffold cells differ for assay {task_id}"
-            )
-        cell_differences = {
-            scaffold: float(rid_groups[scaffold] - plain_groups[scaffold])
-            for scaffold in rid_groups
-        }
-        paired[str(task_id)] = float(np.mean(list(cell_differences.values())))
-        paired_cells.extend({
-            "task_id": int(task_id),
-            "scaffold_id": int(scaffold),
-            "difference": difference,
-        } for scaffold, difference in cell_differences.items())
+        ]["query_class_balanced_log_loss_by_scaffold_and_class"]
+        class_means = {}
+        for class_id in ("positive", "negative"):
+            rid_groups = rid_by_class[class_id]
+            plain_groups = plain_by_class[class_id]
+            if set(rid_groups) != set(plain_groups):
+                raise ValueError(
+                    f"paired validation {class_id} scaffold cells differ for assay {task_id}"
+                )
+            cell_differences = {
+                scaffold: float(rid_groups[scaffold] - plain_groups[scaffold])
+                for scaffold in rid_groups
+            }
+            class_means[class_id] = float(np.mean(list(cell_differences.values())))
+            paired_cells.extend({
+                "task_id": int(task_id),
+                "scaffold_id": int(scaffold),
+                "class_id": class_id,
+                "difference": difference,
+            } for scaffold, difference in cell_differences.items())
+        paired[str(task_id)] = 0.5 * (
+            class_means["positive"] + class_means["negative"]
+        )
     arm_results["paired_rid_minus_plain_validation_by_task"] = paired
-    arm_results["paired_rid_minus_plain_validation_by_task_scaffold"] = paired_cells
+    arm_results["paired_rid_minus_plain_validation_by_task_scaffold_class"] = paired_cells
     return arm_results
 
 
@@ -603,8 +633,10 @@ def run_development_pilot(
         }
         for (task_id, scaffold_id), values in sorted(paired_cells_by_key.items())
     ]
-    from rid.benchmarks.crossed_cluster_inference import two_way_pigeonhole_bootstrap
-    crossed_bootstrap = two_way_pigeonhole_bootstrap(
+    from rid.benchmarks.crossed_cluster_inference import (
+        two_way_class_balanced_pigeonhole_bootstrap,
+    )
+    crossed_bootstrap = two_way_class_balanced_pigeonhole_bootstrap(
         paired_cells,
         n_resamples=2000,
         seed=2026,
@@ -618,8 +650,12 @@ def run_development_pilot(
         "archive_sha256": summary["archive_sha256"],
         "task_splits": task_splits,
         "primary_development_metric": (
-            "equal-task mean of equal-scaffold mean binary log loss; "
-            "negative RID-minus-plain difference favors RID"
+            "equal-task mean of class-balanced query log loss, where positive "
+            "and negative class losses are each averaged equally across their "
+            "observed scaffold groups; negative RID-minus-plain difference favors RID"
+        ),
+        "secondary_metric": (
+            "natural-prevalence query binary log loss with equal scaffold weighting"
         ),
         "support_design": {
             "positive_per_task": 5,
@@ -647,7 +683,7 @@ def run_development_pilot(
         "paired_validation_rid_minus_plain_by_task": paired_by_task,
         "paired_validation_mean_rid_minus_plain": float(paired_values.mean()),
         "paired_validation_sd_across_task_ids": sd,
-        "paired_validation_task_scaffold_cell_count": len(paired_cells),
+        "paired_validation_task_scaffold_class_cell_count": len(paired_cells),
         "development_two_way_pigeonhole_bootstrap_not_confirmatory": crossed_bootstrap,
         "sample_size_sensitivity_not_a_power_certificate": (
             _sample_size_sensitivity(sd, PILOT_MARGIN_SENSITIVITY)
@@ -676,18 +712,23 @@ def run_development_pilot(
         writer.writeheader()
         for task_id, value in paired_by_task.items():
             writer.writerow({"task_id": task_id, "rid_minus_plain_query_log_loss": value})
-    with (destination / "paired-validation-by-task-scaffold.csv").open(
+    with (destination / "paired-validation-by-task-scaffold-class.csv").open(
         "w", newline="", encoding="utf-8"
     ) as handle:
         writer = csv.DictWriter(
-            handle, fieldnames=("task_id", "scaffold_id", "rid_minus_plain_query_log_loss")
+            handle,
+            fieldnames=(
+                "task_id", "scaffold_id", "class_id",
+                "rid_minus_plain_class_loss",
+            ),
         )
         writer.writeheader()
         for row in paired_cells:
             writer.writerow({
                 "task_id": row["task_id"],
                 "scaffold_id": row["scaffold_id"],
-                "rid_minus_plain_query_log_loss": row["difference"],
+                "class_id": row["class_id"],
+                "rid_minus_plain_class_loss": row["difference"],
             })
     return result
 
