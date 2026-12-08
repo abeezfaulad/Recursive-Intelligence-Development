@@ -69,13 +69,20 @@ jobs:
             --seed 2026
 
       - name: Run S1 development-only few-shot comparison
+        env:
+          PILOT_SEEDS: ${{ inputs.seeds }}
+          PILOT_TRAIN_GRAPHS: ${{ inputs.train_graphs }}
+          PILOT_EPOCHS: ${{ inputs.epochs }}
         run: |
+          SEEDS="${PILOT_SEEDS:-2026,2027,2028}"
+          TRAIN_GRAPHS="${PILOT_TRAIN_GRAPHS:-50000}"
+          EPOCHS="${PILOT_EPOCHS:-5}"
           python -m rid.benchmarks.s1_goodpcba_fewshot \
             --preflight-dir goodpcba-preflight-results \
             --output-dir s1-goodpcba-development \
-            --seeds "${{ inputs.seeds }}" \
-            --train-graphs "${{ inputs.train_graphs }}" \
-            --epochs "${{ inputs.epochs }}" \
+            --seeds "$SEEDS" \
+            --train-graphs "$TRAIN_GRAPHS" \
+            --epochs "$EPOCHS" \
             --batch-size 128 \
             --hidden-channels 64 \
             --device cpu
