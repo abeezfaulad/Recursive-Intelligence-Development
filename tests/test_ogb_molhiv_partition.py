@@ -28,3 +28,14 @@ def test_stratified_partition_rejects_oversized_or_invalid_requests():
         stratified_partition(labels, [-1], seed=1)
     with pytest.raises(ValueError):
         stratified_partition(np.zeros(10), [2], seed=1)
+
+
+def test_ogb_experiment_never_reads_or_evaluates_official_test_split():
+    import inspect
+    from rid.benchmarks.gnn_lab import ogb_molhiv
+
+    source = inspect.getsource(ogb_molhiv.run_ogb_molhiv)
+    assert 'split["test"]' not in source
+    assert "official_test" not in source
+    assert "official_valid" in source
+    assert "official_valid_roc_auc_difference" in source
