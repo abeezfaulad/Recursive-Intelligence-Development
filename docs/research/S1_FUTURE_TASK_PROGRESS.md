@@ -116,7 +116,38 @@ The S1 learner and inference were corrected to match the declared primary endpoi
 
 The corrected three-seed workflow is [48070093055](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48070093055). It is development-only and does not open the official OOD-test query split. Its results will replace neither the prior diagnostic nor the frozen confirmatory test.
 
-## 7. CI status
+
+## 7. Corrected class-balanced development pilot — first completed run
+
+Workflow [48070746767](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48070746767) completed successfully with three seeds, five epochs, 50,000 training graphs, and the declared class-balanced endpoint. Artifact:
+[development evidence ZIP](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48070746767/artifacts/16173506342).
+
+Results (RID relational GINE minus plain GINE; **positive means RID has higher/worse query loss**):
+- Equal-task mean paired difference: **+0.0111689**.
+- Standard deviation across the 30 task-level paired means: **0.0200049**.
+- Crossed task/scaffold/class percentile bootstrap 95% interval: **[+0.0020619, +0.0232022]**.
+- Crossed bootstrap one-sided 95% upper bound: **+0.0207416**.
+- Task-only paired t interval as a sensitivity check: **[+0.0036990, +0.0186388]**.
+- Task-only bootstrap 95% interval: **[+0.0044307, +0.0184317]**.
+- 12 of 30 task averages favored RID; 18 favored plain GINE.
+- Seed 2026 paired mean: **+0.0011908** (13 tasks favor RID, 17 favor baseline).
+- Seed 2027 paired mean: **+0.0330841** (8 favor RID, 22 favor baseline).
+- Seed 2028 paired mean: **−0.0007682** (19 favor RID, 11 favor baseline).
+
+The first corrected class-balanced development run therefore does **not** support the intended benefit. Both the crossed bootstrap and a task-only sensitivity interval put the average effect on the unfavorable side. These are development-only intervals, not confirmatory inference; task independence and crossed cluster assumptions still require study-specific simulation/justification.
+
+### Discovery regularization boundary finding
+
+For all three seeds, the relational RID readout selected the smallest value in the original (C\in\{0.01,0.1,1,10\}) grid, namely (C=0.01), while plain GINE selected (C=0.1). The discovery loss continued to prefer the lower boundary for RID. This is evidence that the initial grid did not search sufficiently strong regularization for the wider relational feature head. It is legitimate to expand the discovery-only grid before protocol freeze; it is not legitimate to change the primary endpoint or use confirmatory results.
+
+A follow-up development-only run expands the grid to
+(C\in\{10^{-5},10^{-4},10^{-3},10^{-2},10^{-1},1\}).
+The previous results remain preserved as the original-grid run and are not overwritten. The expanded-grid run must be reported separately, regardless of outcome.
+
+This run's primary metric and task split are retained; only the discovery-tuned regularization search grid changes. The final study-specific protocol is not frozen yet, and the confirmatory OOD-test labels remain sealed.
+
+
+## 8. CI status
 
 On the latest code revision used for the current development pilot:
 - Python core tests 3.10, 3.11, 3.12, and 3.13: passed.
@@ -130,7 +161,7 @@ On the latest code revision used for the current development pilot:
 
 The smoke and package workflows do not substitute for the S1 experiment.
 
-## 8. What remains before S1 can pass
+## 9. What remains before S1 can pass
 
 1. Complete the corrected class-balanced three-seed development pilot and publish per-task/per-scaffold paired results.
 2. Examine development-only effect size, seed sensitivity, task heterogeneity, and the crossed bootstrap.
