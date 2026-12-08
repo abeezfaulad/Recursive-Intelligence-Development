@@ -105,6 +105,18 @@ class FLISResult:
         )
 
 
+def _mobius_transform(values: list[float], n_items: int) -> None:
+    """In-place subset Möbius transform in O(n_items * 2**n_items) time."""
+    expected = 1 << n_items
+    if len(values) != expected:
+        raise ValueError("subset value vector has the wrong length")
+    for bit in range(n_items):
+        bit_mask = 1 << bit
+        for mask in range(expected):
+            if mask & bit_mask:
+                values[mask] -= values[mask ^ bit_mask]
+
+
 def compute_flis(
     coalition_losses: Mapping[Iterable[Item], float],
     interventions: Iterable[Item],
@@ -115,8 +127,11 @@ def compute_flis(
 
     coalition_losses must contain the measured loss for every subset, including
     the empty subset. ordered_losses, if supplied, must contain every
-    permutation of all interventions. Exact computation requires 2**n coalition
-    evaluations and n! ordered evaluations. No sampling is performed.
+    permutation of all interventions. Coalition evaluation still requires
+    2**n measurements; after those values are supplied, the Möbius transform
+    takes O(n * 2**n) arithmetic operations and O(2**n) auxiliary memory.
+    Order sensitivity, when requested, requires n! ordered measurements.
+    No sampling is performed.
     """
     items = tuple(interventions)
     if len(set(items)) != len(items):
@@ -132,16 +147,23 @@ def compute_flis(
         coalition: baseline - loss for coalition, loss in losses.items()
     }
 
-    interactions = {}
-    for coalition in _all_subsets(items):
-        if not coalition:
-            continue
-        members = tuple(item for item in items if item in coalition)
-        coefficient = 0.0
-        for subset in _all_subsets(members):
-            sign = -1.0 if (len(coalition) - len(subset)) % 2 else 1.0
-            coefficient += sign * improvements[subset]
-        interactions[coalition] = coefficient
+    # Encode each coalition as a bit mask, then apply the fast subset Möbius
+    # transform. This is algebraically identical to the defining alternating
+    # sum, but avoids recomputing all sub-subsets independently (O(3**n)).
+    n_items = len(items)
+    subset_values = [0.0] * (1 << n_items)
+    for mask in range(1 << n_items):
+        coalition = frozenset(
+            items[index] for index in range(n_items) if mask & (1 << index)
+        )
+        subset_values[mask] = improvements[coalition]
+    _mobius_transform(subset_values, n_items)
+    interactions = {
+        frozenset(
+            items[index] for index in range(n_items) if mask & (1 << index)
+        ): subset_values[mask]
+        for mask in range(1, 1 << n_items)
+    }
 
     variance = None
     if ordered_losses is not None:
@@ -168,3 +190,6 @@ def compute_flis(
         interactions=interactions,
         order_variance=variance,
     )
+
+
+__all__ = ["FLISResult", "compute_flis"]

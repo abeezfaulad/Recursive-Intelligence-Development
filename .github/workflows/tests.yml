@@ -29,9 +29,44 @@ jobs:
         run: pytest -q
       - name: Run reproducible synthetic benchmark
         run: python -m rid.benchmarks.synthetic --seeds 20 --output-dir benchmark-results
+      - name: Run few-shot structural transfer simulation
+        run: python -m rid.benchmarks.structural_transfer --seeds 20 --output-dir structural-results
+      - name: Run exact-versus-approximate FLIS scaling audit
+        run: python -m rid.benchmarks.flis_scaling --max-interventions 10 --output-dir flis-scaling-results
+      - name: Upload FLIS scaling results
+        uses: actions/upload-artifact@v4
+        with:
+          name: rid-flis-scaling-results
+          path: flis-scaling-results/
+          if-no-files-found: error
       - name: Upload synthetic benchmark results
         uses: actions/upload-artifact@v4
         with:
           name: rid-synthetic-benchmark-results
           path: benchmark-results/
           if-no-files-found: error
+      - name: Upload structural transfer simulation results
+        uses: actions/upload-artifact@v4
+        with:
+          name: rid-structural-transfer-results
+          path: structural-results/
+          if-no-files-found: error
+
+
+  pytorch-backend:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configure Git SHA-256 object format
+        run: git config --global init.defaultObjectFormat sha256
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install package and PyTorch backend
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev,torch]"
+      - name: Test PyTorch backend
+        run: pytest -q tests/test_nn_torch.py tests/test_nn_backend.py tests/test_nn_state.py tests/test_nn_flis.py

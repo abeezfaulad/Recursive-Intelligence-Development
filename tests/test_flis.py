@@ -119,3 +119,71 @@ def test_immutable_flis_result_remains_deepcopy_and_asdict_compatible():
     assert restored.interactions == result.interactions
     with pytest.raises(TypeError, match="immutable"):
         copied.interactions[frozenset({"A"})] = 100.0
+
+
+def test_shapley_allocation_of_mobius_dividends_matches_permutation_definition():
+    items = ("A", "B", "C")
+    improvements = {
+        frozenset(): 0.0,
+        frozenset({"A"}): 1.2,
+        frozenset({"B"}): -0.3,
+        frozenset({"C"}): 0.7,
+        frozenset({"A", "B"}): 2.1,
+        frozenset({"A", "C"}): 0.4,
+        frozenset({"B", "C"}): 1.8,
+        frozenset(items): 3.6,
+    }
+    baseline_loss = 10.0
+    losses = {
+        coalition: baseline_loss - value
+        for coalition, value in improvements.items()
+    }
+    result = compute_flis(losses, items)
+
+    for item in items:
+        dividend_allocation = sum(
+            dividend / len(coalition)
+            for coalition, dividend in result.interactions.items()
+            if item in coalition
+        )
+        permutation_marginals = []
+        for order in permutations(items):
+            predecessors = set()
+            for current in order:
+                if current == item:
+                    before = frozenset(predecessors)
+                    after = frozenset(predecessors | {item})
+                    permutation_marginals.append(
+                        result.improvements[after] - result.improvements[before]
+                    )
+                    break
+                predecessors.add(current)
+        assert dividend_allocation == pytest.approx(
+            sum(permutation_marginals) / len(permutation_marginals)
+        )
+
+
+@pytest.mark.parametrize("n_items", range(7))
+def test_fast_mobius_transform_matches_defining_alternating_sum(n_items):
+    import random
+
+    rng = random.Random(1000 + n_items)
+    items = tuple(f"i{index}" for index in range(n_items))
+    coalitions = [
+        frozenset(items[index] for index in range(n_items) if mask & (1 << index))
+        for mask in range(1 << n_items)
+    ]
+    losses = {coalition: rng.uniform(-10.0, 10.0) for coalition in coalitions}
+    result = compute_flis(losses, items)
+    baseline = losses[frozenset()]
+
+    for coalition in coalitions[1:]:
+        expected = 0.0
+        members = tuple(item for item in items if item in coalition)
+        for mask in range(1 << len(members)):
+            subset = frozenset(
+                members[index] for index in range(len(members)) if mask & (1 << index)
+            )
+            sign = -1.0 if (len(coalition) - len(subset)) % 2 else 1.0
+            expected += sign * (baseline - losses[subset])
+        assert result.interactions[coalition] == pytest.approx(expected, abs=1e-10)
