@@ -102,3 +102,14 @@ The corrected runner now:
 Corrected workflow [#48134478411](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48134478411) is running the 10-seed, 8-epoch pilot. Its automated test suite passed before the benchmark step. No corrected real-data outcome is claimed until its artifact is audited.
 
 **S2 remains NOT PASSED.** Even if this controlled real-data pilot is favorable, it is not a natural task-incremental benchmark: all four domains are rotations of the same handwritten-digit source dataset, and the structural dictionary is selected once on the first domain and frozen. Independent real continual-learning datasets, online structure revision, and a preregistered retention margin are still needed.
+
+
+### Second real-data execution also invalidated after code-level audit
+
+The next 10-seed execution, [workflow #48134478411](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48134478411), passed both CI jobs and produced artifact #16201960672. The audit still rejects its comparative results: although feature scaling was corrected, the non-relational channels were built from the first k raw pixel coordinates rather than from the endpoints of the selected RID relationships. Thus the control was not a properly matched ablation of the chosen relational channels. The large apparent performance gap is not accepted as RID evidence.
+
+### Final control correction now in the runner
+
+For each selected relationship (a,b), the non-relational control now creates one channel from the average of the endpoint squares, (x_a² + x_b²)/2, then adds all pairwise products among those k channels. RID creates k relation products and the same k(k−1)/2 pairwise interactions. Both families are standardized using first-domain training statistics only and applied unchanged to later domains and held-out queries. This yields equal augmented feature counts and a much more defensible feature-family control.
+
+The corrected code is in the S2 branch; its next workflow run is pending. The two prior digits artifacts remain archived but are explicitly invalidated for comparative claims. No result from them contributes to an S2 pass decision.
