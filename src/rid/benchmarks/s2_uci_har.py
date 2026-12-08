@@ -196,7 +196,10 @@ def _make_features(train_domains, query_domains, structure, pairs):
     else:
         rid_train, rid_query = rid_train_raw, rid_query_raw
 
-    selected_feature_indices = sorted({i for pair in pairs for i in pair})
+    selected_feature_indices = sorted({
+        int(relationship.source[1:])
+        for relationship in structure.relationships
+    })
     def raw_control(x):
         squares = x[:, selected_feature_indices] ** 2
         return np.column_stack((
