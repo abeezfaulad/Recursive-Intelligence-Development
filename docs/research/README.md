@@ -6,6 +6,8 @@ Use this directory for literature reviews, originality audits, research question
 - [Post-review proof and inference status](M3_INFERENCE_STATUS_ADDENDUM.md): seeded proof stress tests, bounded Hoeffding mode, cluster-bootstrap calibration warning, originality audit, and remaining scientific gates.
 - [Second graph-level dataset assessment](second-dataset-assessment.md): GOOD-PCBA scaffold/covariate dataset and provenance.
 - [GOOD-PCBA metadata preflight](goodpcba-preflight.md): pinned archive verification and scaffold-group integrity workflow; preflight and CPU smoke have passed.
+- [S1 learned-RID development evidence](S1_LEARNED_RID_PILOT_RESULT_2026-12-08.md): corrected learned-RID versus adapter estimate, ablation programme, and inference-calibration results.
+- [S1 frozen confirmatory protocol](S1_CONFIRMATORY_PROTOCOL_v1.json): primary contrast, practical margin, task handling, and decision rule fixed before OOD outcome access.
 - [Decision audit and cumulative retention](DECISION_AUDIT_AND_RETENTION.md): interpretable gate checks, FLIS bound auditing, and fixed-reference cumulative retention accounting.
 - [Cluster-aware inference](CLUSTER_AWARE_INFERENCE.md): paired cluster bootstrap with observation-weighted and equal-cluster-weighted estimands.
 - [Bootstrap calibration](BOOTSTRAP_CALIBRATION.md): simulation-based coverage, type-I error, and power diagnostics under a documented hierarchical generator.
