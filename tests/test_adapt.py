@@ -217,3 +217,74 @@ def test_task_evaluation_with_rid_torch_neural_regressor():
     )
     assert result.n_tasks == 1
     assert math.isfinite(result.mean_mse)
+
+
+def test_paired_comparison_reports_positive_improvement_and_bound():
+    from rid import FewShotRegressionEvaluation, compare_few_shot_regression
+
+    baseline = FewShotRegressionEvaluation(
+        task_ids=("a", "b", "c"),
+        task_mse=(0.8, 0.7, 0.9),
+        mean_mse=0.8,
+        standard_error=0.057735,
+    )
+    candidate = FewShotRegressionEvaluation(
+        task_ids=("a", "b", "c"),
+        task_mse=(0.5, 0.6, 0.4),
+        mean_mse=0.5,
+        standard_error=0.057735,
+    )
+    result = compare_few_shot_regression(
+        baseline, candidate, difference_bounds=(-1.0, 1.0), confidence_alpha=0.05
+    )
+    assert result.paired_improvements == pytest.approx((0.3, 0.1, 0.5))
+    assert result.mean_improvement == pytest.approx(0.3)
+    assert result.improvement_lcb < result.mean_improvement
+    assert result.improvement_ucb > result.mean_improvement
+    assert result.n_tasks == 3
+    assert result.confidently_improves is False
+
+
+def test_paired_comparison_rejects_unmatched_tasks_and_invalid_bounds():
+    from rid import FewShotRegressionEvaluation, compare_few_shot_regression
+
+    baseline = FewShotRegressionEvaluation(("a", "b"), (1.0, 1.0), 1.0, 0.0)
+    candidate = FewShotRegressionEvaluation(("b", "a"), (0.5, 0.5), 0.5, 0.0)
+    with pytest.raises(ValueError, match="identical task IDs"):
+        compare_few_shot_regression(
+            baseline, candidate, difference_bounds=(-1.0, 1.0)
+        )
+    candidate = FewShotRegressionEvaluation(("a", "b"), (0.5, 0.5), 0.5, 0.0)
+    with pytest.raises(ValueError, match="outside difference_bounds"):
+        compare_few_shot_regression(
+            baseline, candidate, difference_bounds=(-0.1, 0.1)
+        )
+
+
+def test_paired_comparison_validates_confidence_and_sample_values():
+    from rid import FewShotRegressionEvaluation, compare_few_shot_regression
+
+    baseline = FewShotRegressionEvaluation(("a",), (1.0,), 1.0, 0.0)
+    candidate = FewShotRegressionEvaluation(("a",), (0.0,), 0.0, 0.0)
+    with pytest.raises(ValueError, match="confidence_alpha"):
+        compare_few_shot_regression(
+            baseline, candidate, difference_bounds=(-2.0, 2.0),
+            confidence_alpha=1.0,
+        )
+    with pytest.raises(ValueError, match="finite"):
+        bad = FewShotRegressionEvaluation(("a",), (math.inf,), math.inf, 0.0)
+        compare_few_shot_regression(
+            bad, candidate, difference_bounds=(-2.0, 2.0)
+        )
+
+
+def test_paired_comparison_confidently_accepts_large_consistent_gain():
+    from rid import FewShotRegressionEvaluation, compare_few_shot_regression
+
+    ids = tuple(f"task-{i}" for i in range(100))
+    baseline = FewShotRegressionEvaluation(ids, (0.9,) * 100, 0.9, 0.0)
+    candidate = FewShotRegressionEvaluation(ids, (0.1,) * 100, 0.1, 0.0)
+    result = compare_few_shot_regression(
+        baseline, candidate, difference_bounds=(-1.0, 1.0)
+    )
+    assert result.confidently_improves is True
