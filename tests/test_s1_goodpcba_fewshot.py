@@ -97,3 +97,24 @@ def test_task_risk_uses_equal_scaffold_weighting():
             + np.mean(list(group_losses["negative"].values()))
         )
     )
+
+
+
+def test_class_balanced_query_risk_gives_equal_weight_to_positive_and_negative_groups():
+    sklearn = pytest.importorskip("sklearn")
+    from sklearn.linear_model import LogisticRegression
+
+    estimator = LogisticRegression(solver="liblinear").fit(
+        np.asarray([[-2.0], [-1.0], [1.0], [2.0]]),
+        np.asarray([0, 0, 1, 1]),
+    )
+    features = np.asarray([[-2.0], [-1.0], [-0.5], [1.0], [2.0]])
+    labels = np.asarray([[0.0], [0.0], [0.0], [1.0], [1.0]])
+    groups = np.asarray([10, 10, 20, 30, 30])
+    risk, natural, _, _, _, groups_by_class = _task_risk(
+        estimator, features, labels, groups, 0
+    )
+    positive_component = np.mean(list(groups_by_class["positive"].values()))
+    negative_component = np.mean(list(groups_by_class["negative"].values()))
+    assert risk == pytest.approx(0.5 * (positive_component + negative_component))
+    assert risk != pytest.approx(natural)
