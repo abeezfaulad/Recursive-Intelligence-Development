@@ -9,6 +9,8 @@ on:
       - src/rid/benchmarks/s1_goodpcba_fewshot.py
       - src/rid/benchmarks/crossed_cluster_inference.py
       - tests/test_s1_goodpcba_fewshot.py
+      - tests/test_goodpcba_gnn.py
+      - src/rid/benchmarks/gnn_lab/goodpcba_gnn.py
       - tests/test_crossed_cluster_inference.py
       - .github/workflows/s1-goodpcba-development.yml
   workflow_dispatch:
