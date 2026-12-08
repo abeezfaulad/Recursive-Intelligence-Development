@@ -48,6 +48,7 @@ jobs:
             "https://archive.ics.uci.edu/static/public/240/human+activity+recognition+using+smartphones.zip"
           mkdir -p "$RUNNER_TEMP/uci-har"
           unzip -q "$RUNNER_TEMP/UCI_HAR.zip" -d "$RUNNER_TEMP/uci-har"
+          echo "c00b803081a5c797cd5e4b83700a9810b38d53d9d84e01917e090e1fdbc81031  $RUNNER_TEMP/UCI_HAR.zip" | sha256sum --check
           sha256sum "$RUNNER_TEMP/UCI_HAR.zip" | tee uci-har-archive-sha256.txt
       - name: Run S2 subject-incremental UCI HAR pilot
         run: python -m rid.benchmarks.s2_uci_har --data-dir "$RUNNER_TEMP/uci-har" --seeds 10 --epochs 8 --batch-size 64 --output-dir uci-har-results
