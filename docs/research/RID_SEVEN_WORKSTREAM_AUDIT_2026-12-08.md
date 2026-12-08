@@ -120,8 +120,7 @@ they must not be cited, used for decisions, or treated as scientific evidence.
 The runner has now been corrected to never index, predict on, evaluate, or report
 examples from the official test partition. It reports official validation development metrics
 only, and a regression test inspects the runner to prevent reintroduction of
-official-test access. The corrected runner still requires a fresh passing CI
-run. Official test data remain reserved for a future separately approved,
+official-test access. The corrected runner passed its OGB validation-only workflow on the corrected code revision. The full seven-workflow suite also passed on that revision. Official test data remain reserved for a future separately approved,
 frozen confirmatory protocol; no test result is reported here.
 
 This correction is a material improvement to the experiment's integrity and
