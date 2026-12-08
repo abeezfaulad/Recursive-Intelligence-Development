@@ -413,8 +413,16 @@ def compare_few_shot_regression(
         raise TypeError("baseline and candidate must be FewShotRegressionEvaluation values")
     if baseline.task_ids != candidate.task_ids:
         raise ValueError("baseline and candidate must contain identical task IDs in identical order")
-    if len(baseline.task_mse) != len(candidate.task_mse) or not baseline.task_mse:
-        raise ValueError("baseline and candidate must contain aligned non-empty task scores")
+    if (
+        not baseline.task_ids
+        or len(baseline.task_ids) != len(baseline.task_mse)
+        or len(candidate.task_ids) != len(candidate.task_mse)
+        or len(set(baseline.task_ids)) != len(baseline.task_ids)
+    ):
+        raise ValueError("evaluations must contain unique task IDs aligned with non-empty task scores")
+    for score in (*baseline.task_mse, *candidate.task_mse):
+        if _finite_real(score, "task MSE") < 0.0:
+            raise ValueError("task MSE values must be non-negative")
     if isinstance(confidence_alpha, bool):
         raise ValueError("confidence_alpha must be between zero and one")
     try:
