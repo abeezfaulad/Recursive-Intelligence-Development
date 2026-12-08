@@ -163,6 +163,21 @@ def run_benchmark(*, train_seeds=100, validation_seeds=40, test_seeds=100,
                 "harmful_admissions": harmful,
                 "conditional_false_admission_rate": harmful / admitted if admitted else None,
             })
+    paired = []
+    for scenario in scenarios:
+        keys = sorted({r["seed"] for r in rows if r["scenario"] == scenario})
+        lookup = {(r["seed"], r["policy"]): r["net_utility"] for r in rows if r["scenario"] == scenario}
+        for policy in sorted({r["policy"] for r in rows if r["scenario"] == scenario} - {"no_change"}):
+            diffs = [lookup[(seed, policy)] - lookup[(seed, "no_change")] for seed in keys]
+            mean_diff = statistics.fmean(diffs)
+            se_diff = statistics.stdev(diffs) / math.sqrt(len(diffs)) if len(diffs) > 1 else 0.0
+            paired.append({
+                "scenario": scenario, "policy": policy, "reference": "no_change",
+                "n": len(diffs), "mean_difference": mean_diff, "se": se_diff,
+                "ci95_low": mean_diff - 1.96 * se_diff,
+                "ci95_high": mean_diff + 1.96 * se_diff,
+                "win_rate": sum(x > 0 for x in diffs) / len(diffs),
+            })
     out = Path(output_dir); out.mkdir(parents=True, exist_ok=True)
     with (out / "runs.csv").open("w", newline="", encoding="utf-8") as stream:
         writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
@@ -172,7 +187,7 @@ def run_benchmark(*, train_seeds=100, validation_seeds=40, test_seeds=100,
         "warning": "Neural scorer trained on separate synthetic episodes; no real-world superiority claim.",
         "config": asdict(cfg), "train_episodes": len(train),
         "validation_episodes": len(val), "test_episodes_per_scenario": test_seeds,
-        "training_history": history, "summary": summary,
+        "training_history": history, "summary": summary, "paired_vs_no_change": paired,
     }, indent=2), encoding="utf-8")
     return {"rows": rows, "summary": summary, "history": history}
 
