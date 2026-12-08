@@ -196,12 +196,15 @@ def _make_features(train_domains, query_domains, structure, pairs):
     else:
         rid_train, rid_query = rid_train_raw, rid_query_raw
 
-    selected_feature_indices = sorted({
-        int(relationship.source[1:])
+    selected_feature_pairs = [
+        (int(relationship.source[1:]), int(relationship.target[1:]))
         for relationship in structure.relationships
-    })
+    ]
     def raw_control(x):
-        squares = x[:, selected_feature_indices] ** 2
+        squares = np.column_stack([
+            0.5 * (x[:, left] ** 2 + x[:, right] ** 2)
+            for left, right in selected_feature_pairs
+        ]) if selected_feature_pairs else np.empty((len(x), 0))
         return np.column_stack((
             x,
             (squares - square_mean) / square_scale,
@@ -212,7 +215,10 @@ def _make_features(train_domains, query_domains, structure, pairs):
             ]) if len(selected_feature_indices) > 1 else np.empty((len(x), 0)),
         ))
 
-    first_squares = train_domains[0][:, selected_feature_indices] ** 2
+    first_squares = np.column_stack([
+        0.5 * (train_domains[0][:, left] ** 2 + train_domains[0][:, right] ** 2)
+        for left, right in selected_feature_pairs
+    ]) if selected_feature_pairs else np.empty((len(train_domains[0]), 0))
     square_mean = first_squares.mean(axis=0, keepdims=True)
     square_scale = np.maximum(first_squares.std(axis=0, keepdims=True), 1e-6)
     control_train_raw = [raw_control(x) for x in train_domains]
