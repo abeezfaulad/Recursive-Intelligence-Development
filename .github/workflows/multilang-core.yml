@@ -9,7 +9,7 @@ on:
       - "spec/v2/**"
       - ".github/workflows/multilang-core.yml"
   push:
-    branches: [main]
+    branches: [main, release/rid-research-v2-candidate]
     paths:
       - "Cargo.toml"
       - "crates/**"
