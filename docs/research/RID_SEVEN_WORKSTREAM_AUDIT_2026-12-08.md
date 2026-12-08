@@ -158,3 +158,11 @@ The branch now additionally includes:
 
 The current PR head is `1c30e0e55de09079fc84dc23c3cab595a574c37c7be23096ec3577aa3b177918`.
 A fresh ten-check CI run has been triggered for this head and was queued/in progress at the time of writing. The corrected holdout implementation itself passed the previous seven-workflow suite; the newly added feature-width guard, tests, and theory note need the fresh run to finish before merge.
+
+
+The subsequent branch head also adds a strict relationship-weight match check
+before applying a GINE gate intervention, with a mismatch regression test,
+and a conditional test that exercises the structural wrapper's default RID
+backend-registry factory once PR #76 is merged. These two new tests are newer
+than the 1c30e0e CI run and remain unverified by CI. The originality audit
+was expanded to cover baseline-relative safe policy improvement literature.
