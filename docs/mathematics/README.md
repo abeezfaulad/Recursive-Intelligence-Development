@@ -92,3 +92,8 @@ alpha-spending Hoeffding bounds when the caller supplies fresh independent
 sampling units and valid deterministic ranges. It does not track rounds,
 verify sample freshness, or commit candidates; callers remain responsible for
 the protocol.
+
+
+## Learned relational feature approximation
+
+See [relational feature approximation theorem](RELATIONAL_FEATURE_APPROXIMATION_THEOREM.md) for a conditional operator-norm error bound for a shared low-rank relation dictionary, its spectral truncation corollary, and the additional assumptions required before connecting representation approximation to few-shot adaptation. The result applies to a quadratic feature slice, not the complete learned GINE.
