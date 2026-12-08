@@ -446,3 +446,27 @@ def test_goodpcba_gine_bounds_structural_feature_expansion_before_model_creation
         max_structural_features=14,
     )
     assert model.rid_structural_feature_dim == 14
+
+
+def test_rid_relationship_gate_transform_rejects_weight_mismatch():
+    pytest.importorskip("torch")
+    pytest.importorskip("torch_geometric")
+    base_structure = RIDStructure(
+        tuple(f"h{index}" for index in range(8)),
+        (Relationship("h0", "h1", "latent-a", 0.7),),
+    )
+    changed_structure = RIDStructure(
+        tuple(f"h{index}" for index in range(8)),
+        (Relationship("h0", "h1", "latent-a", 0.8),),
+    )
+    base_model = GoodPCBAGNN(
+        (5, 4), (4, 3), 3, hidden_channels=8,
+        rid_structure=base_structure, rid_relationship_gates=(0.0,),
+    )
+    changed_model = GoodPCBAGNN(
+        (5, 4), (4, 3), 3, hidden_channels=8,
+        rid_structure=changed_structure, rid_relationship_gates=(0.0,),
+    )
+    candidates, transform = propose_goodpcba_rid_relationship_gate_interventions(base_model)
+    with pytest.raises(ValueError, match="ordering/weights"):
+        transform(changed_model, candidates[0])
