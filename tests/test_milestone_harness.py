@@ -159,3 +159,16 @@ def test_retention_risk_values_reject_booleans():
 def test_family_episode_rejects_empty_partition_identifiers():
     with pytest.raises(ValueError, match="non-empty strings"):
         FamilyEpisode("tabular", "task", ("",), ("query",), "core", "adapter")
+
+
+def test_retention_consecutive_changes_telescope_to_total_change():
+    result = summarize_retention(
+        ("A",),
+        [{"A": 1.0}, {"A": 0.8}, {"A": 0.9}, {"A": 0.7}],
+        evaluation_reference_id="fixed-bank",
+    )
+    increments = result.consecutive_risk_changes["A"]
+    assert increments == pytest.approx((-0.2, 0.1, -0.2))
+    assert sum(increments) == pytest.approx(
+        result.final_risk["A"] - result.baseline_risk["A"]
+    )
