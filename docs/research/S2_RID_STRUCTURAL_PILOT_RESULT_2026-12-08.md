@@ -132,3 +132,29 @@ Additional findings:
 - FLIS selected all four candidate pixel relationships in all ten seeds. This is descriptive stability within this small predeclared candidate set, not proof of general relation discovery.
 
 The digits dataset is still a controlled domain-transformation pilot, not a natural task-incremental benchmark. The second independent dataset, UCI HAR with official held-out subjects, is running in the same workflow after the digits artifact. S2 remains NOT PASSED pending that independent result; the digits outcome cannot be rescued by post hoc tuning.
+
+
+## Independent UCI HAR results — 2026-12-09
+
+The subject-incremental UCI HAR pilot completed in workflow [#48137151534](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48137151534), artifact #16202671756. Both the benchmark-and-test job and PyTorch backend passed. The outer archive SHA-256 was pinned and verified as `c00b803081a5c797cd5e4b83700a9810b38d53d9d84e01917e090e1fdbc81031`.
+
+Design: official subject-disjoint split preserved; 21 training subjects in the sequential stream; 9 official test subjects reserved for external-subject evaluation; 561 features; 10 seeds; 8 epochs; 4 semantic candidate sensor relationships; exact FLIS over all 16 coalitions on the first training subject only. The selected structure was frozen across the stream. The matched non-relational control used one endpoint-square channel per selected edge plus all pairwise interactions. Feature counts matched in every seed (3, 6, or 10 added channels depending on the number of selected edges).
+
+Primary comparison, RID minus matched non-relational control (negative favors RID):
+- Mean forgetting difference: **+0.01764**, paired 95% t interval **[+0.00450, +0.03078]** — RID has significantly worse forgetting.
+- Final old-subject query-risk difference: **−0.04081**, interval **[−0.05365, −0.02796]** — RID has lower final old-subject risk.
+- Acquisition-risk difference: **−0.05887**, interval **[−0.06804, −0.04970]** — RID improves new-subject-task acquisition in this stream.
+- Official external-subject risk difference: **+0.01312**, interval **[−0.00504, +0.03129]** — inconclusive, with no demonstrated external-subject advantage.
+
+RID+EWC versus matched-control+EWC also has worse forgetting: **+0.01503** [ +0.00379, +0.02627 ], despite lower acquisition risk **−0.05746** [−0.06678, −0.04814] and lower final old-subject risk **−0.04220** [−0.05380, −0.03060].
+
+### Final S2 decision
+
+The frozen S2 protocol required both real datasets to have a one-sided 95% upper bound below −0.02 for forgetting, while keeping acquisition-risk harm below +0.02.
+
+- Handwritten digits: forgetting difference −0.00120 [−0.00620, +0.00381]; acquisition harm +0.04914 [ +0.04366, +0.05461 ]. Fails both criteria.
+- UCI HAR: forgetting difference +0.01764 [ +0.00450, +0.03078 ]; acquisition improves. Fails the primary retention criterion.
+
+**S2 is now CLOSED FOR THIS V1 EVALUATION — NOT PASSED.** The complete planned synthetic and two-real-dataset pilot suite has executed, and the retention claim is not supported. The results reveal a useful but different pattern: the relational representation can improve acquisition and final old-task risk in the UCI HAR stream while worsening the change-from-initial-risk forgetting metric; on rotated digits it is worse on acquisition and final old-domain risk. This tradeoff needs a redesigned algorithm and a new preregistered study, not post hoc threshold changes to this one.
+
+UCI source: Reyes-Ortiz et al., *Human Activity Recognition Using Smartphones*, UCI Machine Learning Repository, DOI 10.24432/C54S4K. The dataset contains 10,299 windows from 30 volunteers and preserves the official subject-disjoint training/test split.
