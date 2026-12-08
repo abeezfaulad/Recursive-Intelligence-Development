@@ -102,3 +102,44 @@ The full S2 pilot suite is now complete for the frozen v1 protocol. Workflow [#4
 - UCI HAR: RID-minus-matched-control forgetting +0.01764 [+0.00450, +0.03078], acquisition risk −0.05887 [−0.06804, −0.04970], external-subject risk +0.01312 [−0.00504, +0.03129].
 
 The frozen joint rule required forgetting's one-sided 95% upper bound below −0.02 on both datasets and acquisition harm below +0.02. Neither dataset met the retention rule; digits also failed acquisition non-inferiority. **S2 is CLOSED FOR THE V1 EVALUATION — NOT PASSED.** The evidence indicates an acquisition/retention tradeoff, not the claimed reliable retention improvement. Any redesigned S2 mechanism requires a new protocol and fresh evaluation; do not retune against these query outcomes.
+
+
+## S1–S6 status correction and S4–S6 v2 kickoff — 2026-12-09
+
+This addendum supersedes earlier statements in this file that the S1 v1 confirmatory identities remained unopened.
+
+### S1 correction
+
+The original S1 confirmatory workflow #48136787515 failed during result assembly with a nested protocol-schema mismatch. Before the exception, it had already loaded the official OOD confirmatory payload, encoded the preassigned 31 assay-label columns, and evaluated per-arm task predictions. The final summary was not produced. This is an execution failure, not a positive or negative scientific result; those 31 task identities are now consumed and must not be reused for confirmatory claims.
+
+- Historical failure: https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48136787515
+- Repair PR #104 validates model.primary_contrast during protocol loading and adds regression tests.
+- Latest focused S1 run #48146785076: 6 passed. It does not access the consumed confirmatory payload.
+- S1 remains NOT PASSED. A new confirmatory study needs a fresh independent source/task set and newly frozen protocol.
+
+### S2 and S3
+
+- S2 v1 is closed NOT PASSED under the frozen real-data protocol; see the S2 v1 decision addendum above. PR #105 adds only a conditional smoothness-based local retention bound for a future design. It does not alter the S2 v1 result or certify its assumptions.
+- S3 synthetic attribution v2 passed for its declared synthetic generator in workflow #48140948234; it remains a synthetic mechanism result, not real-data validation.
+- S3 real-data protocol v0.3 is a draft in PR #103. No test partitions have been opened.
+
+### S4 — efficiency
+
+A 20-seed fixed-development-quality synthetic pilot ran in workflow #48149773788, artifact #16209613654. Relational features met the development target in 20/20 seeds versus 17/20 for linear; relational-minus-linear selected training rows were −179.2 [−253.47, −104.93], and query MSE was −0.17211 [−0.18174, −0.16248]. However, fit-plus-development-prediction time and traced allocation increased. A repeat execution showed timing variation, motivating interleaved method-order timing in the current branch head. S4 remains NOT PASSED: no real workload, fixed-compute Pareto result, FLOPs, energy, or end-to-end RID efficiency evidence exists.
+
+### S5 — reliability
+
+PR #106 adds a four-process SQLite writer stress test. Its first focused run #48149773788 completed 7 tests successfully, including all four process commits, version-history validation, checksum verification, and SQLite integrity check. This is one local SQLite stress configuration only. It does not establish multi-host reliability, duplicate-delivery/idempotency safety, decision-policy calibration, or security certification. S5 remains NOT PASSED.
+
+### S6 — cross-family generalization
+
+PR #106 adds a source-level v2 design and candidate source registry. Candidate families include MoleculeNet ESOL/FreeSolv, TU social-network graphs COLLAB/IMDB-BINARY, UCI Adult/Bank Marketing, and UEA BasicMotions/NATOPS. Candidate sources are not approved or frozen; per-dataset licenses, group identities, versions, hashes, and split assignments remain to be audited. UCI HAR is excluded as a fresh S6 confirmatory source because it was used in S2 v1. OGB MolHIV official test remains quarantined. No S6 data were downloaded or evaluated. S6 remains NOT PASSED.
+
+### New review branches
+
+- PR #103 — S3 real-data protocol draft.
+- PR #104 — S1 fail-closed protocol schema repair.
+- PR #105 — S2 conditional retention-bound design.
+- PR #106 — S4 fixed-quality benchmark, S5 process-level reliability test, and S6 dataset-source audit.
+
+All remain draft/unmerged. No S1–S3 protocol or historical result was rewritten, no consumed holdout was reused, and no release was published.
