@@ -32,3 +32,23 @@
 This is a sample-efficiency / predictive-quality trade-off, not a computational-efficiency win. The relational arm used fewer training rows and had lower query MSE, but took more measured time and allocated more traced memory. It is a single synthetic workload family on CPU; the timings are very small and machine-dependent. The result does not measure FLOPs, energy, accelerator use, end-to-end RID training, or real-data efficiency.
 
 **S4 remains NOT PASSED.** The next experiment must profile a real workload and report fixed-quality and fixed-compute curves with controlled hardware/software, stronger conventional baselines, peak resident memory, and reliable FLOP/energy measurements where available.
+
+
+## Measurement-order correction and repeat — interleaved v2.1
+
+The first two CI executions used a fixed arm order. Their timing differences varied materially (about +30.5 microseconds and +47.4 microseconds), so those timing estimates are not treated as reliable. The runner was changed to:
+- randomize the order of the two arms within every timed repetition using the seed's RNG;
+- interleave fit-plus-development-prediction timing across arms;
+- measure Python allocation separately so tracemalloc does not contaminate wall-clock timing.
+
+The revised code ran in workflow #48150064355 at revision 7f2ea0c706b3d8c00e7b763db1ccf1e4b50fd93b6e84c9b698e8a16bf3a687ff, with artifact #16210188295 (SHA-256 5f7700c8bf51af7ea5af29d4666e34a704692cac199db39e86152cda431b4259).
+
+The deterministic data-dependent findings were unchanged:
+- development target attainment: linear 17/20; relational 20/20;
+- selected training rows: −179.2 [−253.47, −104.93];
+- query MSE: −0.17211 [−0.18174, −0.16248];
+- traced allocation difference: +90,557 bytes [83,427, 97,686].
+
+With interleaved timing, relational-minus-linear median fit-plus-development-prediction time was +8.39 microseconds, with seed-level interval [−1.95, +18.72] microseconds. This interval crosses zero. The earlier fixed-order timings are superseded for interpretation; the interleaved estimate is still a small synthetic CPU measurement and is not a hardware-general efficiency result.
+
+**Decision unchanged: S4 NOT PASSED.** The study suggests a sample-efficiency/predictive-quality trade-off with additional memory allocation. It does not demonstrate a reliable runtime advantage, a real-data Pareto improvement, or end-to-end RID efficiency.
