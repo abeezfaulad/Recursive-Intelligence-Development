@@ -134,7 +134,7 @@ and include \(h_R(x_1,x_2)=\operatorname{sign}(z)\). Then
 \[
 R(h_R)=0,\qquad \beta_R=0.
 \]
-For the singleton RID class \(\mathcal H_R=\{h_R\}\), the empirical minimizer is \(h_R\) for every support sample, and the finite-class estimation penalty is zero because \(|\mathcal H_R|=1\) and the predictor is fixed independently of the sample. Therefore RID strictly outperforms this affine-threshold baseline on this task, even with one or zero support examples, because the target rule is already encoded in the feature.
+For the singleton RID class \\(\\mathcal H_R=\\{h_R\\}\\), the output is fixed independently of the support sample and has exactly zero population risk on this noiseless task. Thus direct calculation gives \\(R(h_R)=0<1/4\\) for every sample size. This exact example proves a strict separation, although the generic Hoeffding upper bound in Theorem 1 is conservative and need not certify the separation at very small \\(m\\).
 
 **Interpretation:** this is a proof that an explicit pairwise relationship feature can beat a specified non-relational baseline on a task whose label is exactly that relationship. It is not evidence that the full RID architecture beats Transformers, GNNs, or modern neural networks. Those baselines may also represent the product interaction.
 
