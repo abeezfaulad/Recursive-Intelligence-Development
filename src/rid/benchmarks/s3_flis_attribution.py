@@ -138,7 +138,7 @@ def run_s3(*, seeds: int = 50, permutations: int = 256):
     for row in learner_runs:
         by_seed.setdefault(int(row["seed"]), {})[row["method"]] = float(row["validation_mse"])
     paired = {}
-    for comparator in ("no_change", "random_pair", "greedy_pair", "singleton_only", "shuffled_flis", "oracle"):
+    for comparator in ("no_change", "random_pair", "greedy_pair", "singleton_only", "shuffled_flis", "polynomial_crossing", "oracle"):
         differences = [
             methods["exact_flis"] - methods[comparator]
             for methods in by_seed.values()
