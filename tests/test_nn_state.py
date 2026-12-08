@@ -1,8 +1,11 @@
 """Tests for backend-independent parameter snapshots."""
+import struct
+
 import numpy as np
 import pytest
 
 from rid.nn import RIDModel
+from rid.nn.state import ParameterTensor
 
 
 def test_numpy_state_round_trip_has_same_predictions_and_fingerprint():
@@ -33,6 +36,22 @@ def test_model_state_fingerprint_is_stable():
     assert len(state.fingerprint) == 64
     changed = RIDModel(2, 2, hidden_dims=(3,), seed=6).export_state()
     assert changed.fingerprint != state.fingerprint
+
+
+@pytest.mark.parametrize(
+    ("dtype", "fmt"),
+    [("float32", "=f"), ("float64", "=d")],
+)
+@pytest.mark.parametrize("invalid", [float("nan"), float("inf"), float("-inf")])
+def test_parameter_tensor_rejects_non_finite_values(dtype, fmt, invalid):
+    with pytest.raises(ValueError, match="finite"):
+        ParameterTensor(shape=(1,), dtype=dtype, data=struct.pack(fmt, invalid))
+
+
+def test_parameter_tensor_accepts_finite_float32_and_float64():
+    for dtype, fmt in (("float32", "=f"), ("float64", "=d")):
+        tensor = ParameterTensor(shape=(2,), dtype=dtype, data=struct.pack(fmt * 0 + fmt, 0.25) + struct.pack(fmt, -1.5))
+        assert tensor.shape == (2,)
 
 
 def test_numpy_to_torch_and_torch_to_numpy_state_transfer():
