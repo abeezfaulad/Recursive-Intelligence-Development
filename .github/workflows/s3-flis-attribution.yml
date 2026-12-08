@@ -7,6 +7,7 @@ on:
       - "src/rid/benchmarks/s3_flis_attribution.py"
       - "tests/test_s3_flis_attribution.py"
       - "docs/research/S3_FLIS_ATTRIBUTION_PROTOCOL_v1.md"
+      - "docs/research/S3_FLIS_ATTRIBUTION_PROTOCOL_v2.md"
       - ".github/workflows/s3-flis-attribution.yml"
   workflow_dispatch:
 
@@ -32,7 +33,7 @@ jobs:
       - name: Run S3 unit tests
         run: python -m pytest -q tests/test_s3_flis_attribution.py tests/test_flis.py tests/test_flis_approx.py
       - name: Run frozen S3 exploratory audit
-        run: python -m rid.benchmarks.s3_flis_attribution --seeds 50 --permutations 256 --output-dir benchmark-results/s3
+        run: python -m rid.benchmarks.s3_flis_attribution --seeds 50 --null-replicates 256 --output-dir benchmark-results/s3
       - name: Upload S3 evidence
         uses: actions/upload-artifact@v4
         with:
