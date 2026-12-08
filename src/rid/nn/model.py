@@ -28,6 +28,8 @@ class RIDModel:
             raise ValueError("output_dim must be a positive integer")
         if task not in {"classification", "regression"}:
             raise ValueError("task must be 'classification' or 'regression'")
+        if task == "classification" and output_dim < 2:
+            raise ValueError("classification requires output_dim >= 2")
         dims = tuple(hidden_dims)
         if any(not isinstance(width, int) or width < 1 for width in dims):
             raise ValueError("hidden_dims must contain positive integers")
@@ -173,9 +175,11 @@ class RIDModel:
         y = np.asarray(y)
         logits = self._forward(X)[0][-1]
         if self.task == "classification":
-            if y.ndim != 1 or len(y) != len(X):
-                raise ValueError("classification y must be a 1D label array")
+            if y.ndim != 1 or len(y) != len(X) or not np.issubdtype(y.dtype, np.integer):
+                raise ValueError("classification y must be a 1D integer-label array")
             y = y.astype(np.int64, copy=False)
+            if (y < 0).any() or (y >= self.output_dim).any():
+                raise ValueError("classification labels must be in [0, output_dim)")
             shifted = logits - logits.max(axis=1, keepdims=True)
             exp = np.exp(shifted)
             probabilities = exp / exp.sum(axis=1, keepdims=True)
@@ -185,6 +189,9 @@ class RIDModel:
             y = y.reshape(-1, 1)
         if y.shape != logits.shape:
             raise ValueError("regression target shape does not match model output")
+        y = y.astype(np.float64, copy=False)
+        if not np.isfinite(y).all():
+            raise ValueError("y must contain only finite values")
         mse = float(np.mean((logits - y) ** 2))
         return {"loss": mse, "mse": mse}
 
