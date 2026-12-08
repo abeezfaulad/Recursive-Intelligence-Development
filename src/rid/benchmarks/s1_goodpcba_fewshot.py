@@ -396,6 +396,7 @@ def _fit_task_heads(
     *,
     c_value: float,
     seed: int,
+    skip_unevaluable: bool = False,
 ) -> dict[int, dict]:
     _, _, LogisticRegression, _ = _torch_stack()
     results = {}
@@ -414,10 +415,23 @@ def _fit_task_heads(
             random_state=int(seed),
         )
         estimator.fit(support_features[int(task_id)], target)
-        risk, natural_risk, ap, observed_count, cluster_count, group_losses = _task_risk(
-            estimator, query_features, query_labels, query_groups, int(task_id)
-        )
+        try:
+            risk, natural_risk, ap, observed_count, cluster_count, group_losses = _task_risk(
+                estimator, query_features, query_labels, query_groups, int(task_id)
+            )
+        except ValueError as exc:
+            if skip_unevaluable and (
+                "both observed classes" in str(exc)
+                or "fewer than two observed examples" in str(exc)
+            ):
+                results[int(task_id)] = {
+                    "status": "not_evaluable",
+                    "reason": str(exc),
+                }
+                continue
+            raise
         results[int(task_id)] = {
+            "status": "evaluable",
             "query_class_balanced_log_loss": risk,
             "query_natural_prevalence_log_loss": natural_risk,
             "query_average_precision": ap,
