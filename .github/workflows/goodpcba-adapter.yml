@@ -2,7 +2,7 @@ name: RID GOOD-PCBA Adapter Tests
 
 on:
   push:
-    branches: [main]
+    branches: [main, research/s1-mechanism-redesign]
   pull_request:
     branches: [main]
   workflow_dispatch:
