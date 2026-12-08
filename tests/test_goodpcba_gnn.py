@@ -366,3 +366,55 @@ def test_learned_relation_configuration_rejects_conflicting_controls():
             nonrelational_adapter_rank=2,
             nonrelational_quadratic_features=4,
         )
+
+
+def test_learned_rid_first_order_and_interaction_only_ablation_shapes():
+    torch = pytest.importorskip("torch")
+    pytest.importorskip("torch_geometric")
+    from torch_geometric.data import Batch, Data
+    from rid.benchmarks.gnn_lab.goodpcba_gnn import GoodPCBAGNN
+
+    graph = Data(
+        x=torch.tensor([[0, 1], [2, 3]], dtype=torch.float32),
+        edge_index=torch.tensor([[0, 1], [1, 0]], dtype=torch.long),
+        edge_attr=torch.tensor([[0, 1], [0, 1]], dtype=torch.long),
+        y=torch.tensor([[1.0, 0.0]]),
+    )
+    batch = Batch.from_data_list([graph])
+    common = dict(
+        atom_feature_cardinalities=[4, 5],
+        bond_feature_cardinalities=[3, 4],
+        num_tasks=2,
+        hidden_channels=8,
+        dropout=0.0,
+        learned_relation_channels=4,
+    )
+    full = GoodPCBAGNN(**common)
+    first_order = GoodPCBAGNN(
+        **common, learned_relation_first_order=True,
+        learned_relation_interactions=False,
+    )
+    interactions = GoodPCBAGNN(
+        **common, learned_relation_first_order=False,
+        learned_relation_interactions=True,
+    )
+    assert full.head.in_features == 8 + 4 + 6
+    assert first_order.head.in_features == 8 + 4
+    assert interactions.head.in_features == 8 + 6
+    for model in (full, first_order, interactions):
+        output = model(batch)
+        assert output.shape == (1, 2)
+        assert torch.isfinite(output).all()
+
+
+def test_learned_rid_rejects_disabling_both_feature_families():
+    pytest.importorskip("torch")
+    pytest.importorskip("torch_geometric")
+    from rid.benchmarks.gnn_lab.goodpcba_gnn import GoodPCBAGNN
+    with pytest.raises(ValueError, match="must include"):
+        GoodPCBAGNN(
+            [4], [3], num_tasks=1, hidden_channels=8,
+            learned_relation_channels=4,
+            learned_relation_first_order=False,
+            learned_relation_interactions=False,
+        )
