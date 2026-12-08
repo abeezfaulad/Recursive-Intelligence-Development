@@ -83,15 +83,6 @@ def _features(rng: random.Random, scenario: str, dimensions: int, future: bool):
         else:
             value = _normal(rng)
         values.append(value + shift)
-    if scenario in {"missing_at_random", "missing_not_at_random"}:
-        observed = []
-        for value in values:
-            probability = (
-                0.20 if scenario == "missing_at_random"
-                else 0.10 + 0.65 * abs(value) / (1.0 + abs(value))
-            )
-            observed.append(0.0 if rng.random() < probability else value)
-        return observed
     return values
 
 
