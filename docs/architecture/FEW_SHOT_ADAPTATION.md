@@ -84,3 +84,34 @@ factory must return a fresh model with the same intended initial state for
 each task. This helper does not perform meta-training: it evaluates
 independent per-task adaptation from the initialization supplied by the
 factory.
+
+
+## Paired method comparison
+
+To compare two adaptation methods, evaluate both on the same task IDs and
+compare their per-task query MSE values:
+
+```python
+from rid import compare_few_shot_regression
+
+comparison = compare_few_shot_regression(
+    baseline_result,
+    candidate_result,
+    difference_bounds=(-1.0, 1.0),
+    confidence_alpha=0.05,
+)
+print(comparison.mean_improvement)
+print(comparison.improvement_lcb)
+print(comparison.confidently_improves)
+```
+
+Improvement is defined as baseline MSE minus candidate MSE, so positive values
+favor the candidate. The function requires identical task IDs in identical
+order and reports paired differences, their mean, descriptive standard error,
+and a Hoeffding interval based on caller-declared deterministic bounds for
+each paired difference. The bound must be justified for the target task
+population; checking observed values does not prove the range assumption.
+Independent task-level sampling is required for coverage. The alpha value is
+per comparison, so allocate it across multiple comparisons (for example with
+Holm or Bonferroni). This is not a substitute for a preregistered confirmatory
+evaluation or a cluster-aware sampling design.
