@@ -21,7 +21,7 @@ RID is an experimental research framework exploring whether structured knowledge
 representations can be evaluated and reorganized to improve learning on future,
 previously unseen tasks while controlling retention risk, uncertainty, and cost.
 
-> **Current status: RIDPy 1.0.0 software release.** The `v1.0.0` GitHub Release is published with wheel and source distribution, and the tag-triggered workflow completed its build, test, optional-extra, and PyPI Trusted Publishing jobs successfully. A fresh public-PyPI install check is a separate verification item. RID remains an experimental research framework: it is not a production autonomous intelligence system and has not been shown to outperform established AI frameworks.
+> **Current status: RIDPy 1.0.0 software release.** The `v1.0.0` GitHub Release is published with wheel and source distribution, and the tag-triggered workflow completed its build, test, optional-extra, and PyPI Trusted Publishing jobs successfully. A post-merge clean-environment verification against public PyPI has also passed for the core package and the GNN and OGB optional install paths. RID remains an experimental research framework: it is not a production autonomous intelligence system and has not been shown to outperform established AI frameworks.
 
 ## Research objective
 
@@ -231,7 +231,7 @@ The benchmark writes `runs.csv`, `summary.csv`, and `results.json` into
 ## Benchmark status
 
 The v1.0.0 tag workflow passed the required test suite, package build, exact-wheel base/extra installation checks, and Trusted Publishing upload. The optional GCN/GAT and OGB MolHIV workflows are software/pipeline checks; the OGB run is a one-seed/one-epoch pipeline smoke test, not confirmatory evidence. The official OGB test split is not a future confirmatory holdout.
-Passing software CI does not establish scientific superiority. The previously published `ridpy==0.3.1a1` passed clean core installation and CLI checks. The v1.0.0 exact release wheel passed clean base and combined optional-extra installation/CLI checks in the tag workflow. A fresh install from the public PyPI index remains to be independently confirmed.
+Passing software CI does not establish scientific superiority. The previously published `ridpy==0.3.1a1` passed clean core installation and CLI checks. The v1.0.0 exact release wheel passed clean base and combined optional-extra installation/CLI checks in the tag workflow. The post-merge public-PyPI clean-install workflow passed for the core package and the GNN and OGB optional install paths.
 The GNN experiment checks the conditional parameter-stability bounds and compares
 continuous and discrete graph propagation under balanced teacher-task modes. Its
 results show that performance depends on the task generator; neither representation
