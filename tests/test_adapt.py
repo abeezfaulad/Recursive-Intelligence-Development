@@ -28,7 +28,7 @@ def test_intercept_can_be_disabled():
         [[1.0], [2.0], [3.0]], [2.0, 4.0, 6.0]
     )
     assert model.intercept_ == 0.0
-    assert model.predict([[4.0]])[0] == pytest.approx(28.0 / 14.1)
+    assert model.predict([[4.0]])[0] == pytest.approx(112.0 / 14.1)
 
 
 def test_failed_refit_does_not_destroy_previous_fitted_state():
