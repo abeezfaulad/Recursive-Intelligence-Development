@@ -238,3 +238,24 @@ This fixed-RID contrast is effectively zero with uncertainty spanning both benef
 Detailed result and next-work requirements: [S1_LEARNED_RELATION_PILOT_RESULT_2026-12-08.md](S1_LEARNED_RELATION_PILOT_RESULT_2026-12-08.md).
 
 **Updated decision:** S1 remains **ACTIVE — NOT PASSED**. Do not open the 31 reserved task identities until the analysis is frozen. Next work is artifact-level arm-by-arm analysis, relation-shuffle and first-order/interaction ablations, compute profiling, simulation calibration of the uncertainty procedure, practical-margin and power/assurance specification, then a frozen confirmatory protocol. S2–S6 remain blocked.
+
+
+## 12. Corrected learned-RID estimate, feasibility screen, and ablations — 2026-12-08
+
+The corrected seven-arm source is now in PR #100. The five-arm pilot's learned-RID versus matched-adapter comparison is separately aggregated and audited in [S1_LEARNED_RID_PILOT_RESULT_2026-12-08.md](S1_LEARNED_RID_PILOT_RESULT_2026-12-08.md): mean +0.0040446 (positive favors the adapter), crossed task/scaffold/class 95% development interval [−0.0006524, +0.0092075], one-sided upper bound +0.0081771. This is inconclusive and slightly unfavorable to learned RID; it is not an equivalence or impossibility result.
+
+A preliminary independent-task feasibility screen is recorded in [S1_CONFIRMATORY_FEASIBILITY_SCREEN_2026-12-08.md](S1_CONFIRMATORY_FEASIBILITY_SCREEN_2026-12-08.md). It suggests 31 tasks may detect a large effect but may be underpowered for a modest effect near a hypothetical −0.010 boundary. The margin is illustrative, the calculation is not a power certificate, and crossed scaffold dependence has not been calibrated.
+
+The GINE model now supports two additional development-only learned-relation ablations:
+- first-order learned relation channels without pairwise relation products;
+- pairwise learned relation products without appending first-order channels.
+
+Their shape/forward tests were added. The updated S1 development workflow [48130431292](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48130431292) is running on the seven-arm implementation. It remains development-only; no reserved confirmatory task identities are opened.
+
+### Current gate
+
+**S1 remains ACTIVE — NOT PASSED.** The next decision depends on the completed ablation results, task/scaffold inference calibration, frozen practical margins, and dependence-aware assurance. The 31 reserved confirmatory identities remain sealed.
+
+### Parallel exploratory work clarification
+
+The earlier sequential statement that S2-S6 were blocked is superseded for exploratory engineering: the project owner explicitly authorized S2-S6 exploratory pilots in parallel. This does not relax S1's confirmatory firewall or permit S2-S6 synthetic results to be presented as confirmatory evidence. S1 and S2 maintain separate evidence gates.
