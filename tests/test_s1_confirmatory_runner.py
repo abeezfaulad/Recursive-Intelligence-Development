@@ -2,7 +2,11 @@ import json
 
 import pytest
 
-from rid.benchmarks.s1_goodpcba_confirmatory import _calibration_gate, _paired_contrast
+from rid.benchmarks.s1_goodpcba_confirmatory import (
+    _calibration_gate,
+    _paired_contrast,
+    _primary_contrast_spec,
+)
 
 
 def _arm_result(offset, status="evaluable"):
@@ -68,3 +72,28 @@ def test_confirmatory_calibration_gate_requires_every_mcar_scenario(tmp_path):
     artifact["results"][2]["empirical_coverage"] = 0.85
     path.write_text(json.dumps(artifact))
     assert _calibration_gate(path)["status"] == "failed"
+
+
+def test_primary_contrast_is_read_from_frozen_model_section():
+    protocol = {
+        "model": {
+            "primary_contrast": {
+                "candidate": "learned_rid_relational_gine",
+                "control": "learned_rid_matched_adapter_control",
+            }
+        }
+    }
+    result = _primary_contrast_spec(protocol)
+    assert result["candidate"] == "learned_rid_relational_gine"
+    assert result["control"] == "learned_rid_matched_adapter_control"
+
+
+def test_primary_contrast_rejects_stale_top_level_schema():
+    protocol = {
+        "primary_contrast": {
+            "candidate": "candidate",
+            "control": "control",
+        }
+    }
+    with pytest.raises(ValueError, match="model.primary_contrast"):
+        _primary_contrast_spec(protocol)
