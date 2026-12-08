@@ -9,6 +9,7 @@ on:
       - src/rid/benchmarks/crossed_cluster_inference.py
       - tests/test_s1_goodpcba_fewshot.py
       - tests/test_crossed_cluster_inference.py
+      - .github/workflows/s1-goodpcba-development.yml
   workflow_dispatch:
     inputs:
       seeds:
