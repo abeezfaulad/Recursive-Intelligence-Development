@@ -161,3 +161,29 @@ def test_shapley_allocation_of_mobius_dividends_matches_permutation_definition()
         assert dividend_allocation == pytest.approx(
             sum(permutation_marginals) / len(permutation_marginals)
         )
+
+
+@pytest.mark.parametrize("n_items", range(7))
+def test_fast_mobius_transform_matches_defining_alternating_sum(n_items):
+    import random
+
+    rng = random.Random(1000 + n_items)
+    items = tuple(f"i{index}" for index in range(n_items))
+    coalitions = [
+        frozenset(items[index] for index in range(n_items) if mask & (1 << index))
+        for mask in range(1 << n_items)
+    ]
+    losses = {coalition: rng.uniform(-10.0, 10.0) for coalition in coalitions}
+    result = compute_flis(losses, items)
+    baseline = losses[frozenset()]
+
+    for coalition in coalitions[1:]:
+        expected = 0.0
+        members = tuple(item for item in items if item in coalition)
+        for mask in range(1 << len(members)):
+            subset = frozenset(
+                members[index] for index in range(len(members)) if mask & (1 << index)
+            )
+            sign = -1.0 if (len(coalition) - len(subset)) % 2 else 1.0
+            expected += sign * (baseline - losses[subset])
+        assert result.interactions[coalition] == pytest.approx(expected, abs=1e-10)
