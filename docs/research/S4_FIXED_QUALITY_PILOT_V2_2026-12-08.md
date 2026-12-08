@@ -17,6 +17,8 @@
 - Train-size selection uses development MSE only. Query data are first evaluated after the selected training size is fixed.
 - Paired differences are relational minus linear; intervals are descriptive seed-level normal intervals over these generated worlds.
 
+The MSE target of 0.20 is an investigator-selected engineering threshold for this generated workload; it is not an externally validated practical margin and must not be transferred to real datasets.
+
 ## Results
 
 | Metric | Relational minus linear | Interpretation |
