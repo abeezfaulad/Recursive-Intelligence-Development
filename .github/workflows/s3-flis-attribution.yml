@@ -1,0 +1,40 @@
+name: S3 FLIS attribution exploratory audit
+
+on:
+  push:
+    branches: [research/s3-flis-attribution]
+    paths:
+      - "src/rid/benchmarks/s3_flis_attribution.py"
+      - "tests/test_s3_flis_attribution.py"
+      - "docs/research/S3_FLIS_ATTRIBUTION_PROTOCOL_v1.md"
+      - ".github/workflows/s3-flis-attribution.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  s3-attribution:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install research dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+      - name: Run S3 unit tests
+        run: python -m pytest -q tests/test_s3_flis_attribution.py tests/test_flis.py tests/test_flis_approx.py
+      - name: Run frozen S3 exploratory audit
+        run: python -m rid.benchmarks.s3_flis_attribution --seeds 50 --permutations 256 --output-dir benchmark-results/s3
+      - name: Upload S3 evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: rid-s3-flis-attribution
+          path: benchmark-results/s3/
+          if-no-files-found: error
+          retention-days: 90
