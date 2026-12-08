@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - research/s1-task-feasibility-audit
+      - research/s1-mechanism-redesign
     paths:
       - src/rid/benchmarks/s1_goodpcba_fewshot.py
       - src/rid/benchmarks/crossed_cluster_inference.py
@@ -42,7 +43,7 @@ jobs:
       - name: Check out S1 research branch
         uses: actions/checkout@v4
         with:
-          ref: research/s1-task-feasibility-audit
+          ref: ${{ github.ref }}
 
       - name: Set up Python
         uses: actions/setup-python@v5
