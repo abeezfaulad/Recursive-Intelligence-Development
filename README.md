@@ -308,7 +308,7 @@ self-modification pathways.
 - [x] Add an optional fixed-reference cumulative retention ledger that blocks commits exceeding the configured sum of supplied per-update upper bounds.
 - [x] Add candidate decision explanations and FLIS approximation internal-consistency audits.
 - [x] Add write-once run-provenance manifests for source revision, configuration/data hashes, seed, and environment metadata.
-- [ ] Establish time-uniform or otherwise simultaneously valid statistical bounds for sequential retention accounting.
+- [x] Implement time-uniform alpha-spending Hoeffding bounds for sequential fresh-validation rounds (`sequential_hoeffding_bounds`); the guarantee requires frozen pre-round candidates, fresh conditionally independent sampling units, and valid declared ranges.
 - [x] Prepare package metadata, optional extras, console entry points, citation metadata, changelog, and tag-triggered release automation.
 - [x] Verify package build on CI, configure PyPI Trusted Publishing, and publish RID `0.3.1a1` through the successful tag-triggered release workflow.
 - [x] Verify clean public PyPI base installation, core import, and `rid-benchmark --help` in an isolated Python 3.11 environment.
