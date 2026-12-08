@@ -171,6 +171,8 @@ def _make_model(
     *,
     rid_enabled: bool,
     matched_control: bool = False,
+    learned_relations: bool = False,
+    learned_control: bool = False,
     hidden_channels: int,
 ):
     relation_structure = _rid_latent_structure(hidden_channels)
@@ -178,8 +180,12 @@ def _make_model(
     relation_count = len(relation_structure.relationships)
     control_features = (
         relation_count + relation_count * (relation_count - 1) // 2
-        if matched_control else 0
+        if (matched_control or learned_control) else 0
     )
+    if learned_relations and (rid_enabled or matched_control or learned_control):
+        raise ValueError("learned relation arm must be selected independently")
+    if learned_control and (rid_enabled or matched_control or learned_relations):
+        raise ValueError("learned control arm must be selected independently")
     return GoodPCBAGNN(
         atom_feature_cardinalities=tuple(metadata["atom_feature_cardinalities"]),
         bond_feature_cardinalities=tuple(metadata["bond_feature_cardinalities"]),
@@ -189,6 +195,8 @@ def _make_model(
         rid_structure=structure,
         include_relationship_interactions=True,
         nonrelational_quadratic_features=control_features,
+        learned_relation_channels=relation_count if learned_relations else 0,
+        nonrelational_adapter_rank=4 if learned_control else 0,
     )
 
 
@@ -203,6 +211,8 @@ def _train_encoder(
     hidden_channels: int,
     rid_enabled: bool,
     matched_control: bool = False,
+    learned_relations: bool = False,
+    learned_control: bool = False,
     device: str,
 ):
     torch, DataLoader, _, _ = _torch_stack()
@@ -213,6 +223,8 @@ def _train_encoder(
         len(meta_train_task_ids),
         rid_enabled=rid_enabled,
         matched_control=matched_control,
+        learned_relations=learned_relations,
+        learned_control=learned_control,
         hidden_channels=hidden_channels,
     ).to(device)
     generator = torch.Generator().manual_seed(seed)
@@ -434,11 +446,13 @@ def _run_one_seed(
     arm_results = {}
 
     arms = (
-        ("plain_gine", False, False),
-        ("matched_nonrelational_control", False, True),
-        ("rid_relational_gine", True, False),
+        ("plain_gine", False, False, False, False),
+        ("matched_nonrelational_control", False, True, False, False),
+        ("rid_relational_gine", True, False, False, False),
+        ("learned_rid_relational_gine", False, False, True, False),
+        ("learned_rid_matched_adapter_control", False, False, False, True),
     )
-    for arm, rid_enabled, matched_control in arms:
+    for arm, rid_enabled, matched_control, learned_relations, learned_control in arms:
         model, train_history = _train_encoder(
             train_dataset,
             metadata,
@@ -449,6 +463,8 @@ def _run_one_seed(
             hidden_channels=hidden_channels,
             rid_enabled=rid_enabled,
             matched_control=matched_control,
+            learned_relations=learned_relations,
+            learned_control=learned_control,
             device=device,
         )
         support_features = {
@@ -515,6 +531,8 @@ def _run_one_seed(
             )),
             "rid_enabled": rid_enabled,
             "matched_nonrelational_control": matched_control,
+            "learned_relations": learned_relations,
+            "learned_control": learned_control,
             "head_input_feature_count": int(model.head.in_features),
             "total_parameter_count": int(sum(parameter.numel() for parameter in model.parameters())),
         }
@@ -563,8 +581,13 @@ def _run_one_seed(
         "matched_nonrelational_control",
         "paired_rid_minus_matched_control_validation",
     )
-    # Remove per-arm cell maps after both paired comparisons are constructed.
-    for arm, _, _ in arms:
+    paired_difference(
+        "learned_rid_relational_gine",
+        "learned_rid_matched_adapter_control",
+        "paired_learned_rid_minus_matched_adapter_control_validation",
+    )
+    # Remove per-arm cell maps after paired comparisons are constructed.
+    for arm, *_ in arms:
         for task_result in arm_results[arm]["validation_by_task"].values():
             task_result.pop(
                 "query_class_balanced_log_loss_by_scaffold_and_class", None
@@ -742,11 +765,15 @@ def run_development_pilot(
                 "plain_gine",
                 "matched_nonrelational_control (same GINE backbone and same head input width as RID; append 36 coordinate-wise squared pooled channels)",
                 "rid_relational_gine (8 fixed latent-pair relations plus 28 pairwise relation interactions)",
+                "learned_rid_relational_gine (8 trainable linear relation channels plus all 28 pairwise products)",
+                "learned_rid_matched_adapter_control (rank-4 residual adapter plus 36 coordinate-wise squared channels)",
             ],
             "parameter_matching": (
-                "RID and matched nonrelational control have identical head input dimensions "
-                "and therefore identical total parameter counts under the shared encoder; "
-                "this matches parameter count, not FLOPs or inductive bias"
+                "The learned relation projection has 8*hidden_channels trainable weights; "
+                "the matched control has a bias-free rank-4 down/up adapter with "
+                "2*4*hidden_channels weights. At hidden width 64 both add 512 parameters "
+                "and both expose 36 appended features. This matches parameter count and "
+                "head width, not FLOPs, inductive bias, or optimization geometry."
             ),
             "random_seeds": [int(value) for value in seeds],
             "device": device,
