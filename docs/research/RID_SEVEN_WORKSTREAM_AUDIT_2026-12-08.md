@@ -140,3 +140,8 @@ This is a pipeline smoke test, not a useful estimate of generalization. It
 shows that this very small pilot did not find an intervention that passed the
 current gates; it does not show an improvement. The official test partition
 was not indexed or evaluated in the corrected runner.
+
+
+## Preliminary originality review
+
+A first prior-art audit now separates established Möbius/Harsanyi and Shapley interaction mathematics, polynomial/factorization-machine features, neural interaction detection, graph structure learning, and GNN methods from the still-unproven RID-specific hypothesis of retention-constrained, interaction-guided few-shot structural updates. See [RID preliminary originality audit](RID_PRELIMINARY_ORIGINALITY_AUDIT_2026-12-08.md). It explicitly avoids claiming a new primitive or general framework superiority.
