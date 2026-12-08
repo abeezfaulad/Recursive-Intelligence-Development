@@ -105,7 +105,7 @@ def test_five_shot_screen_requires_ten_distinct_support_scaffolds_across_classes
     train_labels = inputs[0]
     # Five scaffold groups each contain both classes, so class counts are
     # individually sufficient but ten independent support scaffolds do not exist.
-    inputs[1] = np.repeat(np.arange(5, dtype=np.int64), 2)
+    inputs[1] = np.asarray([0, 1, 2, 3, 4, 0, 1, 2, 3, 4], dtype=np.int64)
     train_labels = np.vstack([
         np.asarray([[1.0] * train_labels.shape[1]] * 5),
         np.asarray([[0.0] * train_labels.shape[1]] * 5),
