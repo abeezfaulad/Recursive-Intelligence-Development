@@ -96,6 +96,7 @@ class GoodPCBAGNN:
         rid_structure: RIDStructure | None = None,
         include_relationship_interactions: bool = True,
         rid_relationship_gates=None,
+        max_structural_features: int = 4096,
     ):
         torch, nn, F, GINEConv, global_mean_pool = _torch_stack()
         if not atom_feature_cardinalities or any(int(x) < 1 for x in atom_feature_cardinalities):
@@ -110,6 +111,23 @@ class GoodPCBAGNN:
             raise TypeError("include_relationship_interactions must be a bool")
         if rid_structure is not None and len(rid_structure.nodes) != hidden_channels:
             raise ValueError("rid_structure node count must equal hidden_channels")
+        if (
+            isinstance(max_structural_features, bool)
+            or not isinstance(max_structural_features, int)
+            or max_structural_features < hidden_channels
+        ):
+            raise ValueError("max_structural_features must be an integer >= hidden_channels")
+        relationship_count = 0 if rid_structure is None else len(rid_structure.relationships)
+        interaction_count = (
+            relationship_count * (relationship_count - 1) // 2
+            if include_relationship_interactions else 0
+        )
+        structural_feature_dim = hidden_channels + relationship_count + interaction_count
+        if structural_feature_dim > max_structural_features:
+            raise ValueError(
+                f"RID structural feature count {structural_feature_dim} exceeds "
+                f"max_structural_features={max_structural_features}"
+            )
         class Model(nn.Module):
             def __init__(self):
                 super().__init__()
@@ -176,11 +194,8 @@ class GoodPCBAGNN:
                     torch.tensor(gate_values, dtype=torch.float32),
                     persistent=True,
                 )
-                interaction_count = (
-                    relationship_count * (relationship_count - 1) // 2
-                    if include_relationship_interactions else 0
-                )
-                self.rid_structural_feature_dim = hidden_channels + relationship_count + interaction_count
+                self.rid_structural_feature_dim = structural_feature_dim
+                self.max_structural_features = max_structural_features
                 self.head = nn.Linear(self.rid_structural_feature_dim, num_tasks)
 
             def _sum_embeddings(self, values, embeddings, cardinalities):
