@@ -1,6 +1,6 @@
 # S1 — Future-task few-shot learning: progress and evidence log
 
-**Status:** ACTIVE — feasibility passed; development pilot in progress.  
+**Status:** CLOSED — NOT DEMONSTRATED (development-only stop rule applied).  
 **Last updated:** 2026-12-08  
 **Branch:** `research/s1-task-feasibility-audit`  
 **Tracking issue:** [#97](https://github.com/abeezfaulad/Recursive-Intelligence-Development/issues/97)  
@@ -142,7 +142,7 @@ For all three seeds, the relational RID readout selected the smallest value in t
 
 A follow-up development-only run expands the grid to
 (C\in\{10^{-5},10^{-4},10^{-3},10^{-2},10^{-1},1\}).
-The previous results remain preserved as the original-grid run and are not overwritten. The expanded-grid run must be reported separately, regardless of outcome.
+The previous results remain preserved as the original-grid run and are not overwritten. The expanded-grid run was completed and is reported in Section 10 and the [final S1 development report](S1_FINAL_DEVELOPMENT_RESULT_2026-12-08.md).
 
 This run's primary metric and task split are retained; only the discovery-tuned regularization search grid changes. The final study-specific protocol is not frozen yet, and the confirmatory OOD-test labels remain sealed.
 
@@ -161,16 +161,47 @@ On the latest code revision used for the current development pilot:
 
 The smoke and package workflows do not substitute for the S1 experiment.
 
-## 9. What remains before S1 can pass
+## 9. Final S1 decision
 
-1. Complete the corrected class-balanced three-seed development pilot and publish per-task/per-scaffold paired results.
-2. Examine development-only effect size, seed sensitivity, task heterogeneity, and the crossed bootstrap.
-3. Validate the crossed task/scaffold bootstrap's coverage under development-only simulations matching the observed group missingness and task dependence.
-4. Freeze a practical margin and sample-size/power plan using development data only.
-5. Complete and freeze the study-specific preregistration against an exact source revision.
-6. Build and audit a separate confirmatory runner that only opens official OOD-test labels after the freeze.
-7. Run the confirmatory comparison on the 31 frozen assay identities and untouched OOD-test scaffold groups.
-8. Publish raw predictions or sufficient per-task/per-scaffold loss aggregates, code, configs, seeds, hashes, and statistical analysis.
-9. Obtain independent reproduction/review.
+The expanded-grid development result remained unfavorable/inconclusive on the declared primary endpoint. The current GOOD-PCBA study design is therefore closed as **NOT DEMONSTRATED** under its predeclared development-only stop rule. The official OOD-test labels/outcomes were not used, and no confirmatory model predictions were generated.
 
-**S1 is not passed.** A negative or inconclusive confirmatory result must be reported and is not to be fixed by changing the endpoint or margin after seeing the test data. S2 remains blocked.
+Do not open the 31 reserved confirmatory assay identities on the official OOD-test partition for this study. Do not continue tuning against the same development tasks and later present that result as confirmatory.
+
+S1's superiority gate is **not passed**. This closes the current study design, not the broader possibility that another RID design could work. Any new S1 attempt requires a new study protocol and untouched confirmatory evidence. S2 remains blocked.
+
+See the [S1 final development report](S1_FINAL_DEVELOPMENT_RESULT_2026-12-08.md) for the complete results, confidence interval, per-seed summaries, artifact checksum, limitations, and rationale.
+
+## 10. Expanded-grid follow-up — final result
+
+Workflow [48072698965](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48072698965) completed the discovery-only grid expansion to
+`C ∈ {10^{-5},10^{-4},10^{-3},10^{-2},10^{-1},1}`.
+The run kept the original task split, support/query construction, primary metric, encoder settings, and three seeds unchanged.
+
+RID relational GINE minus plain GINE; **positive means RID worse**:
+- Equal-task mean paired difference: **+0.00268984**.
+- Task-level SD: **0.01546378**.
+- Crossed task/scaffold/class bootstrap 95% interval: **[-0.00346884, +0.01172271]**.
+- One-sided 95% upper bound: **+0.00954500**.
+- 12/30 tasks favored RID; 18/30 favored plain GINE.
+- Seed-specific means: 2026 **+0.00119081**; 2027 **+0.00764688**; 2028 **−0.00076817**.
+- Plain GINE selected C=0.1 in all three seeds; RID selected C=0.01, 0.001, and 0.01.
+
+Secondary metrics were mixed: natural-prevalence log loss favored RID, while average precision slightly favored plain GINE. The primary class-balanced endpoint remained slightly worse for RID and its development interval crossed zero.
+
+Artifact: [expanded-grid development evidence ZIP](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48072698965/artifacts/16172508456). SHA-256: `848297d3b477ec8d3eb1b43c9651f70ebeb55b693873406a7b357aa12be779ac`.
+
+The development bootstrap remains exploratory because its crossed-cluster assumptions have not been independently calibrated for this task/missingness structure. No practical margin or confirmatory power plan was frozen. These data do not support opening the OOD confirmatory test.
+
+## 11. Software validation is separate from scientific success
+
+On the later PR head `a5ddaed6cf6b92afee0bf966b92ac4d6211f6b06387cda600f778160e9659125`, all 11 reported GitHub checks completed successfully:
+- Core tests on Python 3.10, 3.11, 3.12, and 3.13.
+- Benchmark and automated test workflow.
+- PyTorch backend.
+- GOOD-PCBA adapter.
+- GOOD-PCBA CPU smoke.
+- Optional GNN smoke.
+- OGB MolHIV.
+- Package build.
+
+The S1 development script's source blob was identical on the pilot commit `7ce63d982a8d04ff2668f72f3cfbc426a4a53d596621777a22f7285fe9f06913` and later PR head. Passing CI validates code paths and packaging; it does not convert this negative/inconclusive pilot into evidence of RID superiority.
