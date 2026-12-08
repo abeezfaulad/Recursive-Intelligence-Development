@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Fixed
+- Reject non-finite training losses, gradients, and proposed SGD parameters before committing a mini-batch in both NumPy and PyTorch MLP backends; a rejected batch leaves the model parameters unchanged.
 - Reject NaN and infinite parameters when importing portable model states or loading NumPy/PyTorch checkpoints; validate all parameters before mutating the destination model and reject finite values that overflow the PyTorch target dtype.
 - Replace the public-PyPI verification workflow's undeclared `packaging` dependency with Python's standard-library distribution metadata API.
 
