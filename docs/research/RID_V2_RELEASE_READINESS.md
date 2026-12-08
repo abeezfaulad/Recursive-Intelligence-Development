@@ -1,75 +1,46 @@
-# RID research v2 release readiness
+# RID research v2.1 release readiness
 
-**Status: release candidate / not yet publishable as a validated result.**  
-**Scope:** corrected synthetic-v2 policy simulator, adaptive FLIS, and the optional neural proposal scorer.  
-**Important versioning distinction:** “research v2” names this benchmark/protocol generation. It does not by itself mean the Python distribution should be versioned as `2.0.0`. The repository already has a separately versioned software release line; keep research-protocol and package-semver labels distinct.
+**Updated:** 2026-12-08  
+**Research status:** 500-seed synthetic validation complete; research-release documentation prepared.  
+**Software package status:** the existing Python distribution remains `ridpy==1.0.0`. This research release does not create a `ridpy==2.0.0` package.
 
-## What is included
+## Completed
 
-The v2 work is a staged research addition:
+- [x] Corrected the v2.1 synthetic observation model: unbiased bounded uniform damage/cost noise, exact zero no-op observations, and matching Hoeffding widths.
+- [x] Added retention-budget violation, harmful-admission, coverage, abstention, max-damage, and paired baseline metrics.
+- [x] Documented the conditional fixed-action admission guarantee and proof, with assumptions and limitations.
+- [x] Completed 500-seed classical runs across seven scenarios (24,500 rows; 49 summaries).
+- [x] Completed neural runs with 500 training seeds, 200 validation seeds, and 500 held-out test seeds per scenario (3,500 training episodes, 1,400 validation episodes, 3,500 test episodes; 28,000 rows; 56 summaries).
+- [x] Validated output directories, metadata, expected row counts, and neural episode counts in CI.
+- [x] Generated and independently verified SHA-256 checksums for all four CSV/JSON outputs.
+- [x] Uploaded reproducibility evidence in [workflow run 48035908423](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48035908423).
+- [x] Merged PR #95 and integrated its corrected benchmark/theorem/tests/workflow into this release-candidate branch via PR #96.
 
-1. Conditional few-shot transfer and FLIS selection results (PR #89).
-2. Corrected synthetic policy benchmark with matched target-task discovery, validation, and query distributions (PR #91).
-3. Observable-cost adaptive FLIS and an optional DeepSets-style neural proposal scorer (PR #92).
+## Findings that must remain visible
 
-The v2 simulator keeps the earlier benchmark outputs as historical artifacts. Runs made before the observable-cost correction must not be pooled with corrected runs.
+- In both shifted scenarios, the risk-adjusted-single baseline has higher mean utility and full coverage than adaptive FLIS and the neural interaction-net policy.
+- Classical adaptive FLIS has mean utility +0.1509 at 37.2% coverage under partial shift and +0.6424 at 80.8% coverage under major shift; risk-adjusted-single reaches +0.3065 and +0.7707 respectively at 100% coverage.
+- Neural RID interaction-net reaches +0.1622 at 40.2% coverage under partial shift and +0.6170 at 75.8% coverage under major shift; risk-adjusted-single reaches +0.3052 and +0.7728 at 100% coverage.
+- Adaptive/conservative variants abstain on all seeds in five of seven stationary/no-shift scenarios. Zero observed risk at zero coverage is not evidence of useful learning.
+- Risk-adjusted-single has nonzero retention-budget violation rates under shifts. No tested policy is a uniformly safe winner.
+- The neural scorer uses privileged simulator-derived training targets on disjoint training episodes. An observable-only training arm remains required.
+- These are synthetic simulator findings only. They do not establish real-world few-shot transfer, calibrated neural uncertainty, general safety, FLIS optimality, or superiority over other architectures.
 
-## Evidence available at candidate preparation
+See [the complete tables and hashes](RID_V2_1_500_SEED_RESULTS.md), [the conditional admission guarantee](v2.1-synthetic-admission-guarantee.md), and the historical [neural audit](RID_V2_NEURAL_RESULTS_AUDIT.md).
 
-The full synthetic policy run completed 100 seeds per scenario (4,900 policy evaluations). The separate neural run completed 100 training seeds, 40 validation seeds, and 100 held-out test seeds over 100 epochs. A smaller neural smoke run also completed. The detailed source outputs and run artifacts remain the source of truth; this note summarizes rather than replaces them.
+## Release gates still open
 
-Key findings from the neural test summary:
+- [ ] Run the full Python test/benchmark workflow on the release-candidate branch after integration.
+- [ ] Run package build, wheel/sdist validation, clean exact-wheel installation, and optional GNN/OGB extra checks on the release-candidate branch.
+- [ ] Run Rust workspace tests and TypeScript shared-fixture tests on the release-candidate branch; these are kernel-level conformance checks, not full RID parity.
+- [ ] Preserve the benchmark artifact beyond the 30-day Actions retention window by attaching it to the research GitHub Release.
+- [ ] Create and push the `research-v2.1.0` tag to trigger the dedicated research-release workflow.
+- [ ] Run an observable-only neural supervision experiment.
+- [ ] Run a preregistered real-data evaluation with a fresh independent test source.
+- [ ] Obtain independent mathematical, security, and reliability review before making stronger scientific or production claims.
 
-- On the stable/noisy families, the RID neural/adaptive/conservative policies mostly abstained (zero or near-zero coverage), giving zero utility. This is consistent with a conservative gate, but it is not evidence of useful adaptation.
-- On major shift, the neural interaction policy had about 9% coverage and mean utility about +0.079; adaptive FLIS had about 11% coverage and mean utility about +0.094. Greedy and risk-adjusted-single had higher reported mean utility (about +0.744 and +0.765 respectively) at full coverage in this simulator. The RID policies did not win this scenario.
-- On partial shift, the neural/adaptive policy had about 1% coverage and mean utility about +0.0059; risk-adjusted-single and greedy were about +0.299 and +0.283 at full coverage. FLIS had about +0.042 at 32% coverage and a conditional harmful-admission rate about 21.9%.
-- Zero observed harmful admissions among a small number of accepted interventions is not proof of zero risk. Conditional false-admission rates are descriptive finite-run metrics, not calibrated population type-I error rates.
-- The current summary does not report the retention-budget violation rate as a distinct metric. This must be added before making a retention-safety claim.
+## Publication boundary
 
-The current neural scorer is trained using simulator-derived targets on separate training episodes (including query means and latent damage/cost). This is a form of privileged synthetic supervision. Test episodes remain held out, but the setup does not yet establish that the model can be trained from only operationally observable outcomes. This limitation must remain explicit until an observable-only training arm is implemented and compared.
+The appropriate public label is **RID Research v2.1.0 — experimental synthetic research release**. It is not a stable major Python package release and must not trigger PyPI publication. The current Rust and TypeScript packages are limited finite-set FLIS prototypes (0.1.0), not complete five-module RID implementations. A separate future software release can be considered after API compatibility, language parity, and package validation gates are met.
 
-## Required before a public v2 release
-
-### Software / repository gates
-
-- [x] Assemble the stacked changes against `main` in dependency order; the integration PR is mergeable with no reported conflicts.
-- [x] Run the complete candidate test suite on the combined PR head across Python 3.10, 3.11, 3.12, and 3.13; benchmark and PyTorch jobs passed.
-- [x] Package build, wheel metadata checks, isolated wheel install, and GNN/OGB optional-extra install passed. Formatting/lint checks remain to be added or verified.
-- [x] Rust workspace tests, TypeScript conformance tests, and npm package dry-run passed on the candidate head. These are initial kernel-level conformance checks, not full RID package parity.
-- [ ] Run the synthetic-v2 and neural smoke benchmarks from the built wheel, not only from the source checkout.
-- [ ] Archive exact commands, configuration, seeds, environment, commit SHA, and output hashes.
-- [ ] Verify no generated benchmark output, private data, or restricted dataset content is accidentally included in the source distribution.
-- [ ] Update changelog and release notes with exact scope and limitations.
-
-### Research / benchmark gates
-
-- [ ] Add actual retention-budget violation rate, admission count, and uncertainty intervals to the report.
-- [ ] Add matched-safety versions of greedy and risk-adjusted-single so comparisons do not conflate proposal ranking with safety-gate differences.
-- [ ] Add paired per-seed utility differences against no-change and risk-adjusted-single, with confidence intervals and predeclared multiplicity handling.
-- [ ] Add validation sample-size sensitivity runs (at least 80, 250, 500, and 1,000 observations) without tuning on the final test seeds.
-- [ ] Separate proposal ranking quality from the independent admission gate.
-- [ ] Add an observable-only neural supervision arm and retain the privileged-supervision arm as an explicitly labelled upper-bound/reference condition.
-- [ ] Calibrate the neural uncertainty output on a dedicated calibration partition; do not treat its current predicted standard deviation as a confidence interval.
-- [ ] Report risk–coverage curves and uncertainty for the admitted subset. Do not claim zero risk from a small accepted sample.
-- [ ] Preserve the current baseline results unchanged; use fresh seeds for any tuned/confirmatory comparison.
-
-### Publication / claim gates
-
-- [ ] Keep the release described as an exploratory synthetic research prototype unless real-data confirmatory evidence is completed.
-- [ ] Do not claim superiority over PyTorch, TensorFlow, GNNs, Transformers, or general AI systems.
-- [ ] Keep conditional theorems labelled as conditional; they do not certify the current neural/GNN implementation.
-- [ ] Obtain independent mathematical review before describing the theorems as independently verified.
-- [ ] Include negative and null results in the public report.
-
-## Recommended release label
-
-Use a release title such as **RID Research v2 — corrected synthetic benchmark and adaptive FLIS (experimental)**. Keep the Python package version on its own semantic-versioning track. If the software API is backward-compatible, a minor release may be more appropriate than a major release; make that decision only after the final API diff is reviewed.
-
-## Release decision
-
-At this stage, the evidence supports publishing a transparent **experimental research release candidate** after software CI and package checks pass. It does not support calling RID a validated learning architecture or claiming a measured general advantage. The benchmark gaps above are blockers for stronger scientific claims, not reasons to hide the current results.
-
-
-## Candidate CI record
-
-Candidate head `f89bc76f8f762dcfced9d6f4cf3aa9b7cd378f5e8d90fdf9fd3f8f51c24ac811` passed all eight associated GitHub Actions workflows: multi-language core, Python compatibility, optional GCN/GAT lab, OGB MolHIV workflow, package build, GOOD-PCBA CPU smoke, benchmark/tests, and GOOD-PCBA adapter tests. The PR is still a draft and has not been merged or published. This CI result validates the candidate software workflows only; it does not close the scientific research gates above.
+Do not claim RID outperforms PyTorch, TensorFlow, GNNs, Transformers, or general AI systems. Do not infer safety from zero observed violations when the policy abstains or from finite synthetic runs.
