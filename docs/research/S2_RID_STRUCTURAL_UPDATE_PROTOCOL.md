@@ -29,3 +29,8 @@ The first S2 pilot compared fine-tuning, uniform replay, relation-weighted repla
 ## Next required validation
 
 Run the complete deterministic test suite and the 30-seed S2-S6 workflow. Inspect per-seed paired results, relation selection stability, and both retention and acquisition outcomes. If the result is promising, extend to task-wise online updates and at least one independent real continual-learning dataset before freezing any confirmatory protocol.
+
+
+## Control stability correction
+
+The first full 30-seed execution of the new arm showed that the unstandardized non-relational square/product control diverged under the common SGD step size. That run is invalid for the RID-versus-control contrast and is retained only as a failed engineering attempt. The control now standardizes each added square feature using its own training-partition mean/scale and standardizes pairwise products using training-partition moments; the same training moments are applied to evaluation features. The revised control remains feature-count matched. A fresh CI and 30-seed run is required before interpreting S2.
