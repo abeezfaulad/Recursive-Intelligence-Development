@@ -2,8 +2,8 @@ name: RID research release
 
 on:
   push:
-    tags:
-      - "research-v*"
+    branches:
+      - "release/rid-research-v2-candidate"
 
 permissions:
   contents: read
@@ -73,7 +73,8 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           name: RID Research v2.1.0 (Experimental)
-          tag_name: ${{ github.ref_name }}
+          tag_name: research-v2.1.0
+          target_commitish: ${{ github.sha }}
           prerelease: true
           make_latest: false
           generate_release_notes: true
