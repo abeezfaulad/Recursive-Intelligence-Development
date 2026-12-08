@@ -17,7 +17,7 @@ from itertools import combinations
 from pathlib import Path
 
 SCENARIOS = ("gaussian", "heavy_tailed", "skewed", "correlated", "noisy", "partial_shift", "major_shift")
-POLICIES = ("no_change", "random", "greedy", "risk_adjusted_single", "flis", "rid_conservative")
+POLICIES = ("no_change", "random", "greedy", "risk_adjusted_single", "flis", "adaptive_flis", "rid_conservative")
 BOUND = 1.0
 
 
@@ -151,6 +151,18 @@ def _action_cost(action, world):
     return sum(world[3][i] for i in action)
 
 
+def _cost_samples(rng, cfg, world, count):
+    """Noisy observable cost estimates; true costs remain scoring-only."""
+    costs = world[3]
+    rows = []
+    for _ in range(count):
+        rows.append({
+            action: _clip(sum(costs[i] for i in action) + rng.gauss(0.0, 0.015), 0.0, 1.0)
+            for action in _actions(cfg.candidates)
+        })
+    return rows
+
+
 def _means(samples):
     actions = list(samples[0]) if samples else [()]
     return {a: _mean([row[a] for row in samples]) for a in actions}
@@ -166,12 +178,16 @@ def _hoeffding_radius(width: float, n: int, delta: float) -> float:
     return width * math.sqrt(math.log(1.0 / delta) / (2.0 * n))
 
 
-def _choose(discovery, old_discovery, validation, old_validation, world, cfg, rng):
+def _choose(discovery, old_discovery, cost_discovery, validation, old_validation,
+            cost_validation, world, cfg, rng):
     gain = _means(discovery)
     old = _damage_means(old_discovery)
+    cost = _means(cost_discovery)
     actions = list(gain)
     singles = [(i,) for i in range(cfg.candidates)]
-    net = {a: gain[a] - cfg.retention_weight * old[a] - _action_cost(a, world) for a in actions}
+    # Policy decisions use observed cost estimates only. True world costs are
+    # reserved for final held-out scoring in run_one().
+    net = {a: gain[a] - cfg.retention_weight * old[a] - cost[a] for a in actions}
 
     greedy = max(singles, key=lambda a: gain[a])
     # Risk-adjusted singleton baseline. This is deliberately not labelled a
@@ -188,19 +204,49 @@ def _choose(discovery, old_discovery, validation, old_validation, world, cfg, rn
     best_pair = max(pair_dividends, key=pair_dividends.get)
     flis = best_pair if pair_dividends[best_pair] > 0 and net[best_pair] > 0 else ()
 
+    # Adaptive FLIS evaluates singleton and pair candidates. A pair must have
+    # positive net-utility dividend; singleton actions remain eligible.
+    utility_dividends = {
+        p: net[p] - net[(p[0],)] - net[(p[1],)] + net[()]
+        for p in combinations(range(cfg.candidates), 2)
+    }
+    adaptive_candidates = list(singles)
+    adaptive_candidates.extend(
+        p for p, dividend in utility_dividends.items()
+        if dividend > 0 and net[p] > 0
+    )
+    adaptive_flis = max(adaptive_candidates, key=lambda a: net[a])
+    if net[adaptive_flis] <= 0:
+        adaptive_flis = ()
+
     # Select once on discovery data; validate only that frozen action. Bounds
     # use bounded outcomes and independent validation samples, not oracle truth.
     candidate = max((a for a in actions if a), key=net.get)
     val_gain = _mean([row[candidate] for row in validation])
     val_damage = _mean([row[candidate] for row in old_validation])
-    gain_radius = _hoeffding_radius(2 * BOUND, len(validation), cfg.delta / 2)
-    damage_radius = _hoeffding_radius(1.0, len(old_validation), cfg.delta / 2)
+    val_cost = _mean([row[candidate] for row in cost_validation])
+    gain_radius = _hoeffding_radius(2 * BOUND, len(validation), cfg.delta / 3)
+    damage_radius = _hoeffding_radius(1.0, len(old_validation), cfg.delta / 3)
+    cost_radius = _hoeffding_radius(1.0, len(cost_validation), cfg.delta / 3)
     gain_lower = val_gain - gain_radius
     damage_upper = val_damage + damage_radius
+    cost_upper = val_cost + cost_radius
     conservative = candidate if (
         gain_lower > 0
         and damage_upper <= cfg.retention_budget
-        and gain_lower - cfg.retention_weight * damage_upper - _action_cost(candidate, world) > 0
+        and gain_lower - cfg.retention_weight * damage_upper - cost_upper > 0
+    ) else ()
+
+    adaptive_validation_gain = _mean([row[adaptive_flis] for row in validation])
+    adaptive_validation_damage = _mean([row[adaptive_flis] for row in old_validation])
+    adaptive_validation_cost = _mean([row[adaptive_flis] for row in cost_validation])
+    adaptive_gain_lower = adaptive_validation_gain - gain_radius
+    adaptive_damage_upper = adaptive_validation_damage + damage_radius
+    adaptive_cost_upper = adaptive_validation_cost + cost_radius
+    adaptive_flis = adaptive_flis if (
+        adaptive_flis
+        and adaptive_gain_lower - cfg.retention_weight * adaptive_damage_upper - adaptive_cost_upper > 0
+        and adaptive_damage_upper <= cfg.retention_budget
     ) else ()
 
     return {
@@ -209,6 +255,7 @@ def _choose(discovery, old_discovery, validation, old_validation, world, cfg, rn
         "greedy": greedy,
         "risk_adjusted_single": risk_adjusted,
         "flis": flis,
+        "adaptive_flis": adaptive_flis,
         "rid_conservative": conservative,
     }
 
@@ -224,7 +271,10 @@ def run_one(scenario: str, seed: int, cfg: Config) -> list[RunResult]:
     query = _target_samples(random.Random(base + 4), scenario, cfg, world, cfg.query_tasks, noise)
     old_discovery = _old_damage_samples(random.Random(base + 5), cfg, world, cfg.old_discovery_tasks)
     old_validation = _old_damage_samples(random.Random(base + 6), cfg, world, cfg.old_validation_tasks)
-    selected = _choose(discovery, old_discovery, validation, old_validation, world, cfg, random.Random(base + 7))
+    cost_discovery = _cost_samples(random.Random(base + 8), cfg, world, cfg.old_discovery_tasks)
+    cost_validation = _cost_samples(random.Random(base + 9), cfg, world, cfg.old_validation_tasks)
+    selected = _choose(discovery, old_discovery, cost_discovery, validation,
+                       old_validation, cost_validation, world, cfg, random.Random(base + 7))
     query_means = _means(query)
     _, _, true_damage, _ = world
     results = []
