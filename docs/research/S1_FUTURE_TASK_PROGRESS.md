@@ -1,8 +1,8 @@
 # S1 — Future-task few-shot learning: progress and evidence log
 
 **Status:** ACTIVE — GOOD-PCBA attempt 1 closed as NOT DEMONSTRATED on development data; redesign/retest required.  
-**Last updated:** 2026-12-08  
-**Branch:** `research/s1-task-feasibility-audit`  
+**Last updated:** 2026-12-09  
+**Branch:** `research/s1-mechanism-redesign`  
 **Tracking issue:** [#97](https://github.com/abeezfaulad/Recursive-Intelligence-Development/issues/97)  
 **Implementation PR:** [#99](https://github.com/abeezfaulad/Recursive-Intelligence-Development/pull/99)
 
@@ -259,3 +259,24 @@ Their shape/forward tests were added. The updated S1 development workflow [48130
 ### Parallel exploratory work clarification
 
 The earlier sequential statement that S2-S6 were blocked is superseded for exploratory engineering: the project owner explicitly authorized S2-S6 exploratory pilots in parallel. This does not relax S1's confirmatory firewall or permit S2-S6 synthetic results to be presented as confirmatory evidence. S1 and S2 maintain separate evidence gates.
+
+
+## 12. Frozen confirmatory protocol and active execution — 2026-12-09
+
+The confirmatory protocol is frozen in [S1_CONFIRMATORY_PROTOCOL_v1.json](S1_CONFIRMATORY_PROTOCOL_v1.json). The primary comparison is learned RID relational GINE minus the parameter-count-matched adapter control on equal-task class-balanced OOD query log loss. The investigator-selected practical superiority margin is −0.01; the one-sided 95% upper bound must be below this margin, all 31 preassigned assay tasks must be evaluable, the CR1 calibration gate must pass, and the bootstrap sensitivity result must not conflict.
+
+### Inference calibration
+
+Workflow [#48135810230](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48135810230), artifact #16201846767, completed 500 simulations per MCAR condition with 30 task clusters and 100 scaffold clusters. Empirical 95% interval coverage was 95.0%, 95.4%, 96.2%, and 95.2% at 10%, 30%, 50%, and 70% missingness. No variance clipping occurred. This calibration does not cover MNAR missingness or arbitrary dependence.
+
+### Seven-arm development result
+
+Workflow [#48130431292](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48130431292), artifact #16200942412, completed successfully with all seven arms. Learned RID minus matched adapter mean was **+0.0037249**; crossed task/scaffold/class bootstrap 95% interval **[−0.0007561, +0.0086825]**, one-sided upper **+0.0077469**. Positive means learned RID is worse. The point estimate is unfavorable and does not support superiority.
+
+The preliminary ablation means were first-order-only 0.67864, full learned RID 0.68637, interaction-only 0.68583, and matched adapter 0.68265. These are descriptive; task-level intervals ignore scaffold dependence. The newer run [#48134678495](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48134678495) adds paired task/scaffold/class ablation contrasts and CR1 sensitivity intervals and is still running.
+
+### Confirmatory execution
+
+Frozen confirmatory workflow [#48136787515](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48136787515) passed pinned archive verification, metadata-only preflight, and the 500-replicate inference calibration. Its confirmatory experiment step is currently running. It trains the four frozen arms, selects logistic C on the 30 development tasks only, and then evaluates the 31 preassigned confirmatory assays on the official OOD test split. The final artifact has not yet been uploaded or audited.
+
+**Current decision:** S1 remains ACTIVE — NOT PASSED. The completed seven-arm development result is unfavorable; only the frozen confirmatory result can decide this narrow GOOD-PCBA claim. If the margin is not met, close S1 v1 as NOT DEMONSTRATED and do not retune on confirmatory outcomes.
