@@ -173,3 +173,47 @@ def test_task_evaluation_passes_fit_options_to_each_estimator():
         fit_kwargs={"epochs": 7},
     )
     assert seen == [7, 7]
+
+
+def test_task_evaluation_with_rid_numpy_neural_regressor():
+    from rid import RIDModel
+
+    def factory():
+        return RIDModel(
+            input_dim=1,
+            output_dim=1,
+            hidden_dims=(4,),
+            task="regression",
+            seed=11,
+        )
+
+    result = evaluate_few_shot_regression(
+        [_task("numpy-neural")],
+        estimator_factory=factory,
+        fit_kwargs={"epochs": 2, "batch_size": 2, "learning_rate": 0.01},
+    )
+    assert result.n_tasks == 1
+    assert math.isfinite(result.mean_mse)
+
+
+def test_task_evaluation_with_rid_torch_neural_regressor():
+    pytest.importorskip("torch")
+    from rid import RIDTorchModel
+
+    def factory():
+        return RIDTorchModel(
+            input_dim=1,
+            output_dim=1,
+            hidden_dims=(4,),
+            task="regression",
+            seed=11,
+            device="cpu",
+        )
+
+    result = evaluate_few_shot_regression(
+        [_task("torch-neural")],
+        estimator_factory=factory,
+        fit_kwargs={"epochs": 2, "batch_size": 2, "learning_rate": 0.01},
+    )
+    assert result.n_tasks == 1
+    assert math.isfinite(result.mean_mse)
