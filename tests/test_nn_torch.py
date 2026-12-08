@@ -58,3 +58,41 @@ def test_torch_model_initialization_does_not_mutate_global_rng():
 def test_torch_backend_rejects_invalid_device():
     with pytest.raises(ValueError, match="device must be"):
         create_model(backend="torch", input_dim=2, output_dim=2, device="tpu")
+
+
+
+def test_torch_backend_rejects_single_logit_classification():
+    with pytest.raises(ValueError, match="output_dim >= 2"):
+        create_model(backend="torch", input_dim=2, output_dim=1, task="classification")
+
+
+@pytest.mark.parametrize("labels", [
+    np.array([0.0, 1.0]),
+    np.array([-1, 1]),
+    np.array([0, 2]),
+])
+def test_torch_evaluate_rejects_invalid_classification_labels(labels):
+    model = create_model(backend="torch", input_dim=2, output_dim=2, hidden_dims=(), device="cpu")
+    X = np.array([[0.0, 1.0], [1.0, 0.0]])
+    with pytest.raises(ValueError, match="classification"):
+        model.evaluate(X, labels)
+
+
+def test_torch_evaluate_rejects_non_finite_regression_targets():
+    model = create_model(
+        backend="torch", input_dim=1, output_dim=1, task="regression",
+        hidden_dims=(), device="cpu",
+    )
+    with pytest.raises(ValueError, match="finite"):
+        model.evaluate(np.array([[0.0], [1.0]]), np.array([[0.0], [np.nan]]))
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA is unavailable")
+def test_cpu_model_initialization_preserves_cuda_rng_state():
+    before = [state.clone() for state in torch.cuda.get_rng_state_all()]
+    create_model(
+        backend="torch", input_dim=2, output_dim=2, hidden_dims=(5,),
+        seed=17, device="cpu",
+    )
+    after = torch.cuda.get_rng_state_all()
+    assert all(torch.equal(left, right) for left, right in zip(before, after))
