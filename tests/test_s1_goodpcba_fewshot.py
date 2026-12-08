@@ -118,3 +118,26 @@ def test_class_balanced_query_risk_gives_equal_weight_to_positive_and_negative_g
     negative_component = np.mean(list(groups_by_class["negative"].values()))
     assert risk == pytest.approx(0.5 * (positive_component + negative_component))
     assert risk != pytest.approx(natural)
+
+
+def test_s1_rid_and_matched_control_have_equal_encoder_parameter_budgets():
+    pytest.importorskip("torch")
+    pytest.importorskip("torch_geometric")
+    from rid.benchmarks.s1_goodpcba_fewshot import _make_model
+
+    metadata = {
+        "atom_feature_cardinalities": [5, 6],
+        "bond_feature_cardinalities": [4, 5],
+    }
+    rid_model = _make_model(
+        metadata, 3, rid_enabled=True, matched_control=False, hidden_channels=64
+    )
+    control_model = _make_model(
+        metadata, 3, rid_enabled=False, matched_control=True, hidden_channels=64
+    )
+    assert rid_model.head.in_features == control_model.head.in_features
+    assert rid_model.head.in_features == 100
+    assert sum(p.numel() for p in rid_model.parameters()) == sum(
+        p.numel() for p in control_model.parameters()
+    )
+    assert rid_model.rid_structural_feature_dim == control_model.rid_structural_feature_dim
