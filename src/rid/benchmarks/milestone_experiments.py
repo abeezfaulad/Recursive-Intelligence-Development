@@ -34,6 +34,8 @@ S2_METHODS = (
     "diagonal_ewc",
     "rid_flis_structural_update",
     "matched_nonrelational_capacity_control",
+    "rid_flis_structural_relation_replay",
+    "matched_nonrelational_relation_replay_control",
 )
 
 
@@ -92,7 +94,11 @@ def _s2_train_one(method: str, tasks, seed: int, *, updates: int,
         current_signature = task["signature"]
         for _ in range(updates):
             total_batch = batch_size
-            if method in {"uniform_replay", "relation_weighted_replay"} and memory:
+            if method in {
+                "uniform_replay", "relation_weighted_replay",
+                "rid_flis_structural_relation_replay",
+                "matched_nonrelational_relation_replay_control",
+            } and memory:
                 replay_count = batch_size // 3
                 current_count = batch_size - replay_count
                 current_indices = rng.integers(0, len(x_current), size=current_count)
@@ -132,7 +138,11 @@ def _s2_train_one(method: str, tasks, seed: int, *, updates: int,
                 gradient += 0.12 * penalty_gradient
             theta -= learning_rate * gradient
 
-        if method in {"uniform_replay", "relation_weighted_replay"}:
+        if method in {
+            "uniform_replay", "relation_weighted_replay",
+            "rid_flis_structural_relation_replay",
+            "matched_nonrelational_relation_replay_control",
+        }:
             indices = rng.choice(len(x_current), size=min(replay_per_task, len(x_current)), replace=False)
             memory_by_task[task_index] = (x_current[indices].copy(), y_current[indices].copy())
             signatures[task_index] = current_signature.copy()
@@ -179,6 +189,8 @@ def run_s2(*, seeds: int = 30, n_tasks: int = 6, n_features: int = 12,
         method_tasks = {
             "rid_flis_structural_update": rid_tasks,
             "matched_nonrelational_capacity_control": matched_control_tasks,
+            "rid_flis_structural_relation_replay": rid_tasks,
+            "matched_nonrelational_relation_replay_control": matched_control_tasks,
         }
         for method_index, method in enumerate(S2_METHODS):
             training_tasks = method_tasks.get(method, tasks)
