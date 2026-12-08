@@ -51,3 +51,36 @@ It chooses a primal or dual positive-definite system according to which
 dimension is smaller and solves it by Cholesky factorization. It is a classical
 regression baseline, not a neural meta-learning algorithm and not evidence
 of RID transfer superiority.
+
+
+## Use an existing RID neural regression backend
+
+The task evaluator is estimator-agnostic. With the optional NumPy backend,
+each task can start from the same deterministic initialization and train only
+on its support set:
+
+```python
+from rid import RIDModel, evaluate_few_shot_regression
+
+def model_factory():
+    return RIDModel(
+        input_dim=1,
+        output_dim=1,
+        hidden_dims=(16,),
+        task="regression",
+        seed=2026,
+    )
+
+result = evaluate_few_shot_regression(
+    tasks,
+    estimator_factory=model_factory,
+    fit_kwargs={"epochs": 20, "batch_size": 8, "learning_rate": 0.01},
+)
+```
+
+Install the optional backend with `pip install "ridpy[nn]"`. For PyTorch,
+use RIDTorchModel as the factory result and install `ridpy[torch]`. The
+factory must return a fresh model with the same intended initial state for
+each task. This helper does not perform meta-training: it evaluates
+independent per-task adaptation from the initialization supplied by the
+factory.
