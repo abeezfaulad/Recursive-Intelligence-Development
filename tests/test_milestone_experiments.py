@@ -31,6 +31,7 @@ def test_s2_sequential_experiment_is_deterministic_and_reports_all_controls():
         "rid_flis_structural_update", "matched_nonrelational_capacity_control",
         "rid_flis_structural_relation_replay",
         "matched_nonrelational_relation_replay_control",
+        "rid_flis_structural_ewc", "matched_nonrelational_ewc_control",
     ):
         assert math.isfinite(by_method[method]["mean_forgetting"])
         assert math.isfinite(by_method[method]["mean_final_old_task_risk"])
