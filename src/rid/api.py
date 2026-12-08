@@ -16,6 +16,7 @@ from rid.sfs import evaluate_candidate as evaluate_structural_candidate
 from rid.structure import Relationship, RIDStructure, StructuralIntervention
 from rid.structural_bridge import StructuralLearningBridge, compute_structural_flis
 from rid.structural_model import RIDStructuralModel, propose_relationship_additions, structural_feature_dim
+from rid.adapt import RidgeFewShotRegressor
 from rid.nn import (
     BackendCapabilities, LayerState, ModelBackend, ModelState, ParameterTensor, RIDModel, RIDTorchModel, available_backends,
     StateIntervention, StateLossEvaluator, compute_state_flis,
@@ -37,5 +38,5 @@ __all__ = [
     "sequential_hoeffding_bounds", "validate_retention_ledger", "StateIntervention", "StateLossEvaluator", "compute_state_flis",
     "Relationship", "RIDStructure", "StructuralIntervention", "StructuralLearningBridge",
     "compute_structural_flis", "RIDStructuralModel", "propose_relationship_additions",
-    "structural_feature_dim",
+    "structural_feature_dim", "RidgeFewShotRegressor",
 ]
