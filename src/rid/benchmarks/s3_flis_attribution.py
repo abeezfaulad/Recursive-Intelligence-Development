@@ -1,4 +1,4 @@
-"""S3 FLIS attribution, permutation-control, approximation, and learner audit.
+"""S3 FLIS attribution, no-interaction null, approximation, and learner audit.
 
 Synthetic exploratory evidence only. This runner does not establish real-world
 utility, causal effects, generalization, or novelty.
