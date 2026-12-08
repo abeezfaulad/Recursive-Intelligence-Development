@@ -17,7 +17,7 @@ from itertools import combinations
 from pathlib import Path
 
 SCENARIOS = ("gaussian", "heavy_tailed", "skewed", "correlated", "noisy", "partial_shift", "major_shift")
-POLICIES = ("no_change", "random", "greedy", "gradient_proxy", "flis", "rid_conservative")
+POLICIES = ("no_change", "random", "greedy", "risk_adjusted_single", "flis", "rid_conservative")
 BOUND = 5.0
 
 
@@ -194,7 +194,7 @@ def _choose(discovery, old_discovery, validation, old_validation, world, cfg, rn
         "no_change": (),
         "random": rng.choice(actions),
         "greedy": greedy,
-        "gradient_proxy": gradient,
+        "risk_adjusted_single": risk_adjusted,
         "flis": flis,
         "rid_conservative": conservative,
     }
