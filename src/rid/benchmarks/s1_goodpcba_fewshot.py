@@ -701,7 +701,9 @@ def run_development_pilot(
     # The JSON artifact retains per-task effects and all aggregate statistics.
     for seed_result in per_seed.values():
         seed_result.pop(
-            "paired_rid_minus_plain_validation_by_task_scaffold_class",
+            "paired_rid_minus_plain_validation_by_task_scaffold_class", None
+        )
+        seed_result.pop(
             "paired_rid_minus_matched_control_validation_by_task_scaffold_class", None
         )
     result = {
