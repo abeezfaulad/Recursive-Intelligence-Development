@@ -32,13 +32,13 @@ Use the official UCI source artifacts or the official UCI repository API, and re
 
 The candidate lists below are fixed before execution. Each relation r_i=(x_a,x_b) is represented by one product feature. Candidate relations may share base predictors; this overlap is intentional and must be retained and reported, not silently removed.
 
-- **Dry Bean:** (Area, ConvexArea), (MajorAxisLength, MinorAxisLength), (Perimeter, Solidity), (Area, EquivDiameter).
+- **Dry Bean:** (Area, ConvexArea), (MajorAxisLength, MinorAxisLength), (Perimeter, Solidity), (Area, Extent).
 - **Rice:** (Area, Convex_Area), (Major_Axis_Length, Minor_Axis_Length), (Perimeter, Major_Axis_Length), (Eccentricity, Extent).
 - **Wine Quality white:** (free_sulfur_dioxide, total_sulfur_dioxide), (fixed_acidity, pH), (density, alcohol), (volatile_acidity, citric_acid).
 
 These names follow the UCI variable metadata. The implementation manifest must map each raw file header to the canonical field name and record the exact mapping. In particular, do not use the earlier draft's `EquivalentDiameter` for Dry Bean (UCI metadata uses `EquivDiameter`) or `Aspect_Ration` for Rice (the Rice source has `Extent`, not `Aspect_Ration`). If any mapping is ambiguous or a required field is absent, stop before computing outcomes and amend the protocol.
 
-The candidate list is deliberately small and theory-informed; it is not exhaustive and is not claimed to be uniquely correct.
+The earlier Area–EquivDiameter candidate was removed because equivalent diameter is a deterministic transform of area (the diameter of a circle with equal area), so their product would not represent a genuine two-variable interaction. Area–Extent replaces it: extent is a bounding-box occupancy ratio and is not determined by area alone. The candidate list is deliberately small and theory-informed; it is not exhaustive and is not claimed to be uniquely correct.
 
 ## 4. Preprocessing and feature scaling
 
