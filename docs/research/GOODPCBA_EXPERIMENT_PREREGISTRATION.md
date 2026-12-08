@@ -187,13 +187,13 @@ Do not publish or redistribute the GOOD-PCBA archive, extracted graph tensors, o
 
 The confirmatory run is **blocked** until every item below is satisfied:
 
-- [ ] The preliminary GOOD-PCBA licensing/provenance audit is reviewed and the local-use boundary is followed.
+- [ ] The preliminary GOOD-PCBA licensing/provenance audit receives independent review; until then, enforce the local-use-only boundary and do not redistribute dataset-derived artifacts.
 - [ ] Dataset snapshot, archive hash, and allowed files match the pinned manifest.
-- [ ] Group-disjoint support, discovery, validation, ID retention, and OOD test manifests are verified.
-- [ ] The 5 conditions are implemented with identical data and compute budgets.
-- [ ] The FLIS ablation's replacement rule and all baseline tie-breaks are documented.
+- [ ] Final group-disjoint support, discovery, validation, ID-retention, and OOD-test manifests are generated and independently checked for all 30 seed-budget cells.
+- [x] The five policy arms (no-change, random, greedy, exact-FLIS, and singleton-only FLIS ablation) are implemented in `run_goodpcba_five_arm_episode` and exercised by unit tests. Callback contracts require matched support, initialization, and adaptation budgets; caller-supplied callbacks still need an implementation-lock audit.
+- [x] The FLIS ablation uses singleton/first-order interaction scores; greedy tie-breaking and the random seed are documented in `GOODPCBA_EXECUTABLE_STUDY.md` and tested.
 - [ ] Training and few-shot adaptation configuration is fixed.
-- [ ] Primary metric, missing-label handling, task intersection, bootstrap, and multiplicity code are tested on synthetic fixtures.
+- [x] Primary masked-BCE query analysis, missing-label/task-coverage checks, scaffold-cluster bootstrap, cluster sign-flip inference, and Holm multiplicity adjustment are implemented and unit-tested on synthetic fixtures.
 - [ ] A test firewall is enforced by code and workflow permissions; development scripts cannot load official OOD test labels/graphs.
 - [ ] A complete dry run on discovery/validation finishes and produces the expected artifact schema.
 - [ ] Exact code commit, dependencies, configs, manifests, and analysis script are frozen.
