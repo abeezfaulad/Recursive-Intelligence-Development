@@ -1,5 +1,5 @@
 from rid.benchmarks.synthetic_v2 import (
-    Config, POLICIES, _actions, _hoeffding_radius, _means, aggregate, run_one,
+    Config, POLICIES, _actions, _hoeffding_radius, _reward, aggregate, run_one,
 )
 
 
@@ -49,5 +49,22 @@ def test_summary_reports_paired_difference_against_no_change():
     ]
     result = aggregate(rows)
     greedy = next(x for x in result if x["scenario"] == "gaussian" and x["policy"] == "greedy")
-    assert greedy["paired_vs_no_change_mean"] == 0.1
+    assert abs(greedy["paired_vs_no_change_mean"] - 0.1) < 1e-12
     assert greedy["paired_vs_no_change_se"] > 0
+
+
+def test_flis_pair_dividend_is_the_true_second_order_term():
+    import random
+    world = (
+        [[0.5], [0.25]],
+        {(0, 1): [0.75]},
+        [0.1, 0.1],
+        [0.01, 0.01],
+    )
+    rng = random.Random(1)
+    empty = _reward((), [1.0], world, 0.0, rng)
+    first = _reward((0,), [1.0], world, 0.0, rng)
+    second = _reward((1,), [1.0], world, 0.0, rng)
+    pair = _reward((0, 1), [1.0], world, 0.0, rng)
+    dividend = pair - first - second + empty
+    assert abs(dividend - 0.75) < 1e-12
