@@ -152,3 +152,15 @@ def test_two_way_cluster_robust_interval_handles_sparse_class_cells():
     assert result["observed_task_scaffold_class_cells"] == len(rows)
     assert np.isfinite(result["standard_error_two_way_cluster_robust"])
     assert result["degrees_of_freedom"] == 5
+
+
+def test_s1_inference_calibration_exercises_mcar_missingness_scenarios():
+    from rid.benchmarks.s1_inference_calibration import calibrate
+
+    result = calibrate(
+        replicates=50, tasks=6, scaffolds=20,
+        missingness=(0.1, 0.3), seed=23,
+    )
+    assert len(result["results"]) == 2
+    assert all(row["valid_replicates"] == 50 for row in result["results"])
+    assert all(0.0 <= row["empirical_coverage"] <= 1.0 for row in result["results"])
