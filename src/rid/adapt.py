@@ -214,6 +214,29 @@ class RidgeFewShotRegressor:
 
 
 
+def _prediction_vector(values: object) -> tuple[float, ...]:
+    """Normalize scalar, NumPy-like, or Torch-like single-output predictions."""
+    if callable(getattr(values, "detach", None)):
+        values = values.detach()
+    if callable(getattr(values, "cpu", None)):
+        values = values.cpu()
+    if callable(getattr(values, "numpy", None)):
+        values = values.numpy()
+    if callable(getattr(values, "tolist", None)):
+        values = values.tolist()
+    if isinstance(values, (str, bytes)):
+        raise ValueError("predictions must be a finite one-dimensional vector")
+    try:
+        raw = tuple(values)  # type: ignore[arg-type]
+    except TypeError as exc:
+        raise ValueError("predictions must be a finite one-dimensional vector") from exc
+    if raw and isinstance(raw[0], (list, tuple)):
+        if any(not isinstance(row, (list, tuple)) or len(row) != 1 for row in raw):
+            raise ValueError("predictions must contain exactly one value per query row")
+        raw = tuple(row[0] for row in raw)
+    return tuple(_finite_real(value, "predictions") for value in raw)
+
+
 def _target_vector(values: Sequence[float], name: str) -> tuple[float, ...]:
     if isinstance(values, (str, bytes)):
         raise ValueError(f"{name} must be a non-empty vector")
@@ -314,10 +337,7 @@ def evaluate_few_shot_regression(
         ):
             raise TypeError("estimators must implement fit(X, y) and predict(X)")
         estimator.fit(task.support_features, task.support_targets)
-        predictions = tuple(
-            _finite_real(value, "predictions")
-            for value in estimator.predict(task.query_features)
-        )
+        predictions = _prediction_vector(estimator.predict(task.query_features))
         if len(predictions) != len(task.query_targets):
             raise ValueError("estimator returned the wrong number of query predictions")
         score = fsum(
