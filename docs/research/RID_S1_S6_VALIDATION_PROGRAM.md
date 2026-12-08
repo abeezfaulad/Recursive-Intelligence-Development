@@ -125,7 +125,7 @@ The original S1 confirmatory workflow #48136787515 failed during result assembly
 
 ### S4 — efficiency
 
-A 20-seed fixed-development-quality synthetic pilot ran in workflow #48149773788, artifact #16209613654. Relational features met the development target in 20/20 seeds versus 17/20 for linear; relational-minus-linear selected training rows were −179.2 [−253.47, −104.93], and query MSE was −0.17211 [−0.18174, −0.16248]. However, fit-plus-development-prediction time and traced allocation increased. A repeat execution showed timing variation, motivating interleaved method-order timing in the current branch head. S4 remains NOT PASSED: no real workload, fixed-compute Pareto result, FLOPs, energy, or end-to-end RID efficiency evidence exists.
+A 20-seed fixed-development-quality synthetic pilot ran in workflow #48149773788, artifact #16209613654. Relational features met the development target in 20/20 seeds versus 17/20 for linear; relational-minus-linear selected training rows were −179.2 [−253.47, −104.93], and query MSE was −0.17211 [−0.18174, −0.16248]. However, fit-plus-development-prediction time and traced allocation increased. A follow-up interleaved-order run #48150064355 kept the data-dependent metrics unchanged; the relational-minus-linear time difference was +8.39 microseconds [−1.95, +18.72], crossing zero, while traced allocation remained about +90.6 KB higher. This corrects the fixed-order timing instability but does not establish runtime advantage. S4 remains NOT PASSED: no real workload, fixed-compute Pareto result, FLOPs, energy, or end-to-end RID efficiency evidence exists.
 
 ### S5 — reliability
 
