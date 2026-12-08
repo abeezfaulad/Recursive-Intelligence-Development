@@ -168,3 +168,20 @@ def test_structural_wrapper_with_concrete_rid_numpy_backend_when_available():
     probabilities = model.predict_proba(X)
     assert probabilities.shape == (48, 2)
     assert np.isfinite(probabilities).all()
+
+
+def test_structural_wrapper_default_factory_uses_rid_backend_registry_when_available():
+    nn = pytest.importorskip("rid.nn")
+    np = pytest.importorskip("numpy")
+    graph = _structure()
+    model = RIDStructuralModel(
+        graph, output_dim=2, hidden_dims=(8,), backend="numpy", seed=19
+    )
+    assert isinstance(model.model, nn.RIDModel)
+    X = np.asarray(
+        ((0.2, 0.5, -0.1), (0.7, -0.3, 0.4), (-0.6, 0.8, 0.2), (0.1, -0.9, 0.3)),
+        dtype=np.float64,
+    )
+    y = np.asarray((0, 1, 1, 0), dtype=np.int64)
+    model.fit(X, y, epochs=2, batch_size=2, learning_rate=0.02)
+    assert model.predict_proba(X).shape == (4, 2)
