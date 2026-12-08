@@ -1,52 +1,52 @@
-# Few-shot ridge adaptation baseline
+# Few-shot regression adaptation
 
-RIDPy provides `RidgeFewShotRegressor` as a small, dependency-free reference
-adapter for evaluating support/query protocols. It is deliberately a
-transparent classical baseline, not a neural meta-learner.
+RIDPy includes a dependency-free ridge baseline and a task-level evaluation
+protocol for support/query regression episodes.
+
+## Define tasks
 
 ```python
-from rid import RidgeFewShotRegressor
+from rid import FewShotRegressionTask, evaluate_few_shot_regression
 
-support_x = [[0.0], [1.0], [2.0]]
-support_y = [1.0, 3.0, 5.0]
-query_x = [[3.0], [4.0]]
+tasks = [
+    FewShotRegressionTask(
+        task_id="task-a",
+        support_features=[[0.0], [1.0], [2.0]],
+        support_targets=[1.0, 3.0, 5.0],
+        query_features=[[3.0], [4.0]],
+        query_targets=[7.0, 9.0],
+    ),
+]
 
-adapter = RidgeFewShotRegressor(alpha=1e-3)
-adapter.fit(support_x, support_y)
-predictions = adapter.predict(query_x)
-print(predictions)
+result = evaluate_few_shot_regression(tasks)
+print(result.mean_mse, result.standard_error, result.n_tasks)
 ```
 
-## Objective and solver
+The evaluator constructs a fresh estimator for every task, fits only on that
+task's support partition, and evaluates only on its query partition. A custom
+estimator can be supplied through estimator_factory; it must implement
+fit(X, y) and predict(X).
 
-For support features (X\in\mathbb{R}^{n\times p}), targets (y\), and
-strictly positive penalty (lambda), it minimizes
+## Reported quantities
 
-`sum_i (y_i - b - x_i^T w)^2 + lambda * ||w||_2^2`.
+- task_mse: one query mean-squared error per task.
+- mean_mse: arithmetic mean across tasks.
+- standard_error: sample standard deviation of task MSE divided by the square
+  root of the number of tasks (zero for one task).
+- n_tasks: number of evaluated episodes.
 
-The intercept is not penalized. With an intercept, the implementation centers
-the support features and targets before solving. It uses the primal
-`(X^T X + lambda I) w = X^T y` system when (p\le n), and the dual
-`(X X^T + lambda I) a = y; w = X^T a` system when (p>n).
-Both systems are positive definite in exact arithmetic because lambda is
-strictly positive. Cholesky factorization is used, with explicit detection of
-numerical failure. The smaller system is solved, which is useful when the
-support set is very small or feature dimension is large.
+The standard error is descriptive, not a confidence interval or a finite-sample
+guarantee. Inferential claims require a defensible task-sampling design,
+independent tasks, predeclared comparisons, multiplicity control, and a
+separate untouched confirmatory set. The API cannot establish that the
+underlying support and query examples are genuinely disjoint; callers remain
+responsible for correct episode construction.
 
-The penalty corresponds to a sum-of-squares objective, not a mean-squared
-objective. Changing the support-set size therefore changes the relative
-regularization unless alpha is adjusted deliberately.
+## Ridge estimator
 
-## Scope and limitations
-
-- Single-output regression only.
-- Pure Python implementation; intended for small and medium support systems,
-  not high-throughput production training.
-- Dense inputs only; no sparse matrix or GPU support.
-- No automatic hyperparameter selection or task-distribution learning.
-- No transfer guarantee follows from fitting this estimator. Evaluate on
-  query examples and across held-out tasks.
-- For larger neural workloads, use RID's optional backend integrations.
-
-This baseline enables reproducible comparisons and provides an interpretable
-few-shot adaptation component without adding a mandatory numerical dependency.
+RidgeFewShotRegressor minimizes the sum of squared support residuals plus
+alpha times the squared coefficient norm. Its intercept is unregularized.
+It chooses a primal or dual positive-definite system according to which
+dimension is smaller and solves it by Cholesky factorization. It is a classical
+regression baseline, not a neural meta-learning algorithm and not evidence
+of RID transfer superiority.
