@@ -160,51 +160,63 @@ def _make_feature_maps(train_domains, test_domains, structure):
         ]
     else:
         rid_train, rid_test = rid_train_raw, rid_test_raw
-    indices = list(range(k))
-    x0 = train_domains[0]
-    if k:
-        sq0 = x0[:, indices] ** 2
-        sq_mean = sq0.mean(axis=0, keepdims=True)
-        sq_scale = np.maximum(sq0.std(axis=0, keepdims=True), 1e-6)
-    else:
-        sq_mean = sq_scale = np.empty((1, 0))
-    pair_mean = pair_scale = np.empty((1, 0))
+
+    selected_pairs = [
+        (int(rel.source[1:]), int(rel.target[1:]))
+        for rel in structure.relationships
+    ]
+
+    def control_channels(x):
+        if not selected_pairs:
+            return np.empty((len(x), 0))
+        return np.column_stack([
+            0.5 * (x[:, left] ** 2 + x[:, right] ** 2)
+            for left, right in selected_pairs
+        ])
+
+    first_channels = control_channels(train_domains[0])
+    square_mean = first_channels.mean(axis=0, keepdims=True)
+    square_scale = np.maximum(first_channels.std(axis=0, keepdims=True), 1e-6)
 
     def raw_control(x):
-        sq = (x[:, indices] ** 2 - sq_mean) / sq_scale if k else np.empty((len(x), 0))
+        channels = control_channels(x)
+        standardized = (channels - square_mean) / square_scale
         if k > 1:
-            return np.column_stack((x, sq, np.column_stack([
-                sq[:, i] * sq[:, j] for i, j in combinations(range(k), 2)
-            ])))
-        return np.column_stack((x, sq))
+            interactions = np.column_stack([
+                standardized[:, i] * standardized[:, j]
+                for i, j in combinations(range(k), 2)
+            ])
+        else:
+            interactions = np.empty((len(x), 0))
+        return np.column_stack((x, standardized, interactions))
 
     control_train_raw = [raw_control(x) for x in train_domains]
     control_test_raw = [raw_control(x) for x in test_domains]
     if k > 1:
-        # Pair-product scaling is frozen from the first-domain training data.
-        first_sq = (x0[:, indices] ** 2 - sq_mean) / sq_scale
+        first_standardized = (first_channels - square_mean) / square_scale
         first_pair = np.column_stack([
-            first_sq[:, i] * first_sq[:, j]
+            first_standardized[:, i] * first_standardized[:, j]
             for i, j in combinations(range(k), 2)
         ])
         pair_mean = first_pair.mean(axis=0, keepdims=True)
         pair_scale = np.maximum(first_pair.std(axis=0, keepdims=True), 1e-6)
-        def standardize_pairs(collection, raw_domains):
+
+        def standardize_pairs(collection):
             result = []
-            for x, raw in zip(raw_domains, collection):
+            for raw in collection:
                 base = raw[:, :64 + k]
                 pair = raw[:, 64 + k:]
                 result.append(np.column_stack((base, (pair - pair_mean) / pair_scale)))
             return result
-        control_train = standardize_pairs(control_train_raw, train_domains)
-        control_test = standardize_pairs(control_test_raw, test_domains)
+
+        control_train = standardize_pairs(control_train_raw)
+        control_test = standardize_pairs(control_test_raw)
     else:
         control_train, control_test = control_train_raw, control_test_raw
     return rid_train, rid_test, control_train, control_test, {
         "rid_added_features": rid_train[0].shape[1] - 64,
         "control_added_features": control_train[0].shape[1] - 64,
     }
-
 
 def _fisher_diagonal(x, y, weights, bias):
     probs = _softmax(x @ weights + bias)
