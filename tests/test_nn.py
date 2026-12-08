@@ -38,6 +38,19 @@ def test_save_load_preserves_predictions(tmp_path):
     assert restored.task == model.task
 
 
+def test_numpy_model_load_rejects_non_finite_checkpoint(tmp_path):
+    model = RIDModel(2, 2, hidden_dims=(4,), seed=2)
+    path = tmp_path / "corrupt-model.rid"
+    model.save(path)
+    with np.load(path, allow_pickle=False) as archive:
+        payload = {name: archive[name].copy() for name in archive.files}
+    payload["weight_0"][0, 0] = np.nan
+    np.savez_compressed(path, **payload)
+
+    with pytest.raises(ValueError, match="finite"):
+        RIDModel.load(path)
+
+
 def test_regression_training():
     X = np.linspace(-2, 2, 80).reshape(-1, 1)
     y = 3.0 * X - 0.5
