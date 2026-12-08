@@ -34,3 +34,8 @@ Run the complete deterministic test suite and the 30-seed S2-S6 workflow. Inspec
 ## Control stability correction
 
 The first full 30-seed execution of the new arm showed that the unstandardized non-relational square/product control diverged under the common SGD step size. That run is invalid for the RID-versus-control contrast and is retained only as a failed engineering attempt. The control now standardizes each added square feature using its own training-partition mean/scale and standardizes pairwise products using training-partition moments; the same training moments are applied to evaluation features. The revised control remains feature-count matched. A fresh CI and 30-seed run is required before interpreting S2.
+
+
+## Retention-focused matched replay extension
+
+The first valid 30-seed structural run showed a substantial reduction in acquisition risk and final old-task risk, but **no reduction in the forgetting metric** versus fine-tuning. This means the structural representation helps fit the planted shared relation, but does not yet demonstrate improved retention. The next pilot therefore adds two matched arms: (a) FLIS-selected RID structure plus relation-weighted replay, and (b) the feature-count-matched non-relational control plus the same relation-weighted replay algorithm. Both use the same 80-example memory cap and same SGD schedule. This isolates whether the structural representation adds retention benefit when paired with replay. It remains a synthetic exploratory test, not a milestone pass.
