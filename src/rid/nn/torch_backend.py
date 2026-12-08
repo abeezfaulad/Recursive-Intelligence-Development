@@ -25,6 +25,8 @@ class RIDTorchModel:
             raise ValueError("output_dim must be a positive integer")
         if task not in {"classification", "regression"}:
             raise ValueError("task must be 'classification' or 'regression'")
+        if task == "classification" and output_dim < 2:
+            raise ValueError("classification requires output_dim >= 2")
         dims = tuple(hidden_dims)
         if any(not isinstance(width, int) or width < 1 for width in dims):
             raise ValueError("hidden_dims must contain positive integers")
@@ -37,7 +39,9 @@ class RIDTorchModel:
         self.input_dim, self.output_dim = input_dim, output_dim
         self.hidden_dims, self.task, self.seed, self.device = dims, task, int(seed), device
         # Isolate initialization from the caller's CPU and (when selected) CUDA RNG states.
-        rng_devices = list(range(torch.cuda.device_count())) if device.startswith("cuda") else []
+        # torch.manual_seed seeds CPU and CUDA generators; preserve every CUDA
+        # generator even when this model itself is placed on the CPU.
+        rng_devices = list(range(torch.cuda.device_count()))
         with torch.random.fork_rng(devices=rng_devices):
             torch.manual_seed(self.seed)
             layers = []
@@ -198,7 +202,7 @@ class RIDTorchModel:
             weight_np = np.frombuffer(
                 saved.weight.data, dtype=saved.weight.dtype
             ).reshape(saved.weight.shape).copy()
-            bias_np = __import__("numpy").frombuffer(
+            bias_np = np.frombuffer(
                 saved.bias.data, dtype=saved.bias.dtype
             ).reshape(saved.bias.shape).reshape(-1).copy()
             weight = torch.as_tensor(weight_np.T.copy(), dtype=layer.weight.dtype, device=self.device)
