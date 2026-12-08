@@ -1,0 +1,31 @@
+# S2 actual RID structural-update pilot protocol
+
+**Branch:** `research/s2-s6-exploratory-kickoff`  
+**Status:** exploratory synthetic implementation; outcome run pending.
+
+## Why this extension exists
+
+The first S2 pilot compared fine-tuning, uniform replay, relation-weighted replay, and diagonal EWC. Relation-weighted replay was a proxy and did not alter RID's explicit relationship graph. This extension adds an actual graph-update arm.
+
+## Implemented mechanism
+
+1. Generate a sequential task stream with a shared planted nonlinear relation and task-specific linear drift.
+2. On the first task only, split its training partition into discovery and validation halves.
+3. Construct four candidate typed relationships over feature nodes: (0,1), (2,3), (4,5), and (6,7).
+4. For every subset of candidate relationship additions, apply StructuralIntervention to an immutable RIDStructure, transform the discovery and validation features with RIDStructure.transform, and measure validation ridge-regression loss.
+5. Compute exact finite-set FLIS over all 16 coalition losses. Select the coalition maximizing reconstructed FLIS improvement minus a fixed 0.002-per-edge complexity penalty.
+6. Freeze the selected graph for the complete sequential stream. Transform every task's train and fixed evaluation bank through that graph.
+7. Compare against a non-relational quadratic feature control with the same number of added feature columns, alongside fine-tuning, replay, and EWC baselines.
+
+## Important limitations
+
+- The structure is selected once from the first task and frozen; this is not yet an online graph-revision policy.
+- The non-relational control matches added feature count, not runtime, FLOPs, optimization geometry, or inductive bias.
+- Selection uses a first-task train split, not an independent external dataset; all tasks are generated synthetic tasks.
+- The task generator deliberately plants a shared interaction. The experiment therefore tests whether the implementation can discover/use that designed signal, not whether such a signal exists in natural data.
+- The current S2 outcomes are exploratory and cannot establish a scientific milestone pass.
+- The primary S2 decision must jointly consider forgetting, final old-task risk, and new-task acquisition. A retention improvement that materially harms acquisition is not a pass.
+
+## Next required validation
+
+Run the complete deterministic test suite and the 30-seed S2-S6 workflow. Inspect per-seed paired results, relation selection stability, and both retention and acquisition outcomes. If the result is promising, extend to task-wise online updates and at least one independent real continual-learning dataset before freezing any confirmatory protocol.
