@@ -323,7 +323,10 @@ z_{e,f}=z_ez_f.
 ]
 
 The relationship and pair-interaction features are concatenated with the
-pooled GINE representation before the task head. The implementation uses
+pooled GINE representation before the task head. The constructor checks the
+resulting feature width against `max_structural_features` (default 4,096)
+before allocating the task head, preventing accidental quadratic feature
+expansion from a large relationship superset. The implementation uses
 Torch tensor operations, so gradients flow through the relationship features.
 Relationship indices, weights, and activation gates are persistent model
 buffers and therefore participate in model-state hashing/checkpointing.
