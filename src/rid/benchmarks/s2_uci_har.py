@@ -211,8 +211,8 @@ def _make_features(train_domains, query_domains, structure, pairs):
             np.column_stack([
                 ((squares[:, i] - square_mean[0, i]) / square_scale[0, i])
                 * ((squares[:, j] - square_mean[0, j]) / square_scale[0, j])
-                for i, j in combinations(range(len(selected_feature_indices)), 2)
-            ]) if len(selected_feature_indices) > 1 else np.empty((len(x), 0)),
+                for i, j in combinations(range(len(selected_feature_pairs)), 2)
+            ]) if len(selected_feature_pairs) > 1 else np.empty((len(x), 0)),
         ))
 
     first_squares = np.column_stack([
@@ -223,7 +223,7 @@ def _make_features(train_domains, query_domains, structure, pairs):
     square_scale = np.maximum(first_squares.std(axis=0, keepdims=True), 1e-6)
     control_train_raw = [raw_control(x) for x in train_domains]
     control_query_raw = [raw_control(x) for x in query_domains]
-    if len(selected_feature_indices) > 1:
+    if len(selected_feature_pairs) > 1:
         first_sq = (first_squares - square_mean) / square_scale
         first_pairs = np.column_stack([
             first_sq[:, i] * first_sq[:, j]
@@ -234,8 +234,8 @@ def _make_features(train_domains, query_domains, structure, pairs):
         def normalize_pair(collection):
             result = []
             for raw in collection:
-                base = raw[:, :base_dim + len(selected_feature_indices)]
-                pair = raw[:, base_dim + len(selected_feature_indices):]
+                base = raw[:, :base_dim + len(selected_feature_pairs)]
+                pair = raw[:, base_dim + len(selected_feature_pairs):]
                 result.append(np.column_stack((base, (pair - pair_mean) / pair_scale)))
             return result
         control_train = normalize_pair(control_train_raw)
