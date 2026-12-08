@@ -17,7 +17,11 @@ relationship gate. If enabled, it also appends every pairwise interaction
 This note bounds this explicit post-pooling map. It does not bound the upstream
 GINE message-passing layers or the complete adaptation operator.
 
-## Executable model adapter\n\n`goodpcba_gine_relationship_diagnostics(model)` reads the final LayerNorm affine parameters, relationship weights/gates, interaction setting, and linear-head weights directly from a trained `GoodPCBAGNN` instance. It returns the pooled-state, feature-map, and head-composed bounds without modifying model state. The helper validates that the expected model attributes exist.\n\n## Lemma 1 — pooled-state box bound from final LayerNorm
+## Executable model adapter
+
+`goodpcba_gine_relationship_diagnostics(model)` reads the final LayerNorm affine parameters, relationship weights/gates, interaction setting, and linear-head weights directly from a trained `GoodPCBAGNN` instance. It returns the pooled-state, feature-map, and head-composed bounds without modifying model state. The helper validates that the expected model attributes exist.
+
+## Lemma 1 — pooled-state box bound from final LayerNorm
 
 Let the hidden width be (dge2), and let (gamma,etainmathbb R^d) be
 the learned affine parameters of the final LayerNorm. For any input node state,
