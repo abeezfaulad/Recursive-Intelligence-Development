@@ -137,3 +137,6 @@ polynomial feature crossing, kernel methods, gradient-based feature selection,
 graph neural networks, greedy structural search, and FLIS ablations. RID must
 win on predeclared metrics without using information unavailable to those
 baselines. A synthetic mechanism-isolation result is only a first diagnostic.
+
+
+For the differentiable GINE realization, feature-width proof, gradient formula, and local Lipschitz bound, see [Mathematical properties of the GINE relationship map](../research/GINE_RELATIONSHIP_MAP_THEORY.md).
