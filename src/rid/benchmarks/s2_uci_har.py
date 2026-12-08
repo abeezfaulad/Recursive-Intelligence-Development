@@ -52,7 +52,13 @@ def _read_features(data_dir):
         root = root / "UCI HAR Dataset"
     feature_file = root / "features.txt"
     if not feature_file.exists():
-        raise FileNotFoundError(f"UCI HAR features.txt not found under {root}")
+        matches = list(root.rglob("features.txt"))
+        if len(matches) != 1:
+            raise FileNotFoundError(
+                f"expected exactly one UCI HAR features.txt under {root}; found {len(matches)}"
+            )
+        feature_file = matches[0]
+        root = feature_file.parent
     names = []
     for line in feature_file.read_text().splitlines():
         parts = line.strip().split(maxsplit=1)
