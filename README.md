@@ -334,3 +334,28 @@ implemented or a hypothesis as proven.
 ## License
 
 Apache License 2.0. See [LICENSE](LICENSE).
+
+## Few-shot regression adaptation (experimental)
+
+RIDPy includes a dependency-free ridge baseline and a support/query task
+evaluator. Each task gets a fresh estimator; fitting uses support data only,
+and query data is used only for scoring.
+
+```python
+from rid import FewShotRegressionTask, evaluate_few_shot_regression
+
+tasks = [FewShotRegressionTask(
+    "task-1",
+    support_features=[[0.0], [1.0], [2.0]],
+    support_targets=[1.0, 3.0, 5.0],
+    query_features=[[3.0], [4.0]],
+    query_targets=[7.0, 9.0],
+)]
+result = evaluate_few_shot_regression(tasks)
+print(result.mean_mse)
+```
+
+The reported across-task standard error is descriptive, not a confidence
+certificate. Correct task sampling and support/query separation remain the
+caller's responsibility. See
+[the few-shot adaptation guide](docs/architecture/FEW_SHOT_ADAPTATION.md).
