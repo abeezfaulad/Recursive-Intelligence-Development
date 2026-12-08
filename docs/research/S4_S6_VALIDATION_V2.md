@@ -16,7 +16,7 @@ The new S4 harness adds a paired fixed-development-quality curve:
 - records target attainment, query MSE, selected sample count, median fit-plus-development-prediction time, Python allocation peak, and parameter count;
 - paired seed-level differences are reported; seeds are not represented as independently sampled real-world tasks.
 
-The harness remains a synthetic CPU microbenchmark. It does not measure accelerator time, FLOPs, energy, end-to-end RID graph operations, or a real workload.
+The 20-seed exploratory pilot is recorded in docs/research/S4_FIXED_QUALITY_PILOT_V2_2026-12-08.md. It reached the fixed development target in 20/20 relational seeds versus 17/20 linear seeds; relational-minus-linear selected sample count was -179.2 [−253.47, −104.93], query MSE was -0.17211 [−0.18174, −0.16248], measured time was +30.5 microseconds [20.1, 40.8], and traced allocation was +90,548 bytes [83,421, 97,675]. This is a sample-efficiency/predictive-quality trade-off, not a computational-efficiency win. The harness remains a synthetic CPU microbenchmark. It does not measure accelerator time, FLOPs, energy, end-to-end RID graph operations, or a real workload.
 
 ### Required next S4 gate
 1. Add a matched real-data workload and freeze data/feature pipeline.
