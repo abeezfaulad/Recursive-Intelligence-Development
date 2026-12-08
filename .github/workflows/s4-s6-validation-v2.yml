@@ -6,6 +6,7 @@ on:
       - research/s4-s6-validation-v2
     paths:
       - src/rid/benchmarks/s4_efficiency.py
+      - scripts/run_s4_fixed_quality.py
       - tests/test_s4_efficiency.py
       - tests/test_s5_operational_reliability.py
       - .github/workflows/s4-s6-validation-v2.yml
@@ -38,3 +39,11 @@ jobs:
           python -m pip install -e ".[dev]"
       - name: Run S4 and S5 focused tests
         run: python -m pytest -q tests/test_s4_efficiency.py tests/test_s5_operational_reliability.py
+      - name: Run 20-seed S4 fixed-quality pilot
+        run: python scripts/run_s4_fixed_quality.py --seeds 20 --repetitions 7 --output s4-fixed-quality-results.json
+      - name: Upload S4 exploratory artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: rid-s4-fixed-quality-v2
+          path: s4-fixed-quality-results.json
+          if-no-files-found: error
