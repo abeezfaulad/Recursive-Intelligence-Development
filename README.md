@@ -23,14 +23,13 @@ previously unseen tasks while controlling retention risk, uncertainty, and cost.
 
 > **Current status: RIDPy 1.0.0 software release.** The `v1.0.0` GitHub Release is published with wheel and source distribution, and the tag-triggered workflow completed its build, test, optional-extra, and PyPI Trusted Publishing jobs successfully. A post-merge clean-environment verification against public PyPI has also passed for the core package and the GNN and OGB optional install paths. RID remains an experimental research framework: it is not a production autonomous intelligence system and has not been shown to outperform established AI frameworks.
 
-## Research
-
-[GINE relationship feature sensitivity bounds](docs/research/GINE_RELATIONSHIP_FEATURE_BOUNDS.md)
- objective
+## Research objective
 
 RID focuses on future-task learning rather than only current training loss.
 Its central research question is whether a structural change improves adaptation
 on held-out tasks without damaging previously learned capabilities.
+
+See the [GINE relationship feature sensitivity bounds](docs/research/GINE_RELATIONSHIP_FEATURE_BOUNDS.md) for the current model-specific mathematical result.
 
 ## Five-module architecture
 
