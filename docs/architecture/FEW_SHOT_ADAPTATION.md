@@ -108,8 +108,8 @@ print(comparison.confidently_improves)
 Improvement is defined as baseline MSE minus candidate MSE, so positive values
 favor the candidate. The function requires identical task IDs in identical
 order and reports paired differences, their mean, descriptive standard error,
-and a Hoeffding interval based on caller-declared deterministic bounds for
-each paired difference. The bound must be justified for the target task
+and a two-sided Hoeffding interval based on caller-declared deterministic bounds for
+each paired difference (alpha/2 allocated to each tail). The bound must be justified for the target task
 population; checking observed values does not prove the range assumption.
 Independent task-level sampling is required for coverage. The alpha value is
 per comparison, so allocate it across multiple comparisons (for example with
