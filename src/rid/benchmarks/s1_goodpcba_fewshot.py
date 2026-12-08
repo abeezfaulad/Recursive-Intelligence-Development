@@ -26,7 +26,7 @@ from .gnn_lab.goodpcba_gnn import GoodPCBAGNN, masked_bce_with_logits
 from .gnn_lab.goodpcba_loader import build_goodpcba_loaders
 
 
-DEFAULT_C_VALUES = (0.01, 0.1, 1.0, 10.0)
+DEFAULT_C_VALUES = (0.00001, 0.0001, 0.001, 0.01, 0.1, 1.0)
 PILOT_SEEDS = (2026, 2027, 2028)
 PILOT_MARGIN_SENSITIVITY = (0.01, 0.02, 0.05)
 
@@ -764,7 +764,7 @@ def main() -> None:
     parser.add_argument("--batch-size", type=int, default=128)
     parser.add_argument("--hidden-channels", type=int, default=64)
     parser.add_argument("--device", default="cpu")
-    parser.add_argument("--c-values", default="0.01,0.1,1,10")
+    parser.add_argument("--c-values", default="0.00001,0.0001,0.001,0.01,0.1,1")
     args = parser.parse_args()
     seeds = tuple(int(value) for value in args.seeds.split(",") if value.strip())
     c_values = tuple(float(value) for value in args.c_values.split(",") if value.strip())
