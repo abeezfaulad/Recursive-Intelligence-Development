@@ -121,7 +121,25 @@ class RIDTorchModel:
             for batch_x, batch_y in loader:
                 optimizer.zero_grad(set_to_none=True)
                 loss = criterion(self.network(batch_x), batch_y)
+                if not torch.isfinite(loss):
+                    raise FloatingPointError(
+                        "non-finite loss; batch update was not applied"
+                    )
                 loss.backward()
+                parameters = list(self.network.parameters())
+                with torch.no_grad():
+                    for parameter in parameters:
+                        if parameter.grad is None:
+                            continue
+                        if not torch.isfinite(parameter.grad).all():
+                            raise FloatingPointError(
+                                "non-finite gradient; batch update was not applied"
+                            )
+                        candidate = parameter - learning_rate * parameter.grad
+                        if not torch.isfinite(candidate).all():
+                            raise FloatingPointError(
+                                "non-finite parameter update; batch update was not applied"
+                            )
                 optimizer.step()
             record = self.evaluate(x, target)
             record["epoch"] = float(epoch + 1)
