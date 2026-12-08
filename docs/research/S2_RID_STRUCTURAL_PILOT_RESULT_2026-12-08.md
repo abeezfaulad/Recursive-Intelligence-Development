@@ -1,0 +1,45 @@
+# S2 FLIS-selected RID structural-update pilot — 2026-12-08
+
+**Workflow:** [48130995785](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48130995785)  
+**Artifact:** #16199671812 (`rid-s2-s6-exploratory-results`)  
+**Source commit:** `2538906d93012a9207795809f01a0664bef99fb3217b6b9941abcabcafcc6b09`  
+**Validation:** benchmark-and-test and PyTorch backend both completed successfully; test suite passed.  
+**Status:** exploratory synthetic pilot; not confirmatory.
+
+## Design
+
+Thirty independently seeded task streams, six tasks per stream, 12 base features, 96 training rows and 256 fixed evaluation rows per task, 60 SGD updates per task, and batch size 48. The generator includes a shared planted interaction x0*x1 plus task-specific linear drift.
+
+The actual RID arm uses four candidate typed relationship additions: (0,1), (2,3), (4,5), and (6,7). It measures all 16 subsets on a discovery/validation split of the first task, computes exact FLIS, chooses the coalition maximizing reconstructed interaction improvement minus a fixed 0.002-per-edge complexity penalty, applies the additions through `StructuralIntervention`/`RIDStructure`, and freezes the selected structure across the stream. A non-relational quadratic control adds the same number of features and standardizes them using training-only moments.
+
+## Main outcomes
+
+| Method | Mean forgetting | Final old-task risk | New-task acquisition risk |
+|---|---:|---:|---:|
+| Sequential fine-tuning | 1.11471 | 1.58262 | 0.47264 |
+| RID FLIS structural update | 1.11470 | 1.24829 | 0.13784 |
+| Matched non-relational control | 1.11802 | 1.59849 | 0.48583 |
+
+Paired RID-minus-control task-stream differences (30 seeds; ordinary paired t intervals):
+
+| Metric | Mean difference | 95% interval |
+|---|---:|---:|
+| Forgetting | −0.00332 | [−0.04351, +0.03688] |
+| Final old-task risk | −0.35020 | [−0.38596, −0.31445] |
+| New-task acquisition risk | −0.34799 | [−0.36112, −0.33486] |
+
+Against sequential fine-tuning, RID structural update changed forgetting by −0.0000002 (95% paired interval [−0.03535, +0.03535]), while final old-task risk changed by −0.33433 [−0.36556, −0.30310] and acquisition risk by −0.33480 [−0.34670, −0.32290].
+
+FLIS selected relationship (0,1) in 28/30 streams; it also selected (2,3) in two streams. Added feature counts were matched exactly between RID and the non-relational control (one feature in 28 streams, three features in two streams).
+
+## Interpretation and decision
+
+The structure helps the learner represent the deliberately planted shared interaction: acquisition risk and final old-task risk improve markedly relative to both fine-tuning and the matched non-relational feature control. **However, the forgetting metric does not improve.** The current arm therefore demonstrates a synthetic representation/acquisition benefit, not a knowledge-retention benefit. S2 is **NOT PASSED**.
+
+The matched-control comparison is still limited: feature count is matched, and control moments are estimated on training data only, but runtime/FLOPs, optimization geometry, and inductive bias are not matched. Ordinary paired t intervals treat seed-level streams as independent; they are exploratory and do not substitute for a preregistered analysis.
+
+## Next experiment
+
+A retention-focused extension now adds two matched arms: RID structure plus relation-weighted replay, and the matched non-relational representation plus the same replay algorithm. Both use the same 80-example memory cap. This tests whether the structural representation contributes to retention when paired with replay. The structure is still selected once and frozen; online graph revision and independent real continual-learning datasets remain required before a scientific S2 claim.
+
+No confirmatory task identities from S1 were used. No claim is made about real-world continual learning or superiority over general-purpose AI frameworks.
