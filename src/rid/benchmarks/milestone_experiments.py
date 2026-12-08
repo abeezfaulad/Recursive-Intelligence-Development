@@ -195,6 +195,8 @@ def run_s2(*, seeds: int = 30, n_tasks: int = 6, n_features: int = 12,
                 "selected_relation_count": (
                     structure_audit["selected_relation_count"] if method in method_tasks else 0
                 ),
+                "rid_added_feature_count": structure_audit["rid_added_feature_count"],
+                "matched_control_added_feature_count": structure_audit["matched_control_added_feature_count"],
                 "structural_selection_json": json.dumps(structure_audit, sort_keys=True)
                     if method == "rid_flis_structural_update" else "{}",
                 **{key: value for key, value in result.items()
