@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add a preliminary prior-art/originality audit separating established Möbius/Shapley interaction mathematics, polynomial features, graph structure learning, and GNN methods from RID's candidate systems-level research hypothesis.
+
 - Document the GINE RID relationship map's exact feature dimension, derivative, and local Lipschitz bound, with explicit limits on semantic and global guarantees.
 
 - Add a configurable hard cap on GOOD-PCBA GINE RID structural feature width to prevent uncontrolled quadratic relationship-interaction expansion.
