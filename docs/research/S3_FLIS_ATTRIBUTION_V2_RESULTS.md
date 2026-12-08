@@ -1,8 +1,9 @@
 # S3 FLIS attribution — v2 exploratory result audit
 
-**Workflow:** [#48140734024](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48140734024)  
-**Artifact:** #16205555984 (`rid-s3-flis-attribution`)  
-**Code revision tested:** `6042495ab2f8c89405fbffa4186dfdd57345b76afb486c88bdc9ee2691d5e4ee`  
+**Final workflow:** [#48140948234](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48140948234)  
+**Final artifact:** #16204402731 (`rid-s3-flis-attribution`)  
+**Final code revision:** `9cee12b290f3858b063be0121ff26c231479e1251f8a3a74517349a7ece03ce7`  
+**Initial v2 workflow:** [#48140734024](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48140734024), artifact #16205555984.  
 **Status:** exploratory synthetic mechanism evidence; S3 remains in progress.
 
 ## Configuration and execution
@@ -15,7 +16,7 @@
 - 750 exact-vs-Hessian intervals checked.
 - Learner-level experiment: 10 discovery episodes and 20 held-out validation episodes per seed; 24 support examples and 128 query examples.
 
-The workflow completed its focused tests, full 50-seed audit, and evidence upload successfully.
+The final workflow completed its focused tests, full 50-seed audit, and evidence upload successfully. The final artifact was downloaded and audited after the metric-label cleanup.
 
 ## Results
 
