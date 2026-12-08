@@ -23,6 +23,10 @@ previously unseen tasks while controlling retention risk, uncertainty, and cost.
 
 > **Current status: RIDPy 1.0.0 software release.** The `v1.0.0` GitHub Release is published with wheel and source distribution, and the tag-triggered workflow completed its build, test, optional-extra, and PyPI Trusted Publishing jobs successfully. A post-merge clean-environment verification against public PyPI has also passed for the core package and the GNN and OGB optional install paths. RID remains an experimental research framework: it is not a production autonomous intelligence system and has not been shown to outperform established AI frameworks.
 
+## RID Research v2 wiki
+
+The version-controlled [RID Research v2 wiki](docs/wiki/Home.md) documents the research question, mathematical assumptions, benchmark evidence and limitations, multi-language package strategy, and release checklist. RIDPy 1.0.0 remains the published software release; v2 is still a research-release candidate.
+
 ## Research objective
 
 RID focuses on future-task learning rather than only current training loss.
