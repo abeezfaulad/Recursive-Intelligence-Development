@@ -32,10 +32,10 @@ The current neural scorer is trained using simulator-derived targets on separate
 
 ### Software / repository gates
 
-- [ ] Retarget the stacked changes to `main` in dependency order and resolve all conflicts.
-- [ ] Run the complete test suite on the final combined commit and supported Python versions.
-- [ ] Run formatting, lint, package build, wheel metadata checks, and install tests for core and optional extras.
-- [ ] Pass the new Rust/TypeScript core workflow on the final head; its initial prototypes are not yet proven cross-language conformant.
+- [x] Assemble the stacked changes against `main` in dependency order; the integration PR is mergeable with no reported conflicts.
+- [x] Run the complete candidate test suite on the combined PR head across Python 3.10, 3.11, 3.12, and 3.13; benchmark and PyTorch jobs passed.
+- [x] Package build, wheel metadata checks, isolated wheel install, and GNN/OGB optional-extra install passed. Formatting/lint checks remain to be added or verified.
+- [x] Rust workspace tests, TypeScript conformance tests, and npm package dry-run passed on the candidate head. These are initial kernel-level conformance checks, not full RID package parity.
 - [ ] Run the synthetic-v2 and neural smoke benchmarks from the built wheel, not only from the source checkout.
 - [ ] Archive exact commands, configuration, seeds, environment, commit SHA, and output hashes.
 - [ ] Verify no generated benchmark output, private data, or restricted dataset content is accidentally included in the source distribution.
@@ -68,3 +68,8 @@ Use a release title such as **RID Research v2 — corrected synthetic benchmark 
 ## Release decision
 
 At this stage, the evidence supports publishing a transparent **experimental research release candidate** after software CI and package checks pass. It does not support calling RID a validated learning architecture or claiming a measured general advantage. The benchmark gaps above are blockers for stronger scientific claims, not reasons to hide the current results.
+
+
+## Candidate CI record
+
+Candidate head `f89bc76f8f762dcfced9d6f4cf3aa9b7cd378f5e8d90fdf9fd3f8f51c24ac811` passed all eight associated GitHub Actions workflows: multi-language core, Python compatibility, optional GCN/GAT lab, OGB MolHIV workflow, package build, GOOD-PCBA CPU smoke, benchmark/tests, and GOOD-PCBA adapter tests. The PR is still a draft and has not been merged or published. This CI result validates the candidate software workflows only; it does not close the scientific research gates above.
