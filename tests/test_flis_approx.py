@@ -192,3 +192,20 @@ def test_rejects_invalid_coordinatewise_third_derivative_bounds():
                 third_derivative_bound=1.0,
                 coordinatewise_third_derivative_bounds=bounds,
             )
+
+
+def test_face_local_certificate_never_replaces_a_tighter_global_bound():
+    result = approximate_flis_from_loss_derivatives(
+        [0.0, 0.0],
+        [[0.0, 0.0], [0.0, 0.0]],
+        third_derivative_bound=1.0,
+        subsets=[(0, 1)],
+        coordinatewise_third_derivative_bounds={
+            (0, 0, 1): 1.0,
+            (0, 1, 1): 1.0,
+        },
+    )
+    key = frozenset({0, 1})
+    global_bound = (2.0 + 2.0 ** 1.5) / 6.0
+    assert result.absolute_error_bounds[key] == pytest.approx(global_bound)
+    assert result.bound_methods[key] == "global_operator_norm_taylor"
