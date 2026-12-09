@@ -89,3 +89,28 @@ def test_v2_adapter_rejects_surrogates_and_bool_losses():
     with pytest.raises(FLISV2Error) as error:
         compute_flis_v2(invalid_loss)
     assert error.value.code == "NONFINITE_INPUT"
+
+
+def test_v2_adapter_uses_normative_error_categories():
+    base = {
+        "spec_version": "2.0",
+        "operation": "compute_flis",
+        "interventions": ["a"],
+        "coalition_losses": [
+            {"coalition": [], "loss": 1.0},
+            {"coalition": ["a"], "loss": 0.5},
+        ],
+    }
+    cases = [
+        ({**base, "interventions": ["a", "a"]}, "DUPLICATE_INTERVENTION"),
+        ({**base, "interventions": [" "]}, "EMPTY_OR_INVALID_IDENTIFIER"),
+        ({**base, "interventions": list(map(str, range(21)))}, "LIMIT_EXCEEDED"),
+        ({**base, "coalition_losses": [
+            {"coalition": [], "loss": 1.0},
+            {"coalition": ["a"], "loss": "0.5"},
+        ]}, "INVALID_ARGUMENT"),
+    ]
+    for request, expected_code in cases:
+        with pytest.raises(FLISV2Error) as error:
+            compute_flis_v2(request)
+        assert error.value.code == expected_code
