@@ -25,6 +25,20 @@ function isWellFormedUnicode(value) {
   return true;
 }
 
+function isUnicodeWhiteSpaceOnly(value) {
+  if (value.length === 0) return false;
+  for (const character of value) {
+    const point = character.codePointAt(0);
+    const white = (point >= 0x0009 && point <= 0x000d)
+      || point === 0x0020 || point === 0x0085 || point === 0x00a0 || point === 0x1680
+      || (point >= 0x2000 && point <= 0x200a)
+      || point === 0x2028 || point === 0x2029 || point === 0x202f
+      || point === 0x205f || point === 0x3000;
+    if (!white) return false;
+  }
+  return true;
+}
+
 function canonicalCoalition(coalition) {
   return [...coalition].sort(compareUnicodeScalarStrings);
 }
@@ -46,7 +60,7 @@ export function computeFlis(interventions, coalitionLosses) {
   if (n > MAX_INTERVENTIONS) throw new RangeError("exact FLIS is limited to " + MAX_INTERVENTIONS + " interventions");
   const known = new Set();
   for (const id of interventions) {
-    if (typeof id !== "string" || id.trim().length === 0 || !isWellFormedUnicode(id)) {
+    if (typeof id !== "string" || isUnicodeWhiteSpaceOnly(id) || !isWellFormedUnicode(id)) {
       throw new TypeError("intervention identifiers must be non-empty well-formed Unicode strings");
     }
     if (known.has(id)) throw new TypeError("duplicate intervention: " + id);
