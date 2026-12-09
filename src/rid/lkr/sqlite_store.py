@@ -176,7 +176,7 @@ class SQLiteKnowledgeStore:
         except Exception:
             self._db.execute("ROLLBACK")
             raise
-        return self.current
+        return KnowledgeVersion(next_version, json.loads(payload), current, candidate_id)
 
     def apply(
         self,
