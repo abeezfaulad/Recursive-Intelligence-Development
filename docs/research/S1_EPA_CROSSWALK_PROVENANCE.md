@@ -29,6 +29,17 @@ The US EPA's ToxCast data page identifies invitrodb v4.3, released August 2025, 
 
 EPA's published page states that v4.3 is the most recent release and that previous ToxCast releases remain available for ongoing analyses. The Clowder file record exposes the workbook checksum and size. These metadata establish a traceable official source record, **not** that the workbook contents have been inspected in this work session.
 
+## Historical release candidates identified
+
+The current v4.3 workbook is not the only relevant official source. The EPA archive exposes historical releases, and a 2022 v3.5 summary archive provides a plausible intermediate annotation reference:
+
+- [EPA previous ToxCast releases](https://www.epa.gov/comptox-tools/exploring-toxcast-data) links to the official previous-release archive, DOI `10.23645/epacomptox.6062551`.
+- The EPA's older data page documents historical invitrodb v1/v2 releases and a 2015 example citation; the DeepChem loader's cited ToxCast chemical landscape paper is Richard et al. (2016). This suggests that a 2015/2016 release should be investigated first, but does not prove which release generated the processed MoleculeNet matrix.
+- The [June 2022 v3.5 summary archive record](https://clowder.edap-cluster.com/files/62c43680e4b01d27e3b2b645?dataset=62c435afe4b01d27e3b2b603) identifies `INVITRODB_V3_5_SUMMARY.zip` (1.7 GB, SHA-256 `c497260e158b01f8b04276e720b7baa48140e7492c2105a5a2130aef925f1bde`). Its inventory includes `assay_annotation_information_invitrodb_v3_5.xlsx`, `assay_methods_invitrodb_v3_5.xlsx`, and gene-target information.
+- The archive's [README/file inventory](https://clowder.edap-cluster.com/files/62fa82fee4b055edffc39680/blob#page=1) describes the v3.5 summary files as the same structure as v3.4 with updates for v3.5.
+
+The v3.5 archive is a later release than the 2016 source paper and should be treated as a bridge/candidate source, not automatically the original source version. The historical v1/v2 archive and the v3.5 annotation are candidates to compare against the pinned 617 task names. We must identify the best-supported original release before assigning source-version IDs.
+
 ## Compatibility finding
 
 Do not treat the current v4.3 annotation workbook as automatically compatible with the 617 task columns in the pinned MoleculeNet/DeepChem matrix.
