@@ -1,6 +1,7 @@
 name: S1 ToxCast inference and leakage guards
 
 on:
+  workflow_dispatch:
   pull_request:
     branches:
       - research/s1-task-feasibility-audit
