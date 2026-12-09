@@ -1,0 +1,157 @@
+{
+  "spec_version": "2.0",
+  "operation": "compute_flis",
+  "cases": [
+    {
+      "id": "duplicate-intervention",
+      "expected_error_code": "DUPLICATE_INTERVENTION",
+      "request": {
+        "spec_version": "2.0",
+        "operation": "compute_flis",
+        "interventions": ["a", "a"],
+        "coalition_losses": []
+      }
+    },
+    {
+      "id": "empty-intervention-identifier",
+      "expected_error_code": "EMPTY_OR_INVALID_IDENTIFIER",
+      "request": {
+        "spec_version": "2.0",
+        "operation": "compute_flis",
+        "interventions": [""],
+        "coalition_losses": []
+      }
+    },
+    {
+      "id": "unicode-whitespace-identifier",
+      "expected_error_code": "EMPTY_OR_INVALID_IDENTIFIER",
+      "request": {
+        "spec_version": "2.0",
+        "operation": "compute_flis",
+        "interventions": [" "],
+        "coalition_losses": []
+      }
+    },
+    {
+      "id": "unknown-intervention",
+      "expected_error_code": "UNKNOWN_INTERVENTION",
+      "request": {
+        "spec_version": "2.0",
+        "operation": "compute_flis",
+        "interventions": ["a"],
+        "coalition_losses": [
+          {"coalition": [], "loss": 1},
+          {"coalition": ["b"], "loss": 0}
+        ]
+      }
+    },
+    {
+      "id": "duplicate-coalition-member",
+      "expected_error_code": "DUPLICATE_COALITION",
+      "request": {
+        "spec_version": "2.0",
+        "operation": "compute_flis",
+        "interventions": ["a"],
+        "coalition_losses": [
+          {"coalition": [], "loss": 1},
+          {"coalition": ["a", "a"], "loss": 0}
+        ]
+      }
+    },
+    {
+      "id": "duplicate-set-valued-coalition-row",
+      "expected_error_code": "DUPLICATE_COALITION",
+      "request": {
+        "spec_version": "2.0",
+        "operation": "compute_flis",
+        "interventions": ["a", "b"],
+        "coalition_losses": [
+          {"coalition": [], "loss": 2},
+          {"coalition": ["a"], "loss": 1},
+          {"coalition": ["a", "b"], "loss": 0},
+          {"coalition": ["b", "a"], "loss": 0}
+        ]
+      }
+    },
+    {
+      "id": "incomplete-coalition-table",
+      "expected_error_code": "INCOMPLETE_COALITION_TABLE",
+      "request": {
+        "spec_version": "2.0",
+        "operation": "compute_flis",
+        "interventions": ["a"],
+        "coalition_losses": [
+          {"coalition": [], "loss": 1}
+        ]
+      }
+    },
+    {
+      "id": "string-loss-is-not-a-number",
+      "expected_error_code": "INVALID_ARGUMENT",
+      "request": {
+        "spec_version": "2.0",
+        "operation": "compute_flis",
+        "interventions": ["a"],
+        "coalition_losses": [
+          {"coalition": [], "loss": "1"},
+          {"coalition": ["a"], "loss": 0}
+        ]
+      }
+    },
+    {
+      "id": "boolean-loss-is-not-a-number",
+      "expected_error_code": "INVALID_ARGUMENT",
+      "request": {
+        "spec_version": "2.0",
+        "operation": "compute_flis",
+        "interventions": ["a"],
+        "coalition_losses": [
+          {"coalition": [], "loss": true},
+          {"coalition": ["a"], "loss": 0}
+        ]
+      }
+    },
+    {
+      "id": "unknown-request-field",
+      "expected_error_code": "INVALID_ARGUMENT",
+      "request": {
+        "spec_version": "2.0",
+        "operation": "compute_flis",
+        "interventions": [],
+        "coalition_losses": [
+          {"coalition": [], "loss": 1}
+        ],
+        "unexpected": true
+      }
+    },
+    {
+      "id": "too-many-interventions",
+      "expected_error_code": "LIMIT_EXCEEDED",
+      "request": {
+        "spec_version": "2.0",
+        "operation": "compute_flis",
+        "interventions": [
+          "i00", "i01", "i02", "i03", "i04", "i05", "i06",
+          "i07", "i08", "i09", "i10", "i11", "i12", "i13",
+          "i14", "i15", "i16", "i17", "i18", "i19", "i20"
+        ],
+        "coalition_losses": []
+      }
+    },
+    {
+      "id": "finite-input-overflows-during-transform",
+      "expected_error_code": "NONFINITE_RESULT",
+      "request": {
+        "spec_version": "2.0",
+        "operation": "compute_flis",
+        "interventions": ["a", "b"],
+        "coalition_losses": [
+          {"coalition": [], "loss": 0},
+          {"coalition": ["a"], "loss": -1.7e308},
+          {"coalition": ["b"], "loss": 1.7e308},
+          {"coalition": ["a", "b"], "loss": -1.7e308}
+        ]
+      }
+    }
+  ]
+}
