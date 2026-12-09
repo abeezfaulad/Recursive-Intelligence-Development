@@ -285,3 +285,23 @@ This is the durable execution record for preparing stable `ridpy==2.0.0`. Update
 - No PyPI publication.
 - No dataset permission request made; GOOD-PCBA remains retired and source-specific rights unresolved.
 - S1–S6 remain NOT PASSED; no scientific superiority claim is made.
+
+
+## 2026-12-09 — Unified V2 branch integration record
+
+- [x] Carried #130's current FLIS numerical implementation, strict one-sided certificate audit, derivative-error propagation, and tests into #125.
+- [x] Carried #127's FLIS v2 adapter, spec, schemas, fixtures, Rust/TypeScript finite-set kernels, Unicode White_Space rules, benchmark harness, and conformance tests into #125.
+- [x] Reconciled the combined public API in #125: five-module exports plus FLIS v2 error/operation exports and intervention cap.
+- [x] Carried #129 atomic LKR regression coverage into #125.
+- [x] Carried #128 non-publishing release workflow into #125; automatic tag publishing is disabled on the integration branch.
+- [x] Carried #132 Apache-2.0/data boundary policy into #125.
+- [x] Carried #133 GOOD-PCBA workflow/CLI retirement into #125.
+- [x] Carried #134 OGB data-access-disabled workflow into #125; removed the OGB optional extra and console entry point from the V2 candidate.
+- [x] Updated README and packaging documentation to mark OGB/GOOD-PCBA historical and retired/disabled.
+- [ ] Exact-head combined CI for #125 remains pending. Latest integration head `36879a154edb317b63737b1aa025af88f0f36085fa39075ed71ecaec7d277667` had a push conformance workflow queued; PR workflow checks had not completed.
+- [x] Specialist CI evidence: #127 7/7 success; #130 6/6 success; #128 7/7 success; #129 6/6 success; #132 6/6 success; #133 5/5 success; #134 10/10 success. These do not substitute for combined CI or independent review.
+- [ ] Independent review of the integrated #125 diff and release workflow remains outstanding.
+- [ ] Stable package version/citation metadata remain 1.0.0; no 2.0.0 stable candidate built.
+- [ ] Repository branch/tag protections remain unverified; main's old tag-triggered publisher remains until an authorized integration.
+- [ ] S1–S6 remain NOT PASSED; F-13 remains open; GOOD-PCBA/OGB data rights remain uncleared.
+- No merge, tag, GitHub Release, or PyPI publication performed.
