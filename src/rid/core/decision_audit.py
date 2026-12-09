@@ -126,6 +126,10 @@ def audit_flis_approximation(approximation: FLISApproximation, *,
         raise ValueError("gradient error bounds must be finite and non-negative")
     if any(not isfinite(float(v)) or float(v) < 0 for row in hessian_errors for v in row):
         raise ValueError("Hessian error bounds must be finite and non-negative")
+    for i in range(approximation.dimension):
+        for j in range(i + 1, approximation.dimension):
+            if not isclose(float(hessian_errors[i][j]), float(hessian_errors[j][i]), rel_tol=0.0, abs_tol=tol):
+                raise ValueError("Hessian error bounds must be symmetric")
     interaction_keys = set(approximation.interactions)
     if interaction_keys != set(approximation.absolute_error_bounds):
         raise ValueError("interaction and error-bound keys differ")
