@@ -196,7 +196,7 @@ This is the durable execution record for preparing stable `ridpy==2.0.0`. Update
 - [x] Discovered that earlier open-PR CI heads had automatically run the one-epoch OGB MolHIV smoke before the manual-only gate was propagated.
 - [x] Identified ten historical OGB output artifacts; run IDs, artifact IDs and scheduled expiry dates are recorded in the PR #126 S2–S6 tracker.
 - [x] These small output artifacts have not been inspected or reused and are not confirmatory evidence. No source-rights clearance is claimed.
-- [x] The OGB workflow now requires all of: manual `workflow_dispatch`, `run_data_smoke=true`, `data_rights_reviewed=true`, and repository variable `RID_OGB_DATA_RIGHTS_VERIFIED=true`. The variable is not set by this work.
+- [x] The OGB data-smoke job is now hard-disabled with `if: false` across all open PR branches until source rights and S1 preregistration are verified. Re-enabling requires an explicit reviewed code change.
 - [x] The rights gate has been propagated across all open PR branches to prevent future automatic/manual OGB data smoke without review.
 - [ ] Existing OGB artifacts cannot be deleted through the available GitHub connection. Repository owner must delete them manually in Actions → run → Artifacts or allow scheduled expiry. The same applies to the two historical GOOD-PCBA artifacts recorded in issue #6.
 - [ ] OGB MolHIV is not approved as a replacement benchmark until upstream source rights are independently verified. S1 remains NOT PASSED.
