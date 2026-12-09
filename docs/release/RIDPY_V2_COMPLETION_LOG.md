@@ -305,3 +305,20 @@ This is the durable execution record for preparing stable `ridpy==2.0.0`. Update
 - [ ] Repository branch/tag protections remain unverified; main's old tag-triggered publisher remains until an authorized integration.
 - [ ] S1–S6 remain NOT PASSED; F-13 remains open; GOOD-PCBA/OGB data rights remain uncleared.
 - No merge, tag, GitHub Release, or PyPI publication performed.
+
+
+## 2026-12-09 — Exact-head combined CI progress
+
+For PR #125 head `36879a154edb317b63737b1aa025af88f0f36085fa39075ed71ecaec7d277667`:
+- [x] Package build passed.
+- [x] Benchmark and core tests passed, including PyTorch backend.
+- [x] Optional GCN/GAT smoke passed.
+- [x] OGB data-access-disabled validation passed (core-only; no dataset access).
+- [x] Python FLIS reference fixtures passed.
+- [x] Rust FLIS core passed.
+- [x] TypeScript FLIS SDK passed.
+- [x] Push-triggered five-module integration conformance audit passed.
+- [ ] Same-runner Python/Rust/TypeScript timing comparison remains in progress.
+- [ ] Independent review remains outstanding; PR #125 is still draft and unmerged.
+
+These results are engineering evidence only. They do not pass S1–S6, close F-13, establish full five-module cross-language parity, or clear dataset rights. No stable candidate, tag, release, or publication exists.
