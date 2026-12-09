@@ -1,9 +1,10 @@
-name: RID Five-Module Integration Audit
+name: RID V2 remediation conformance audit
 
 on:
   push:
     branches:
       - audit/rid-five-module-integration-2026-12-09
+      - remediation/ridpy-v2-blockers
   workflow_dispatch:
 
 permissions:
@@ -12,21 +13,45 @@ permissions:
 jobs:
   conformance:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
-      - name: Configure Git SHA-256 object format
-        run: git config --global init.defaultObjectFormat sha256
-      - name: Check out dedicated audit branch
+      - name: Check out exact triggering commit
         uses: actions/checkout@v4
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Install package and test dependencies
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install Python package and test dependencies
         run: |
           python -m pip install --upgrade pip
           python -m pip install -e ".[dev]"
-      - name: Run complete test suite
+          python -m pip install build twine
+      - name: Run complete Python test suite
         run: pytest -q
+      - name: Run Rust FLIS tests
+        run: cargo test --workspace
+      - name: Run TypeScript FLIS tests
+        run: npm test --prefix packages/rid-ts
+      - name: Verify TypeScript package archive
+        working-directory: packages/rid-ts
+        run: npm pack --dry-run
+      - name: Build and validate Python distributions
+        run: |
+          python -m build
+          python -m twine check dist/*
+      - name: Install built wheel in a clean environment
+        run: |
+          python -m venv /tmp/rid-remediation-wheel
+          /tmp/rid-remediation-wheel/bin/python -m pip install --upgrade pip
+          /tmp/rid-remediation-wheel/bin/python -m pip install dist/*.whl
+          /tmp/rid-remediation-wheel/bin/python -c "import rid; print('installed rid:', rid.__version__)"
       - name: Measure module integration overhead
         run: |
           python benchmarks/five_module_integration.py \
@@ -36,6 +61,6 @@ jobs:
       - name: Upload integration audit measurements
         uses: actions/upload-artifact@v4
         with:
-          name: rid-five-module-integration-audit
+          name: rid-v2-remediation-conformance
           path: audit-results/
           if-no-files-found: error
