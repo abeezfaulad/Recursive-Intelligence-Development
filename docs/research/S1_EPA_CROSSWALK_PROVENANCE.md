@@ -141,3 +141,41 @@ Workbook retrieval is no longer blocked. The remaining blocker is historical com
 ## Scientific status
 
 The current 378-group map remains a task-name heuristic. It is not an EPA-curated assay ontology and does not establish independent biological families. The 95 provisional confirmatory groups are suitable for design sensitivity calculations only; they are not yet approved confirmatory resampling units. S1 remains **NOT PASSED**.
+
+
+## Secondary metadata cross-check (not the historical source of record)
+
+A separate cross-check was retrieved from the USGS `DOI-USGS/toxEval` repository at commit
+`74f5164ba75bddbc74237e6ae39946ded8b5daff`, file `R/sysdata.rda`. The retrieved
+file SHA-256 is `36699b527d0471cb8b41dabca4aa2f13d34d36b752247e9bf43ea4565255f0de`.
+Its `end_point_info` object contains 1,499 rows and 14 columns.
+
+This object is **not** the October 2015 invitrodb_v2 assay summary. The same repository's
+`vignettes/update_data.Rmd` documents that `end_point_info` is assembled from
+`prod_internal_invitrodb_v4_1`. It is therefore a v4.1 cross-check only. Against the
+617 DeepChem task identities, 247 names match exactly; 477 match only after removing
+direction suffixes and normalizing hour notation; 140 remain unmatched. These normalized
+matches are aliases, not proof of endpoint identity. The object exposes 51 target
+families, 26 assay sources, and 40 tissues, but none of these later-release groupings
+may define the v2 confirmatory split or independent units.
+
+The cross-check artifact is GitHub Actions run
+`48254696625` (artifact `16260371057`). Its successful extraction confirms the
+secondary package file is readable and hash-pinned; it does not resolve the historical
+v2 crosswalk.
+
+## S1 inference implementation correction
+
+The protocol branch had regressed from the validated family-bootstrap implementation
+used in the 60-task development pilot. The corrected implementation now reports the
+task-weighted estimate separately, computes within-family means first, and resamples
+family means for the equal-family-weighted interval. Regression tests cover unequal
+family sizes, deterministic resampling, missing family mappings, invalid replicate
+counts, and the one-cluster no-interval case.
+
+The 60-task pilot artifact (workflow run `48247227139`, commit
+`b2a223e5244bca1e25e9141207e0821347e7beab63c80ab3dce977b016e8b7f8`) used the
+correct equal-family bootstrap and reported both estimands. The protocol-branch
+restoration is committed, but its dedicated regression job has not yet produced a
+green result. Treat the earlier 60-task descriptive result as development-only,
+not confirmatory evidence.
