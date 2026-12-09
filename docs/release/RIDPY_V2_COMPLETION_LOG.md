@@ -253,3 +253,35 @@ This is the durable execution record for preparing stable `ridpy==2.0.0`. Update
 - No PR merged or closed; no tags moved or created; no GitHub Release or PyPI publication.
 - CI success is not independent review, dataset-rights clearance, or scientific validation.
 - S1–S6 remain NOT PASSED; F-13 remains unresolved; no stable `2.0.0` candidate exists; repository branch/tag protections remain unverified.
+
+
+## 2026-12-09 — Principal remediation actions in this chat
+
+### FLIS certificate audit (#130)
+- [x] Removed tolerance from one-sided deterministic certificate validation. The audit rejects any reported error bound below the recomputed required bound; larger conservative bounds are accepted.
+- [x] Added a regression test for a shortfall smaller than the former default tolerance.
+- [x] Corrected the older forged-bound test: its previous fixture had a zero third-derivative bound and a claimed bound of 42, which is a valid conservative overestimate, not a forgery. It now supplies a positive third-derivative bound and claims zero error.
+- Commits: `62bfa2826a25ec43ff6245e5a4433edf6478900b345608132f2111ecd44ec70a`, `c7bec1df948e222c2e5563b9254c780416842bfce384cbdbd487de680ebfade1`, `947db5dfb182c1bcc838271e15917a159c16c0f4e2c0e9cc118e6c0f0c09026d`.
+- [ ] Fresh exact-head CI still running at last poll. F-13 remains open because the caller-supplied third-derivative bound is not independently proven uniformly over the intervention domain and floating-point widening is not machine-checked interval arithmetic.
+
+### Cross-language FLIS (#127)
+- [x] Defined the exact Unicode 15.1 White_Space set in `spec/v2/FLIS.md`.
+- [x] Aligned Python, Rust, and TypeScript whitespace-only identifier validation with the explicit set; avoided runtime-specific whitespace predicates.
+- [x] Added tests for U+0085 and U+001C across the three implementations.
+- Commits: `8844383b5eac2ab8d24d4583378daa497dc4cae584dd17ebd4603eb06987a828`, `f41cc7915c1d97133bbfac6c57cf6be399479947980410c9b82c774ed0657ec4`, `9aea864f4ebd3554358801a665c4e56d4c65aef8ae638a1d94c5cb26399f40cb`, `9fd09e4df1bc55ea077aee9c0416860660aae9fd594fac68c2585b7f22ba3e7c`, `207666c5bcf27804464f0e639b9c4131c4c56bb47614a4bbdaf3a3a08716b585`, `de4c3aefded405793b4fb424acd5a15515e9aa560f0b968402b88d27966d384d`.
+- [x] Current run's Python compatibility and multi-language core jobs passed; other PR checks were still running at the last poll.
+- [ ] Full five-module Rust/TypeScript ports remain out of scope and are not claimed.
+
+### Five-module/LKR integration (#125)
+- [x] Carried PR #129's expanded SQLite regression tests into #125.
+- [x] Added PR #129's in-memory and SQLite concurrency tests to #125.
+- [x] Replaced #125's manual-only OGB data-smoke workflow with the data-access-disabled workflow from #134/#128.
+- Commits: `c6f14a7057728618265cb1178d2beddadf0ae24803da3353c9e95eeff19003f3`, `765acbb58b5106aae4c10769d7fa558b35f18d082b80b44101180ea0a8b3058f`, `e273077df948c5d29ce5f38eba74fa6d7cb2f61cf7a56c12158d4d1c5e202c51`.
+- [ ] Combined exact-head CI and independent code review pending. PR #129 remains open; no merge or close action taken.
+
+### Explicit safety boundary
+- No PR merged or closed.
+- No release tag or GitHub Release created.
+- No PyPI publication.
+- No dataset permission request made; GOOD-PCBA remains retired and source-specific rights unresolved.
+- S1–S6 remain NOT PASSED; no scientific superiority claim is made.
