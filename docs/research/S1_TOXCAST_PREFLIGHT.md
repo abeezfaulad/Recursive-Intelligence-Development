@@ -25,7 +25,9 @@ The command `rid-s1-toxcast-preflight` takes a local CSV/CSV.GZ and requires the
 5. The confirmatory task identities and confirmatory compound-scaffold groups are frozen in the manifest. Query label values in discovery, validation, and confirmatory partitions are not inspected by this preflight.
 6. No GOOD-PCBA task identities or outcomes are reused.
 
-The exact MoleculeNet/DeepChem source bytes have SHA-256 `02c8b96da666884a13746e4891fc10b4f81f51fa14e0060df1db7da0223b46c6` (404,948 bytes); the CI workflow now fails closed if the upstream file differs. The first run exposed invalid RDKit SMILES. The completed label-blind preflight excluded 18 parse/sanitization failures, records their original CSV rows and SMILES hashes, and preserves the raw row count in the manifest. These exclusions must be independently reviewed before preregistration.\n\nThe default minimum of 80 support-feasible confirmatory assay tasks is an operational feasibility floor only. It is not a power calculation. Even after family grouping, task dependence within the confirmatory population requires cluster-aware inference and a documented effective-sample-size/power analysis.
+The exact MoleculeNet/DeepChem source bytes have SHA-256 `02c8b96da666884a13746e4891fc10b4f81f51fa14e0060df1db7da0223b46c6` (404,948 bytes); the CI workflow now fails closed if the upstream file differs. The first run exposed invalid RDKit SMILES. The completed label-blind preflight excluded 18 parse/sanitization failures, records their original CSV rows and SMILES hashes, and preserves the raw row count in the manifest. These exclusions must be independently reviewed before preregistration.
+
+The default minimum of 80 support-feasible confirmatory assay tasks is an operational feasibility floor only. It is not a power calculation. Even after family grouping, task dependence within the confirmatory population requires cluster-aware inference and a documented effective-sample-size/power analysis.
 
 ## Run
 
