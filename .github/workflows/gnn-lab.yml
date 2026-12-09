@@ -81,6 +81,7 @@ jobs:
             local expected="$3"
             local downloaded=false
             for url in \
+              "https://clowder.edap-cluster.com/files/$file_id/blob" \
               "https://clowder.edap-cluster.com/clowder/api/files/$file_id/download" \
               "https://clowder.edap-cluster.com/api/files/$file_id/download" \
               "https://clowder.edap-cluster.com/files/$file_id/download"; do
