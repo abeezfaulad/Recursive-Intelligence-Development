@@ -24,10 +24,10 @@ def _torch_stack():
 
 def _load_collated_dataset(path: Path):
     torch, InMemoryDataset, _, _ = _torch_stack()
-    try:
-        payload = torch.load(path, map_location="cpu", weights_only=False)
-    except TypeError:
-        payload = torch.load(path, map_location="cpu")
+    # Never enable unrestricted pickle loading. This historical path uses
+    # PyTorch's restricted weights-only unpickler and fails closed when a
+    # payload requires arbitrary Python object construction.
+    payload = torch.load(path, map_location="cpu", weights_only=True)
     if not isinstance(payload, tuple) or len(payload) != 2:
         raise ValueError(f"unexpected PyG collated dataset format: {path}")
     data, slices = payload
@@ -128,11 +128,15 @@ def build_goodpcba_loaders(
     validation_limit: int | None = None,
     seed: int = 2026,
 ):
-    """Load train plus group-disjoint discovery/validation subsets.
+    """Disabled: GOOD-PCBA is retired pending source-specific rights review.
 
-    The official OOD test file is deliberately never opened by this function.
-    Limits are useful for smoke tests; use None for the complete split.
+    Historical adapters remain in the repository for provenance only. This
+    entry point must not load, preprocess, or train on GOOD-PCBA data.
     """
+    raise RuntimeError(
+        "GOOD-PCBA is retired: source-specific data rights remain unresolved; "
+        "no dataset loading or experiments are permitted."
+    )
     torch, _, DataLoader, Subset = _torch_stack()
     root = Path(preflight_dir)
     summary_path = root / "preflight-summary.json"
