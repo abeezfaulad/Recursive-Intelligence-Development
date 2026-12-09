@@ -18,7 +18,7 @@ class FLISV2Error(ValueError):
 
 def _identifier(value: Any, label: str) -> str:
     if not isinstance(value, str) or not value.strip():
-        raise FLISV2Error("INVALID_IDENTIFIER", f"{label} must be a non-empty string")
+        raise FLISV2Error("EMPTY_OR_INVALID_IDENTIFIER", f"{label} must be a non-empty string")
     try:
         value.encode("utf-8", errors="strict")
     except UnicodeEncodeError as exc:
@@ -30,7 +30,7 @@ def _identifier(value: Any, label: str) -> str:
 
 def _finite_loss(value: Any, label: str) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise FLISV2Error("NONFINITE_INPUT", f"{label} must be a finite JSON number")
+        raise FLISV2Error("INVALID_ARGUMENT", f"{label} must be a JSON number")
     try:
         number = float(value)
     except (OverflowError, TypeError, ValueError) as exc:
@@ -54,10 +54,10 @@ def compute_flis_v2(request: Mapping[str, Any]) -> dict[str, Any]:
     post-transform and Shapley values for finite binary64 results.
     """
     if not isinstance(request, Mapping):
-        raise FLISV2Error("INVALID_REQUEST", "request must be an object")
+        raise FLISV2Error("INVALID_ARGUMENT", "request must be an object")
     required = {"spec_version", "operation", "interventions", "coalition_losses"}
     if set(request) != required:
-        raise FLISV2Error("INVALID_REQUEST", "request fields do not match the v2 schema")
+        raise FLISV2Error("INVALID_ARGUMENT", "request fields do not match the v2 schema")
     if request["spec_version"] != "2.0" or request["operation"] != "compute_flis":
         raise FLISV2Error("INVALID_REQUEST", "unsupported FLIS spec version or operation")
 
