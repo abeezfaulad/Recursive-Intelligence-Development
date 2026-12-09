@@ -81,8 +81,10 @@ keep query labels out of proposal generation and tuning.
   failure, and process-exit recovery. Broader production operations,
   multi-process contention, disk/I/O failures, backup/restore drills, and
   external reliability review remain open.
-- The GOOD-PCBA scaffold/covariate dataset is the next candidate for a metadata
-  and data-loading preflight; no adapter or experiment is complete.
+- GOOD-PCBA is retired from active research and release validation because
+  128 source-specific assay terms remain unresolved. Its loader now fails closed;
+  historical adapters and reports are retained only as provenance and must not
+  be used for new data access, experiments, or release validation.
 - RID is a research framework, not a production autonomous intelligence
   system. It has not been shown to outperform established AI frameworks.
 
