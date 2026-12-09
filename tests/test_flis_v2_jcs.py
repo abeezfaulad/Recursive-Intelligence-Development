@@ -40,7 +40,7 @@ def test_jcs_result_preserves_non_ascii_identifiers_without_normalization():
     wire = compute_flis_v2_json(json.dumps(request, ensure_ascii=False))
     decoded = json.loads(wire)
     assert decoded["result"]["interventions"] == ["é", "e\u0301"]
-    assert b"é".decode("utf-8").encode("utf-8") in wire
+    assert "é".encode("utf-8") in wire
 
 
 def test_raw_json_duplicate_member_names_are_rejected():
