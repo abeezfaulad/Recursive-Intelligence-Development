@@ -49,3 +49,23 @@ jobs:
             tests/test_s1_toxcast_preflight.py \
             tests/test_s1_cluster_power_sensitivity.py \
             tests/test_s1_fsmol_metadata_audit.py
+      - name: Fetch pinned FS-Mol metadata only (no datapoints or labels)
+        run: |
+          mkdir -p .tmp/fsmol-metadata artifacts
+          curl --fail --location --silent --show-error \
+            https://raw.githubusercontent.com/microsoft/FS-Mol/92aa95daba3f43863227e65be85a07b4a2ee754f/datasets/fsmol-0.1.json \
+            --output .tmp/fsmol-metadata/fsmol-0.1.json
+          curl --fail --location --silent --show-error \
+            https://raw.githubusercontent.com/microsoft/FS-Mol/92aa95daba3f43863227e65be85a07b4a2ee754f/datasets/targets/target_info.csv \
+            --output .tmp/fsmol-metadata/target_info.csv
+          sha256sum .tmp/fsmol-metadata/fsmol-0.1.json .tmp/fsmol-metadata/target_info.csv
+          python scripts/research/audit_fsmol_metadata.py \
+            --task-list .tmp/fsmol-metadata/fsmol-0.1.json \
+            --target-info .tmp/fsmol-metadata/target_info.csv \
+            --output artifacts/fsmol_metadata_audit.json
+      - name: Preserve FS-Mol metadata audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: fsmol-metadata-audit
+          path: artifacts/fsmol_metadata_audit.json
+          if-no-files-found: error
