@@ -41,7 +41,7 @@ jobs:
             --output tests/test_s1_toxcast_preflight.py
           mkdir -p scripts src/rid/theory
           curl --fail --location --retry 3 --connect-timeout 30 --max-time 120 \
-            https://raw.githubusercontent.com/abeezfaulad/Recursive-Intelligence-Development/77a28c550d44ae89e027b4a7a7aade9df2bc0aed4e007a146e0557e9a7065fa6/scripts/s1_cluster_power_sensitivity.py \
+            https://raw.githubusercontent.com/abeezfaulad/Recursive-Intelligence-Development/2c2ef25c224864558b88848d5efb9b62e565a17309330d2417c7b872159478aa/scripts/s1_cluster_power_sensitivity.py \
             --output scripts/s1_cluster_power_sensitivity.py
           curl --fail --location --retry 3 --connect-timeout 30 --max-time 120 \
             https://raw.githubusercontent.com/abeezfaulad/Recursive-Intelligence-Development/e580e884cdfa38972fc8ebb5cded583a95006910182e0701886f102a3dcb4508/src/rid/theory/few_shot_transfer.py \
