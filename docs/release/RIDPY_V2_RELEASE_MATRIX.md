@@ -94,3 +94,12 @@ GOOD-PCBA's exact source-specific assay terms remain unresolved (128 sources rep
 9. Obtain explicit user authorization before stable publication.
 
 Update this matrix after each exact-head change, review, merge, validation run, or blocker transition.
+
+ 
+## 8. Principal integration review log
+
+- PR #131 — documentation-only control PR created on `integration/ridpy-v2-release-control`; exact head at creation `b43e9329459a0d4409b9ac6a3e2dab3fe07f3047afa6efa7cbdd946f5560fc7f`. Four associated workflows were in progress at last inspection. Not merged.
+- PR #128 — review comment #7550590819 identifies that the tag-triggered package workflow still automatically publishes; ancestry guard alone does not meet explicit authorization. Change requested; not merged.
+- PR #127 — review comment #7550597782 identifies overflow error-category mismatch in the Python adapter. Change requested; not merged.
+
+No independent review has been recorded. Re-fetch PR heads, comments and checks before continuing.
