@@ -22,7 +22,16 @@ def test_no_workflow_can_automatically_publish_or_move_release_tags():
         "softprops/action-gh-release",
         "pypa/gh-action-pypi-publish",
         "github.rest.git.updateref",
+        "github.rest.git.createref",
+        "github.rest.git.deleteref",
         "overwrite_files: true",
+        "gh release create",
+        "gh release upload",
+        "twine upload",
+        "npm publish",
+        "cargo publish",
+        "git push --force",
+        "git push -f ",
     )
     violations = []
     for path in sorted(WORKFLOWS.glob("*.yml")) + sorted(WORKFLOWS.glob("*.yaml")):
@@ -93,3 +102,17 @@ def test_release_workflows_have_no_write_permissions():
         lowered = path.read_text(encoding="utf-8").lower()
         assert "contents: write" not in lowered, f"{path.relative_to(ROOT)} grants contents:write"
         assert "packages: write" not in lowered, f"{path.relative_to(ROOT)} grants packages:write"
+
+
+def test_retired_dataset_runners_fail_closed_at_public_entrypoints():
+    from rid.benchmarks.gnn_lab.goodpcba_loader import build_goodpcba_loaders
+    from rid.benchmarks.gnn_lab.goodpcba_preflight import run_preflight
+    from rid.benchmarks.gnn_lab.ogb_molhiv import run_ogb_molhiv
+    import pytest
+
+    with pytest.raises(RuntimeError, match="GOOD-PCBA is retired"):
+        build_goodpcba_loaders(ROOT / "does-not-exist")
+    with pytest.raises(RuntimeError, match="GOOD-PCBA preflight is retired"):
+        run_preflight(ROOT / "does-not-exist.zip")
+    with pytest.raises(RuntimeError, match="OGB MolHIV experiments are disabled"):
+        run_ogb_molhiv()
