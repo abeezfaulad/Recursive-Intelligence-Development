@@ -187,3 +187,39 @@ def test_fast_mobius_transform_matches_defining_alternating_sum(n_items):
             sign = -1.0 if (len(coalition) - len(subset)) % 2 else 1.0
             expected += sign * (baseline - losses[subset])
         assert result.interactions[coalition] == pytest.approx(expected, abs=1e-10)
+
+
+def test_duplicate_members_in_raw_coalition_key_are_rejected():
+    with pytest.raises(ValueError, match="duplicate intervention"):
+        compute_flis(
+            {
+                (): 10.0,
+                ("A",): 8.0,
+                ("A", "A"): 7.0,
+            },
+            ["A"],
+        )
+
+
+def test_finite_losses_that_overflow_improvement_are_rejected():
+    with pytest.raises(ValueError, match="coalition improvement"):
+        compute_flis(
+            {
+                (): 1.7e308,
+                ("A",): -1.7e308,
+            },
+            ["A"],
+        )
+
+
+def test_finite_improvements_that_overflow_mobius_transform_are_rejected():
+    with pytest.raises(ValueError, match="FLIS interaction"):
+        compute_flis(
+            {
+                (): 0.0,
+                ("A",): 1.7e308,
+                ("B",): 1.7e308,
+                ("A", "B"): -1.7e308,
+            },
+            ["A", "B"],
+        )
