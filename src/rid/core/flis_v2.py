@@ -16,8 +16,16 @@ class FLISV2Error(ValueError):
         self.code = code
 
 
+_UNICODE_WHITE_SPACE = frozenset(
+    [chr(codepoint) for codepoint in range(0x0009, 0x000E)]
+    + [chr(codepoint) for codepoint in (0x0020, 0x0085, 0x00A0, 0x1680)]
+    + [chr(codepoint) for codepoint in range(0x2000, 0x200B)]
+    + [chr(codepoint) for codepoint in (0x2028, 0x2029, 0x202F, 0x205F, 0x3000)]
+)
+
+
 def _identifier(value: Any, label: str) -> str:
-    if not isinstance(value, str) or not value.strip():
+    if not isinstance(value, str) or not value or all(char in _UNICODE_WHITE_SPACE for char in value):
         raise FLISV2Error("EMPTY_OR_INVALID_IDENTIFIER", f"{label} must be a non-empty string")
     try:
         value.encode("utf-8", errors="strict")
