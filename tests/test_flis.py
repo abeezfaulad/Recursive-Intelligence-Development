@@ -161,6 +161,10 @@ def test_shapley_allocation_of_mobius_dividends_matches_permutation_definition()
         assert dividend_allocation == pytest.approx(
             sum(permutation_marginals) / len(permutation_marginals)
         )
+        assert result.shapley_values[item] == pytest.approx(dividend_allocation)
+    assert sum(result.shapley_values.values()) == pytest.approx(
+        result.improvements[frozenset(items)]
+    )
 
 
 @pytest.mark.parametrize("n_items", range(7))
@@ -247,3 +251,24 @@ def test_string_order_keys_are_rejected_instead_of_split():
             ["A"],
             ordered_losses={"A": 1.0},
         )
+
+
+def test_python_flis_enforces_shared_intervention_cap():
+    with pytest.raises(ValueError, match="at most 20"):
+        compute_flis({}, tuple(range(21)))
+
+
+def test_python_flis_shapley_mapping_is_immutable():
+    result = compute_flis(
+        {
+            frozenset(): 10.0,
+            frozenset({"A"}): 8.0,
+            frozenset({"B"}): 9.0,
+            frozenset({"A", "B"}): 6.0,
+        },
+        ["A", "B"],
+    )
+    assert result.shapley_values["A"] == pytest.approx(2.5)
+    assert result.shapley_values["B"] == pytest.approx(1.5)
+    with pytest.raises(TypeError, match="immutable"):
+        result.shapley_values["A"] = 0.0
