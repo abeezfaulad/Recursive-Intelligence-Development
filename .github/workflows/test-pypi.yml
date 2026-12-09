@@ -1,4 +1,4 @@
-name: Publish RID to TestPyPI
+name: Validate RID distribution for TestPyPI (non-publishing)
 
 on:
   workflow_dispatch:
@@ -8,12 +8,15 @@ permissions:
 
 jobs:
   build:
+    name: Build and validate distributions only
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
-      - name: Configure Git SHA-256 object format
-        run: git config --global init.defaultObjectFormat sha256
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
         with:
           python-version: "3.11"
       - name: Install build tools
@@ -24,26 +27,9 @@ jobs:
         run: |
           python -m build
           python -m twine check dist/*
-      - uses: actions/upload-artifact@v4
+      - name: Preserve validation artifacts without publishing
+        uses: actions/upload-artifact@v4
         with:
-          name: ridpy-testpypi-dists
+          name: ridpy-testpypi-validation-dists
           path: dist/
           if-no-files-found: error
-
-  publish:
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: testpypi
-      url: https://test.pypi.org/p/ridpy
-    permissions:
-      id-token: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: ridpy-testpypi-dists
-          path: dist/
-      - name: Publish to TestPyPI using Trusted Publishing
-        uses: pypa/gh-action-pypi-publish@release/v1
-        with:
-          repository-url: https://test.pypi.org/legacy/
