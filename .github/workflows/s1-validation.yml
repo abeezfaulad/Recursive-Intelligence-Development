@@ -17,6 +17,8 @@ on:
       - "tests/test_s1_toxcast_preflight.py"
       - "tests/test_s1_cluster_power_sensitivity.py"
       - "docs/research/RID_EVIDENCE_PROGRAM.md"
+      - "scripts/research/audit_fsmol_metadata.py"
+      - "tests/test_s1_fsmol_metadata_audit.py"
 
 permissions:
   contents: read
@@ -42,4 +44,5 @@ jobs:
           pytest -q \
             tests/test_s1_toxcast_family_inference.py \
             tests/test_s1_toxcast_preflight.py \
-            tests/test_s1_cluster_power_sensitivity.py
+            tests/test_s1_cluster_power_sensitivity.py \
+            tests/test_s1_fsmol_metadata_audit.py
