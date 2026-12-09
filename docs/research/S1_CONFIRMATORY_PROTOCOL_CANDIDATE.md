@@ -190,8 +190,8 @@ Preserve the manifest and output hashes in the final run record. Do not tune aga
 
 | Gate | State | Evidence needed |
 |---|---|---|
-| Historical EPA v2 crosswalk | <badge color="green">Resolved</badge> | 617/617 exact endpoint and hit-matrix matches, unique AEIDs, source hashes recorded |
-| Assay-level split and support preflight | <badge color="green">Passed preflight</badge> | AID-level 219-group split, 308/154/155 tasks, 155/155 confirmatory support-feasible; query labels not parsed |
+| Historical EPA v2 crosswalk | Resolved (source-verified) | 617/617 exact endpoint and hit-matrix matches, unique AEIDs, source hashes recorded |
+| Assay-level split and support preflight | Passed preflight | AID-level 219-group split, 308/154/155 tasks, 155/155 confirmatory support-feasible; query labels not parsed |
 | Independent-unit review | Pending | Independent scientific review of AID as the primary unit and remaining source/target-family dependencies |
 | Development variance pilot | Running | Full development-only pilot on all 154 AID-held-out development tasks |
 | Power and practical effect | Pending | Recompute from AID-level development variance and justify any minimum effect threshold |
