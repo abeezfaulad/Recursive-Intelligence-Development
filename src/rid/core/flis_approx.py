@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from itertools import combinations
-from math import comb, fsum, isfinite
+from math import comb, fsum, isfinite, nextafter, inf
 from types import MappingProxyType
 from typing import Iterable, Mapping, Sequence
 
@@ -29,6 +29,8 @@ class FLISApproximation:
     taylor_order: int = 2
     bound_methods: Mapping[frozenset[int], str] = field(default_factory=dict)
     face_local_error_bounds: Mapping[frozenset[int], float] = field(default_factory=dict)
+    gradient_error_bounds: tuple[float, ...] = ()
+    hessian_error_bounds: tuple[tuple[float, ...], ...] = ()
 
     def interval(self, subset: Iterable[int]) -> tuple[float, float]:
         """Return estimate plus/minus its deterministic truncation-error bound."""
@@ -39,10 +41,27 @@ class FLISApproximation:
         error = _finite_float(self.absolute_error_bounds[key], "FLIS interaction error bound")
         if error < 0:
             raise ValueError("FLIS interaction error bound must be non-negative")
-        lower, upper = estimate - error, estimate + error
-        if not isfinite(lower) or not isfinite(upper):
+        lower_raw, upper_raw = estimate - error, estimate + error
+        if not isfinite(lower_raw) or not isfinite(upper_raw):
             raise ValueError("FLIS interval exceeds finite numeric range")
-        return lower, upper
+        # Enclose the rounded endpoint arithmetic outwards by one representable step.
+        return nextafter(lower_raw, -inf), nextafter(upper_raw, inf)
+
+
+def _up(value: float) -> float:
+    """Round a finite non-negative floating result one representable step upward."""
+    if value == 0.0:
+        return 0.0
+    if not isfinite(value) or value < 0.0:
+        raise ValueError("outward-rounded bound exceeds finite numeric range")
+    result = nextafter(value, inf)
+    if not isfinite(result):
+        raise ValueError("outward-rounded bound exceeds finite numeric range")
+    return result
+
+
+def _add_up(left: float, right: float) -> float:
+    return _up(left + right)
 
 
 def _finite_float(value: float, name: str) -> float:
@@ -129,11 +148,12 @@ def _interaction_error_bound(order: int, third_derivative_bound: float) -> float
     if third_derivative_bound == 0.0:
         return 0.0
     try:
-        corner_norm_sum = fsum(
-            comb(order, size) * (size ** 1.5)
+        terms = [
+            _up(_up(float(comb(order, size))) * _up(size ** 1.5))
             for size in range(1, order + 1)
-        )
-        bound = third_derivative_bound * (corner_norm_sum / 6.0)
+        ]
+        corner_norm_sum = _up(fsum(terms))
+        bound = _up(third_derivative_bound * _up(corner_norm_sum / 6.0))
     except OverflowError as exc:
         raise ValueError("requested interaction order exceeds finite bound range") from exc
     if not isfinite(bound):
@@ -207,6 +227,8 @@ def approximate_flis_from_loss_derivatives(
     subsets: Iterable[Iterable[int]] | None = None,
     symmetry_tolerance: float = 1e-8,
     coordinatewise_third_derivative_bounds: Mapping[tuple[int, int, int], float] | None = None,
+    gradient_error_bounds: Sequence[float] | None = None,
+    hessian_error_bounds: Sequence[Sequence[float]] | None = None,
 ) -> FLISApproximation:
     """Approximate loss-based FLIS interactions with a certified Taylor bound.
 
@@ -241,14 +263,39 @@ def approximate_flis_from_loss_derivatives(
     Missing or looser local bounds fall back to the global Taylor certificate.
     Orders four and above always use the global certificate.
 
-    This routine does not estimate derivatives or certify any supplied bound.
-    The caller must justify global and face-local bounds over their full
-    domains. Uncertified point estimates do not make the output bound rigorous.
+    Optional gradient_error_bounds and hessian_error_bounds are deterministic
+    absolute error bounds for the supplied derivative estimates. They are
+    propagated into singleton and pair interaction bounds. If omitted, the
+    caller is asserting exact derivatives. Bounds must themselves be justified.
+
+    Floating-point bounds are rounded outward conservatively; this is not a
+    proof that caller-supplied derivative or third-derivative bounds are true.
+    The caller must justify all such bounds over their full domains.
     """
     gradient, hessian = _normalize_derivatives(
         loss_gradient, loss_hessian, symmetry_tolerance
     )
     dimension = len(gradient)
+    gradient_errors = tuple(
+        0.0 for _ in range(dimension)
+    ) if gradient_error_bounds is None else tuple(
+        _finite_float(value, "gradient_error_bounds entry") for value in gradient_error_bounds
+    )
+    if len(gradient_errors) != dimension or any(value < 0 for value in gradient_errors):
+        raise ValueError("gradient_error_bounds must match dimension and be non-negative")
+    if hessian_error_bounds is None:
+        hessian_errors = tuple(tuple(0.0 for _ in range(dimension)) for _ in range(dimension))
+    else:
+        raw_hessian_errors = tuple(tuple(row) for row in hessian_error_bounds)
+        if len(raw_hessian_errors) != dimension or any(len(row) != dimension for row in raw_hessian_errors):
+            raise ValueError("hessian_error_bounds must be a square matrix matching loss_gradient")
+        hessian_errors = tuple(tuple(_finite_float(value, "hessian_error_bounds entry") for value in row) for row in raw_hessian_errors)
+        if any(value < 0 for row in hessian_errors for value in row):
+            raise ValueError("hessian_error_bounds entries must be non-negative")
+    for i in range(dimension):
+        for j in range(dimension):
+            if abs(hessian_errors[i][j] - hessian_errors[j][i]) > 1e-12:
+                raise ValueError("hessian_error_bounds must be symmetric")
     m3 = _finite_float(third_derivative_bound, "third_derivative_bound")
     if m3 < 0:
         raise ValueError("third_derivative_bound must be non-negative")
@@ -280,12 +327,20 @@ def approximate_flis_from_loss_derivatives(
         if local_bound is not None:
             face_local_error_bounds[subset] = local_bound
         if local_bound is not None and local_bound <= global_bound:
-            bounds[subset] = local_bound
+            truncation_bound = local_bound
             bound_methods[subset] = "face_local_third_partial"
         else:
-            # Both certificates are valid; retain the tighter one.
-            bounds[subset] = global_bound
+            truncation_bound = global_bound
             bound_methods[subset] = "global_operator_norm_taylor"
+        if len(members) == 1:
+            i = members[0]
+            derivative_uncertainty = _add_up(gradient_errors[i], _up(0.5 * hessian_errors[i][i]))
+        elif len(members) == 2:
+            i, j = members
+            derivative_uncertainty = hessian_errors[i][j]
+        else:
+            derivative_uncertainty = 0.0
+        bounds[subset] = _add_up(truncation_bound, derivative_uncertainty)
 
     return FLISApproximation(
         dimension=dimension,
@@ -294,6 +349,8 @@ def approximate_flis_from_loss_derivatives(
         third_derivative_bound=m3,
         bound_methods=MappingProxyType(bound_methods),
         face_local_error_bounds=MappingProxyType(face_local_error_bounds),
+        gradient_error_bounds=gradient_errors,
+        hessian_error_bounds=hessian_errors,
     )
 
 
