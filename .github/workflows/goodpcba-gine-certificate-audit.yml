@@ -1,0 +1,83 @@
+name: RID GOOD-PCBA real-scaffold GINE certificate audit
+
+on:
+  push:
+    branches:
+      - research/rid-mathematical-foundation-v2
+    paths:
+      - "src/rid/benchmarks/gnn_lab/goodpcba_preflight.py"
+      - "src/rid/benchmarks/gnn_lab/goodpcba_loader.py"
+      - "src/rid/benchmarks/gnn_lab/goodpcba_gnn.py"
+      - "src/rid/benchmarks/gnn_lab/goodpcba_gine_certificate_audit.py"
+      - "tests/test_goodpcba_preflight.py"
+      - "tests/test_goodpcba_gine_certificate_audit.py"
+      - ".github/workflows/goodpcba-gine-certificate-audit.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  real-scaffold-certificate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Configure Git SHA-256 object format
+        run: git config --global init.defaultObjectFormat sha256
+
+      - name: Check out research branch
+        uses: actions/checkout@v4
+        with:
+          ref: research/rid-mathematical-foundation-v2
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install CPU PyTorch and RID graph dependencies
+        env:
+          PIP_NO_CACHE_DIR: "1"
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -e ".[gnn]" pytest
+
+      - name: Download pinned GOOD-PCBA archive
+        run: |
+          curl --fail --location --retry 3 --retry-delay 3 \
+            --output "$RUNNER_TEMP/GOODPCBA.zip" \
+            "https://huggingface.co/datasets/citrinegui/GOOD/resolve/29cf40c24604cefaf95f9bd8eb055608ad09da86/GOODPCBA.zip"
+
+      - name: Verify pinned archive and create discovery-only scaffold partition
+        run: |
+          python -m rid.benchmarks.gnn_lab.goodpcba_preflight \
+            --archive "$RUNNER_TEMP/GOODPCBA.zip" \
+            --output-dir "$RUNNER_TEMP/goodpcba-preflight" \
+            --seed 2026
+
+      - name: Run real-scaffold GINE certificate audit
+        run: |
+          python -m rid.benchmarks.gnn_lab.goodpcba_gine_certificate_audit \
+            --preflight-dir "$RUNNER_TEMP/goodpcba-preflight" \
+            --output "$RUNNER_TEMP/goodpcba-audit" \
+            --seed 2026 \
+            --train-graphs 5000 \
+            --discovery-graphs 256 \
+            --epochs 1 \
+            --batch-size 64
+
+      - name: Remove processed graph tensors; retain only metadata and audit
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/goodpcba-preflight/processed"
+
+      - name: Upload reproducible audit evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rid-goodpcba-real-scaffold-gine-certificate
+          path: |
+            ${{ runner.temp }}/goodpcba-preflight/preflight-summary.json
+            ${{ runner.temp }}/goodpcba-preflight/discovery-validation-groups.json
+            ${{ runner.temp }}/goodpcba-audit/gine-certificate-audit.json
+          if-no-files-found: warn
+          retention-days: 90
