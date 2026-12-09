@@ -206,16 +206,17 @@ def _local_interaction_error_bound(
     """Return a face-local bound when all required partial bounds are supplied."""
     if len(members) == 1:
         value = bounds.get((members[0],) * 3)
-        return None if value is None else value / 6.0
+        return None if value is None else _up(value / 6.0)
     if len(members) == 2:
         left, right = members
         first = bounds.get((left, left, right))
         second = bounds.get((left, right, right))
         if first is None or second is None:
             return None
-        return first / 2.0 + second / 2.0
+        return _add_up(_up(first / 2.0), _up(second / 2.0))
     if len(members) == 3:
-        return bounds.get(members)
+        value = bounds.get(members)
+        return None if value is None else _up(value)
     return None
 
 
