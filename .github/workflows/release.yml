@@ -18,6 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      administration: read
     steps:
       - name: Configure Git SHA-256 object format
         run: git config --global init.defaultObjectFormat sha256
@@ -26,6 +27,25 @@ jobs:
         with:
           fetch-depth: 0
           ref: main
+      - name: Require protected main before stable validation
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          protection="$(gh api "repos/${GITHUB_REPOSITORY}/branches/main/protection")"
+          jq -e '
+            .required_pull_request_reviews != null and
+            .required_pull_request_reviews.required_approving_review_count >= 1 and
+            .required_status_checks != null and
+            .required_status_checks.strict == true and
+            (.required_status_checks.contexts | length) > 0 and
+            .enforce_admins.enabled == true and
+            .allow_force_pushes.enabled == false and
+            .allow_deletions.enabled == false
+          ' <<< "$protection" >/dev/null || {
+            echo "Refusing stable validation: main must require pull-request review, strict required checks, administrator enforcement, and prohibit force-push/deletion." >&2
+            exit 1
+          }
       - name: Validate immutable stable tag and check out exact commit
         id: target
         env:
