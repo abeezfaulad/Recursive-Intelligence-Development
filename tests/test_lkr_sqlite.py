@@ -2,8 +2,8 @@ import pytest
 from rid.core.evaluation import Candidate,evaluate_candidate
 from rid.lkr.sqlite_store import SQLiteKnowledgeStore
 
-def _accepted():
-    return evaluate_candidate(Candidate("add","add"),[.5,.6],[0,0])
+def _accepted(candidate_id="add"):
+    return evaluate_candidate(Candidate(candidate_id,candidate_id),[.5,.6],[0,0])
 
 def test_sqlite_store_persists_versions_and_reopens(tmp_path):
     path=tmp_path/"rid.sqlite"
@@ -68,7 +68,7 @@ def test_sqlite_store_serializes_concurrent_writers(tmp_path):
         with SQLiteKnowledgeStore(path) as store:
             barrier.wait(timeout=10)
             version = store.apply(
-                _accepted(),
+                _accepted(f"add-{index}"),
                 {f"writer_{index}": True},
             )
             return version.version, version.parent_version
