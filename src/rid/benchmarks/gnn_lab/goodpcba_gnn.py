@@ -424,6 +424,31 @@ class Evaluation:
     evaluable_task_count: int
 
 
+
+def clipped_bce_per_graph_losses(logits, targets, *, logit_clip: float):
+    """Return finite per-graph BCE losses after predeclared logit clipping.
+
+    Graphs with no observed labels are omitted, matching
+    goodpcba_scaffold_cluster_ids. For binary labels and logits clipped to
+    [-C,C], each returned graph loss lies in [0, log(1+exp(C))].
+    Clipping changes the evaluation estimand and must be frozen in advance.
+    """
+    torch, _, F, _, _ = _torch_stack()
+    if not np.isfinite(logit_clip) or logit_clip <= 0:
+        raise ValueError("logit_clip must be finite and positive")
+    if logits.shape != targets.shape:
+        raise ValueError("logits and targets must have identical shapes")
+    observed = torch.isfinite(targets)
+    safe = torch.where(observed, targets, torch.zeros_like(targets))
+    if bool(((safe[observed] != 0) & (safe[observed] != 1)).any()):
+        raise ValueError("observed targets must be binary (0 or 1)")
+    clipped = torch.clamp(logits, min=-float(logit_clip), max=float(logit_clip))
+    losses = F.binary_cross_entropy_with_logits(clipped, safe, reduction="none")
+    counts = observed.sum(dim=1)
+    totals = (losses * observed).sum(dim=1)
+    per_graph = totals / counts.clamp_min(1)
+    return per_graph[counts > 0]
+
 def _graph_losses(logits, targets):
     torch, _, F, _, _ = _torch_stack()
     observed = torch.isfinite(targets)
