@@ -159,7 +159,6 @@ No milestone may be marked passed solely because code, CI, synthetic tests, or a
 5. Finish five-module integration, API/versioning, cross-language fixture and clean-install checks.
 6. Run a release-candidate audit and publish only the scope actually supported by evidence.
 
-**Rule Book:** reserved for user-supplied rules. Do not draft or populate it until its contents are provided.
 
 
 ## 8. Verified engineering progress snapshot (2026-12-09)
@@ -269,4 +268,4 @@ The consumed 31 GOOD-PCBA task identities remain permanently excluded from confi
 
 ToxCast is **only a candidate**, not an approved S1 population. Before use, crosswalk assay identifiers against the consumed GOOD-PCBA task identities, freeze the exact data release and license, preserve missing-label masks, perform predeclared feasibility filtering, and establish scaffold-group separation before any model comparison. No confirmatory outcomes have been accessed for this candidate.
 
-**Status remains unchanged:** S1–S6 are NOT PASSED. The work above advances the mathematical implementation and the next S1 data-source feasibility plan; it does not alter the scientific release decision. The Rule Book remains untouched pending user-supplied content.
+**Status remains unchanged:** S1–S6 are NOT PASSED. The work above advances the mathematical implementation and the next S1 data-source feasibility plan; it does not alter the scientific release decision.
