@@ -116,3 +116,12 @@ def test_retired_dataset_runners_fail_closed_at_public_entrypoints():
         run_preflight(ROOT / "does-not-exist.zip")
     with pytest.raises(RuntimeError, match="OGB MolHIV experiments are disabled"):
         run_ogb_molhiv()
+
+
+def test_build_system_requires_patched_setuptools():
+    import tomllib
+
+    config = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    requirements = config["build-system"]["requires"]
+    setuptools_requirement = next(item for item in requirements if item.startswith("setuptools"))
+    assert setuptools_requirement == "setuptools>=83.0.0"
