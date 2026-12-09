@@ -39,10 +39,31 @@ def _family_cluster_bootstrap(
     families: dict[str, list[int]] = {}
     for task_id in task_ids:
         families.setdefault(task_groups_by_id[task_id], []).append(task_id)
-    if not task_ids or len(families) < 2:
-        raise ValueError("family-cluster bootstrap requires at least two observed task groups")
+    if set(task_ids).difference(task_groups_by_id):
+        raise ValueError("task group mapping is missing one or more observed task IDs")
 
-    observed = float(np.mean([differences_by_task[task_id] for task_id in task_ids]))
+    observed = (
+        float(np.mean([differences_by_task[task_id] for task_id in task_ids]))
+        if task_ids else None
+    )
+    wins = (
+        float(np.mean([differences_by_task[task_id] < 0.0 for task_id in task_ids]))
+        if task_ids else None
+    )
+    if len(families) < 2:
+        return {
+            "status": "insufficient_independent_clusters_for_interval",
+            "mean_candidate_minus_control": observed,
+            "family_cluster_bootstrap_95pct_interval": None,
+            "candidate_wins_task_fraction": wins,
+            "task_count": len(task_ids),
+            "family_cluster_count": len(families),
+            "bootstrap_replicates": 0,
+            "interpretation": (
+                "no interval computed: at least two observed task groups are required; "
+                "a one-group smoke run is a pipeline check, not inferential evidence"
+            ),
+        }
     rng = np.random.default_rng(seed)
     family_names = sorted(families)
     bootstrap_means = np.empty(replicates, dtype=np.float64)
