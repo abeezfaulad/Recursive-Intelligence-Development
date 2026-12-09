@@ -35,7 +35,7 @@ jobs:
         run: |
           set -euo pipefail
           cd epa-v2
-          unzip -o INVITRODB_V2_SUMMARY.zip 'Assay_Summary_151020.csv' 'Chemical_Summary_151020.csv' 'oldstyle_ac50_Matrix_151020.csv' 'hitc_Matrix_151020.csv' -d extracted
+          unzip -o INVITRODB_V2_SUMMARY.zip 'INVITRODB_V2_SUMMARY/Assay_Summary_151020.csv' 'INVITRODB_V2_SUMMARY/Chemical_Summary_151020.csv' 'INVITRODB_V2_SUMMARY/oldstyle_ac50_Matrix_151020.csv' 'INVITRODB_V2_SUMMARY/hitc_Matrix_151020.csv' -d extracted
           find extracted -type f -print0 | sort -z | xargs -0 -r sha256sum | tee EXTRACTED_SHA256SUMS
           python - <<'PY'
           import csv, pathlib, json
