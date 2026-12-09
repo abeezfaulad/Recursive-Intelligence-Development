@@ -332,3 +332,19 @@ These results are engineering evidence only. They do not pass S1–S6, close F-1
 - Latest PR #125 head: `b47257bba746a8aa041dd32b91a15961534847e187402fcc34b7547bfb38eac1`.
 - Exact-head CI at last poll: OGB-disabled validation and Python FLIS reference fixtures passed; other Python, package, benchmark, GNN, Rust, TypeScript, and timing checks were queued or running. No failure was observed. Do not claim full exact-head success until every job completes.
 - PR #125 remains draft and unmerged; independent review remains outstanding.
+
+
+## 2026-12-09 — Combined CI completed successfully
+
+Exact PR #125 head `b47257bba746a8aa041dd32b91a15961534847e187402fcc34b7547bfb38eac1`:
+- [x] Package source/wheel build and isolated install.
+- [x] GNN-extra wheel install in a clean CPU environment.
+- [x] PyTorch backend installation and tests.
+- [x] Benchmark/core tests, synthetic benchmark, few-shot transfer simulation, and FLIS scaling audit.
+- [x] Python compatibility matrix: 3.10, 3.11, 3.12, 3.13.
+- [x] Optional GCN/GAT lab.
+- [x] OGB data-access-disabled validation.
+- [x] Python/Rust/TypeScript FLIS fixtures and tests, plus same-runner timing comparison.
+- [x] All six PR workflow runs completed with conclusion=success.
+
+PR #125 remains open, draft, unmerged, with no independent reviews. CI completion does not pass scientific gates S1–S6, close mathematical blocker F-13, clear dataset licenses, or authorize a 2.0.0 release.
