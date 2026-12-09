@@ -43,3 +43,44 @@ jobs:
           name: rid-gcn-gat-smoke-results
           path: gnn-lab-results/
           if-no-files-found: error
+
+  toxcast-s1-preflight:
+    if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'research/s1-toxcast-')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configure Git SHA-256 object format
+        run: git config --global init.defaultObjectFormat sha256
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install RID and RDKit
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[toxcast]"
+      - name: Download exact MoleculeNet ToxCast source bytes
+        run: |
+          curl --fail --location --retry 3 \
+            https://deepchemdata.s3-us-west-1.amazonaws.com/datasets/toxcast_data.csv.gz \
+            --output toxcast_data.csv.gz
+          sha256sum toxcast_data.csv.gz | tee toxcast_data.sha256
+      - name: Run outcome-blind S1 preflight
+        id: preflight
+        continue-on-error: true
+        run: |
+          DATA_SHA="$(cut -d ' ' -f 1 toxcast_data.sha256)"
+          rid-s1-toxcast-preflight \
+            --csv toxcast_data.csv.gz \
+            --expected-sha256 "$DATA_SHA" \
+            --output s1-toxcast-preflight/manifest.json
+          cp toxcast_data.sha256 s1-toxcast-preflight/
+      - name: Upload manifest and checksum only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rid-s1-toxcast-preflight
+          path: s1-toxcast-preflight/
+          if-no-files-found: warn
+      - name: Enforce preflight feasibility gate
+        if: steps.preflight.outcome == 'failure'
+        run: exit 1
