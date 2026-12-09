@@ -77,3 +77,53 @@ This is the durable execution record for preparing stable `ridpy==2.0.0`. Update
 - Main remains at `2db2a9bb1e6d8be157bf7755321cd3497c47bbe850d0e6dc4662e9cca36c551e`; five exact-main push workflows passed.
 - No independent reviews, specialist merges, issue closures, release tags, or package publications occurred.
 - Resume from these exact SHAs and pending workflow IDs; re-fetch state before taking action.
+
+
+## 2026-12-09 — Second-stage remediation run
+
+### Release safety (#128)
+- [x] Replaced the tag-push publisher with a manual, validation-only workflow on the PR branch.
+- [x] Validation accepts only an existing `v2.0.0` tag, checks reachability from main, verifies exact `2.0.0` metadata, runs tests, builds wheel/sdist, validates with Twine, installs the wheel in a clean environment, and uploads validation artifacts only.
+- [x] Removed GitHub Release creation and PyPI publishing from this workflow branch.
+- [x] Exact-head CI: 7/7 completed successfully on head `2c8bf853245ccd78a30eb8395ec5e6948de3f2b53d01439b0ff076d77200758677b`.
+- [ ] Main still has the old publisher until PR #128 is integrated; no merge performed. Protected environment/repository settings remain unverified.
+
+### FLIS numerical correctness (#130)
+- [x] Added optional gradient/Hessian derivative-estimation absolute error bounds and propagated them into singleton/pair interaction bounds.
+- [x] Added outward widening for intervals and computed global/face-local bound arithmetic.
+- [x] Updated audit logic and added regression tests.
+- [x] Exact-head CI initially failed only on an exact float equality (computed outward bound 0.002000000000000001 vs literal 0.002); changed the test to approximate comparison.
+- [ ] New exact-head CI pending. F-13 remains open because caller-supplied third-derivative bounds are not proven true over the full domain, and the floating-point widening is not a machine-checked interval arithmetic proof.
+
+### LKR atomicity (#129)
+- [x] In-memory transaction returns defensive deep snapshots; callers cannot mutate internal history through returned commit objects.
+- [x] In-memory and SQLite stores reject boolean, negative, float, and string expected/rollback version arguments.
+- [x] Added concurrency/snapshot/version-validation regression tests.
+- [x] Exact-head CI: 6/6 workflows passed on head `405b9ff4810235c4133b58ae88e5a14b54451ed91e96e47747e8fd9fa43ef66a`.
+- [ ] Reconcile #129 transaction API with #125's `KnowledgeStoreProtocol` and engine before combined integration.
+
+### Cross-language FLIS (#127)
+- [x] Python v2 adapter now maps request-shape/identifier/duplicate/limit/overflow failures to the normative stable error categories.
+- [x] Rust and TypeScript kernels now reject non-finite Shapley accumulation from finite coalition losses.
+- [x] Added regression tests for error categories and Shapley overflow.
+- [ ] Exact-head CI pending on head `5d9abf25c9f1d6421d7cd9e39bafcd9576d1bf26bd1d955b029dd4905028c612`.
+- [ ] Full five-module Rust/TypeScript ports are not implemented and are not claimed.
+
+### GOOD-PCBA retirement
+- [x] Issue #6 closed as not planned; retirement is documented.
+- [x] PR #133 deletes `.github/workflows/goodpcba-adapter.yml`, `goodpcba-preflight.yml`, and `goodpcba-smoke.yml`.
+- [x] Removed `rid-goodpcba-preflight` and `rid-goodpcba-smoke` package entry points and removed their package workflow checks.
+- [x] PR #133 exact-head CI: 5/5 success on head `12d5103c61bea667037b7fd686cbf499a24a9ae12353157a4d0216a865c669dd`.
+- [ ] PR #133 is draft and not merged; main workflows remain until integration. Existing dataset copies/artifacts still require quarantine and retention/deletion handling. No rights clearance is claimed.
+
+### Licensing and documentation (#132, #126, #131)
+- [x] PR #132's first CI run exposed modern setuptools rejecting the legacy Apache license classifier under PEP 639; removed the obsolete classifier while retaining `license = "Apache-2.0"`. New exact-head CI pending.
+- [x] PR #126 research tracker and S3/S6 protocols now identify GOOD-PCBA as retired and keep S1–S6 NOT PASSED.
+- [x] PR #131 release matrix/blocker register refreshed with current PR heads, CI states, and integration dependencies. PR #131 exact-head CI: 6/6 success at prior head `d4531411a995e1e07412255b3f560ad1afd23cc009bbc771891568f3e1540400`; new docs commit needs exact-head CI.
+
+### Explicit non-actions
+- No PR merged.
+- No release tag created or moved.
+- No GitHub Release or PyPI publication.
+- No scientific confirmatory labels accessed.
+- No claim that S1–S6 passed, FLIS F-13 is closed, or RID outperforms existing systems.
