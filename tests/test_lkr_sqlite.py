@@ -3,7 +3,7 @@ from rid.core.evaluation import Candidate,evaluate_candidate
 from rid.lkr.sqlite_store import SQLiteKnowledgeStore
 
 def _accepted(candidate_id="add"):
-    return evaluate_candidate(Candidate("add","add"),[.5,.6],[0,0])
+    return evaluate_candidate(Candidate(candidate_id, candidate_id),[.5,.6],[0,0])
 
 def test_sqlite_store_persists_versions_and_reopens(tmp_path):
     path=tmp_path/"rid.sqlite"
