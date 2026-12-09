@@ -219,7 +219,15 @@ benchmarks/five_module_integration.py compares:
 
 It measures CKEE separately because scenario comparison is an optional side operation, not a stage in candidate acceptance. The script reports median and p95 nanoseconds plus the incremental median and percentage overhead. It intentionally sets no timing threshold: these measurements are environment-dependent and descriptive, not a performance claim.
 
-The dedicated audit workflow writes audit-results/five-module-overhead.json as an Actions artifact. Timing figures should be copied into a revision of this report only after that workflow has completed successfully.
+The dedicated audit workflow completed successfully on 2026-12-09 (run 48269706902), and its artifact reports the following for 20 warm-up runs and 300 measured iterations:
+
+| Path | Median | p95 |
+|---|---:|---:|
+| Direct validated RIDFramework | 95.533 µs | 109.220 µs |
+| RIDPipeline with SDPE registration/review + SFS/ASSE/LKR | 126.413 µs | 143.871 µs |
+| CKEE descriptive comparison (separate path) | 2.537 µs | 2.724 µs |
+
+The pipeline wrapper's incremental median was 30.880 µs, or 32.32% relative to the direct validated engine path. This is one CI-runner microbenchmark with small fixed synthetic samples and no repeated independent machine/run replicates. It is a reproducible code-path measurement, not a broad throughput benchmark or a claim that the architecture is efficient at realistic graph/model scale. The JSON artifact is attached to the workflow run and remains the canonical raw measurement.
 
 ## 8. Scientific correspondence and validation boundary
 
@@ -261,7 +269,7 @@ A functioning module is therefore a statement about implemented interfaces and t
 - **CKEE integration:** available as a separate descriptive comparison, not as a stage in the main learning loop.
 - **Storage conformance:** made explicit and tested against in-memory and SQLite implementations.
 - **Circular dependencies:** none found in the inspected production import graph.
-- **Automated validation:** pending the dedicated branch workflow; no CI pass is claimed until its run is observed.
+- **Automated validation:** passed. The dedicated branch workflow completed successfully, including the complete pytest suite and integration-overhead benchmark (run 48269706902).
 - **Scientific validation:** incomplete; no performance, causal, generalization, or superiority claim follows from this work.
 
 **Overall:** software integration is substantially complete for the current evaluator-driven research workflow, but the wider architecture is not complete as an autonomous learner and is not scientifically validated. Do not interpret a green test run as completion of RID's research milestones.
