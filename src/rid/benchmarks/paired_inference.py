@@ -182,8 +182,8 @@ def bounded_cluster_hoeffding(
     return {
         "estimand": "equal_cluster_weighted_mean_paired_difference",
         "estimate": estimate,
-        "lower": max(-2.0 * absolute_bound, estimate - radius),
-        "upper": min(2.0 * absolute_bound, estimate + radius),
+        "lower": max(-absolute_bound, estimate - radius),
+        "upper": min(absolute_bound, estimate + radius),
         "radius": radius,
         "confidence": float(confidence),
         "family_size": int(family_size),
