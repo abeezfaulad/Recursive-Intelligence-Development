@@ -42,21 +42,32 @@ def _family_cluster_bootstrap(
     if not task_ids or len(families) < 2:
         raise ValueError("family-cluster bootstrap requires at least two observed task groups")
 
-    observed = float(np.mean([differences_by_task[task_id] for task_id in task_ids]))
+    # The target estimand gives each independently reviewed family equal
+    # weight. Pooling all task rows after sampling families would silently
+    # reintroduce task weighting whenever family sizes differ.
+    family_means = {
+        family: float(np.mean([differences_by_task[task_id] for task_id in member_ids]))
+        for family, member_ids in families.items()
+    }
+    equal_family_observed = float(np.mean(list(family_means.values())))
+    task_weighted_observed = float(np.mean([
+        differences_by_task[task_id] for task_id in task_ids
+    ]))
+
     rng = np.random.default_rng(seed)
-    family_names = sorted(families)
+    family_names = sorted(family_means)
     bootstrap_means = np.empty(replicates, dtype=np.float64)
     for index in range(replicates):
         sampled = rng.choice(family_names, size=len(family_names), replace=True)
-        sampled_values = [
-            differences_by_task[task_id]
-            for family in sampled
-            for task_id in families[str(family)]
-        ]
-        bootstrap_means[index] = float(np.mean(sampled_values))
+        bootstrap_means[index] = float(np.mean([
+            family_means[str(family)] for family in sampled
+        ]))
     lower, upper = np.quantile(bootstrap_means, [0.025, 0.975])
     return {
-        "mean_candidate_minus_control": observed,
+        # Backwards-compatible primary field: equal-family-weighted.
+        "mean_candidate_minus_control": equal_family_observed,
+        "equal_family_weighted_mean_candidate_minus_control": equal_family_observed,
+        "task_weighted_mean_candidate_minus_control": task_weighted_observed,
         "family_cluster_bootstrap_95pct_interval": [float(lower), float(upper)],
         "candidate_wins_task_fraction": float(np.mean([
             differences_by_task[task_id] < 0.0 for task_id in task_ids
@@ -64,6 +75,7 @@ def _family_cluster_bootstrap(
         "task_count": len(task_ids),
         "family_cluster_count": len(families),
         "bootstrap_replicates": replicates,
+        "interval_estimand": "equal-family-weighted mean of within-family task means",
         "interpretation": "development-only descriptive interval; provisional assay families are not validated independent units",
     }
 
