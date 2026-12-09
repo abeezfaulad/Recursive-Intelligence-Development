@@ -56,7 +56,6 @@ jobs:
               "Provides-Extra: structural",
               "Provides-Extra: gnn",
               'Requires-Dist: scikit-learn>=1.3; extra == "gnn"',
-              "Provides-Extra: ogb",
               "Provides-Extra: nn",
               'Requires-Dist: numpy>=1.26; extra == "nn"',
               "Provides-Extra: torch",
@@ -80,15 +79,14 @@ jobs:
           /tmp/rid-package-test/bin/rid-record-run --help
           /tmp/rid-package-test/bin/rid-structural-transfer --help
           /tmp/rid-package-test/bin/rid-flis-scaling --help
-      - name: Install built wheel with GNN and OGB extras in clean CPU environment
+      - name: Install built wheel with GNN extras in clean CPU environment
         run: |
           python -m venv /tmp/rid-package-extras
           /tmp/rid-package-extras/bin/python -m pip install --upgrade pip
           /tmp/rid-package-extras/bin/python -m pip install --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple "torch==2.5.1+cpu"
           WHEEL="$(echo dist/*.whl)"
-          /tmp/rid-package-extras/bin/python -m pip install "${WHEEL}[gnn,ogb,structural]"
-          /tmp/rid-package-extras/bin/python -c "import rid, torch, torch_geometric, sklearn, ogb; print(rid.__version__, torch.__version__, torch_geometric.__version__, sklearn.__version__, ogb.__version__)"
-          /tmp/rid-package-extras/bin/rid-ogb-molhiv --help
+          /tmp/rid-package-extras/bin/python -m pip install "${WHEEL}[gnn,structural]"
+          /tmp/rid-package-extras/bin/python -c "import rid, torch, torch_geometric, sklearn; print(rid.__version__, torch.__version__, torch_geometric.__version__, sklearn.__version__)"
           /tmp/rid-package-extras/bin/rid-structural-transfer --help
           /tmp/rid-package-extras/bin/rid-flis-scaling --help
       - name: Upload package artifacts
