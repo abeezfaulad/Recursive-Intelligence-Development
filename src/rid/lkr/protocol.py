@@ -35,7 +35,11 @@ class KnowledgeStoreProtocol(Protocol):
         *,
         expected_version: int | None = None,
     ) -> KnowledgeVersion:
-        """Build a derived patch and append it atomically under a version guard."""
+        """Build a derived patch under the store lock/transaction and append under a version guard.
+
+        Implementations pass a defensive current-state snapshot. Callbacks must
+        be side-effect-free because external effects cannot be rolled back.
+        """
         ...
 
     def apply(
