@@ -92,7 +92,9 @@ def _read_training_labels(
             raise ValueError("training label pass did not cover every training compound")
         return result
 
-def _rdkit_scaffolds(smiles_values: Iterable[str]) -> tuple[list[str], list[str]]:
+def _rdkit_scaffolds(
+    smiles_values: Iterable[str],
+) -> tuple[list[str | None], list[str | None], list[dict[str, str | int]]]:
     try:
         from rdkit import Chem
         from rdkit.Chem.Scaffolds import MurckoScaffold
@@ -103,12 +105,20 @@ def _rdkit_scaffolds(smiles_values: Iterable[str]) -> tuple[list[str], list[str]
             "Alternatively, provide an audited scaffold column."
         ) from exc
 
-    canonical: list[str] = []
-    scaffolds: list[str] = []
-    for row_number, smiles in enumerate(smiles_values, start=2):
+    canonical: list[str | None] = []
+    scaffolds: list[str | None] = []
+    invalid: list[dict[str, str | int]] = []
+    for row_index, smiles in enumerate(smiles_values):
         molecule = Chem.MolFromSmiles(smiles)
         if molecule is None:
-            raise ValueError(f"invalid SMILES at CSV row {row_number}")
+            canonical.append(None)
+            scaffolds.append(None)
+            invalid.append({
+                "row_index": row_index,
+                "csv_row_number": row_index + 2,
+                "reason": "rdkit_parse_or_sanitization_failed",
+            })
+            continue
         canonical_smiles = Chem.MolToSmiles(
             molecule, canonical=True, isomericSmiles=True
         )
@@ -122,8 +132,7 @@ def _rdkit_scaffolds(smiles_values: Iterable[str]) -> tuple[list[str], list[str]
             scaffold = f"ACYCLIC::{canonical_smiles}"
         canonical.append(canonical_smiles)
         scaffolds.append(scaffold)
-    return canonical, scaffolds
-
+    return canonical, scaffolds, invalid
 
 def _allocate_scaffolds(scaffolds: list[str], seed: int) -> dict[str, str]:
     unique = sorted(set(scaffolds))
@@ -325,18 +334,40 @@ def build_toxcast_preflight(
     if any(not value for value in smiles):
         raise ValueError("SMILES values must be non-empty")
 
+    invalid_smiles_exclusions: list[dict[str, str | int]] = []
+    original_row_indices = list(range(len(rows)))
     if scaffold_column in headers and all((row[scaffold_column] or "").strip() for row in rows):
         scaffolds = [(row[scaffold_column] or "").strip() for row in rows]
         canonical = None
     else:
-        canonical, scaffolds = _rdkit_scaffolds(smiles)
+        canonical_all, scaffold_all, invalid_smiles_exclusions = _rdkit_scaffolds(smiles)
+        valid_indices = [
+            index for index, scaffold in enumerate(scaffold_all) if scaffold is not None
+        ]
+        for item in invalid_smiles_exclusions:
+            row_index = int(item["row_index"])
+            item["compound_id"] = (
+                str(rows[row_index][id_column]).strip()
+                if id_column in headers and rows[row_index][id_column]
+                else f"row:{row_index}"
+            )
+            item["smiles_sha256"] = hashlib.sha256(
+                smiles[row_index].encode("utf-8")
+            ).hexdigest()
+        rows = [rows[index] for index in valid_indices]
+        smiles = [smiles[index] for index in valid_indices]
+        canonical = [str(canonical_all[index]) for index in valid_indices]
+        scaffolds = [str(scaffold_all[index]) for index in valid_indices]
+        original_row_indices = valid_indices
+        if not rows:
+            raise ValueError("no valid SMILES remain after label-blind RDKit filtering")
 
     if id_column in headers and all((row[id_column] or "").strip() for row in rows):
         row_ids = [(row[id_column] or "").strip() for row in rows]
     elif canonical is not None:
         row_ids = canonical
     else:
-        row_ids = [f"row:{index}" for index in range(len(rows))]
+        row_ids = [f"row:{original_row_indices[index]}" for index in range(len(rows))]
     if len(set(row_ids)) != len(row_ids):
         raise ValueError(
             "compound identifiers are not unique; deduplicate compounds before splitting"
@@ -350,7 +381,16 @@ def build_toxcast_preflight(
         index for index, scaffold in enumerate(scaffolds)
         if scaffold_split[scaffold] == "train"
     }
-    training_labels = _read_training_labels(source, task_columns, training_row_indices)
+    training_source_indices = {
+        original_row_indices[index] for index in training_row_indices
+    }
+    source_training_labels = _read_training_labels(
+        source, task_columns, training_source_indices
+    )
+    training_labels = {
+        index: source_training_labels[original_row_indices[index]]
+        for index in training_row_indices
+    }
     support_sets, support_audit = _select_support(
         training_labels, task_columns, row_ids, scaffolds,
         seed, shots_per_class,
@@ -396,7 +436,10 @@ def build_toxcast_preflight(
             "source_url": "https://deepchemdata.s3-us-west-1.amazonaws.com/datasets/toxcast_data.csv.gz",
             "source_release_policy": "Exact downloaded bytes identified by SHA-256; upstream URL alone is not treated as an immutable version",
             "sha256": actual_sha256,
-            "row_count": len(rows),
+            "row_count": len(original_row_indices) + len(invalid_smiles_exclusions),
+            "valid_compound_count": len(rows),
+            "invalid_smiles_exclusion_count": len(invalid_smiles_exclusions),
+            "invalid_smiles_exclusions": invalid_smiles_exclusions,
             "task_count": len(task_columns),
             "task_names": task_columns,
             "smiles_column": smiles_column,
@@ -409,6 +452,7 @@ def build_toxcast_preflight(
                 f"provided_column:{scaffold_column}" if canonical is None else
                 "RDKit_Bemis_Murcko; empty_scaffold=ACYCLIC+canonical_isomeric_smiles"
             ),
+            "invalid_smiles_policy": "exclude RDKit parse/sanitization failures before label access; record original CSV row and compound ID",
         },
         "allocation": {
             "seed": seed,
