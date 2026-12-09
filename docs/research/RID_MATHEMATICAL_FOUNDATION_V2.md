@@ -67,7 +67,7 @@ Iterating the scalar recurrence gives the geometric sum and the parameter bound.
 If \(d_0\le K_0d_G+\epsilon_0\), substitute this into the displayed risk bound to obtain a fully graph-distance-scaled statement plus the explicit initialization error \(L_Qq^T\epsilon_0\).
 
 **Gradient-step sufficient condition.** For \(T_j(\theta)=\theta-\eta\nabla L_j(\theta)\), a uniform bound
-\(\|\nabla L_c(\theta)-\nabla L_d(\theta)\|\le K_Gd_G+\epsilon_A\) implies (T2) after multiplication by \(\eta\). For a twice differentiable \(\mu\)-strongly-convex, \(L\)-smooth objective on a suitable convex invariant region, gradient descent with \(0<\eta<2/L\) is contractive with
+\(\|\nabla L_c(\theta)-\nabla L_d(\theta)\|\le K_gd_G+\epsilon_g\) implies (T2) with constants \(K_G=\eta K_g\) and \(\epsilon_A=\eta\epsilon_g\). For a twice differentiable \(\mu\)-strongly-convex, \(L\)-smooth objective on a suitable convex invariant region, gradient descent with \(0<\eta<2/L\) is contractive with
 \(q=\max\{|1-\eta\mu|,|1-\eta L|\}<1\).
 For nonconvex neural networks this contraction is not automatic and must be proved on the actual invariant region or replaced by a suitable noncontractive stability theorem.
 
