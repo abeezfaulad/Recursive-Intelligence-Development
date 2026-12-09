@@ -152,3 +152,29 @@ This is the durable execution record for preparing stable `ridpy==2.0.0`. Update
 - [x] PR #126 evidence tracker: 5/6 workflows passed, one pending; S1–S6 remain NOT PASSED.
 - [x] PR #131 release-control documentation: 6/6 workflows passed at head `ca049f9dd52f2680fc27447d1239445cb2e29595c4802bb53ade1e77f594e764`; matrix refresh commit now creates a new head and requires a new exact-head check.
 
+
+
+## 2026-12-09 — Research experiment gating and latest integration reruns
+
+### OGB MolHIV workflow safety (#134)
+- [x] Identified that the existing OGB MolHIV workflow automatically ran a one-epoch real-data training smoke on every pull request.
+- [x] Changed PR validation to core/partition tests only, without downloading OGB data or training.
+- [x] Moved the OGB smoke to a manual-only job requiring `workflow_dispatch` with `run_data_smoke=true`.
+- [x] Added `needs: validation` so the manually requested smoke cannot run unless the validation job passes.
+- [ ] PR #134 is draft and exact-head CI pending. No manual dispatch or OGB experiment was run.
+
+### LKR/five-module integration test feedback
+- [x] Added type validation for CandidateEvaluation and fixed-patch Mapping arguments across both stores.
+- [x] Updated the SQLite concurrency helper to use unique candidate IDs.
+- [x] Updated rollback error assertion to match the explicit non-negative integer contract.
+- [x] Expanded stale-evaluation concurrency test to exercise both in-memory and SQLite backends; SQLite test uses separate thread-local connections to the same database.
+- [ ] PR #125 exact-head CI pending on head `677a42f25dd49db4e923a4b698dbf57ba652b06d714ac84a0196535f2ea193a4`.
+- [ ] PR #129 exact-head CI pending on head `8ddff3a827a6e78e8c2e05687510725aa66c315693e9cdcbdd5a2d5d593bb528`.
+
+### Updated conformance and scientific gates
+- [x] PR #127: 7/7 exact-head workflows passed on `18d82979f0372726c30b4b591072c23b97c1db2ba6254e29c4df40795243527e`.
+- [x] PR #126: 6/6 exact-head workflows passed before the additional OGB smoke status note; the newest docs commit requires fresh exact-head verification.
+- [x] PR #130: 6/6 exact-head workflows passed; F-13 remains open.
+- [x] PR #132: 6/6 exact-head workflows passed.
+- [x] PR #133: 5/5 exact-head workflows passed.
+- [x] PR #131: 6/6 exact-head workflows passed on head `9f2cc2769dba90d4c82a7c3292f21fb02cf92b995dac3b7f71f2503a82d63855`; matrix/blocker refresh commits now require a new exact-head run.
