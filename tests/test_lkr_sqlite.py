@@ -68,7 +68,7 @@ def test_sqlite_store_serializes_concurrent_writers(tmp_path):
         with SQLiteKnowledgeStore(path) as store:
             barrier.wait(timeout=10)
             version = store.apply(
-                _accepted(),
+                _accepted(f"add-{index}"),
                 {f"writer_{index}": True},
             )
             return version.version, version.parent_version
