@@ -7,20 +7,39 @@ on:
       - "crates/**"
       - "packages/rid-ts/**"
       - "spec/v2/**"
+      - "tests/test_flis_v2_shared_fixture.py"
+      - "benchmarks/multilang/**"
       - ".github/workflows/multilang-core.yml"
   push:
-    branches: [main, release/rid-research-v2-candidate]
+    branches: [main, release/rid-research-v2-candidate, task-7/multilanguage-conformance]
     paths:
       - "Cargo.toml"
       - "crates/**"
       - "packages/rid-ts/**"
       - "spec/v2/**"
+      - "tests/test_flis_v2_shared_fixture.py"
+      - "benchmarks/multilang/**"
       - ".github/workflows/multilang-core.yml"
 
 permissions:
   contents: read
 
 jobs:
+  python:
+    name: Python FLIS reference fixtures
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install package and test runner
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e . pytest
+      - name: Run shared fixture test
+        run: pytest -q tests/test_flis_v2_shared_fixture.py
+
   rust:
     name: Rust FLIS core
     runs-on: ubuntu-latest
@@ -28,10 +47,10 @@ jobs:
       - name: Configure Git SHA-256 object format
         run: git config --global init.defaultObjectFormat sha256
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.ref || github.ref }}
       - uses: dtolnay/rust-toolchain@stable
-      - name: Test workspace
+      - name: Record compiler version
+        run: rustc --version && cargo --version
+      - name: Test workspace, including shared JSON fixtures
         run: cargo test --workspace
 
   typescript:
@@ -41,13 +60,50 @@ jobs:
       - name: Configure Git SHA-256 object format
         run: git config --global init.defaultObjectFormat sha256
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.ref || github.ref }}
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Run conformance tests
+      - name: Run shared fixture and unit tests
         run: npm test --prefix packages/rid-ts
       - name: Verify package archive
         working-directory: packages/rid-ts
         run: npm pack --dry-run
+
+  benchmark:
+    name: Same-runner Python/Rust/TypeScript timing
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configure Git SHA-256 object format
+        run: git config --global init.defaultObjectFormat sha256
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Record runtime versions
+        run: python --version && rustc --version && cargo --version && node --version
+      - name: Install Python reference
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e .
+      - name: Create result directory
+        run: mkdir -p multilang-benchmarks
+      - name: Benchmark Python
+        run: python benchmarks/multilang/flis_bench.py --max-n 12 --iterations 11 --warmups 3 --output multilang-benchmarks/python.json
+      - name: Benchmark Rust
+        run: cargo run --release -p rid-core --example flis_bench -- --max-n 12 --iterations 11 --warmups 3 > multilang-benchmarks/rust.json
+      - name: Benchmark TypeScript
+        run: node packages/rid-ts/bench/flis-bench.js --max-n 12 --iterations 11 --warmups 3 > multilang-benchmarks/typescript.json
+      - name: Compare runtimes and publish job summary
+        run: |
+          python benchmarks/multilang/compare.py multilang-benchmarks/python.json multilang-benchmarks/rust.json multilang-benchmarks/typescript.json --markdown multilang-benchmarks/comparison.md
+          cat multilang-benchmarks/comparison.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload benchmark reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: rid-multilanguage-benchmarks
+          path: multilang-benchmarks/
+          if-no-files-found: error
