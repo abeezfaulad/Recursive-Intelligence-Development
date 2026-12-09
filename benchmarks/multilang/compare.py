@@ -57,7 +57,7 @@ def main() -> None:
         lines = [
             "# RID FLIS benchmark comparison",
             "",
-            "| n | coalitions | Python median µs | Rust median µs | TypeScript median µs | Rust / Python | TypeScript / Python |",
+            "| n | coalitions | Python median µs | Rust median µs | TypeScript median µs | Rust speedup vs Python | TypeScript speedup vs Python |",
             "|---:|---:|---:|---:|---:|---:|---:|",
         ]
         for row in rows:
