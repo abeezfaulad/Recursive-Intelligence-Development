@@ -16,6 +16,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
+      - name: Configure Git SHA-256 object format
+        run: git config --global init.defaultObjectFormat sha256
       - name: Check out the active S1 protocol branch
         uses: actions/checkout@v4
         with:
@@ -38,8 +40,20 @@ jobs:
           curl --fail --location --retry 4 --connect-timeout 30 --max-time 1800 \
             "$BASE/INVITRODB_V2_SUMMARY.zip" --output epa/INVITRODB_V2_SUMMARY.zip
           echo "bab1812a1a7a915dcdb824720600264217581446245d3f463c6671c84bdd3449  epa/INVITRODB_V2_SUMMARY.zip" | sha256sum --check
-          unzip -p epa/INVITRODB_V2_SUMMARY.zip '*/Assay_Summary_151020.csv' > epa/Assay_Summary_151020.csv
-          unzip -p epa/INVITRODB_V2_SUMMARY.zip '*/hitc_Matrix_151020.csv' | head -n 1 > epa/hitc_header.csv
+          python - <<'PY'
+          import pathlib, zipfile
+          archive = zipfile.ZipFile("epa/INVITRODB_V2_SUMMARY.zip")
+          for suffix, output in [
+              ("Assay_Summary_151020.csv", "epa/Assay_Summary_151020.csv"),
+              ("hitc_Matrix_151020.csv", "epa/hitc_header.csv"),
+          ]:
+              matches = [n for n in archive.namelist() if n.endswith(suffix)]
+              if len(matches) != 1:
+                  raise SystemExit(f"expected one {suffix}, found {len(matches)}")
+              with archive.open(matches[0]) as source:
+                  data = source.readline() if output.endswith("hitc_header.csv") else source.read()
+              pathlib.Path(output).write_bytes(data)
+          PY
           sha256sum epa/Assay_Summary_151020.csv | tee epa/ASSAY_SUMMARY_SHA256
       - name: Build exact 617-task historical crosswalk and candidate group maps
         shell: bash
