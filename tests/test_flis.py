@@ -240,8 +240,14 @@ def test_unhashable_intervention_identifier_has_documented_value_error():
 
 
 def test_unhashable_coalition_member_has_documented_value_error():
+    class MalformedLossMapping:
+        def items(self):
+            # A normal dict cannot contain this tuple as a key because it is
+            # itself unhashable; this mapping exposes malformed input directly.
+            return [((), 1.0), ((["A"],), 0.0)]
+
     with pytest.raises(ValueError, match="members must be hashable"):
-        compute_flis({(): 1.0, (["A"],): 0.0}, ["A"])
+        compute_flis(MalformedLossMapping(), ["A"])
 
 
 def test_string_order_keys_are_rejected_instead_of_split():
