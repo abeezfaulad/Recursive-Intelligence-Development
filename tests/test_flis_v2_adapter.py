@@ -18,6 +18,9 @@ def _close(actual: float, expected: float, tolerance: dict[str, float]) -> bool:
 def test_python_v2_adapter_matches_every_shared_fixture():
     for path in sorted(FIXTURE_DIR.glob("flis-*.json")):
         fixture = json.loads(path.read_text(encoding="utf-8"))
+        # Invalid-request fixtures have a "cases" array and are tested below.
+        if "coalition_losses" not in fixture:
+            continue
         actual = compute_flis_v2({key: fixture[key] for key in (
             "spec_version", "operation", "interventions", "coalition_losses"
         )})["result"]
