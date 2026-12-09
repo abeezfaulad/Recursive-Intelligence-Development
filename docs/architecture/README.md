@@ -81,10 +81,12 @@ keep query labels out of proposal generation and tuning.
   failure, and process-exit recovery. Broader production operations,
   multi-process contention, disk/I/O failures, backup/restore drills, and
   external reliability review remain open.
-- GOOD-PCBA is retired from active research and release validation because
-  128 source-specific assay terms remain unresolved. Its loader now fails closed;
-  historical adapters and reports are retained only as provenance and must not
-  be used for new data access, experiments, or release validation.
+- GOOD-PCBA and OGB MolHIV are retired from active research and release
+  validation because source-specific rights are unresolved. Dataset-specific
+  adapters, loaders, runners, tests, workflows, and stale trigger files have
+  been removed from the active source tree. Historical protocol documents and
+  Git history remain for provenance only; no dataset access or experiments are
+  permitted under the current project decision.
 - RID is a research framework, not a production autonomous intelligence
   system. It has not been shown to outperform established AI frameworks.
 
