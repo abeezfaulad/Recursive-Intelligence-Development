@@ -1,22 +1,56 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { computeFlis } from "../src/index.js";
 
-const fixtureUrl = new URL("../../../spec/v2/fixtures/flis-pair.json", import.meta.url);
-const fixture = JSON.parse(readFileSync(fixtureUrl, "utf8"));
+const fixtureDirectory = fileURLToPath(new URL("../../../spec/v2/fixtures/", import.meta.url));
+const fixtureNames = readdirSync(fixtureDirectory)
+  .filter((name) => name.startsWith("flis-") && name.endsWith(".json"))
+  .sort();
 
-test("matches the shared RID v2 FLIS fixture", () => {
-  const actual = computeFlis(fixture.interventions, fixture.coalition_losses);
-  const tolerance = fixture.comparison_tolerance;
-  const close = (a, b) => Math.abs(a - b) <= tolerance;
-  assert.ok(close(actual.baselineLoss, fixture.expected.baseline_loss));
-  assert.deepEqual(actual.improvements.map((x) => x.coalition), fixture.expected.improvements.map((x) => x.coalition));
-  actual.improvements.forEach((x, i) => assert.ok(close(x.value, fixture.expected.improvements[i].value)));
-  assert.deepEqual(actual.interactions.map((x) => x.coalition), fixture.expected.interactions.map((x) => x.coalition));
-  actual.interactions.forEach((x, i) => assert.ok(close(x.value, fixture.expected.interactions[i].value)));
-  actual.shapleyValues.forEach((x, i) => {
-    assert.equal(x.intervention, fixture.expected.shapley_values[i].intervention);
-    assert.ok(close(x.value, fixture.expected.shapley_values[i].value));
+function close(actual, expected, tolerance) {
+  return Math.abs(actual - expected) <= tolerance.absolute
+    + tolerance.relative * Math.max(Math.abs(actual), Math.abs(expected));
+}
+
+for (const fixtureName of fixtureNames) {
+  test("matches shared RID v2 fixture: " + fixtureName, () => {
+    const fixtureUrl = new URL("../../../spec/v2/fixtures/" + fixtureName, import.meta.url);
+    const fixture = JSON.parse(readFileSync(fixtureUrl, "utf8"));
+    assert.equal(fixture.spec_version, "2.0");
+    assert.equal(fixture.operation, "compute_flis");
+
+    const actual = computeFlis(fixture.interventions, fixture.coalition_losses);
+    const expected = fixture.expected;
+    const tolerance = fixture.comparison_tolerance;
+
+    assert.ok(close(actual.baselineLoss, expected.baseline_loss, tolerance));
+    assert.deepEqual(actual.interventions, fixture.interventions);
+    assert.deepEqual(
+      actual.improvements.map((row) => row.coalition),
+      expected.improvements.map((row) => row.coalition),
+    );
+    actual.improvements.forEach((row, index) => {
+      assert.ok(close(row.value, expected.improvements[index].value, tolerance));
+    });
+    assert.deepEqual(
+      actual.interactions.map((row) => row.coalition),
+      expected.interactions.map((row) => row.coalition),
+    );
+    actual.interactions.forEach((row, index) => {
+      assert.ok(close(row.value, expected.interactions[index].value, tolerance));
+    });
+    assert.deepEqual(
+      actual.shapleyValues.map((row) => row.intervention),
+      expected.shapley_values.map((row) => row.intervention),
+    );
+    actual.shapleyValues.forEach((row, index) => {
+      assert.ok(close(row.value, expected.shapley_values[index].value, tolerance));
+    });
   });
+}
+
+test("the shared fixture corpus is not empty", () => {
+  assert.ok(fixtureNames.length > 0);
 });

@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:rid:spec:v2:schema:flis-result",
+  "title": "RID v2.0 finite-set FLIS result envelope",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["spec_version", "operation", "result"],
+  "properties": {
+    "spec_version": { "const": "2.0" },
+    "operation": { "const": "compute_flis" },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["interventions", "baseline_loss", "improvements", "interactions", "shapley_values"],
+      "properties": {
+        "interventions": { "type": "array", "items": { "type": "string" } },
+        "baseline_loss": { "type": "number" },
+        "improvements": { "$ref": "#/$defs/coalitionValueRows" },
+        "interactions": { "$ref": "#/$defs/coalitionValueRows" },
+        "shapley_values": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["intervention", "value"],
+            "properties": {
+              "intervention": { "type": "string" },
+              "value": { "type": "number" }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "coalitionValueRows": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["coalition", "value"],
+        "properties": {
+          "coalition": { "type": "array", "uniqueItems": true, "items": { "type": "string" } },
+          "value": { "type": "number" }
+        }
+      }
+    }
+  }
+}

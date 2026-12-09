@@ -1,0 +1,43 @@
+{
+  "spec_version": "2.0",
+  "operation": "compute_flis",
+  "interventions": ["c", "a", "b"],
+  "coalition_losses": [
+    { "coalition": [], "loss": 20.0 },
+    { "coalition": ["c"], "loss": 18.75 },
+    { "coalition": ["a"], "loss": 18.0 },
+    { "coalition": ["b"], "loss": 17.0 },
+    { "coalition": ["c", "a"], "loss": 16.25 },
+    { "coalition": ["c", "b"], "loss": 16.0 },
+    { "coalition": ["a", "b"], "loss": 13.5 },
+    { "coalition": ["c", "a", "b"], "loss": 12.75 }
+  ],
+  "expected": {
+    "baseline_loss": 20.0,
+    "improvements": [
+      { "coalition": [], "value": 0.0 },
+      { "coalition": ["c"], "value": 1.25 },
+      { "coalition": ["a"], "value": 2.0 },
+      { "coalition": ["a", "c"], "value": 3.75 },
+      { "coalition": ["b"], "value": 3.0 },
+      { "coalition": ["b", "c"], "value": 4.0 },
+      { "coalition": ["a", "b"], "value": 6.5 },
+      { "coalition": ["a", "b", "c"], "value": 7.25 }
+    ],
+    "interactions": [
+      { "coalition": ["c"], "value": 1.25 },
+      { "coalition": ["a"], "value": 2.0 },
+      { "coalition": ["a", "c"], "value": 0.5 },
+      { "coalition": ["b"], "value": 3.0 },
+      { "coalition": ["b", "c"], "value": -0.25 },
+      { "coalition": ["a", "b"], "value": 1.5 },
+      { "coalition": ["a", "b", "c"], "value": -0.75 }
+    ],
+    "shapley_values": [
+      { "intervention": "c", "value": 1.125 },
+      { "intervention": "a", "value": 2.75 },
+      { "intervention": "b", "value": 3.375 }
+    ]
+  },
+  "comparison_tolerance": { "absolute": 1e-12, "relative": 1e-12 }
+}

@@ -1,7 +1,32 @@
 const MAX_INTERVENTIONS = 20;
 
+function compareUnicodeScalarStrings(left, right) {
+  const leftPoints = Array.from(left, (character) => character.codePointAt(0));
+  const rightPoints = Array.from(right, (character) => character.codePointAt(0));
+  const length = Math.min(leftPoints.length, rightPoints.length);
+  for (let index = 0; index < length; index += 1) {
+    if (leftPoints[index] < rightPoints[index]) return -1;
+    if (leftPoints[index] > rightPoints[index]) return 1;
+  }
+  return leftPoints.length - rightPoints.length;
+}
+
+function isWellFormedUnicode(value) {
+  for (let index = 0; index < value.length; index += 1) {
+    const unit = value.charCodeAt(index);
+    if (unit >= 0xd800 && unit <= 0xdbff) {
+      const next = value.charCodeAt(index + 1);
+      if (!(next >= 0xdc00 && next <= 0xdfff)) return false;
+      index += 1;
+    } else if (unit >= 0xdc00 && unit <= 0xdfff) {
+      return false;
+    }
+  }
+  return true;
+}
+
 function canonicalCoalition(coalition) {
-  return [...coalition].sort();
+  return [...coalition].sort(compareUnicodeScalarStrings);
 }
 
 function coalitionKey(coalition) {
@@ -18,11 +43,13 @@ export function computeFlis(interventions, coalitionLosses) {
     throw new TypeError("interventions and coalitionLosses must be arrays");
   }
   const n = interventions.length;
-  if (n > MAX_INTERVENTIONS) throw new RangeError(`exact FLIS is limited to ${MAX_INTERVENTIONS} interventions`);
+  if (n > MAX_INTERVENTIONS) throw new RangeError("exact FLIS is limited to " + MAX_INTERVENTIONS + " interventions");
   const known = new Set();
   for (const id of interventions) {
-    if (typeof id !== "string" || id.trim().length === 0) throw new TypeError("intervention identifiers must be non-empty strings");
-    if (known.has(id)) throw new TypeError(`duplicate intervention: ${id}`);
+    if (typeof id !== "string" || id.trim().length === 0 || !isWellFormedUnicode(id)) {
+      throw new TypeError("intervention identifiers must be non-empty well-formed Unicode strings");
+    }
+    if (known.has(id)) throw new TypeError("duplicate intervention: " + id);
     known.add(id);
   }
 
@@ -33,7 +60,9 @@ export function computeFlis(interventions, coalitionLosses) {
     }
     const members = new Set();
     for (const id of row.coalition) {
-      if (!known.has(id)) throw new TypeError(`unknown intervention: ${id}`);
+      if (typeof id !== "string" || !isWellFormedUnicode(id) || !known.has(id)) {
+        throw new TypeError("unknown or invalid intervention: " + String(id));
+      }
       if (members.has(id)) throw new TypeError("coalition contains duplicate intervention identifiers");
       members.add(id);
     }
@@ -43,7 +72,7 @@ export function computeFlis(interventions, coalitionLosses) {
   }
 
   const total = 2 ** n;
-  if (losses.size !== total) throw new TypeError(`coalition loss table is incomplete; expected ${total}, received ${losses.size}`);
+  if (losses.size !== total) throw new TypeError("coalition loss table is incomplete; expected " + total + ", received " + losses.size);
   const baselineLoss = losses.get("[]");
   if (baselineLoss === undefined) throw new TypeError("empty-coalition loss is required");
 

@@ -1,0 +1,23 @@
+{
+  "spec_version": "2.0",
+  "operation": "compute_flis",
+  "interventions": ["only"],
+  "coalition_losses": [
+    { "coalition": [], "loss": 5.25 },
+    { "coalition": ["only"], "loss": -1.75 }
+  ],
+  "expected": {
+    "baseline_loss": 5.25,
+    "improvements": [
+      { "coalition": [], "value": 0.0 },
+      { "coalition": ["only"], "value": 7.0 }
+    ],
+    "interactions": [
+      { "coalition": ["only"], "value": 7.0 }
+    ],
+    "shapley_values": [
+      { "intervention": "only", "value": 7.0 }
+    ]
+  },
+  "comparison_tolerance": { "absolute": 1e-12, "relative": 1e-12 }
+}
