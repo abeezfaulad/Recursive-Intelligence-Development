@@ -135,14 +135,55 @@ The revised development runner reports both. Its family-cluster bootstrap interv
 - No interim efficacy looks, no confirmatory tuning, and no selective reruns.
 - Freeze exclusions, missing-label rules, practical effect threshold, confidence level, stopping rule, and report format before opening confirmatory query labels.
 
-## Remaining blockers
+## Current remaining blockers
 
-1. Download, checksum, and inspect the official annotation workbook and the historically compatible EPA release/crosswalk for the pinned MoleculeNet/DeepChem source.
-2. Map all 617 task columns to source-version assay/component/endpoint identifiers; retain ambiguous and unmatched cases.
-3. Independently review grouping and identify common-source/platform/cell-model/target dependencies that require merging clusters or using a higher-level unit.
-4. Recompute the family split and support feasibility after the reviewed mapping; the present counts are provisional.
-5. Estimate the paired-difference variance from development data only, then finalize a justified minimum detectable effect and power analysis.
-6. Freeze one primary estimand and timestamp the protocol before any confirmatory query-label access.
+1. Obtain independent scientific review of AID as the primary confirmatory cluster unit, including the remaining shared source and target-family dependencies.
+2. Complete the development-only pilot on the AID split and estimate variance at the AID cluster level.
+3. Replace the old 39-provisional-family power analysis with a power analysis based on the AID-level development pilot.
+4. Freeze the primary estimand, effect threshold or estimation-only decision rule, confidence level, model settings, seeds, stopping rule, and exclusion rules.
+5. Run the confirmatory evaluation once, after the protocol freeze, and publish the complete result including null or adverse outcomes.
+
+The historical v2 source retrieval, exact 617-task crosswalk, AID/ACID/target-family split sensitivities, and AID-level blind support preflight are now complete. The former historical-source and task-name-grouping blockers are superseded.
+
+
+
+## Historical EPA v2 hierarchy and candidate AID split — 2026-12-09
+
+The official October 2015 EPA `invitrodb_v2` archive was retrieved and checksum-verified. The historical `Assay_Summary_151020.csv` and `hitc_Matrix_151020.csv` provide a nested hierarchy of endpoint (`aeid`), component (`acid`), assay (`aid`), and assay source (`asid`) identifiers.
+
+The exact crosswalk maps all 617 DeepChem task names to 617 unique v2 AEIDs and to all 617 original hit-call matrix columns. There are no unmatched, ambiguous, normalized, or duplicate endpoint identities.
+
+Pinned artifacts:
+
+- Split-audit workflow run: `48256701692`; artifact: `16261153053`; artifact SHA-256: `aa12a835104b6ed370e548b9c17f67f80f9f43bf89a704cbad0ab535ccd055a7`.
+- Crosswalk CSV SHA-256: `049ece8bc0d18c46b1270851ec857ded73d71124d3cf702f4c88ab1ffe423409`.
+- AID preflight manifest SHA-256: `ecbb2774112752b717d06fb23992839fb8a2609a11c24e0ba84b301e7469065e`.
+- AID group-map file SHA-256: `08a6213808c36a4cf397de46e43dc2db916f21f2db315cd22952370d8ad3cfd8`.
+- Canonical AID mapping SHA-256 recorded in the manifest: `9afd6d9af1e6aa7fc045f6d5f41f412fd6180de8ae64ae9fb5cb4c0b5ef61172`.
+- Preflight implementation SHA-256: `83c62a75018ed6f90f969a64f5da180208e1bd040526f7aa6ed8432826725bb8`.
+
+The old name-heuristic split allowed 18 AID groups to cross meta-training, development, and confirmatory roles, affecting 333 tasks. ACID-only grouping is also too fine: under the task-balanced ACID sensitivity, 41 AID groups cross roles, affecting 430 tasks. Therefore the AID level is the current primary candidate: all endpoint components belonging to the same assay are held in one role.
+
+The new deterministic allocator uses largest-group-first placement with SHA-256 tie-breaks to balance task counts while keeping each group intact. Its fixed proportions are 50% meta-training, 25% development, and 25% confirmatory. The AID split contains 219 assay groups:
+
+| Partition | AID groups | Tasks | Five-shot support feasible |
+|---|---:|---:|---:|
+| Meta-training | 109 | 308 | — |
+| Development | 55 | 154 | 154/154 |
+| Confirmatory | 55 | 155 | 155/155 |
+
+The confirmatory support sets contain five positives and five negatives drawn from distinct training scaffold groups. The preflight required at least 80 feasible confirmatory tasks and all 155 passed. It records `confirmatory_query_label_values_parsed: false`; development query and validation labels were also not parsed during preflight. The manifest status remains `preflight_passed_task_family_grouped_not_preregistered`, not a protocol freeze or scientific pass.
+
+Hierarchy sensitivities:
+
+- ACID-level: 511 groups; 256/127/128 groups and 309/154/154 tasks across meta-training/development/confirmatory. It is rejected as the primary split because the same AID can cross roles.
+- ASID/source-level: 12 groups, below the preflight's 20-group minimum; not used for confirmatory inference.
+- Intended target family: 23 groups, only 4 confirmatory groups. This is too coarse for the primary confirmatory estimate.
+- Intended target subfamily: 93 groups, with 22 confirmatory groups. Retain as a strict biological-family sensitivity, not the primary test.
+
+The AID split still shares 8 of 12 assay sources and 22 of 23 target families across partitions. Thus the current claim scope is transfer to unseen assay identities within a partially shared source/target-family landscape. It does not establish transfer to unseen assay sources or unseen biological target families. An independent reviewer must decide whether AID is an adequate independent unit for this narrower claim.
+
+The old power calculations based on 39 provisional name-based groups are superseded. Recompute power only after the AID-level development pilot; do not open confirmatory query labels until the protocol and independent-unit decision are frozen.
 
 ## Reproducibility
 
