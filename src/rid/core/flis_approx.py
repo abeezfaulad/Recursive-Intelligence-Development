@@ -1,7 +1,7 @@
 """Second-order Taylor approximation to finite-set FLIS interactions.
 
-The approximation is certified when the caller supplies a valid uniform
-operator-norm bound on the third derivative over the intervention cube.
+Certificates use a global third-derivative operator bound or tighter
+face-local coordinatewise third-partial bounds for interactions of order 1–3.
 """
 from __future__ import annotations
 
@@ -18,7 +18,8 @@ class FLISApproximation:
 
     Keys are non-empty frozensets of zero-based intervention coordinates.
     interval(subset) returns the certified interval implied by the supplied
-    third-derivative bound. The intervals are deterministic, not statistical.
+    supplied deterministic derivative certificates. The intervals are
+    deterministic, not statistical.
     """
 
     dimension: int
@@ -150,10 +151,15 @@ def _normalize_coordinatewise_third_derivative_bounds(
         try:
             members = tuple(raw_key)
         except TypeError as exc:
-            raise ValueError("coordinatewise derivative keys must contain three indices") from exc
+            raise ValueError(
+                "coordinatewise derivative keys must contain three indices"
+            ) from exc
         if len(members) != 3:
             raise ValueError("coordinatewise derivative keys must contain three indices")
-        if any(isinstance(index, bool) or not isinstance(index, int) for index in members):
+        if any(
+            isinstance(index, bool) or not isinstance(index, int)
+            for index in members
+        ):
             raise ValueError("coordinatewise derivative indices must be integers")
         if any(index < 0 or index >= dimension for index in members):
             raise ValueError("coordinatewise derivative index is out of range")
@@ -221,12 +227,13 @@ def approximate_flis_from_loss_derivatives(
     three-index multiset (for example (i,i,j)); its value must bound the
     absolute corresponding third partial uniformly over the entire face
     spanned by those coordinates. When all partial bounds needed for an
-    interaction are present, a face-local certificate is used:
+    interaction are present, the face-local certificate is compared with the
+    global certificate and used only when it is no looser:
       singleton {i}: M_iii / 6
       pair {i,j}: (M_iij + M_ijj) / 2
       triple {i,j,k}: M_ijk
-    Missing local bounds fall back to the global Taylor certificate. Orders
-    four and above always use the global certificate.
+    Missing or looser local bounds fall back to the global Taylor certificate.
+    Orders four and above always use the global certificate.
 
     This routine does not estimate derivatives or certify any supplied bound.
     The caller must justify global and face-local bounds over their full
