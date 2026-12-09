@@ -82,3 +82,22 @@ The pinned source was successfully downloaded and the preflight completed in [wo
 All 155 identity-level confirmatory tasks have a five-positive/five-negative support set selected from ten distinct training scaffold groups. All 154 development tasks also meet this training-side support feasibility rule. The manifest confirms that query label values in discovery, validation, and confirmatory compound partitions were not parsed.
 
 **Critical limitation:** this run used `individual_assay_identity_only` task allocation because no independently reviewed assay-family mapping was supplied. Related assay endpoints may therefore appear in different task roles. The result is a successful data-feasibility preflight, **not** an independent task-family holdout, preregistration, model comparison, or scientific S1 pass. A curated family map and cluster-aware confirmatory inference plan are still mandatory.
+
+
+## Provisional family-grouped real-data preflight
+
+A second run used the provisional map `data/protocols/toxcast_task_group_map.provisional.json`. It completed successfully in [workflow run 48236135897](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48236135897); artifact: [grouped preflight manifest and checksum](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48236135897/artifacts/16252439038).
+
+| Quantity | Observed |
+|---|---:|
+| Task-name families in provisional map | 378 |
+| Meta-training / development / confirmatory families | 189 / 94 / 95 |
+| Meta-training / development / confirmatory assay tasks | 332 / 137 / 148 |
+| Support-feasible development tasks | 137 / 137 |
+| Support-feasible confirmatory tasks | 148 / 148 |
+| Provisional task-map SHA-256 | `fe5439f58d35ec36b50659d6d7bbc787b4501fa516bcfa36d3366b6166635815` |
+| Preflight implementation SHA-256 | `f0229cf6d0a6779e41ddf22f37c966785d95f5079c2c60627f09308f6ee4fd38` |
+
+The grouped run used the same pinned data bytes and the same 70/10/10/10 scaffold partition as the identity-level run. All 148 assay tasks in the provisional confirmatory family partition have five positive and five negative support molecules drawn from ten distinct training scaffold groups. The manifest again confirms that query labels in discovery, validation, and confirmatory compound partitions were not parsed.
+
+**Interpretation:** this is a successful *provisional family-grouped feasibility screen*. The grouping map is generated from task-name normalization rules, not an independently reviewed EPA assay ontology. The 95 groups are not proven independent statistical units, and the 148 assay tasks are not 148 independent observations. Do not preregister or open confirmatory outcomes until the map is crosswalked against official assay-component/endpoint metadata, the family allocation is independently reviewed, and inference is clustered at an appropriate family level.
