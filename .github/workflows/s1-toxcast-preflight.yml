@@ -1,0 +1,55 @@
+name: RID S1 ToxCast Preflight
+on:
+  push:
+    branches: [research/s1-toxcast-protocol]
+  pull_request:
+    branches: [main, research/s1-task-feasibility-audit]
+  workflow_dispatch:
+jobs:
+  toxcast-preflight-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configure Git SHA-256 object format\n        run: git config --global init.defaultObjectFormat sha256\n      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install RID development dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+      - name: Run ToxCast S1 preflight regression tests
+        run: pytest -q tests/test_s1_toxcast_preflight.py
+      - name: Run Ruff on the S1 preflight
+        run: ruff check src/rid/benchmarks/s1_toxcast_preflight.py tests/test_s1_toxcast_preflight.py
+
+  real-toxcast-preflight:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configure Git SHA-256 object format\n        run: git config --global init.defaultObjectFormat sha256\n      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install RID and RDKit
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[toxcast]"
+      - name: Download the documented MoleculeNet ToxCast source and hash exact bytes
+        run: |
+          curl --fail --location --retry 3 \
+            https://deepchemdata.s3-us-west-1.amazonaws.com/datasets/toxcast_data.csv.gz \
+            --output toxcast_data.csv.gz
+          sha256sum toxcast_data.csv.gz | tee toxcast_data.sha256
+      - name: Run outcome-blind real-data preflight
+        run: |
+          DATA_SHA="$(cut -d ' ' -f 1 toxcast_data.sha256)"
+          rid-s1-toxcast-preflight \
+            --csv toxcast_data.csv.gz \
+            --expected-sha256 "$DATA_SHA" \
+            --output s1-toxcast-preflight/manifest.json
+          cp toxcast_data.sha256 s1-toxcast-preflight/
+      - name: Upload preflight manifest (never upload raw dataset)
+        uses: actions/upload-artifact@v4
+        with:
+          name: rid-s1-toxcast-preflight
+          path: s1-toxcast-preflight/
+          if-no-files-found: error
