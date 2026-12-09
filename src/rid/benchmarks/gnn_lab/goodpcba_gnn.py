@@ -255,6 +255,165 @@ class GoodPCBAGNN:
         return Model()
 
 
+
+def goodpcba_gine_edge_stability_bound(model, graph_a, graph_b):
+    """Compute a conservative inference-time logit-drift bound for edge edits.
+
+    Preconditions: one graph per input; same node count and categorical atom
+    features; common directed edges retain identical categorical bond features;
+    fixed model parameters; eval mode (dropout disabled); unique directed edges.
+    The bound is for topology-only edge additions/deletions, not training
+    trajectories, support adaptation, or changes to node/edge categories.
+    """
+    torch, _, _, _, _ = _torch_stack()
+    if model.training:
+        raise ValueError("model must be in eval mode so dropout is disabled")
+    if graph_a.x.shape != graph_b.x.shape or not torch.equal(graph_a.x, graph_b.x):
+        raise ValueError("the compared graphs must have identical node features")
+    if graph_a.x.ndim != 2:
+        raise ValueError("node features must be a two-dimensional categorical matrix")
+    if graph_a.edge_attr is None or graph_b.edge_attr is None:
+        raise ValueError("both graphs must provide categorical edge_attr")
+    if graph_a.edge_index.shape[0] != 2 or graph_b.edge_index.shape[0] != 2:
+        raise ValueError("edge_index must have shape (2, number_of_edges)")
+    n_nodes = int(graph_a.x.shape[0])
+    if int(graph_b.x.shape[0]) != n_nodes:
+        raise ValueError("the compared graphs must have the same node count")
+
+    def edge_map(graph):
+        result = {}
+        edge_index = graph.edge_index.detach().cpu().T.tolist()
+        edge_attr = graph.edge_attr.detach().cpu().tolist()
+        if len(edge_index) != len(edge_attr):
+            raise ValueError("edge_attr rows must align with edge_index")
+        for (source, target), attributes in zip(edge_index, edge_attr):
+            key = (int(source), int(target))
+            if key in result:
+                raise ValueError("duplicate directed edges are not supported by this certificate")
+            result[key] = tuple(int(value) for value in attributes)
+        return result
+
+    edges_a, edges_b = edge_map(graph_a), edge_map(graph_b)
+    common = set(edges_a).intersection(edges_b)
+    if any(edges_a[key] != edges_b[key] for key in common):
+        raise ValueError("common directed edges must retain identical bond attributes")
+    changed_a, changed_b = set(edges_a) - common, set(edges_b) - common
+    changed_counts = [0] * n_nodes
+    degrees = [0] * n_nodes
+    for _, target in set(edges_a).union(edges_b):
+        degrees[target] += 1
+    for _, target in changed_a.union(changed_b):
+        changed_counts[target] += 1
+    max_degree = max(degrees, default=0)
+    max_changed = max(changed_counts, default=0)
+
+    with torch.no_grad():
+        node_a = model._sum_embeddings(
+            graph_a.x, model.atom_embeddings, model.atom_cardinalities
+        )
+        node_b = model._sum_embeddings(
+            graph_b.x, model.atom_embeddings, model.atom_cardinalities
+        )
+        if not torch.equal(node_a, node_b):
+            raise AssertionError("identical atom categories did not produce identical embeddings")
+        h0 = float(torch.linalg.vector_norm(node_a, dim=1).max().cpu())
+
+        def edge_bound(graph, conv):
+            embedded = model._sum_embeddings(
+                graph.edge_attr, model.bond_embeddings, model.bond_cardinalities
+            )
+            projected = conv.lin(embedded) if conv.lin is not None else embedded
+            if projected.shape[0] == 0:
+                return 0.0
+            return float(torch.linalg.vector_norm(projected, dim=1).max().cpu())
+
+        def layer_constants(conv, norm):
+            first, second = conv.nn[0], conv.nn[2]
+            mlp_lip = float(
+                torch.linalg.matrix_norm(first.weight, ord=2).cpu()
+                * torch.linalg.matrix_norm(second.weight, ord=2).cpu()
+            )
+            ln_lip = float(norm.weight.detach().abs().max().cpu()) / (float(norm.eps) ** 0.5)
+            gamma = float(norm.weight.detach().abs().max().cpu())
+            beta = float(torch.linalg.vector_norm(norm.bias.detach()).cpu())
+            hidden_bound = (model.head.in_features * 0.0 + model.conv1.nn[0].out_features) ** 0.5 * gamma + beta
+            epsilon = float(conv.eps.detach().cpu()) if torch.is_tensor(conv.eps) else float(conv.eps)
+            return mlp_lip, ln_lip, hidden_bound, abs(1.0 + epsilon)
+
+        layers = (
+            (model.conv1, model.norm1, edge_bound(graph_a, model.conv1), edge_bound(graph_b, model.conv1)),
+            (model.conv2, model.norm2, edge_bound(graph_a, model.conv2), edge_bound(graph_b, model.conv2)),
+        )
+        d = 0.0
+        hidden_bounds = []
+        recurrence = []
+        for conv, norm, edge_a, edge_b in layers:
+            mlp_lip, ln_lip, hidden_bound, self_scale = layer_constants(conv, norm)
+            edge_norm = max(edge_a, edge_b)
+            message_bound = hidden_bounds[-1] + edge_norm if hidden_bounds else h0 + edge_norm
+            next_d = ln_lip * mlp_lip * (
+                (self_scale + max_degree) * d + max_changed * message_bound
+            )
+            hidden_bounds.append(hidden_bound)
+            recurrence.append({
+                "mlp_lipschitz": mlp_lip,
+                "layernorm_lipschitz": ln_lip,
+                "edge_embedding_norm_bound": edge_norm,
+                "message_norm_bound": message_bound,
+                "self_scale": self_scale,
+                "layer_output_difference_bound": next_d,
+                "layer_output_norm_bound": hidden_bound,
+            })
+            d = next_d
+
+        pooled_bound = hidden_bounds[-1]
+        feature_squared = d * d
+        relation_bounds = []
+        relation_abs_bounds = []
+        for index, (_, _, weight) in enumerate(model.rid_relationship_specs):
+            gate = float(model.rid_relationship_gates[index].detach().cpu())
+            multiplier = abs(float(weight) * gate)
+            delta = 2.0 * multiplier * pooled_bound * d
+            magnitude = multiplier * pooled_bound * pooled_bound
+            relation_bounds.append(delta)
+            relation_abs_bounds.append(magnitude)
+            feature_squared += delta * delta
+
+        pair_bounds = []
+        if model.include_relationship_interactions:
+            for left, right in combinations(range(len(relation_bounds)), 2):
+                delta = (
+                    relation_abs_bounds[left] * relation_bounds[right]
+                    + relation_abs_bounds[right] * relation_bounds[left]
+                )
+                pair_bounds.append(delta)
+                feature_squared += delta * delta
+
+        feature_bound = feature_squared ** 0.5
+        head_lip = float(torch.linalg.matrix_norm(model.head.weight, ord=2).cpu())
+        logit_bound = head_lip * feature_bound
+
+    return {
+        "logit_l2_difference_bound": float(logit_bound),
+        "pooled_representation_difference_bound": float(d),
+        "pooled_representation_norm_bound": float(pooled_bound),
+        "feature_map_difference_bound": float(feature_bound),
+        "head_operator_norm": float(head_lip),
+        "max_degree": int(max_degree),
+        "max_changed_in_edges_per_node": int(max_changed),
+        "changed_directed_edges": int(len(changed_a) + len(changed_b)),
+        "layer_certificates": recurrence,
+        "relation_feature_difference_bounds": relation_bounds,
+        "pair_interaction_difference_bounds": pair_bounds,
+        "assumptions": [
+            "same node set and categorical atom features",
+            "common directed edges have identical categorical bond features",
+            "fixed model parameters and eval mode",
+            "unique directed edges and one graph per input",
+            "the stated GINE architecture with two Linear-ReLU-Linear MLP blocks and LayerNorm",
+        ],
+    }
+
 @dataclass(frozen=True)
 class Evaluation:
     mean_loss: float
