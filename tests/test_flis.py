@@ -223,3 +223,8 @@ def test_finite_improvements_that_overflow_mobius_transform_are_rejected():
             },
             ["A", "B"],
         )
+
+
+def test_string_coalition_keys_are_rejected_instead_of_split_into_characters():
+    with pytest.raises(ValueError, match="not strings"):
+        compute_flis({"ab": 1.0}, ["a", "b"])
