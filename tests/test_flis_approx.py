@@ -277,13 +277,15 @@ def test_rejects_invalid_derivative_estimation_error_bounds():
 
 
 def test_audit_rejects_asymmetric_hessian_estimation_error_bounds():
+    from dataclasses import replace
     result = approximate_flis_from_loss_derivatives(
         [0.0, 0.0],
         [[0.0, 0.0], [0.0, 0.0]],
         third_derivative_bound=0.0,
         subsets=[(0, 1)],
-        hessian_error_bounds=[[0.0, 0.1], [0.2, 0.0]],
+        hessian_error_bounds=[[0.0, 0.0], [0.0, 0.0]],
     )
+    malformed = replace(result, hessian_error_bounds=((0.0, 0.1), (0.2, 0.0)))
     from rid.core import audit_flis_approximation
     with pytest.raises(ValueError, match="Hessian error bounds must be symmetric"):
-        audit_flis_approximation(result)
+        audit_flis_approximation(malformed)
