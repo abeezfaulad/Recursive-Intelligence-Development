@@ -89,13 +89,15 @@ def _allocate_scaffolds(scaffolds: list[str], seed: int) -> dict[str, str]:
         raise ValueError("at least 20 distinct scaffold groups are required")
     ranked = sorted(unique, key=lambda value: _stable_key(seed, "scaffold", value))
     n_train = int(math.floor(0.70 * len(ranked)))
-    n_discovery = int(math.floor(0.15 * len(ranked)))
-    if n_train < 1 or n_discovery < 1 or len(ranked) - n_train - n_discovery < 1:
-        raise ValueError("not enough scaffold groups for train/discovery/confirmatory split")
+    n_discovery = int(math.floor(0.10 * len(ranked)))
+    n_validation = int(math.floor(0.10 * len(ranked)))
+    if min(n_train, n_discovery, n_validation) < 1:
+        raise ValueError("not enough scaffold groups for four-way split")
     return {
         scaffold: (
             "train" if index < n_train else
             "discovery" if index < n_train + n_discovery else
+            "validation" if index < n_train + n_discovery + n_validation else
             "confirmatory"
         )
         for index, scaffold in enumerate(ranked)
@@ -291,7 +293,7 @@ def build_toxcast_preflight(
     ]
     group_counts = {
         split: sum(role == split for role in scaffold_split.values())
-        for split in ("train", "discovery", "confirmatory")
+        for split in ("train", "discovery", "validation", "confirmatory")
     }
     compound_counts = {
         split: sum(scaffold_split[scaffold] == split for scaffold in scaffolds)
@@ -338,8 +340,9 @@ def build_toxcast_preflight(
             "compound_row_counts": compound_counts,
             "compound_role_definition": {
                 "train": "70% of scaffold groups; supports and encoder training only",
-                "discovery": "15% of scaffold groups; development model selection only",
-                "confirmatory": "remaining 15% of scaffold groups; confirmatory query evaluation only",
+                "discovery": "10% of scaffold groups; development hyperparameter exploration only",
+                "validation": "10% of scaffold groups; development model and baseline selection only",
+                "confirmatory": "remaining 10% of scaffold groups; confirmatory query evaluation only",
             },
         },
         "few_shot": {
