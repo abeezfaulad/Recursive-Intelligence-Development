@@ -269,3 +269,30 @@ The consumed 31 GOOD-PCBA task identities remain permanently excluded from confi
 ToxCast is **only a candidate**, not an approved S1 population. Before use, crosswalk assay identifiers against the consumed GOOD-PCBA task identities, freeze the exact data release and license, preserve missing-label masks, perform predeclared feasibility filtering, and establish scaffold-group separation before any model comparison. No confirmatory outcomes have been accessed for this candidate.
 
 **Status remains unchanged:** S1–S6 are NOT PASSED. The work above advances the mathematical implementation and the next S1 data-source feasibility plan; it does not alter the scientific release decision.
+
+
+## 12. Updated S1 source audit and CI evidence (2026-12-09)
+
+### ToxCast: source provenance and AID-level feasibility
+
+The official EPA October 2015 `invitrodb_v2` archive was downloaded and its ZIP integrity checked. Its `Assay_Summary_151020.csv` contains 1,192 rows and 86 columns. A strict historical crosswalk matched all **617/617** MoleculeNet ToxCast task names to unique EPA v2 AEIDs and all 617 official hit-call matrix columns; no suffix-stripping or fuzzy matching was used.
+
+An AID-level split allocated 219 assay IDs as 109 meta-training, 55 development, and 55 confirmatory AIDs, corresponding to 308 / 154 / 155 tasks. All 155 confirmatory tasks met the predeclared minimum support feasibility check (five positive and five negative support examples from ten distinct training scaffold groups). The confirmatory query labels were not read in this preflight.
+
+The full-budget development pilot (five seeds, five epochs, 6,509-compound training partition; 133 development tasks across 44 AID clusters) found RID-minus-matched-adapter query loss **+0.00083143** (positive means RID was worse), with a 95% AID-cluster bootstrap interval **[-0.00241921, +0.00391158]**. This is inconclusive and does not support a benefit claim. A 55-AID confirmatory population has estimated 80%-power minimum detectable absolute effect of about **0.00429** query-loss units; power for an effect of 0.002 is approximately 0.26. The protocol is not frozen or preregistered, so no confirmatory execution is authorized. **S1 remains NOT PASSED.**
+
+### FS-Mol: pinned metadata-only hierarchy audit
+
+The archived Microsoft FS-Mol repository metadata was pinned to commit `92aa95daba3f43863227e65be85a07b4a2ee754f`. CI fetched only `fsmol-0.1.json` and `target_info.csv`; no datapoint archives, molecular labels, support/query examples, or model outputs were loaded.
+
+The audited task-list folds contain 4,938 train + 40 validation + 157 test = **5,135** tasks. These fold counts agree with the per-fold counts in the 2021 paper, while the paper's headline total says 5,120; the source discrepancy must be resolved. The current metadata reports one train/test target-ID overlap (10608), which conflicts with the paper's stated target-disjoint intention and must be reconciled against the original ChEMBL27 target records before calling it leakage. Protein-family categories overlap 28/29 between train and test, and 1,898/4,938 training tasks lack a family annotation. FS-Mol is therefore not an off-the-shelf family-held-out benchmark; this does not contradict its stated target-disjoint split objective.
+
+The pinned metadata files have SHA-256:
+- task list: `f8d0e4d6031d47c82c7aef34c33b554c13648e5cb5c3fb7050070f4e79b23cf8`
+- target metadata: `089ef4a21977525d9fc50b9fa7bc28acc33e783f35d2ca82e16f3d78474c8b34`
+
+The reproducible audit artifact from S1 CI run [48264397938](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48264397938) is `fsmol_metadata_audit.json` inside artifact `fsmol-metadata-audit` (artifact SHA-256 `86c60231feecd8041fc68122bfaf2a569b927f166728c911987a5e48fd5fb287`). Run 22 completed successfully, including all regression tests, the pinned metadata fetch, and artifact upload. These are provenance and engineering checks, not model-performance evidence.
+
+### Current S1 decision
+
+The ToxCast AID-level pilot is inconclusive and underpowered for small effects; FS-Mol requires source-level reconciliation and molecular-overlap checks before admission. Neither dataset currently supports a confirmatory superiority claim. Keep confirmatory query labels sealed until the protocol, independent units, power, exclusions, estimand, code revision, and analysis are frozen and independently reviewed.
