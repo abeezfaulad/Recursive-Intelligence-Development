@@ -18,7 +18,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      administration: read
     steps:
       - name: Configure Git SHA-256 object format
         run: git config --global init.defaultObjectFormat sha256
@@ -29,9 +28,13 @@ jobs:
           ref: main
       - name: Require protected main before stable validation
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.RID_PROTECTION_AUDIT_TOKEN }}
         run: |
           set -euo pipefail
+          if [[ -z "${GH_TOKEN:-}" ]]; then
+            echo "Refusing stable validation: configure RID_PROTECTION_AUDIT_TOKEN with read-only repository administration access so branch protection can be verified." >&2
+            exit 1
+          fi
           protection="$(gh api "repos/${GITHUB_REPOSITORY}/branches/main/protection")"
           jq -e '
             .required_pull_request_reviews != null and
