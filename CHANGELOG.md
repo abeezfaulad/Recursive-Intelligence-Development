@@ -1,3 +1,20 @@
+## RIDPy 2.0.0a1 — 2026-12-09 (experimental prerelease candidate; not yet published)
+
+This is a Python package prerelease candidate. It is distinct from the already-published `research-v2.1.0` research-generation bundle. The candidate is not published to PyPI until its exact-version build, clean-install, compatibility, package, and provenance checks pass.
+
+### Added
+- Experimental adaptive FLIS policy and optional neural interaction proposal scorer.
+- Conditional few-shot transfer and interaction-improvement theory notes with explicit assumptions.
+- Rust and TypeScript finite-set FLIS kernel prototypes with a shared language-neutral fixture.
+- Face-local Taylor remainder certificates for first-, second-, and third-order FLIS interactions, retaining the global operator-norm fallback.
+
+### Evidence and limitations
+- The 500-seed classical and neural benchmark is synthetic and exploratory. Adaptive variants abstained in five stationary/no-shift scenarios and did not outperform risk-adjusted-single under the reported shifts.
+- The face-local derivative certificates are conditional on valid caller-supplied derivative suprema over complete intervention faces; they do not estimate or verify those suprema.
+- ToxCast AID-level development pilot is inconclusive; RID-minus-control query loss was +0.00083143 with a 95% cluster interval [-0.00241921, +0.00391158]. S1 remains NOT PASSED.
+- S1–S6 are NOT PASSED. Independent mathematical review, fresh confirmatory transfer evidence, full five-module validation, full Rust/TypeScript ports, and external security review remain outstanding.
+- This release is experimental research software only, not a production system or a claim of superiority over established AI frameworks.
+
 # Changelog
 
 ## RID research v2.1.0 — 2026-12-08 (experimental research release)
