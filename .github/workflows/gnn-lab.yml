@@ -91,7 +91,7 @@ jobs:
             --seeds 2026 \
             --epochs 1 \
             --batch-size 64 \
-            --hidden-channels 16 \
+            --hidden-channels 64 \
             --max-training-graphs 512 \
             --max-development-tasks 2
       - name: Upload preflight and development smoke artifacts
