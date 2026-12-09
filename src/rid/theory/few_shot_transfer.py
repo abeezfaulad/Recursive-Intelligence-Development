@@ -95,3 +95,42 @@ def few_shot_transfer_bound(
         query_risk_difference=risk_bound,
         steps=steps,
     )
+
+
+
+def few_shot_transfer_bound_from_initialization_lipschitz(
+    *,
+    initialization_parameter_lipschitz: float,
+    representation_distance: float,
+    step_size: float,
+    support_gradient_smoothness: float,
+    gradient_representation_sensitivity: float,
+    query_loss_parameter_lipschitz: float,
+    query_loss_representation_lipschitz: float,
+    steps: int,
+) -> FewShotTransferBound:
+    """Evaluate the graph-distance corollary under a Lipschitz initialization map.
+
+    This helper adds the explicit assumption
+        ||theta_0^c - theta_0^d|| <= L_0 * representation_distance.
+    It does not establish or certify that assumption. The caller must justify
+    the initialization Lipschitz constant over the relevant graph domain.
+    """
+    l0 = _nonnegative_finite(
+        initialization_parameter_lipschitz,
+        "initialization_parameter_lipschitz",
+    )
+    delta_x = _nonnegative_finite(representation_distance, "representation_distance")
+    initial_distance = l0 * delta_x
+    if not math.isfinite(initial_distance):
+        raise OverflowError("initialization parameter-distance bound overflowed")
+    return few_shot_transfer_bound(
+        initial_parameter_distance=initial_distance,
+        representation_distance=delta_x,
+        step_size=step_size,
+        support_gradient_smoothness=support_gradient_smoothness,
+        gradient_representation_sensitivity=gradient_representation_sensitivity,
+        query_loss_parameter_lipschitz=query_loss_parameter_lipschitz,
+        query_loss_representation_lipschitz=query_loss_representation_lipschitz,
+        steps=steps,
+    )
