@@ -97,10 +97,11 @@ The new KnowledgeStoreProtocol specifies:
 
 - current -> KnowledgeVersion
 - history -> tuple of KnowledgeVersion
-- apply(evaluation, patch) -> KnowledgeVersion
+- apply_transaction(evaluation, patch_factory, *, expected_version=None) -> KnowledgeVersion
+- apply(evaluation, patch, *, expected_version=None) -> KnowledgeVersion
 - rollback(version) -> KnowledgeVersion
 
-Both implementations must reject an unaccepted evaluation, return defensive state snapshots, preserve prior versions, and reject invalid patch or rollback inputs. The protocol describes the common behavioural surface; storage-specific guarantees are intentionally not conflated. In-memory storage accepts Python state values; SQLite requires JSON-serializable state with string mapping keys and finite JSON numbers.
+Both implementations must reject an unaccepted evaluation, return defensive state snapshots, preserve prior versions, and reject invalid patch, version-guard, or rollback inputs. `apply_transaction` builds a derived patch from a defensive current-state snapshot while holding the in-memory lock or SQLite write transaction; `expected_version` rejects an evaluation if another commit changed the state after evaluation began. The callback must be side-effect-free because external effects cannot be rolled back. Fixed-patch `apply` delegates to the same guarded transaction path. The protocol describes the common behavioural surface; storage-specific guarantees are intentionally not conflated. In-memory storage accepts Python state values; SQLite requires JSON-serializable state with string mapping keys and finite JSON numbers.
 
 **CKEE**
 
@@ -139,7 +140,7 @@ Both implementations must reject an unaccepted evaluation, return defensive stat
 
 **Present:** In-memory version history and rollback; SQLite WAL mode, full synchronous commits, transactional writes, checksums, integrity verification, size limits, and backup support.
 
-**Defect addressed:** The in-memory apply method previously returned the internal KnowledgeVersion object. Because its state mapping was mutable, a caller could mutate the returned value and corrupt the store's history. It now returns the same defensive snapshot shape as the SQLite adapter.
+**Defects addressed:** The in-memory apply method previously returned the internal KnowledgeVersion object. Because its state mapping was mutable, a caller could mutate the returned value and corrupt the store's history. It now returns the same defensive snapshot shape as the SQLite adapter. The coordinator previously derived candidate and cumulative-retention patches before the store write, allowing a concurrent commit to make that patch stale. The coordinator now uses `apply_transaction` with an expected-version guard so patch construction, retention-ledger update, and append occur atomically against the locked/transactional snapshot.
 
 **Conformance improvements:** Both backends now reject non-evaluation inputs, non-mapping patches, and boolean rollback versions. A runtime-checkable KnowledgeStoreProtocol is exported from rid.lkr and the root API and is used as the coordinator's store type contract.
 
