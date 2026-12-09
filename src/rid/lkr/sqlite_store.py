@@ -114,7 +114,11 @@ class SQLiteKnowledgeStore:
         *,
         expected_version: int | None = None,
     ):
-        """Build and persist a derived patch inside one SQLite transaction."""
+        """Build and persist a derived patch inside one SQLite transaction.
+
+        The patch factory receives a defensive state snapshot and must be
+        side-effect-free; external effects cannot be rolled back.
+        """
         if not isinstance(evaluation, CandidateEvaluation):
             raise TypeError("evaluation must be a CandidateEvaluation")
         if not evaluation.accepted:
