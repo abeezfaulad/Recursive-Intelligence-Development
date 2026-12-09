@@ -441,6 +441,10 @@ def binary_logistic_affine_third_derivative_bound(
         rounded = float(decimal_bound)
         if not isfinite(rounded):
             raise ValueError("logistic third-derivative bound exceeds finite binary64 range")
+        # Decimal.from_float is exact. Keep the nearest float if it is already
+        # an upper bound; otherwise advance exactly one representable step.
+        if Decimal.from_float(rounded) >= decimal_bound:
+            return rounded
         upper = nextafter(rounded, inf)
         if not isfinite(upper):
             raise ValueError("logistic third-derivative bound exceeds finite binary64 range")
