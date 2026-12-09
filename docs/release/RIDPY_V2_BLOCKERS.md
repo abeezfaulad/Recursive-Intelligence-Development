@@ -32,3 +32,10 @@
 - Any merge without exact-head diff review and required independent review.
 
 A blocker is closed only when its exit condition is evidenced in the repository or an independently verifiable administrative record. Code addition alone does not close a blocker.
+
+ 
+## Additional blocker from principal code review
+
+| ID | Severity | Blocker | Evidence | Exit condition |
+|---|---|---|---|---|
+| B-16 | High | Python FLIS v2 adapter may misclassify finite-input arithmetic overflow as `INVALID_REQUEST` instead of `NONFINITE_RESULT` | PR #127 `src/rid/core/flis_v2.py` broad exception conversion versus `spec/v2/FLIS.md` error table; review comment #7550597782 | Preserve arithmetic-stage error category and add a regression test asserting the exact stable error code |
