@@ -18,14 +18,14 @@ Sources:
 
 The command `rid-s1-toxcast-preflight` takes a local CSV/CSV.GZ and requires the independently verified SHA-256 as an explicit argument. It will not silently download or accept an unpinned changing dataset.
 
-1. Assay identities are allocated by a seed-namespaced SHA-256 ordering, before any label values are parsed: 50% meta-training, 25% development, 25% confirmatory.
+1. Assay identities are allocated by a seed-namespaced SHA-256 ordering, before any label values are parsed: 50% meta-training, 25% development, 25% confirmatory. By default this is an individual-assay split and is explicitly marked exploratory. A curated JSON task-to-assay-family map can be supplied with `--task-group-map`; all assays in a family are then kept in the same role. Family grouping is required before confirmatory use because correlated assays must not cross task roles.
 2. Molecules are assigned to scaffold groups independently of labels: 70% training, 10% discovery, 10% validation, 10% confirmatory. RDKit Bemis-Murcko scaffolds are computed unless an independently audited scaffold column is supplied.
 3. Empty Murcko scaffolds are represented by a per-molecule acyclic canonical-SMILES group, avoiding the pathological assignment of all acyclic compounds to one shared scaffold.
 4. The first CSV pass reads only SMILES/compound/scaffold metadata. After task and scaffold roles are fixed, a second pass accesses label cells only for training-partition rows. Missing labels remain missing. Each held-out assay receives five positive and five negative support compounds, selected from ten distinct training scaffold groups when feasible.
 5. The confirmatory task identities and confirmatory compound-scaffold groups are frozen in the manifest. Query label values in discovery, validation, and confirmatory partitions are not inspected by this preflight.
 6. No GOOD-PCBA task identities or outcomes are reused.
 
-The default minimum of 80 support-feasible confirmatory tasks is an operational feasibility floor only. It is not a power calculation and must be justified or changed before preregistration, never after confirmatory outcomes are seen.
+The default minimum of 80 support-feasible confirmatory assay tasks is an operational feasibility floor only. It is not a power calculation. Even after family grouping, task dependence within the confirmatory population requires cluster-aware inference and a documented effective-sample-size/power analysis.
 
 ## Run
 
@@ -39,7 +39,7 @@ rid-s1-toxcast-preflight \
   --output s1-toxcast-preflight/manifest.json
 ```
 
-The generated manifest contains the dataset checksum, task roles, scaffold roles, exact confirmatory support examples, per-task training-side support feasibility, pipeline source hash, and explicit leakage policy.
+The generated manifest contains the dataset checksum, task roles and family roles, scaffold roles, exact development/confirmatory support examples, per-task training-side support feasibility, pipeline source hash, and explicit leakage policy.
 
 ## What this does not establish
 
@@ -52,7 +52,7 @@ The generated manifest contains the dataset checksum, task roles, scaffold roles
 ## Next experimental sequence
 
 1. Run and review this preflight on the exact source file.
-2. Independently audit task allocation, scaffold separation, support selection, and missing-label handling.
+2. Curate and independently audit an assay-family mapping from source metadata; independently audit task allocation, scaffold separation, support selection, and missing-label handling.
 3. Freeze a parameter- and compute-matched comparison: plain GINE, conventional capacity-matched control, RID first-order, RID second-order, shuffled-relation control, and no-relation ablation.
 4. Use only meta-training tasks for encoder fitting and development tasks/discovery compounds for hyperparameter exploration and validation compounds for model and baseline selection.
 5. Validate the complete adaptation-map assumptions needed by the few-shot transfer theorem; graph similarity alone is not sufficient.
