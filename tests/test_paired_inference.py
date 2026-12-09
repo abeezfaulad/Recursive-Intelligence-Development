@@ -2,6 +2,7 @@ import pytest
 
 from rid.benchmarks.paired_inference import (
     cluster_bootstrap_mean,
+    bounded_cluster_hoeffding,
     paired_cluster_report,
 )
 
@@ -83,3 +84,44 @@ def test_invalid_inputs_are_rejected(kwargs):
 def test_rid_and_control_length_must_match():
     with pytest.raises(ValueError):
         paired_cluster_report([0.1], [0.2, 0.3], ["g1"])
+
+
+def test_bounded_cluster_hoeffding_uses_cluster_means_and_familywise_radius():
+    one = bounded_cluster_hoeffding(
+        differences=[-0.2, -0.4, 0.1, 0.3, -0.1],
+        cluster_ids=["a", "a", "b", "b", "c"],
+        absolute_bound=1.0,
+        confidence=0.95,
+        family_size=1,
+    )
+    many = bounded_cluster_hoeffding(
+        differences=[-0.2, -0.4, 0.1, 0.3, -0.1],
+        cluster_ids=["a", "a", "b", "b", "c"],
+        absolute_bound=1.0,
+        confidence=0.95,
+        family_size=8,
+    )
+    assert one["estimate"] == pytest.approx((-0.3 + 0.2 - 0.1) / 3)
+    assert many["radius"] >= one["radius"]
+    assert many["lower"] <= one["lower"]
+    assert many["upper"] >= one["upper"]
+    assert one["n_clusters"] == 3
+    assert one["n_observations"] == 5
+
+
+@pytest.mark.parametrize(
+    "differences, ids, bound",
+    [
+        ([], [], 1.0),
+        ([0.1], ["a"], 1.0),
+        ([0.1, 0.2], ["a"], 1.0),
+        ([0.1, 1.1], ["a", "b"], 1.0),
+        ([float("nan"), 0.1], ["a", "b"], 1.0),
+        ([0.1, 0.2], ["a", "b"], 0.0),
+    ],
+)
+def test_bounded_cluster_hoeffding_rejects_invalid_bounds_and_units(differences, ids, bound):
+    with pytest.raises(ValueError):
+        bounded_cluster_hoeffding(
+            differences, ids, absolute_bound=bound
+        )
