@@ -186,3 +186,35 @@ def test_typescript_engine_floor_matches_jcs_dependency():
     assert package["engines"]["node"] == ">=22"
     assert lock["packages"][""]["engines"]["node"] == ">=22"
     assert lock["packages"]["node_modules/canonicalize"]["engines"]["node"] == ">=22"
+
+
+def test_python_supply_chain_audit_uses_committed_platform_lock():
+    import re
+
+    lock = ROOT / "requirements" / "python-audit-py311-linux.lock"
+    assert lock.is_file()
+    requirements = [
+        line.strip()
+        for line in lock.read_text(encoding="utf-8").splitlines()
+        if line.strip() and not line.lstrip().startswith("#")
+    ]
+    assert len(requirements) >= 90
+    assert all(
+        re.fullmatch(r"[A-Za-z0-9_.-]+==[A-Za-z0-9_.+-]+", item)
+        for item in requirements
+    )
+    assert not any(item.lower().startswith("ridpy") for item in requirements)
+    normalized = {
+        item.split("==", 1)[0].lower().replace("_", "-"): item
+        for item in requirements
+    }
+    for name in (
+        "pip", "setuptools", "rfc8785", "torch", "torch-geometric",
+        "scikit-learn", "pip-audit", "cyclonedx-python-lib",
+    ):
+        assert name in normalized
+
+    workflow = (WORKFLOWS / "supply-chain.yml").read_text(encoding="utf-8")
+    assert "pip install --no-deps -r requirements/python-audit-py311-linux.lock" in workflow
+    assert "pip install --no-deps ." in workflow
+    assert "cp requirements/python-audit-py311-linux.lock supply-chain-artifacts/" in workflow
