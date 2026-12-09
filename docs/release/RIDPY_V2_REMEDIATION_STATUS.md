@@ -33,7 +33,7 @@ A successful conformance workflow does not certify mathematical assumptions, res
 
 | Review finding | Status | Required evidence |
 |---|---|---|
-| RID-02 — FLIS F-13 derivative-bound certification | **OPEN** | Independent model/domain-specific uniform third-derivative bound, or an explicitly limited conditional-certificate claim reviewed by a mathematician. The implementation can check arithmetic consistency but cannot prove a caller-supplied bound is true. |
+| RID-02 — FLIS F-13 derivative-bound certification | **PARTIALLY CLOSED FOR AFFINE-LOGIT BINARY LOGISTIC LOSS; GENERAL CASE OPEN** | Added a proved uniform operator-norm bound computed from the intervention design matrix for mean binary logistic loss with affine logits. It is outward-rounded and regression-tested. It does not cover nonlinear logits, arbitrary neural/GNN losses, multiclass softmax, or different objectives; baseline gradient/Hessian and their numerical estimation-error bounds still require justified inputs. Independent mathematical review remains outstanding. |
 | RID-03 — S1–S6 scientific acceptance | **OPEN** | Frozen protocols, rights-cleared datasets, preregistered baselines/ablations, confirmatory experiments, complete results including negative outcomes, reproducibility artifacts, and independent replication. No confirmatory pass is claimed. |
 | RID-05 — V2 package version | **ALPHA CANDIDATE BUILD PASSED; STABLE RELEASE OPEN** | An unpublished `2.0.0a1` candidate is aligned across `pyproject.toml`, `rid.__version__`, and `CITATION.cff`. The wheel/sdist build, metadata validation, and isolated wheel installation passed in remediation CI. Stable `2.0.0` remains blocked pending the remaining gates and API compatibility review. |
 | RID-09 — cross-language canonical serialization | **IMPLEMENTED FOR THE FINITE-SET FLIS V2 WIRE PROFILE; FULL LANGUAGE PARITY STILL OPEN** | Python, Rust, and TypeScript now expose the same snake_case result envelope, JCS response serialization, stable error codes, a common error schema, and byte-for-byte pair fixture tests. The TypeScript API accepts an already-parsed object; raw duplicate-key rejection is performed by the Python and Rust JSON-text adapters, and TS callers must reject duplicate keys before object construction. This is not five-module parity or a bit-identical floating-point guarantee. Exact latest-head workflow results are pending. |
@@ -87,3 +87,33 @@ The complete read-only SBOM/vulnerability workflow passed at audited commit `6b4
 - **Rust:** cargo audit exit code 0; 14 locked dependencies and zero known advisories. The generated CycloneDX 1.5 BOM contains 14 components/dependency nodes and all dependency references resolve.
 
 All three audit-exit-code files in the artifact contain `0`. This is a scan of the recorded dependency resolution and advisory database at the run date, not a guarantee against unknown vulnerabilities or future advisories. The Python development/optional-extra environment is captured in the artifact's `python-environment-freeze.txt`; a committed full Python lockfile is still outstanding, so reproducible Python environment resolution is not fully closed. The audit did not perform penetration testing or source-code security review.
+
+
+### F-13: proved model-specific logistic-loss subcase
+
+The remediation branch now exposes `binary_logistic_affine_third_derivative_bound(A)` in the public Python API. For
+[
+L(x)=\frac1m\sum_{r=1}^m
+\left[\log(1+e^{b_r+a_r^\top x})-y_r(b_r+a_r^\top x)\right],
+\qquad y_r\in[0,1],
+]
+the third derivative tensor is
+[
+D^3L(x)=\frac1m\sum_{r=1}^m
+p_r(1-p_r)(1-2p_r)\,a_r\otimes a_r\otimes a_r,
+\qquad p_r=\sigma(b_r+a_r^\top x).
+]
+Since `max |p(1-p)(1-2p)| = 1/(6√3) < 0.1`, and
+[
+|a_r^\top u|,|a_r^\top v|,|a_r^\top w|
+\le \|a_r\|_2^3\le\|a_r\|_1^3
+]
+for unit Euclidean directions (u,v,w), a global bound is
+[
+\boxed{M_3=\frac1{10m}\sum_{r=1}^{m}\|a_r\|_1^3.}
+]
+It is uniform over all (x\in\mathbb R^d), hence over the full Boolean intervention cube. The implementation treats finite input floats as exact binary64 values, accumulates positive terms with Decimal ceiling rounding, and rounds the final float upward. Invalid/ragged/overflowing inputs fail closed.
+
+Tests cover the scalar coefficient maximum, outward rounding, zero design, invalid input, large-integer conversion overflow, and direct third-tensor contractions over multiple intervention points and unit directions. The conformance job passed at commit `02d79bef624fa40125214c931bdc52b2a77893bd1979dd635461dfa5a6c32e5c` in [run 48389800464](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48389800464), before the last additional contraction/overflow tests were added.
+
+**Limitations:** this result only certifies the specified affine-logit binary logistic objective. It does not certify nonlinear intervention-to-logit mappings, arbitrary neural networks/GNNs, ReLU behavior across activation boundaries, multiclass softmax losses, or other objectives. The FLIS approximation still receives baseline gradient and Hessian values from the caller; their estimation/numerical errors must be independently bounded or derived. Thus general F-13 is not closed, and independent mathematical review of even this subcase remains required.
