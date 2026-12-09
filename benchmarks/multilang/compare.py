@@ -69,3 +69,7 @@ def main() -> None:
                 f"{row['typescript_speedup_vs_python']:.2f}x |"
             )
         args.markdown.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()
