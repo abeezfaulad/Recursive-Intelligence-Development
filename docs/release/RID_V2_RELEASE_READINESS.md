@@ -243,3 +243,30 @@ The same workflow measured exact coalition evaluations doubling from 2 at one in
 The workflow also completed the configured 20-seed synthetic policy benchmark. Its artifact labels the result synthetic simulation and warns that it is not evidence of real-world AI superiority. Preserve the existing 500-seed report and this smaller CI benchmark as separate evidence records; do not pool their results or describe either as confirmatory.
 
 **Updated engineering status:** all six listed workflows completed successfully. **Updated scientific status:** S1–S6 remain NOT PASSED; the reviewed OGB and synthetic GNN runs made no RID structural commits, and the synthetic FLIS results remain mechanism-specific.
+
+
+## 11. Follow-on objective work (2026-12-09)
+
+### Objective 2 — face-local FLIS certificates
+
+Draft PR [#110](https://github.com/abeezfaulad/Recursive-Intelligence-Development/pull/110) implements face-local third-partial certificates for singleton, pair, and third-order interactions, retains the global Taylor bound for missing/local-inapplicable cases and orders four or higher, and records which certificate was used per interaction. When both are valid, it selects the tighter bound.
+
+The derivations used are:
+- singleton: (M_{iii}/6);
+- pair: ((M_{iij}+M_{ijj})/2);
+- triple: (M_{ijk}).
+
+These require the corresponding absolute third partial to be bounded uniformly over the entire relevant coordinate face. The function does not estimate or certify those suprema.
+
+The PR's benchmark-and-test workflow passed **566 tests, 39 skipped**. Its uploaded constructed-cubic scaling artifact verifies both local and global certificates for dimensions 1–10. At 10 interventions, exact FLIS uses 1,024 coalition evaluations; maximum observed error is 0.002, the face-local bound is 0.002, and the global bound is 4.003544 (about 2,002 times larger). This is a synthetic construction with analytically known derivatives only. It does not establish a useful certificate for learned neural models. PR #110 remains draft pending the full workflow matrix and independent mathematical review.
+
+### Objective 1 — fresh S1 task-source candidate
+
+The consumed 31 GOOD-PCBA task identities remain permanently excluded from confirmatory reuse. A candidate fresh assay population has been identified in MoleculeNet ToxCast (617 binary tasks and approximately 8.6k compounds). Published dataset documentation warns of missing labels and imbalance; one study reports retaining 416 assays after requiring at least 50 positive and 50 negative labels. Sources:
+- [scikit-fingerprints ToxCast loader](https://scikit-fingerprints.readthedocs.io/latest/modules/datasets/generated/skfp.datasets.moleculenet.load_toxcast.html)
+- [DeepChem MoleculeNet ToxCast documentation](https://deepchem.readthedocs.io/en/latest/api_reference/moleculenet.html)
+- [ToxCast assay filtering study](https://pmc.ncbi.nlm.nih.gov/articles/PMC9172131/)
+
+ToxCast is **only a candidate**, not an approved S1 population. Before use, crosswalk assay identifiers against the consumed GOOD-PCBA task identities, freeze the exact data release and license, preserve missing-label masks, perform predeclared feasibility filtering, and establish scaffold-group separation before any model comparison. No confirmatory outcomes have been accessed for this candidate.
+
+**Status remains unchanged:** S1–S6 are NOT PASSED. The work above advances the mathematical implementation and the next S1 data-source feasibility plan; it does not alter the scientific release decision. The Rule Book remains untouched pending user-supplied content.
