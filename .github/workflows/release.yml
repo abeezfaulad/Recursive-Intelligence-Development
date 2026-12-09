@@ -22,10 +22,33 @@ jobs:
       - name: Configure Git SHA-256 object format
         run: git config --global init.defaultObjectFormat sha256
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
           ref: main
+      - name: Require protected main before stable validation
+        env:
+          GH_TOKEN: ${{ secrets.RID_PROTECTION_AUDIT_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${GH_TOKEN:-}" ]]; then
+            echo "Refusing stable validation: configure RID_PROTECTION_AUDIT_TOKEN with read-only repository administration access so branch protection can be verified." >&2
+            exit 1
+          fi
+          protection="$(gh api "repos/${GITHUB_REPOSITORY}/branches/main/protection")"
+          jq -e '
+            .required_pull_request_reviews != null and
+            .required_pull_request_reviews.required_approving_review_count >= 1 and
+            .required_status_checks != null and
+            .required_status_checks.strict == true and
+            (.required_status_checks.contexts | length) > 0 and
+            .enforce_admins.enabled == true and
+            .allow_force_pushes.enabled == false and
+            .allow_deletions.enabled == false
+          ' <<< "$protection" >/dev/null || {
+            echo "Refusing stable validation: main must require pull-request review, strict required checks, administrator enforcement, and prohibit force-push/deletion." >&2
+            exit 1
+          }
       - name: Validate immutable stable tag and check out exact commit
         id: target
         env:
@@ -50,7 +73,7 @@ jobs:
           echo "sha=$TAG_SHA" >> "$GITHUB_OUTPUT"
           echo "Validated tag target: $RELEASE_TAG ($TAG_SHA)"
       - name: Configure Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.11"
       - name: Install build tools and test dependencies
@@ -88,7 +111,7 @@ jobs:
           /tmp/rid-wheel-test/bin/rid-freeze-protocol --help
           /tmp/rid-wheel-test/bin/rid-record-run --help
       - name: Upload validation distributions (not a release)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: ridpy-2.0.0-validation-dists
           path: dist/

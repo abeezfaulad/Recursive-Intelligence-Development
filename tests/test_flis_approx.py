@@ -2,7 +2,10 @@ import math
 
 import pytest
 
-from rid.core import approximate_flis_from_loss_derivatives
+from rid.core import (
+    approximate_flis_from_loss_derivatives,
+    binary_logistic_affine_third_derivative_bound,
+)
 
 
 def test_quadratic_taylor_model_recovers_singleton_and_pair_interactions():
@@ -289,3 +292,114 @@ def test_audit_rejects_asymmetric_hessian_estimation_error_bounds():
     from rid.core import audit_flis_approximation
     with pytest.raises(ValueError, match="Hessian error bounds must be symmetric"):
         audit_flis_approximation(malformed)
+
+
+
+def test_binary_logistic_affine_certificate_is_uniform_and_outward_rounded():
+    from decimal import Decimal
+    from math import sqrt
+
+    bound = binary_logistic_affine_third_derivative_bound(
+        [[1.0, -2.0], [0.5, 0.25]]
+    )
+    # The exact L1 certificate is (3^3 + 0.75^3) / (10 * 2).
+    assert Decimal.from_float(bound) >= Decimal("1.37109375")
+
+    # The exact coefficient maximum is 1/(6*sqrt(3)); the simpler 1/10
+    # constant in the certificate is strictly larger.
+    maximum_point = (3.0 - sqrt(3.0)) / 6.0
+    coefficient = maximum_point * (1.0 - maximum_point) * (1.0 - 2.0 * maximum_point)
+    one_dimensional_bound = binary_logistic_affine_third_derivative_bound([[1.0]])
+    assert abs(coefficient) <= one_dimensional_bound
+    assert Decimal.from_float(one_dimensional_bound) >= Decimal("0.1")
+    # The nearest binary64 value is already above 0.1, so no extra ULP is needed.
+    assert one_dimensional_bound == float(Decimal("0.1"))
+
+
+def test_binary_logistic_affine_certificate_is_zero_for_zero_design():
+    assert binary_logistic_affine_third_derivative_bound(
+        [[0.0, 0.0], [0.0, 0.0]]
+    ) == 0.0
+
+
+def test_binary_logistic_affine_certificate_rejects_invalid_designs():
+    invalid_designs = [
+        [],
+        [[]],
+        [[1.0], [1.0, 2.0]],
+        [[True]],
+        [["1.0"]],
+        [[math.nan]],
+        [[math.inf]],
+    ]
+    for design in invalid_designs:
+        with pytest.raises(ValueError):
+            binary_logistic_affine_third_derivative_bound(design)
+
+
+def test_binary_logistic_affine_certificate_is_in_root_public_api():
+    import rid
+
+    assert rid.binary_logistic_affine_third_derivative_bound is (
+        binary_logistic_affine_third_derivative_bound
+    )
+
+
+def test_binary_logistic_affine_certificate_bounds_third_tensor_contractions():
+    from math import exp, sqrt
+
+    design = (
+        (1.0, -2.0, 0.5),
+        (-0.25, 0.75, 1.5),
+        (0.5, 0.5, -1.0),
+    )
+    offsets = (-1.0, 0.25, 2.0)
+    labels = (0.0, 1.0, 0.5)
+    bound = binary_logistic_affine_third_derivative_bound(design)
+
+    def sigmoid(value):
+        if value >= 0:
+            return 1.0 / (1.0 + exp(-value))
+        exponential = exp(value)
+        return exponential / (1.0 + exponential)
+
+    directions = (
+        (1.0, 0.0, 0.0),
+        (0.0, 1.0, 0.0),
+        (0.0, 0.0, 1.0),
+        (1.0 / sqrt(2.0), 1.0 / sqrt(2.0), 0.0),
+        (1.0 / sqrt(3.0), 1.0 / sqrt(3.0), 1.0 / sqrt(3.0)),
+        (1.0 / sqrt(3.0), -1.0 / sqrt(3.0), 1.0 / sqrt(3.0)),
+    )
+    points = (
+        (0.0, 0.0, 0.0),
+        (0.5, 0.5, 0.5),
+        (1.0, 1.0, 1.0),
+        (1.0, 0.0, 1.0),
+        (0.0, 1.0, 0.0),
+    )
+
+    for point in points:
+        coefficients = []
+        for row, offset, label in zip(design, offsets, labels, strict=True):
+            logit = offset + sum(a * x for a, x in zip(row, point, strict=True))
+            probability = sigmoid(logit)
+            coefficients.append(
+                probability * (1.0 - probability) * (1.0 - 2.0 * probability)
+            )
+        for u in directions:
+            for v in directions:
+                for w in directions:
+                    contraction = sum(
+                        coefficient
+                        * sum(a * q for a, q in zip(row, u, strict=True))
+                        * sum(a * q for a, q in zip(row, v, strict=True))
+                        * sum(a * q for a, q in zip(row, w, strict=True))
+                        for coefficient, row in zip(coefficients, design, strict=True)
+                    ) / len(design)
+                    assert abs(contraction) <= bound
+
+
+def test_binary_logistic_affine_certificate_rejects_integer_float_overflow():
+    with pytest.raises(ValueError, match="must be finite"):
+        binary_logistic_affine_third_derivative_bound([[10**400]])

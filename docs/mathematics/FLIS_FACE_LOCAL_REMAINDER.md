@@ -161,3 +161,53 @@ This bound is valid for every (k), but can be loose. The implementation uses fac
 - `bound_methods` records which certificate was used for each requested interaction.
 
 The constructed-cubic scaling benchmark checks containment when the derivative suprema are analytically known for that synthetic objective. It is not a validation of caller-supplied bounds for arbitrary real or learned losses.
+
+
+## 8. Model-specific uniform bound for affine-logit binary logistic loss
+
+A general global third-derivative bound is still a caller responsibility, but one useful loss family now has an explicit global certificate. Let
+\[
+L(x)=\frac1m\sum_{r=1}^{m}
+\left[\operatorname{softplus}(b_r+a_r^\top x)
+-y_r(b_r+a_r^\top x)\right],
+\quad y_r\in[0,1].
+\]
+Here \(x\in\mathbb R^d\) is the intervention vector and row \(a_r\in\mathbb R^d\) is the affine logit coefficient vector for observation \(r\). Write \(p_r(x)=\sigma(b_r+a_r^\top x)\). Differentiating three times gives
+\[
+D^3L(x)=\frac1m\sum_{r=1}^{m}
+p_r(x)(1-p_r(x))(1-2p_r(x))\,
+a_r\otimes a_r\otimes a_r.
+\]
+
+The scalar function \(g(p)=p(1-p)(1-2p)\) on \([0,1]\) has
+\[
+\sup_{p\in[0,1]}|g(p)|=\frac1{6\sqrt3}<\frac1{10}.
+\]
+For any unit Euclidean vectors \(u,v,w\),
+\[
+\begin{aligned}
+|D^3L(x)[u,v,w]|
+&\le\frac1{10m}\sum_{r=1}^{m}
+|a_r^\top u|\,|a_r^\top v|\,|a_r^\top w|\\
+&\le\frac1{10m}\sum_{r=1}^{m}\|a_r\|_2^3\\
+&\le\frac1{10m}\sum_{r=1}^{m}\|a_r\|_1^3.
+\end{aligned}
+\]
+Thus the design-derived quantity
+\[
+M_3(A)=\frac1{10m}\sum_{r=1}^{m}\|a_r\|_1^3
+\]
+is a valid trilinear operator-norm upper bound for every \(x\in\mathbb R^d\), not merely the baseline or the unit intervention cube. This is the bound computed by binary_logistic_affine_third_derivative_bound(A). The implementation evaluates the non-negative bound from the exact binary64 input values using upward Decimal rounding and an upward binary64 conversion.
+
+This provides a source-derived global \(M_3\) instead of a guessed scalar for the stated objective family. It does **not** certify:
+- non-affine intervention logits or hidden neural-network transformations;
+- multiclass softmax or objectives different from mean binary cross-entropy;
+- the baseline gradient/Hessian supplied to the approximation routine or their numerical estimation errors.
+
+For this objective, the baseline derivatives have the analytic forms
+\[
+\nabla L(0)=\frac1m A^\top(p-y),\qquad
+\nabla^2L(0)=\frac1m A^\top W A,
+\quad W=\operatorname{diag}(p_r(0)(1-p_r(0))).
+\]
+The current approximation API does not yet derive or numerically certify those arrays from the raw dataset; callers must provide them and justify any omitted derivative-estimation error bounds. Consequently, this section closes the third-derivative-bound subproblem for affine-logit binary logistic loss only. It does not close general F-13, and the derivation and implementation still require independent mathematical review.

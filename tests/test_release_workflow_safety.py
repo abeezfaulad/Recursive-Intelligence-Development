@@ -2,10 +2,11 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
+WORKFLOWS = ROOT / ".github" / "workflows"
 
 
 def test_release_workflow_is_manual_validation_only():
-    workflow = (ROOT / ".github" / "workflows" / "release.yml").read_text()
+    workflow = (WORKFLOWS / "release.yml").read_text()
     lowered = workflow.lower()
 
     assert "workflow_dispatch:" in workflow
@@ -16,6 +17,45 @@ def test_release_workflow_is_manual_validation_only():
     assert "upload-artifact" in lowered  # validation artifacts only
 
 
+def test_no_workflow_can_automatically_publish_or_move_release_tags():
+    forbidden = (
+        "softprops/action-gh-release",
+        "pypa/gh-action-pypi-publish",
+        "github.rest.git.updateref",
+        "github.rest.git.createref",
+        "github.rest.git.deleteref",
+        "overwrite_files: true",
+        "gh release create",
+        "gh release upload",
+        "twine upload",
+        "npm publish",
+        "cargo publish",
+        "git push --force",
+        "git push -f ",
+    )
+    violations = []
+    for path in sorted(WORKFLOWS.glob("*.yml")) + sorted(WORKFLOWS.glob("*.yaml")):
+        lowered = path.read_text(encoding="utf-8").lower()
+        for marker in forbidden:
+            if marker in lowered:
+                violations.append(f"{path.relative_to(ROOT)} contains {marker!r}")
+    assert not violations, "\n".join(violations)
+
+
+def test_research_release_workflow_is_non_publishing_and_manual():
+    workflow = (WORKFLOWS / "research-release.yml").read_text()
+    lowered = workflow.lower()
+
+    assert "workflow_dispatch:" in workflow
+    assert "\n  push:" not in workflow
+    assert "contents: write" not in lowered
+    assert "softprops/action-gh-release" not in lowered
+    assert "github.rest.git.updateref" not in lowered
+    assert "actions/download-artifact" not in lowered
+    assert "ridpy[ogb]" not in lowered
+    assert "ridpy[dev,gnn,ogb]" not in lowered
+
+
 def test_unverified_dataset_entrypoints_and_extras_are_not_packaged():
     project = (ROOT / "pyproject.toml").read_text()
     assert 'ogb = [' not in project
@@ -24,12 +64,170 @@ def test_unverified_dataset_entrypoints_and_extras_are_not_packaged():
     assert "rid-goodpcba-smoke =" not in project
 
 
-def test_real_dataset_workflows_do_not_download_or_train_on_data():
-    workflows = ROOT / ".github" / "workflows"
-    ogb = (workflows / "ogb-molhiv.yml").read_text().lower()
-    assert "workflow_dispatch:" not in ogb
-    assert "data-smoke:" not in ogb
-    assert "ogb-molhiv.py" not in ogb
-    assert not (workflows / "goodpcba-adapter.yml").exists()
-    assert not (workflows / "goodpcba-preflight.yml").exists()
-    assert not (workflows / "goodpcba-smoke.yml").exists()
+def test_retired_dataset_adapters_are_absent_from_runtime_source_tree():
+    retired_paths = (
+        "src/rid/benchmarks/gnn_lab/goodpcba_gnn.py",
+        "src/rid/benchmarks/gnn_lab/goodpcba_loader.py",
+        "src/rid/benchmarks/gnn_lab/goodpcba_preflight.py",
+        "src/rid/benchmarks/gnn_lab/goodpcba_smoke.py",
+        "src/rid/benchmarks/gnn_lab/ogb_molhiv.py",
+        "src/rid/benchmarks/goodpcba_episode.py",
+        "src/rid/benchmarks/goodpcba_interventions.py",
+        "src/rid/benchmarks/goodpcba_study.py",
+    )
+    for relative in retired_paths:
+        assert not (ROOT / relative).exists(), f"{relative} must not be distributed"
+
+    assert not (WORKFLOWS / "ogb-molhiv.yml").exists()
+    assert not (ROOT / "experiments" / "goodpcba" / "trigger-smoke.txt").exists()
+    assert not any((ROOT / "tests").glob("test_goodpcba*.py"))
+    assert not any((ROOT / "tests").glob("test_ogb_molhiv*.py"))
+
+    project = (ROOT / "pyproject.toml").read_text(encoding="utf-8").lower()
+    assert "ogb" not in project
+    assert "goodpcba" not in project
+
+
+def test_retired_dataset_modules_cannot_be_resolved_as_rid_imports():
+    import importlib.util
+
+    module_names = (
+        "rid.benchmarks.gnn_lab.goodpcba_gnn",
+        "rid.benchmarks.gnn_lab.goodpcba_loader",
+        "rid.benchmarks.gnn_lab.goodpcba_preflight",
+        "rid.benchmarks.gnn_lab.goodpcba_smoke",
+        "rid.benchmarks.gnn_lab.ogb_molhiv",
+        "rid.benchmarks.goodpcba_episode",
+        "rid.benchmarks.goodpcba_interventions",
+        "rid.benchmarks.goodpcba_study",
+    )
+    for module_name in module_names:
+        assert importlib.util.find_spec(module_name) is None, module_name
+
+
+def test_pypi_clean_install_does_not_install_retired_ogb_extra():
+    workflow = (WORKFLOWS / "pypi-clean-install.yml").read_text().lower()
+    assert "clean-ogb-extra:" not in workflow
+    assert "ridpy[ogb]" not in workflow
+    assert "rid-ogb-molhiv" not in workflow
+
+
+def test_all_third_party_workflow_actions_are_pinned_to_full_commit_shas():
+    import re
+
+    action_refs = re.compile(r"^[0-9a-f]{40}$")
+    mutable = []
+    for path in sorted(WORKFLOWS.glob("*.yml")) + sorted(WORKFLOWS.glob("*.yaml")):
+        for line_number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            match = re.match(r"\s*uses:\s*([^\s#]+)", line)
+            if not match:
+                continue
+            reference = match.group(1).rsplit("@", 1)[-1]
+            if not action_refs.fullmatch(reference):
+                mutable.append(f"{path.relative_to(ROOT)}:{line_number}: {match.group(1)}")
+    assert not mutable, "Workflow actions must use immutable 40-character SHAs:\n" + "\n".join(mutable)
+
+
+def test_release_workflows_have_no_write_permissions():
+    for path in sorted(WORKFLOWS.glob("*.yml")) + sorted(WORKFLOWS.glob("*.yaml")):
+        lowered = path.read_text(encoding="utf-8").lower()
+        assert "contents: write" not in lowered, f"{path.relative_to(ROOT)} grants contents:write"
+        assert "packages: write" not in lowered, f"{path.relative_to(ROOT)} grants packages:write"
+
+
+
+
+def test_build_system_requires_patched_setuptools():
+    import tomllib
+
+    config = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    requirements = config["build-system"]["requires"]
+    setuptools_requirement = next(item for item in requirements if item.startswith("setuptools"))
+    assert setuptools_requirement == "setuptools>=83.0.0"
+
+
+def test_cross_language_package_manifests_have_committed_lockfiles():
+    import json
+    import tomllib
+
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    assert "rfc8785==0.1.4" in project["project"]["dependencies"]
+
+    cargo_lock = ROOT / "Cargo.lock"
+    npm_lock = ROOT / "packages" / "rid-ts" / "package-lock.json"
+    assert cargo_lock.is_file()
+    assert npm_lock.is_file()
+    npm = json.loads(npm_lock.read_text(encoding="utf-8"))
+    assert npm["lockfileVersion"] == 3
+    assert npm["packages"][""]["dependencies"]["canonicalize"] == "5.1.0"
+    assert npm["packages"]["node_modules/canonicalize"]["version"] == "5.1.0"
+
+
+def test_typescript_ci_uses_npm_ci_and_rust_ci_uses_locked_resolution():
+    multi = (WORKFLOWS / "multilang-core.yml").read_text(encoding="utf-8")
+    assert "npm ci --prefix packages/rid-ts" in multi
+    assert "cargo test --workspace --locked" in multi
+    assert "cargo run --release --locked" in multi
+
+
+def test_rust_sbom_uses_locked_cargo_metadata_without_building_a_second_toolchain():
+    workflow = (WORKFLOWS / "supply-chain.yml").read_text(encoding="utf-8")
+    assert "cargo metadata --format-version 1 --locked" in workflow
+    assert "cargo install cargo-audit --locked" in workflow
+    assert "cargo-cyclonedx" not in workflow
+    assert "cargo audit --json" in workflow
+
+
+def test_typescript_engine_floor_matches_jcs_dependency():
+    import json
+
+    package = json.loads((ROOT / "packages" / "rid-ts" / "package.json").read_text(encoding="utf-8"))
+    lock = json.loads((ROOT / "packages" / "rid-ts" / "package-lock.json").read_text(encoding="utf-8"))
+    assert package["engines"]["node"] == ">=22"
+    assert lock["packages"][""]["engines"]["node"] == ">=22"
+    assert lock["packages"]["node_modules/canonicalize"]["engines"]["node"] == ">=22"
+
+
+def test_python_supply_chain_audit_uses_committed_platform_lock():
+    import re
+
+    lock = ROOT / "requirements" / "python-audit-py311-linux.lock"
+    assert lock.is_file()
+    requirements = [
+        line.strip()
+        for line in lock.read_text(encoding="utf-8").splitlines()
+        if line.strip() and not line.lstrip().startswith("#")
+    ]
+    assert len(requirements) >= 90
+    assert all(
+        re.fullmatch(r"[A-Za-z0-9_.-]+==[A-Za-z0-9_.+-]+", item)
+        for item in requirements
+    )
+    assert not any(item.lower().startswith("ridpy") for item in requirements)
+    normalized = {
+        item.split("==", 1)[0].lower().replace("_", "-"): item
+        for item in requirements
+    }
+    for name in (
+        "pip", "setuptools", "rfc8785", "torch", "torch-geometric",
+        "scikit-learn", "pip-audit", "cyclonedx-python-lib",
+    ):
+        assert name in normalized
+
+    workflow = (WORKFLOWS / "supply-chain.yml").read_text(encoding="utf-8")
+    assert "pip install --no-deps -r requirements/python-audit-py311-linux.lock" in workflow
+    assert "pip install --no-deps ." in workflow
+    assert "cp requirements/python-audit-py311-linux.lock supply-chain-artifacts/" in workflow
+
+
+def test_stable_release_validation_fails_closed_without_main_branch_protection():
+    workflow = (WORKFLOWS / "release.yml").read_text(encoding="utf-8")
+    assert "administration: read" not in workflow
+    assert "RID_PROTECTION_AUDIT_TOKEN" in workflow
+    assert "configure RID_PROTECTION_AUDIT_TOKEN" in workflow
+    assert 'branches/main/protection' in workflow
+    assert ".required_pull_request_reviews.required_approving_review_count >= 1" in workflow
+    assert ".required_status_checks.strict == true" in workflow
+    assert ".enforce_admins.enabled == true" in workflow
+    assert ".allow_force_pushes.enabled == false" in workflow
+    assert ".allow_deletions.enabled == false" in workflow

@@ -1,5 +1,14 @@
 # RID validation and release gates
 
+> **Current dataset-policy override (2026-12-09):** OGB MolHIV and GOOD-PCBA are
+> retired from current RID research and release validation because source-specific
+> rights are not cleared. Their historical preflight/smoke results below are
+> retained solely as historical engineering records. All dataset-specific source
+> adapters, loaders, runners, tests, workflows, and obsolete trigger files have
+> been removed from the active RID package tree; only historical reports and Git
+> history remain. Do not restore, run, redistribute, or reuse these datasets or
+> their derived artifacts for new RID experiments.
+
 **Status:** research plan; not evidence of completed validation  
 **Applies to:** RID research framework, all five modules, and v1.0 release decisions
 
@@ -172,19 +181,24 @@ Verified repository evidence:
 - An optional two-layer GCN/GAT synthetic few-shot lab with separated support,
   discovery, validation, retention, and final-query sets. Its CI workflow passed;
   it is synthetic software/protocol evidence, not real-data validation.
-- An OGB MolHIV adapter and a one-seed/one-epoch pipeline smoke run. This is
-  not a confirmatory performance experiment, and the official test split must
-  not be reused as a fresh confirmatory holdout.
+- (Historical only; now disabled) An OGB MolHIV adapter and a one-seed/one-epoch
+  pipeline smoke run. This was not a confirmatory performance experiment.
+  OGB data use is not approved in the current candidate.
 - A two-stage discovery/validation API with tests confirmed in CI. It requires
   the caller to supply genuinely independent task episodes.
 - A SQLite WAL persistence adapter with checksums, versioning, backup, and
   rollback, plus automated tests for concurrent writers, injected transaction
   failure, and process-exit recovery.
-- A GOOD-PCBA scaffold/covariate audit and successful pinned-archive metadata preflight, including archive hash, upstream scaffold-derived domain IDs, and split semantics. A masked multi-label GNN adapter, split-preserving train/discovery/validation loader, and manual CPU smoke workflow are implemented and CI-tested. A one-epoch CPU smoke on pinned data passed; dataset-scale and confirmatory experiments remain pending.
+- (Historical only; now disabled) A GOOD-PCBA scaffold/covariate audit,
+  pinned-archive metadata preflight, masked multi-label GNN adapter, and
+  one-epoch CPU smoke. These artifacts are retained for provenance only.
+  GOOD-PCBA is retired because 128 source-specific assay terms remain
+  unresolved; no further data loading or experiments are permitted.
 - RID 0.3.1a1 was published through PyPI Trusted Publishing. A clean Python 3.11
   virtual-environment install from public PyPI, core import, and `rid-benchmark
-  --help` passed. The public `[ogb]` extra passed; the published `[gnn]` extra
-  predates the new scikit-learn dependency and failed the adapter dependency check.
+  --help` passed. The then-published `[ogb]` extra passed its historical install check; that
+  does not clear dataset rights. The current V2 candidate does not expose an
+  `[ogb]` extra or OGB runner.
 - Main-branch benchmark/test and package-build workflows passed at commit
   `b5894b5e`: [tests](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/47637828470)
   and [package build](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/47637828495).
@@ -268,8 +282,9 @@ The manual clean-install workflow completed successfully on 2026-12-06:
 [workflow run 47642065192](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/47642065192).
 It created an isolated Python 3.11 virtual environment, installed the published
 `ridpy==0.3.1a1` wheel from public PyPI, imported `rid` and `RIDFramework`,
-and ran `rid-benchmark --help`. This verifies the published core package. The public `[ogb]` extra also passed;
-the published `[gnn]` extra installed the graph stack but failed because
+and ran `rid-benchmark --help`. This verifies the published core package. The historical public `[ogb]` extra also passed an install check (not a data
+rights review); it is not supported by the current V2 candidate. The published
+`[gnn]` extra installed the graph stack but failed because
 0.3.1a1 does not declare scikit-learn, which the new GOOD-PCBA adapter requires.
 The 0.3.2a1 candidate adds that dependency; its built wheel is being checked in
 CI before any publication.

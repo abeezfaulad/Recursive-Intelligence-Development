@@ -1,25 +1,30 @@
-"""Second-order Taylor approximation to finite-set FLIS interactions.
+"""Conditional second-order Taylor approximation to finite-set FLIS interactions.
 
-Certificates use a global third-derivative operator bound or tighter
-face-local coordinatewise third-partial bounds for interactions of order 1–3.
+The deterministic intervals are valid only if the caller-supplied uniform
+third-derivative and derivative-estimation bounds are valid on their stated
+domains. This module checks arithmetic consistency, not the truth of those
+mathematical assumptions.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from decimal import Decimal, ROUND_CEILING, localcontext
 from itertools import combinations
 from math import comb, fsum, isfinite, nextafter, inf
+from numbers import Real
 from types import MappingProxyType
 from typing import Iterable, Mapping, Sequence
 
 
 @dataclass(frozen=True)
 class FLISApproximation:
-    """Second-order FLIS estimates and deterministic absolute-error bounds.
+    """Second-order FLIS estimates and conditional deterministic error bounds.
 
     Keys are non-empty frozensets of zero-based intervention coordinates.
-    interval(subset) returns the certified interval implied by the
-    supplied deterministic derivative certificates. The intervals are
-    deterministic, not statistical.
+    interval(subset) returns the interval implied by the caller-supplied
+    derivative bounds. The interval is mathematically valid only when every
+    supplied bound is valid over its stated domain. The implementation cannot
+    certify that assumption. These are deterministic, not statistical, bounds.
     """
 
     dimension: int
@@ -33,7 +38,7 @@ class FLISApproximation:
     hessian_error_bounds: tuple[tuple[float, ...], ...] = ()
 
     def interval(self, subset: Iterable[int]) -> tuple[float, float]:
-        """Return estimate plus/minus its deterministic truncation-error bound."""
+        """Return the conditional estimate ± remainder-bound interval."""
         key = frozenset(subset)
         if key not in self.interactions:
             raise KeyError(f"interaction {sorted(key)!r} was not requested")
@@ -165,7 +170,7 @@ def _normalize_coordinatewise_third_derivative_bounds(
     bounds: Mapping[tuple[int, int, int], float] | None,
     dimension: int,
 ) -> Mapping[tuple[int, int, int], float]:
-    """Normalize certified coordinatewise third-partial bounds.
+    """Normalize caller-supplied coordinatewise third-partial bounds.
 
     A key is a multiset of three intervention indices. Its value must bound
     the absolute mixed partial uniformly on the face spanned by those indices.
@@ -203,7 +208,7 @@ def _local_interaction_error_bound(
     members: tuple[int, ...],
     bounds: Mapping[tuple[int, int, int], float],
 ) -> float | None:
-    """Return a face-local bound when all required partial bounds are supplied."""
+    """Return a conditional face-local bound when partial bounds are supplied."""
     if len(members) == 1:
         value = bounds.get((members[0],) * 3)
         return None if value is None else _up(value / 6.0)
@@ -231,7 +236,7 @@ def approximate_flis_from_loss_derivatives(
     gradient_error_bounds: Sequence[float] | None = None,
     hessian_error_bounds: Sequence[Sequence[float]] | None = None,
 ) -> FLISApproximation:
-    """Approximate loss-based FLIS interactions with a certified Taylor bound.
+    """Approximate loss-based FLIS interactions with a conditional Taylor bound.
 
     Derivatives are evaluated at the no-intervention baseline x=0. Each
     intervention is represented by a binary coordinate x_i in {0, 1}.
@@ -355,4 +360,101 @@ def approximate_flis_from_loss_derivatives(
     )
 
 
-__all__ = ["FLISApproximation", "approximate_flis_from_loss_derivatives"]
+def binary_logistic_affine_third_derivative_bound(
+    intervention_design: Sequence[Sequence[float]],
+) -> float:
+    """Return a global third-derivative operator-norm bound for affine-logit
+    binary logistic loss.
+
+    The supported loss is the mean binary cross-entropy
+    mean(softplus(b_r + a_r @ x) - y_r * (b_r + a_r @ x)), where intervention
+    coordinates x affect each logit affinely and the input rows are the
+    corresponding coefficient vectors a_r. The bound is uniform for every
+    x in R^d (therefore also for the unit intervention cube), and is
+    independent of offsets b_r and labels y_r in [0, 1].
+
+    For p = sigmoid(z), the scalar third derivative coefficient obeys
+    abs(p(1-p)(1-2p)) <= 1/(6*sqrt(3)) < 1/10. Hence
+    ||D^3 L(x)||_op <= sum_r ||a_r||_2^3/(10*m). Replacing each Euclidean
+    norm by the larger L1 norm gives the conservative certificate
+    sum_r ||a_r||_1^3/(10*m).
+
+    Input floats are treated as their exact binary64 values. Positive sums,
+    products, and division are evaluated with Decimal ROUND_CEILING; the final
+    binary64 conversion is rounded one representable step upward. This avoids
+    under-reporting the mathematical upper bound through ordinary float
+    rounding. It does not certify derivatives of losses outside this
+    specifically stated affine-logit binary-logistic family.
+
+    Raises:
+        ValueError: if the matrix is empty, ragged, non-real, boolean, or
+            contains non-finite values, or if the bound cannot be represented
+            as a finite binary64 number.
+    """
+    try:
+        rows = tuple(tuple(row) for row in intervention_design)
+    except TypeError as exc:
+        raise ValueError("intervention_design must be a non-empty rectangular matrix") from exc
+    if not rows or not rows[0]:
+        raise ValueError("intervention_design must have at least one row and one column")
+    dimension = len(rows[0])
+    normalized: list[tuple[float, ...]] = []
+    for row_index, row in enumerate(rows):
+        if len(row) != dimension:
+            raise ValueError("intervention_design must be rectangular")
+        values: list[float] = []
+        for column_index, raw_value in enumerate(row):
+            if isinstance(raw_value, bool) or not isinstance(raw_value, Real):
+                raise ValueError(
+                    f"intervention_design[{row_index}][{column_index}] must be a real number"
+                )
+            try:
+                value = float(raw_value)
+            except (OverflowError, TypeError, ValueError) as exc:
+                raise ValueError(
+                    f"intervention_design[{row_index}][{column_index}] must be finite"
+                ) from exc
+            if not isfinite(value):
+                raise ValueError(
+                    f"intervention_design[{row_index}][{column_index}] must be finite"
+                )
+            values.append(value)
+        normalized.append(tuple(values))
+
+    # Decimal.from_float is exact for binary64 inputs. Ceiling rounding is used
+    # after every positive operation, so the result cannot understate
+    # sum_r ||a_r||_1^3 / (10*m).
+    try:
+        with localcontext() as context:
+            context.prec = 100
+            context.rounding = ROUND_CEILING
+            total = Decimal(0)
+            for row in normalized:
+                l1_norm = sum(
+                    (Decimal.from_float(abs(value)) for value in row),
+                    Decimal(0),
+                )
+                total += l1_norm * l1_norm * l1_norm
+            decimal_bound = total / Decimal(10 * len(normalized))
+        if decimal_bound == 0:
+            return 0.0
+        rounded = float(decimal_bound)
+        if not isfinite(rounded):
+            raise ValueError("logistic third-derivative bound exceeds finite binary64 range")
+        # Decimal.from_float is exact. Keep the nearest float if it is already
+        # an upper bound; otherwise advance exactly one representable step.
+        if Decimal.from_float(rounded) >= decimal_bound:
+            return rounded
+        upper = nextafter(rounded, inf)
+        if not isfinite(upper):
+            raise ValueError("logistic third-derivative bound exceeds finite binary64 range")
+        return upper
+    except (ArithmeticError, OverflowError) as exc:
+        raise ValueError("logistic third-derivative bound exceeds finite binary64 range") from exc
+
+
+__all__ = [
+    "FLISApproximation",
+    "approximate_flis_from_loss_derivatives",
+    "binary_logistic_affine_third_derivative_bound",
+]

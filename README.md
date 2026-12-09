@@ -21,7 +21,7 @@ RID is an experimental research framework exploring whether structured knowledge
 representations can be evaluated and reorganized to improve learning on future,
 previously unseen tasks while controlling retention risk, uncertainty, and cost.
 
-> **Current status: RIDPy 1.0.0 software release; RIDPy 2.0.0 is NOT READY.** The V2 integration is under review and has not been released. The `v1.0.0` GitHub Release is published with wheel and source distribution, and the tag-triggered workflow completed its build, test, optional-extra, and PyPI Trusted Publishing jobs successfully. A post-merge clean-environment verification against public PyPI historically passed for the core package and the then-published GNN and OGB optional install paths; OGB is not part of the V2 candidate. RID remains an experimental research framework: it is not a production autonomous intelligence system and has not been shown to outperform established AI frameworks.
+> **Current status: public RIDPy 1.0.0 software release; RIDPy 2.0.0 is NOT READY.** The remediation branch carries an unpublished `2.0.0a1` alpha candidate for build and integration testing; it is not a PyPI release and does not imply stable V2 readiness. The `v1.0.0` GitHub Release is published with wheel and source distribution, and the tag-triggered workflow completed its build, test, optional-extra, and PyPI Trusted Publishing jobs successfully. A post-merge clean-environment verification against public PyPI historically passed for the core package and the then-published GNN and OGB optional install paths; OGB is not part of the V2 candidate. RID remains an experimental research framework: it is not a production autonomous intelligence system and has not been shown to outperform established AI frameworks.
 
 ## Research objective
 
@@ -39,9 +39,18 @@ on held-out tasks without damaging previously learned capabilities.
 | LKR | Lifelong Knowledge Reorganization | In-memory and checksummed SQLite WAL version stores with guarded updates and rollback |
 | CKEE | Counterfactual Knowledge Evolution Engine | Descriptive comparison of labelled scenarios |
 
-These are minimal functional research components, not autonomous agents. FLIS
-(Future Learning Interaction Signature) provides exact finite-set interaction
-analysis through Möbius inversion and optional order-variance computation.
+These are minimal functional research components, not autonomous agents.
+Their names describe the intended research direction, not capabilities already
+demonstrated by the current implementation: ASSE ranks caller-supplied
+evaluations; SDPE stores evidence-reference strings and human review decisions
+but does not authenticate or verify evidence; SFS evaluates caller-supplied
+samples and does not simulate future tasks; LKR provides local versioned state
+and rollback rather than a complete lifelong-learning algorithm; and CKEE
+compares labelled scenario utilities descriptively, not causally. The integrated
+pipeline is an evaluator-driven research workflow, not an autonomous learning
+architecture. FLIS (Future Learning Interaction Signature) provides exact
+finite-set interaction analysis through Möbius inversion and optional
+order-variance computation.
 
 ## Integrated API
 
@@ -189,7 +198,7 @@ rid-gnn-lab --seeds 3 --epochs 20
 
 **OGB MolHIV data experiments are currently disabled and are not an approved RID benchmark.** Upstream source-specific data rights have not been independently verified and S1 has not passed. The OGB data workflow, manual dispatch, package extra, and console entry point are removed from the V2 integration branch. Do not download or run the real-data experiment or report its historical smoke output as evidence. The historical protocol remains in [the OGB experiment design](docs/research/gnn-gat-lab-protocol.md).
 
-For paired graph outcomes with dependent observations, use the [cluster-aware inference helper](docs/research/CLUSTER_AWARE_INFERENCE.md). The [preregistration template](docs/research/EXPERIMENT_PREREGISTRATION_TEMPLATE.md) must be completed and frozen before any future confirmatory test is accessed; a write-once SHA-256/revision manifest helper is available through `rid-freeze-protocol`. **GOOD-PCBA is retired** from active RID research and release validation: 128 PubChem assay source terms remain unresolved, and the linked dataset licence text was not independently inspectable. Its prior preflight and CPU smoke are historical engineering checks only; do not run new experiments or reuse their metrics. See the [licensing and dataset-use policy](docs/LICENSING_AND_DATA_POLICY.md). The [PPA species-metadata gate](docs/research/ppa-species-metadata-gate.md) retains the earlier OGB PPA blocker because per-graph species metadata was not verified. Neither assessment is a substitute for validating the statistical design.
+For paired graph outcomes with dependent observations, use the [cluster-aware inference helper](docs/research/CLUSTER_AWARE_INFERENCE.md). The [preregistration template](docs/research/EXPERIMENT_PREREGISTRATION_TEMPLATE.md) must be completed and frozen before any future confirmatory test is accessed; a write-once SHA-256/revision manifest helper is available through `rid-freeze-protocol`. **GOOD-PCBA is retired** from active RID research and release validation: 128 PubChem assay source terms remain unresolved, and the linked dataset licence text was not independently inspectable. Its prior preflight and CPU smoke are historical engineering checks only; do not run new experiments or reuse their metrics. Dataset-specific GOOD-PCBA/OGB Python adapters, loaders, runners, tests, workflows, and obsolete trigger files have been removed from the active source tree; historical documentation and Git history remain for provenance only. See the [licensing and dataset-use policy](docs/LICENSING_AND_DATA_POLICY.md). The [PPA species-metadata gate](docs/research/ppa-species-metadata-gate.md) retains the earlier OGB PPA blocker because per-graph species metadata was not verified. Neither assessment is a substitute for validating the statistical design.
 
 See [the GCN/GAT lab protocol](docs/research/gnn-gat-lab-protocol.md) for the synthetic smoke test and real-data experiment design. Neither is evidence of RID superiority until independent analysis supports that conclusion.
 
@@ -386,4 +395,4 @@ The results do **not** show RID superiority: risk-adjusted-single has higher mea
 
 ## Multi-language direction
 
-Python remains the research reference. Rust `rid-core` and TypeScript `@rid-ai/core` are 0.1.0 finite-set FLIS kernel prototypes. Their shared-fixture tests and package dry-run pass, but they are not full ports of all five RID modules or the neural training stack. See the [multi-language implementation plan](docs/architecture/MULTI_LANGUAGE_IMPLEMENTATION_PLAN.md).
+Python remains the research reference. Rust `rid-core` and TypeScript `@rid-ai/core` are 0.1.0 finite-set FLIS kernel prototypes. The V2 remediation branch adds common RFC 8785 JCS result/error wire adapters and byte-for-byte shared-fixture tests across Python, Rust, and TypeScript. This is finite-set FLIS interoperability only: these packages are not full ports of ASSE, SDPE, SFS, LKR, CKEE, or the neural training stack. See the [multi-language implementation plan](docs/architecture/MULTI_LANGUAGE_IMPLEMENTATION_PLAN.md).

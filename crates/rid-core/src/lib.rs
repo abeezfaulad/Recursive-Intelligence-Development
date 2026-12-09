@@ -5,6 +5,8 @@
 
 use std::collections::{HashMap, HashSet};
 use std::fmt;
+use serde::Deserialize;
+use serde_json::json;
 
 const MAX_INTERVENTIONS: usize = 20;
 
@@ -245,4 +247,193 @@ mod tests {
         let items = vec!["a".into()];
         assert_eq!(compute_flis(&items, &[row(&[], 1.0), row(&["x"], 0.0)]), Err(FlisError::UnknownIntervention("x".into())));
     }
+}
+
+
+/// Stable, language-neutral error returned by the FLIS v2 JSON adapter.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FlisWireError {
+    pub code: &'static str,
+    pub message: String,
+}
+
+impl FlisWireError {
+    fn new(code: &'static str, message: impl Into<String>) -> Self {
+        Self { code, message: message.into() }
+    }
+
+    fn invalid(message: impl Into<String>) -> Self {
+        Self::new("INVALID_ARGUMENT", message)
+    }
+}
+
+impl fmt::Display for FlisWireError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}: {}", self.code, self.message)
+    }
+}
+
+impl std::error::Error for FlisWireError {}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FlisV2WireRequest {
+    spec_version: String,
+    operation: String,
+    interventions: Vec<String>,
+    coalition_losses: Vec<FlisV2WireLoss>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FlisV2WireLoss {
+    coalition: Vec<String>,
+    loss: f64,
+}
+
+fn wire_error_from_flis(error: FlisError) -> FlisWireError {
+    let code = match &error {
+        FlisError::TooManyInterventions { .. } => "LIMIT_EXCEEDED",
+        FlisError::EmptyIdentifier => "EMPTY_OR_INVALID_IDENTIFIER",
+        FlisError::DuplicateIntervention(_) => "DUPLICATE_INTERVENTION",
+        FlisError::UnknownIntervention(_) => "UNKNOWN_INTERVENTION",
+        FlisError::DuplicateCoalition(_) => "DUPLICATE_COALITION",
+        FlisError::MissingCoalitions(_) => "INCOMPLETE_COALITION_TABLE",
+        FlisError::NonFiniteLoss => "NONFINITE_INPUT",
+        FlisError::NonFiniteResult => "NONFINITE_RESULT",
+    };
+    FlisWireError::new(code, error.to_string())
+}
+
+/// Parse, validate, compute, and JCS-serialize one FLIS v2 request.
+///
+/// Serde's typed request structs reject duplicate and unknown object members.
+/// Output bytes follow RFC 8785 JSON Canonicalization Scheme (JCS), with the
+/// same snake_case envelope and row structures as the Python/TypeScript APIs.
+pub fn compute_flis_v2_json(raw_request: &str) -> Result<String, FlisWireError> {
+    let request: FlisV2WireRequest = serde_json::from_str(raw_request)
+        .map_err(|error| FlisWireError::invalid(format!("request is not valid FLIS v2 JSON: {error}")))?;
+
+    if request.spec_version != "2.0" || request.operation != "compute_flis" {
+        return Err(FlisWireError::invalid("unsupported FLIS spec version or operation"));
+    }
+    if request.interventions.len() > MAX_INTERVENTIONS {
+        return Err(FlisWireError::new(
+            "LIMIT_EXCEEDED",
+            format!("interventions must contain at most {MAX_INTERVENTIONS} identifiers"),
+        ));
+    }
+
+    let mut known = HashSet::with_capacity(request.interventions.len());
+    for id in &request.interventions {
+        if id.is_empty() || id.chars().all(is_unicode_white_space) {
+            return Err(FlisWireError::new(
+                "EMPTY_OR_INVALID_IDENTIFIER",
+                "intervention identifiers must be non-empty Unicode scalar strings",
+            ));
+        }
+        if !known.insert(id.clone()) {
+            return Err(FlisWireError::new(
+                "DUPLICATE_INTERVENTION",
+                format!("duplicate intervention: {id}"),
+            ));
+        }
+    }
+
+    let mut coalition_keys = HashSet::with_capacity(request.coalition_losses.len());
+    let mut losses = Vec::with_capacity(request.coalition_losses.len());
+    for (index, row) in request.coalition_losses.into_iter().enumerate() {
+        if !row.loss.is_finite() {
+            return Err(FlisWireError::new(
+                "NONFINITE_INPUT",
+                format!("coalition row {index} loss must be finite"),
+            ));
+        }
+        let mut members = HashSet::with_capacity(row.coalition.len());
+        for id in &row.coalition {
+            if id.is_empty() || id.chars().all(is_unicode_white_space) {
+                return Err(FlisWireError::new(
+                    "EMPTY_OR_INVALID_IDENTIFIER",
+                    format!("coalition row {index} contains an empty identifier"),
+                ));
+            }
+            if !known.contains(id) {
+                return Err(FlisWireError::new(
+                    "UNKNOWN_INTERVENTION",
+                    format!("coalition row {index} contains an unknown intervention: {id}"),
+                ));
+            }
+            if !members.insert(id.clone()) {
+                return Err(FlisWireError::new(
+                    "DUPLICATE_COALITION",
+                    format!("coalition row {index} contains duplicate members"),
+                ));
+            }
+        }
+        let key = canonical(row.coalition.clone());
+        if !coalition_keys.insert(key) {
+            return Err(FlisWireError::new(
+                "DUPLICATE_COALITION",
+                "coalition loss table contains duplicate set-valued rows",
+            ));
+        }
+        losses.push(CoalitionLoss { coalition: row.coalition, loss: row.loss });
+    }
+
+    let expected_count = 1usize << request.interventions.len();
+    if coalition_keys.len() != expected_count {
+        return Err(FlisWireError::new(
+            "INCOMPLETE_COALITION_TABLE",
+            format!(
+                "coalition loss table is incomplete; expected {expected_count}, received {}",
+                coalition_keys.len()
+            ),
+        ));
+    }
+
+    let result = compute_flis(&request.interventions, &losses)
+        .map_err(wire_error_from_flis)?;
+
+    let improvements: Vec<_> = result.improvements.iter().map(|row| {
+        json!({"coalition": row.coalition, "value": row.value})
+    }).collect();
+    let interactions: Vec<_> = result.interactions.iter().map(|row| {
+        json!({"coalition": row.coalition, "value": row.value})
+    }).collect();
+    let shapley_values: Vec<_> = result.shapley_values.iter().map(|(id, value)| {
+        json!({"intervention": id, "value": value})
+    }).collect();
+    let envelope = json!({
+        "spec_version": "2.0",
+        "operation": "compute_flis",
+        "result": {
+            "interventions": result.interventions,
+            "baseline_loss": result.baseline_loss,
+            "improvements": improvements,
+            "interactions": interactions,
+            "shapley_values": shapley_values,
+        }
+    });
+
+    serde_json_canonicalizer::to_string(&envelope).map_err(|error| {
+        FlisWireError::new(
+            "NONFINITE_RESULT",
+            format!("FLIS result cannot be JCS-canonicalized: {error}"),
+        )
+    })
+}
+
+/// Canonicalize the shared FLIS v2 structured error envelope using RFC 8785.
+pub fn serialize_flis_v2_error(error: &FlisWireError) -> Result<String, FlisWireError> {
+    let envelope = json!({
+        "spec_version": "2.0",
+        "operation": "compute_flis",
+        "error": {
+            "code": error.code,
+            "message": error.message,
+        }
+    });
+    serde_json_canonicalizer::to_string(&envelope).map_err(|serialize_error| {
+        FlisWireError::invalid(format!("error envelope cannot be JCS-canonicalized: {serialize_error}"))
+    })
 }

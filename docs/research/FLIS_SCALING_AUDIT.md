@@ -74,3 +74,81 @@ but increasingly conservative: by (k=10), the worst-case bound is about
 four while the observed error is 0.002. This demonstrates correctness of the
 bound, not tightness. It should not be used as a practical acceptance
 certificate without a sharper derivative bound or a tighter local analysis.
+
+
+## Model-specific certified third-derivative bound: affine-logit binary logistic loss
+
+A first model-specific certificate is now provided by
+`binary_logistic_affine_third_derivative_bound(A)`. It applies only when the
+binary cross-entropy objective has affine intervention logits
+
+\[
+L(x)=\frac1m\sum_{r=1}^{m}
+\left[\log(1+e^{b_r+a_r^\top x})-
+y_r(b_r+a_r^\top x)\right],
+\qquad y_r\in[0,1].
+\]
+
+For \(p_r=\sigma(b_r+a_r^\top x)\), the third derivative tensor is
+
+\[
+D^3L(x)=\frac1m\sum_{r=1}^{m}
+p_r(1-p_r)(1-2p_r)\,a_r\otimes a_r\otimes a_r.
+\]
+
+The scalar factor has the global maximum absolute value
+\(1/(6\sqrt3)<1/10\). For unit vectors \(u,v,w\),
+
+\[
+\begin{aligned}
+|D^3L(x)[u,v,w]|
+&\le \frac1{10m}\sum_r
+|a_r^\top u|\,|a_r^\top v|\,|a_r^\top w|\\
+&\le \frac1{10m}\sum_r\|a_r\|_2^3
+\le \frac1{10m}\sum_r\|a_r\|_1^3.
+\end{aligned}
+\]
+
+Therefore a valid uniform operator-norm bound over the entire real intervention
+space—and hence over \([0,1]^d\)—is
+
+\[
+\boxed{M_3=\frac1{10m}\sum_{r=1}^{m}\|a_r\|_1^3.}
+\]
+
+The implementation treats input binary64 values as exact, accumulates the
+non-negative certificate with Decimal ceiling rounding, and rounds the final
+binary64 value upward. It rejects empty, ragged, boolean, non-real, non-finite,
+or unrepresentable inputs. This gives a reproducible model-specific source for
+the third-derivative bound instead of requiring a caller to guess one.
+
+Example:
+
+```python
+from rid import (
+    approximate_flis_from_loss_derivatives,
+    binary_logistic_affine_third_derivative_bound,
+)
+
+# Each row is the affine coefficient vector for one sample's logit.
+design = [[1.0, -2.0], [0.5, 0.25], [0.0, 1.5]]
+m3 = binary_logistic_affine_third_derivative_bound(design)
+
+# Supply derivatives of this same logistic loss at x=0.
+# The gradient/Hessian and their estimation-error bounds remain the caller's
+# responsibility; m3 is independently derived from the affine design.
+approximation = approximate_flis_from_loss_derivatives(
+    loss_gradient=gradient_at_zero,
+    loss_hessian=hessian_at_zero,
+    third_derivative_bound=m3,
+)
+```
+
+**Scope limitation:** this certificate does not cover nonlinear intervention
+logits, arbitrary neural networks, softmax multiclass objectives, or a changed
+loss. It also does not automatically certify the supplied baseline gradient
+and Hessian. Those must be computed for the stated objective, with numerical
+estimation errors bounded or justified separately. The general F-13 blocker
+therefore remains open; the affine-logit binary-logistic subcase now has a
+proved, executable uniform third-derivative certificate pending independent
+mathematical review.

@@ -14,7 +14,7 @@
 | Result | Mapping-based improvements and interactions; no direct Shapley result | Ordered improvement and interaction rows; Shapley tuples | Ordered improvement and interaction rows; Shapley objects |
 | Limits | No common 20-item cap; generic hashable IDs | Defensive cap of 20 | Defensive cap of 20 |
 | Validation | Legacy Mapping API remains unchanged; new v2 wire adapter validates duplicate rows before Mapping construction and rejects non-finite arithmetic results | Checks duplicate/unknown members, completeness and finite arithmetic | Checks duplicate/unknown members, completeness and finite arithmetic |
-| Serialization | No v2 wire serializer | No v2 wire serializer | No v2 wire serializer |
+| Serialization | `compute_flis_v2_json` parses raw JSON, rejects duplicate member names, returns RFC 8785 JCS bytes | `compute_flis_v2_json` parses typed raw JSON with duplicate/unknown-field rejection and returns RFC 8785 JCS text | `computeFlisV2Json` validates a parsed request object and returns RFC 8785 JCS text; raw duplicate-key detection must happen before object creation |
 | Main difference | Broader legacy API, optional factorial order variance | Typed Rust API, string identifiers | Node ESM API; Unicode sort now follows the shared scalar ordering |
 
 ### Concrete audit findings
@@ -42,9 +42,15 @@ The portable core explicitly excludes ASSE/SDPE/SFS/LKR/CKEE orchestration, auto
 
 Normative request/result definitions are in spec/v2/FLIS.md. JSON Schema files are under spec/v2/schema/. A request has spec_version "2.0", operation "compute_flis", an ordered interventions array, and coalition_losses rows shaped as {coalition: string[], loss: number}.
 
-The result wire envelope has spec_version, operation, and a result object with interventions, baseline_loss, improvements, interactions, and shapley_values. The direct language APIs may keep idiomatic field naming and containers; explicit adapters must map to the wire schema. Canonical bytes for hashing/provenance use UTF-8 RFC 8785 JCS. Do not normalize identifiers or infer causal meaning from a dividend.
+The result wire envelope has spec_version, operation, and a result object with interventions, baseline_loss, improvements, interactions, and shapley_values. Python, Rust and TypeScript now expose adapters that map their idiomatic kernels to this snake_case envelope and serialize it using RFC 8785 JCS. The shared pair fixture is compared byte-for-byte in each language's tests. Do not normalize identifiers or infer causal meaning from a dividend.
 
-The current direct APIs do not yet expose one identical structured error envelope. Stable error categories are specified in spec/v2/FLIS.md; wire adapters and their cross-language tests remain required.
+All three adapters expose the stable FLIS v2 error codes and the common error envelope described by `spec/v2/schema/flis-error.schema.json`; each exposes a JCS error serializer. Python and Rust parse raw JSON and reject duplicate object member names. The TypeScript API accepts an already-parsed object, so applications that parse raw JSON must reject duplicate keys before passing it to this API. This is a documented parser-boundary difference, not hidden full input-parser parity.
+
+## 3A. Current JCS conformance evidence (remediation branch)
+
+The V2 remediation branch added a shared byte fixture at `spec/v2/fixtures/flis-pair.jcs`, error-envelope schema, and dedicated wire tests in Python, Rust, and TypeScript. The multi-language CI passed at commit `34af12232e5777fff2a91b0647316b440e34d4f3a934d6e3060da6e51fa6c900` (run [48384463692](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48384463692)); it ran the Python fixture tests, Rust suite, TypeScript suite, and same-runner timing job. A later multi-language pass at `c195a944a6fac0cc66e3a5a6211a59a256b8beab0b6d656f1d13e2027ef89efa` (run [48384647428](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48384647428)) also passed all three language tests and timing.
+
+This proves tested finite-set FLIS wire-envelope conformance for the shared cases, not the entire input domain, bit-identical floating arithmetic, or translation of the five RID modules into Rust and TypeScript. Current remediation PR #135 remains a draft and unmerged.
 
 ## 4. Precision and deterministic behavior
 

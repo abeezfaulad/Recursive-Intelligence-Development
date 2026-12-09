@@ -2,8 +2,11 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+import json
 from math import isfinite
 from typing import Any
+
+import rfc8785
 
 from .flis import compute_flis
 
@@ -160,4 +163,92 @@ def compute_flis_v2(request: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
-__all__ = ["FLISV2Error", "compute_flis_v2"]
+_ERROR_CODES = frozenset({
+    "INVALID_ARGUMENT",
+    "EMPTY_OR_INVALID_IDENTIFIER",
+    "DUPLICATE_INTERVENTION",
+    "UNKNOWN_INTERVENTION",
+    "DUPLICATE_COALITION",
+    "INCOMPLETE_COALITION_TABLE",
+    "NONFINITE_INPUT",
+    "NONFINITE_RESULT",
+    "LIMIT_EXCEEDED",
+})
+
+
+def flis_v2_error_envelope(error: FLISV2Error) -> dict[str, Any]:
+    """Return the language-neutral error envelope for a FLIS v2 failure."""
+    if not isinstance(error, FLISV2Error):
+        raise TypeError("error must be FLISV2Error")
+    if error.code not in _ERROR_CODES:
+        raise ValueError(f"unsupported FLIS v2 error code: {error.code}")
+    return {
+        "spec_version": "2.0",
+        "operation": "compute_flis",
+        "error": {"code": error.code, "message": str(error)},
+    }
+
+
+def serialize_flis_v2_error(error: FLISV2Error) -> bytes:
+    """Serialize an error envelope as RFC 8785 canonical UTF-8 JSON bytes."""
+    try:
+        return rfc8785.dumps(flis_v2_error_envelope(error))
+    except (rfc8785.CanonicalizationError, ValueError, TypeError) as exc:
+        raise ValueError("FLIS v2 error envelope cannot be canonicalized") from exc
+
+
+def compute_flis_v2_json(raw_request: str | bytes | bytearray) -> bytes:
+    """Parse a JSON request strictly and return its result as RFC 8785 bytes.
+
+    Duplicate object member names are rejected before constructing mappings.
+    The returned bytes are the exact canonical wire representation, not a
+    pretty-printed diagnostic representation.
+    """
+    if isinstance(raw_request, (bytes, bytearray)):
+        try:
+            raw_text = bytes(raw_request).decode("utf-8", errors="strict")
+        except UnicodeDecodeError as exc:
+            raise FLISV2Error("INVALID_ARGUMENT", "request must be UTF-8 JSON") from exc
+    elif isinstance(raw_request, str):
+        raw_text = raw_request
+    else:
+        raise FLISV2Error("INVALID_ARGUMENT", "request must be UTF-8 JSON text")
+
+    def unique_object(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise FLISV2Error(
+                    "INVALID_ARGUMENT", f"duplicate JSON object member: {key}"
+                )
+            result[key] = value
+        return result
+
+    def reject_constant(value):
+        raise FLISV2Error("NONFINITE_INPUT", f"non-finite JSON number is invalid: {value}")
+
+    try:
+        request = json.loads(
+            raw_text,
+            object_pairs_hook=unique_object,
+            parse_constant=reject_constant,
+        )
+    except FLISV2Error:
+        raise
+    except (json.JSONDecodeError, RecursionError, ValueError) as exc:
+        raise FLISV2Error("INVALID_ARGUMENT", "request is not valid JSON") from exc
+
+    result = compute_flis_v2(request)
+    try:
+        return rfc8785.dumps(result)
+    except (rfc8785.CanonicalizationError, ValueError, TypeError) as exc:
+        raise FLISV2Error("NONFINITE_RESULT", "result cannot be represented as JCS") from exc
+
+
+__all__ = [
+    "FLISV2Error",
+    "compute_flis_v2",
+    "compute_flis_v2_json",
+    "flis_v2_error_envelope",
+    "serialize_flis_v2_error",
+]

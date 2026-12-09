@@ -1,16 +1,17 @@
 [build-system]
-requires = ["setuptools>=77", "wheel"]
+requires = ["setuptools>=83.0.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "ridpy"
-version = "1.0.0"
+version = "2.0.0a1"
 description = "RID: experimental framework for structural knowledge evolution and future-task learning"
 keywords = ["artificial intelligence", "graph learning", "few-shot learning", "research framework"]
 readme = "README.md"
 requires-python = ">=3.10"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
+dependencies = ["rfc8785==0.1.4"]
 authors = [{name = "RID contributors"}]
 classifiers = [
   "Development Status :: 4 - Beta",

@@ -18,6 +18,9 @@ def _close(actual: float, expected: float, tolerance: dict[str, float]) -> bool:
 def test_python_v2_adapter_matches_every_shared_fixture():
     for path in sorted(FIXTURE_DIR.glob("flis-*.json")):
         fixture = json.loads(path.read_text(encoding="utf-8"))
+        # Invalid-request fixtures have a "cases" array and are tested below.
+        if "coalition_losses" not in fixture:
+            continue
         actual = compute_flis_v2({key: fixture[key] for key in (
             "spec_version", "operation", "interventions", "coalition_losses"
         )})["result"]
@@ -148,3 +151,16 @@ def test_v2_adapter_is_available_from_canonical_public_facade():
     assert rid.compute_flis_v2 is public_compute_flis_v2
     assert rid.FLISV2Error is PublicFLISV2Error
     assert PublicMaxInterventions == 20
+
+
+def test_python_adapter_matches_shared_invalid_request_error_corpus():
+    fixture = json.loads(
+        (FIXTURE_DIR.parent / "invalid" / "flis-invalid-cases.json").read_text(encoding="utf-8")
+    )
+    assert fixture["spec_version"] == "2.0"
+    assert fixture["operation"] == "compute_flis"
+
+    for case in fixture["cases"]:
+        with pytest.raises(FLISV2Error) as error:
+            compute_flis_v2(case["request"])
+        assert error.value.code == case["expected_error_code"], case["id"]
