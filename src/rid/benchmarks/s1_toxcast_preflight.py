@@ -528,6 +528,7 @@ def main() -> None:
         smiles_column=args.smiles_column,
         id_column=args.id_column,
         scaffold_column=args.scaffold_column,
+        task_group_mapping=task_group_mapping,
         shots_per_class=args.shots_per_class,
         minimum_confirmatory_support_tasks=args.minimum_confirmatory_support_tasks,
         output_path=args.output,
