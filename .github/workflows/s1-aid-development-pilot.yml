@@ -15,7 +15,7 @@ permissions:
 jobs:
   aid-development-pilot:
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 240
     steps:
       - name: Retrieve pinned S1 implementation snapshot
         shell: bash
@@ -65,12 +65,11 @@ jobs:
             --manifest ../results/manifest_aid.json \
             --task-group-map ../results/task_group_map_aid.json \
             --output-dir ../results/aid-development-pilot \
-            --seeds 2026 2027 2028 \
-            --epochs 3 \
-            --batch-size 64 \
+            --seeds 2026 2027 2028 2029 2030 \
+            --epochs 5 \
+            --batch-size 128 \
             --hidden-channels 64 \
-            --device cpu \
-            --max-training-graphs 512
+            --device cpu
       - name: Upload AID-level development evidence
         if: always()
         uses: actions/upload-artifact@v4
