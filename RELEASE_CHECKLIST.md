@@ -1,5 +1,7 @@
 # RID Release Checklist
 
+For the current V2 scope and release decision, see [RID V2 release-readiness audit](docs/release/RID_V2_RELEASE_READINESS.md). This is a separate V2 plan; it does not change the published RIDPy 1.0.0 release status below.
+
 ## RIDPy 1.0.0 software release
 
 **Status: released as experimental research software.** The `v1.0.0` tag and GitHub Release exist. The tag-triggered workflow completed successfully, including package tests, version alignment, wheel/sdist build, Twine validation, exact-wheel clean installation, combined optional-extra installation/CLI checks, GitHub Release creation, and PyPI Trusted Publishing upload.
@@ -22,7 +24,7 @@
 - [ ] Complete external security, licensing, production database reliability, backup/restore, and operations reviews.
 - [ ] Establish a demonstrated, practically meaningful future-task improvement with uncertainty and retention evidence.
 
-RIDPy 1.0.0 must therefore be described as a **stable software/API release of an experimental research framework**, not as a validated theory, production autonomous intelligence system, or proven superior AI architecture. The Rule Book remains deferred until its owner supplies its contents.
+RIDPy 1.0.0 must therefore be described as a **stable software/API release of an experimental research framework**, not as a validated theory, production autonomous intelligence system, or proven superior AI architecture.
 ## Historical alpha candidate archive: RIDPy 0.3.2a1
 
 This section is retained as a historical record of the unpublished 0.3.2a1 alpha candidate. At the time of that candidate, 0.3.1a1 was the previously published version. These historical checks do not describe the current 1.0.0 release.

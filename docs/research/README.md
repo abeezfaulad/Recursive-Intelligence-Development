@@ -1,5 +1,7 @@
 # Research notes
 
+- [RID V2 release-readiness audit](../release/RID_V2_RELEASE_READINESS.md): reconciles external review, current S1–S6 status, package gaps, and release decision gates.
+
 Use this directory for literature reviews, originality audits, research questions, and technical reports. Each claim should cite relevant prior work and state whether it is established, derived under assumptions, conjectural, or experimentally observed.
 
 - [M1–M6 execution status](M1_M6_EXECUTION_STATUS.md): current implementation, evidence, and remaining scientific/release gates.

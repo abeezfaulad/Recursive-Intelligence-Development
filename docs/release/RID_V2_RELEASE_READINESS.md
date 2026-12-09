@@ -1,0 +1,298 @@
+# RID V2 release-readiness audit
+
+**Snapshot:** 2026-12-09  
+**Target:** RID research V2 package and release  
+**Decision:** NOT READY for a validated or superiority-claiming V2 release. A clearly labelled experimental software/research release may be prepared only after the software, reproducibility, documentation, and provenance gates below are satisfied.
+
+This document reconciles the repository's current implementation and evidence with the limitations identified in the external review. It is a release-control document, not evidence that any gate has passed.
+
+## 1. Release identity and claims
+
+RID is an experimental research framework exploring structural interventions for future-task learning. The current Python distribution is RIDPy 1.0.0. The published `research-v2.1.0` tag is a research-generation prerelease; it does not mean that `ridpy==2.0.0` has been published, nor that the five modules have complete implementations in every language.
+
+V2 must use one of these explicit labels:
+
+- **Experimental software release:** software interfaces and reproducibility are packaged; scientific superiority remains unproven.
+- **Validated research release:** requires the relevant confirmatory evidence and independent reviews. This label is not currently justified.
+- **Production system:** out of scope for V2 unless separate security, operational, deployment, and support gates are completed.
+
+Prohibited claims until supported by new evidence: general intelligence improvement, universal transfer benefit, universal safety, superiority to PyTorch/TensorFlow, production readiness, and novelty of FLIS or RID as a whole.
+
+## 2. External review: disposition of each criticism
+
+| Review criticism | Current disposition | V2 action |
+|---|---|---|
+| Not a production autonomous system | Accurate scope boundary | Keep explicit; do not market as autonomous production AI |
+| No proven superiority | Accurate | Preserve negative and inconclusive results; gate all superiority claims on S1–S6 |
+| Not a PyTorch/TensorFlow replacement | Accurate | Position PyTorch as an optional backend; do not build a framework-replacement claim |
+| No demonstrated RID-specific neural advantage | Accurate | Integrate structural proposals with neural adaptation only behind matched controls and independent validation |
+| Minimal MLP engine | Accurate | Document NumPy/PyTorch MLP scope; add no unsupported claims about convolution, attention, distributed or mixed-precision support |
+| API cannot verify evidence truth or split independence | Accurate | Strengthen typed provenance and fail-closed validation; state that caller-owned data provenance still needs external verification |
+| Model state is parameter transfer, not general interchange | Accurate | Version the current format and document its exact scope; defer optimizer/graph interchange |
+| Few-shot transfer not demonstrated | Accurate | S1 remains incomplete; design a fresh confirmatory study |
+| Conservative policy did not beat no-change | Preserve as negative evidence | Report coverage and utility together; do not present zero admissions as safety success |
+| GNN results depend on task generator | Preserve | Report per-family heterogeneity and task-generator sensitivity |
+| Smoke tests are not benchmarks | Accurate | Label every smoke, pilot, and confirmatory result distinctly |
+| Mathematics is conditional | Accurate | Publish assumptions, counterexamples, proof scope, and independent review status |
+| Single-maintainer / limited external engagement | Accurate risk | Add contribution guide, issue templates, reproducible reviewer packet, and invite independent review; do not imply community validation |
+
+## 3. S1–S6 scientific gates
+
+The six milestones are sequential for official superiority evidence. Only the earliest incomplete milestone may be active. Exploratory engineering on later topics may be retained, but it must not be reported as a passed milestone.
+
+### S1 — Future-task few-shot adaptation
+
+**Status: NOT PASSED / incomplete.**
+
+- The original GOOD-PCBA development attempt did not demonstrate an advantage.
+- The v1 confirmatory execution failed during result assembly after loading the official OOD confirmatory payload and evaluating the 31 preassigned task identities. Those identities are consumed and must not be reused for a confirmatory claim.
+- This is an execution failure, not a positive or negative confirmatory result.
+- PR #107's later GINE stability audit is a topology stress test, not the missing five-arm few-shot transfer experiment. Its global certificate was below the observed drift for 256/256 cases but beat the pairwise triangle bound in 0/256 cases; the certificate is therefore empirically vacuous at the tested scale.
+
+**Required next work:** repair and regression-test the runner without accessing any confirmatory data; design a chemically valid intervention or label-preserving internal-state intervention; parameter-match controls; freeze estimand, margins, power, splits, seeds, code and analysis; reserve a fresh independent test source/task set; execute once and report every arm and failure. Do not reuse the consumed 31 identities.
+
+### S2 — Knowledge retention
+
+**Status: NOT PASSED / blocked as an official milestone.**
+
+Exploratory evidence is mixed, including cases where RID did not improve forgetting and cases where the retention/acquisition trade-off remains unresolved. A conditional smoothness-based bound is not empirical retention evidence.
+
+**Required next work after S1 passes:** predeclare old-task panel and damage estimand; compare RID with matched controls on a sequential task stream; show reduced old-task degradation while new-task performance remains within a non-inferiority margin; report cumulative retention and uncertainty.
+
+### S3 — Relational structure and FLIS attribution
+
+**Status: NOT PASSED / blocked as an official milestone.**
+
+Synthetic recovery and Hessian-interval tests are useful mechanism checks, not real-data attribution. A real-data intervention study remains to be run.
+
+**Required next work after S2 passes:** execute a preregistered factorial study separating relation features, FLIS selection, and their interaction; match parameters, compute, and information; include shuffled and negative controls; validate exact and approximate FLIS; report the interaction contrast and uncertainty.
+
+### S4 — Matched-budget efficiency
+
+**Status: NOT PASSED / blocked as an official milestone.**
+
+The synthetic fixed-quality pilot suggests fewer training rows and lower query error in that microbenchmark, but timing intervals crossed zero and traced allocation increased by about 90.6 KB. No general runtime or memory advantage is established.
+
+**Required next work after S3 passes:** measure quality/resource Pareto curves on declared hardware with interleaved method order, warmups, repeated seeds, peak memory, throughput, and energy where measurable. Pass only a preregistered practical resource margin at matched quality.
+
+### S5 — Uncertainty, harmful-update control, useful coverage
+
+**Status: NOT PASSED / blocked as an official milestone.**
+
+SQLite multi-process integrity tests support the tested local storage configuration only. They do not establish calibrated uncertainty, low harmful-admission risk, or useful coverage.
+
+**Required next work after S4 passes:** validate calibration on independent outcomes; predeclare minimum useful coverage and maximum harmful-admission risk; bound both with appropriate one-sided intervals; account for repeated adaptive decisions; test the actual commit path.
+
+### S6 — Cross-domain generalization and independent replication
+
+**Status: NOT PASSED / blocked as an official milestone.**
+
+Dataset-source planning is not cross-domain validation. No independent multi-domain replication is complete.
+
+**Required next work after S5 passes:** test at least three independently sourced task families across at least two materially distinct domains; freeze shared mechanisms and per-domain harm margins; report heterogeneity and failures; obtain an independent end-to-end reproduction.
+
+## 4. Mathematical foundation and FLIS
+
+The mathematical package must distinguish:
+
+1. Exact finite-set interaction identities (Möbius inversion) from claims about usefulness.
+2. Taylor/Hessian approximations from exact FLIS, with the expansion point, smoothness domain, derivative bound, truncation order, and remainder stated.
+3. Smoothed Hessian estimates for nonsmooth ReLU networks from raw pointwise Hessians; these are not interchangeable.
+4. Conditional few-step adaptation stability from query generalization or actual neural-network superiority.
+5. A theorem's mathematical validity from the implementation satisfying its assumptions.
+
+PR #107 reports successful focused tests and a GOOD-PCBA GINE stability audit, but its global certificate was vacuous at the tested scale. Tightening the certificate is a research task, not a release-note wording fix. The mathematical claims also require independent human review and a literature/originality audit before novelty claims.
+
+## 5. Software and package completion gates
+
+### Python package
+
+- [ ] Clean install from source and exact wheel in isolated environments.
+- [ ] Test supported Python versions and declared optional extras (NumPy, PyTorch, GNN/OGB where supported).
+- [ ] API compatibility and deprecation policy documented.
+- [ ] Determinism, persistence, corrupt-state rejection, and model-state round-trip tested.
+- [ ] Security/dependency/license audit and SBOM or equivalent dependency inventory.
+- [ ] Reproducible build metadata and release checksums.
+- [ ] Examples run from a clean environment and clearly mark illustrative data.
+
+### Cross-language package
+
+- [ ] Rust and TypeScript finite-set FLIS kernels pass shared fixtures.
+- [ ] Explicitly label Rust/TypeScript as FLIS kernel prototypes, not complete ports of all five modules.
+- [ ] Publish language-specific API docs, versioning, compatibility matrix, and package artifacts only after independent clean-install checks.
+- [ ] Do not promise identical floating-point results where numeric semantics differ; define tolerances and canonical fixtures.
+
+### Five-module integration
+
+- [ ] ASSE: typed, bounded proposals cannot bypass the guarded commit path.
+- [ ] SDPE: hypotheses carry provenance, uncertainty, falsification criteria, and researcher review state.
+- [ ] SFS: simulation uncertainty and calibration limits are explicit.
+- [ ] LKR: atomic versioning, checksums, rollback, backup/restore, concurrency and crash/fault recovery are tested.
+- [ ] CKEE: observed and simulated outcomes remain distinct; assumptions and leakage controls are explicit.
+- [ ] Integration: common versioned state/proposal/evidence schema; provenance preserved end-to-end; every mutation passes through one guarded commit boundary.
+
+### Evidence and reproducibility
+
+- [ ] Every result is tagged as unit test, smoke, exploratory pilot, development, confirmatory, or independent replication.
+- [ ] Protocol, source revision, data hashes, seeds, estimand, practical margin, sample-size plan, exclusions and analysis are frozen before confirmatory outcomes.
+- [ ] No consumed holdout is reused.
+- [ ] Raw per-task or per-seed results, uncertainty, coverage, abstentions, resource metrics, and negative results are retained.
+- [ ] Reproduction instructions work from a clean checkout.
+- [ ] Independent reviewers can reproduce the key result without privileged access to author-only context.
+
+## 6. Release decision rule
+
+A V2 **experimental software release** can be considered when all software, cross-language scope, documentation, provenance, and reproducibility items applicable to the actual shipped artifacts pass. It must prominently state that S1–S6 are not passed and that RID-specific superiority is unproven.
+
+A V2 **validated research release** additionally requires sequential passage of S1–S6, independent mathematical review, independent reproduction, and completion of the relevant five-module validation criteria.
+
+A V2 **production release** is a separate future project requiring external security review, operational monitoring, supported deployment and recovery procedures, maintainer/support commitments, and application-specific validation.
+
+No milestone may be marked passed solely because code, CI, synthetic tests, or a smoke workflow exists.
+
+## 7. Current work queue
+
+1. Reconcile and merge only non-conflicting research documentation after review; keep consumed holdout records immutable.
+2. Complete S1 runner schema repair and regression tests in isolation; do not run the consumed confirmatory workflow.
+3. Design a valid intervention and a fresh S1 test population; have the protocol independently reviewed before access.
+4. Complete independent proof and originality review of the V2 mathematics; tighten or explicitly retire the vacuous GINE certificate.
+5. Finish five-module integration, API/versioning, cross-language fixture and clean-install checks.
+6. Run a release-candidate audit and publish only the scope actually supported by evidence.
+
+
+
+## 8. Verified engineering progress snapshot (2026-12-09)
+
+This section records repository evidence checked against the open pull requests and workflow results. It does not change any scientific milestone to PASSED.
+
+| Objective | Work verified in repository | Remaining blocker / honest status |
+|---|---|---|
+| 1. S1 few-shot transfer | PR #104 contains fail-closed validation of the frozen nested `model.primary_contrast` schema and regression tests. Its latest isolated focused workflow reports 6 tests passed. | Runner repair is engineering progress only. The prior 31-task holdout is consumed; a fresh independent task population, a valid intervention, a frozen protocol and a valid confirmatory run are still required. **S1 NOT PASSED.** |
+| 2. Mathematical foundation | PR #107 contains conditional few-shot transfer, FLIS selection-regret, interaction-improvement and higher-order remainder material, plus focused numerical checks. | The GINE stability certificate is uninformative at the tested scale (0/256 better than the pairwise bound). Neural implementation assumptions and originality remain independently unreviewed. **Mathematics draft, not independently certified.** |
+| 3. S2 retention | Conditional smoothness retention bound and exploratory work are documented in PR #101/#105. | No confirmatory sequential-task evidence; prior exploratory results are mixed. **NOT PASSED; blocked behind S1.** |
+| 4. S3 FLIS attribution | Synthetic mechanism tests and a real-data intervention preregistration exist in PR #102/#103. | Real-data factorial intervention and independent confirmation have not been completed. **NOT PASSED; blocked behind S1 and S2.** |
+| 5. S4 efficiency | Fixed-quality synthetic pilot and resource measurements are documented in PR #106. | No preregistered, practically meaningful matched-budget advantage; runtime evidence is inconclusive and memory allocation increased in the reported pilot. **NOT PASSED.** |
+| 6. S5 uncertainty and harmful-update control | Local SQLite concurrency/integrity tests and admission-policy experiments exist. | Storage correctness is not calibration. Useful-coverage and harmful-admission confidence gates have not been demonstrated. **NOT PASSED.** |
+| 7. S6 generalization and replication | Cross-domain protocol requirements are documented. | No completed independent multi-domain validation or external end-to-end replication. **NOT PASSED.** |
+| 8. V2 package and release | PR #93 candidate includes Python 3.10–3.13, Rust, TypeScript, package, PyTorch, GNN/OGB smoke and benchmark CI jobs; recorded candidate checks succeeded. Rust/TypeScript shared finite-set FLIS fixture tests and package dry-run are included. | PR #93 remains a draft. Rust/TypeScript are kernel prototypes, not five-module ports. The 500-seed report is exploratory synthetic validation and includes low/zero coverage in stationary scenarios; preserve this limitation. Final clean artifact audit, security/license/SBOM review, docs/API compatibility and release approval remain. **Experimental candidate only; no validated V2 release.** |
+
+### Verified results that must remain visible
+
+The v2.1 500-seed synthetic report records 500 held-out test seeds per scenario, but the result is not a real-world transfer experiment. On five stationary/no-shift scenarios, adaptive FLIS and the RID interaction-net abstained on all cases (0% coverage). On partial and major shift, the risk-adjusted-single baseline had higher mean utility and coverage than adaptive FLIS and the interaction net in the reported table. These are important negative or limiting observations, not evidence to hide or average away.
+
+The S1 runner schema repair is isolated and has a focused six-test pass recorded. Do not run the old confirmatory command against the consumed task identities. A fresh confirmatory study must be a separate, newly frozen protocol and independent test population.
+
+### Immediate next actions, ordered by dependency
+
+1. Review and merge PR #104's isolated runner guard only after checking its base/branch relationship; do not merge the consumed-data workflow or execute it.
+2. Use a fresh, independently sourced assay/task population for S1. If that cannot be secured, stop and report the feasibility limitation rather than substitute a synthetic or recycled holdout.
+3. Obtain independent mathematical review of PR #107, with special attention to uniformity of constants, the nonconvex contraction assumption, the FLIS approximation remainder, and the vacuous GINE certificate.
+4. Keep S2–S6 exploratory only until the sequential gate opens; complete their protocols and harnesses without claiming milestone passage.
+5. Finish the experimental package audit for the actual artifacts in PR #93, then decide whether to publish a clearly labelled **experimental** V2 software release. Do not label it validated research or production.
+
+**Completion statement:** as of this snapshot, engineering documentation and parts of the test infrastructure have advanced, but none of the six scientific milestones is established as passed. The eight objectives are therefore not all complete. A scientifically validated RID V2 cannot honestly be declared finished on this evidence.
+
+
+## 9. V2 branch CI verification (2026-12-09)
+
+The documentation-only release-readiness branch `release/rid-v2-readiness-audit`, commit `8e74dba460f61c47b0dd560042d5acd164f2df757f6643afd7fa12ec6fd2d394`, triggered the following pull-request workflows:
+
+| Workflow | Run ID | Observed status | Interpretation |
+|---|---:|---|---|
+| RID Python compatibility | 48229026090 | completed / success | Python compatibility matrix passed on this commit. |
+| RID OGB MolHIV Real-Data Experiment | 48229025970 | completed / success | The configured OGB workflow completed; this is a pipeline check, not an S1–S6 confirmatory result. |
+| RID Package Build | 48229026163 | completed / success | Package build workflow passed. |
+| RID Optional GCN-GAT Lab | 48229025994 | completed / success | Optional GNN workflow passed its configured checks. |
+| RID Benchmark and Tests | 48229026038 | completed / success | Benchmark/test workflow passed. |
+| RID GOOD-PCBA Adapter Tests | 48229026068 | completed / success | Dependency installation and GOOD-PCBA adapter tests completed successfully. This is adapter test evidence, not a dataset-scale or confirmatory experiment. |
+
+These checks validate the workflows as configured on the documentation branch. They do not validate the scientific claims, do not consume or authorize reuse of the reserved S1 test population, and do not replace independent clean-room reproduction. The GOOD-PCBA workflow must be polled to completion before its status is updated.
+
+**Engineering result:** all six listed workflows subsequently completed successfully, including the GOOD-PCBA adapter test job. **Scientific result:** S1–S6 remain NOT PASSED.
+
+
+## 10. Artifact-level review of the successful workflows (2026-12-09)
+
+The workflow artifacts were downloaded and inspected, rather than treating a green status as a scientific result.
+
+### Package and compatibility
+
+- The package workflow completed its full test suite, version-alignment check, wheel and source-distribution build, optional-extra/CLI metadata check, distribution metadata check, isolated exact-wheel installation, and clean CPU installation with both GNN and OGB extras. It uploaded `ridpy-1.0.0-py3-none-any.whl` and `ridpy-1.0.0.tar.gz`.
+- The Python compatibility workflow passed the core test suite on Python 3.10, 3.11, 3.12, and 3.13.
+- These verify the current 1.0.0 package artifacts and CI configuration. They do not establish that a V2 release artifact has been versioned, built, security-audited, or published.
+
+### Real-data pipeline smoke: OGB MolHIV
+
+Workflow 48229025970 produced a one-seed, one-epoch CPU run on the official scaffold split (32,901 train / 4,113 validation / 4,113 test graphs). The model runner reports the official test split was never indexed, predicted on, or evaluated. Both GCN and GAT selected the unchanged structure (edge keep probability 1.0; RID commit false), so RID and baseline validation ROC-AUC were identical: GCN 0.6286697 and GAT 0.5266326. Internal discovery/validation subsets were random stratified subsets of official training, not scaffold-disjoint. This is a successful execution smoke and a zero-intervention result, not evidence of RID improvement or confirmatory validation.
+
+### Synthetic GNN smoke
+
+Workflow 48229025994 completed a two-seed, three-epoch CPU synthetic graph-classification smoke. GCN and GAT both retained the baseline structure in every recorded run; paired query-accuracy differences were exactly zero. The artifact explicitly labels this synthetic smoke evidence, not real-world validation. It verifies the harness and guarded no-commit behavior only.
+
+### Synthetic relational-transfer mechanism experiment
+
+Workflow 48229026038 produced a 20-seed synthetic mechanism-isolation experiment. On its constructed task generator, exact FLIS selected the planted pair in all 20 seeds and achieved mean validation MSE 0.08303; no-change was 1.40400, greedy-pair 0.62329, all-edges 0.27635, and singleton-only 1.68728. The oracle matched exact FLIS. This supports recovery of a planted interaction under this generator; it does not demonstrate real-world task transfer, robustness to unknown generators, or neural-model superiority. The result is retained as synthetic S3/S1 mechanism evidence only.
+
+### Exact-versus-approximate FLIS scaling audit
+
+The same workflow measured exact coalition evaluations doubling from 2 at one intervention to 1,024 at ten interventions. In the constructed objective, maximum observed approximation error was approximately 0.002 for 3–10 interventions, while the certified bound grew to 4.00354 at ten interventions. The bound was verified but becomes extremely loose relative to observed error; it is not yet a useful practical certificate at this scale. The derivative bound is explicitly valid only for the constructed objective, not arbitrary learned models. This is a concrete tightening target for the FLIS approximation workstream.
+
+### Synthetic policy benchmark
+
+The workflow also completed the configured 20-seed synthetic policy benchmark. Its artifact labels the result synthetic simulation and warns that it is not evidence of real-world AI superiority. Preserve the existing 500-seed report and this smaller CI benchmark as separate evidence records; do not pool their results or describe either as confirmatory.
+
+**Updated engineering status:** all six listed workflows completed successfully. **Updated scientific status:** S1–S6 remain NOT PASSED; the reviewed OGB and synthetic GNN runs made no RID structural commits, and the synthetic FLIS results remain mechanism-specific.
+
+
+## 11. Follow-on objective work (2026-12-09)
+
+### Objective 2 — face-local FLIS certificates
+
+Draft PR [#110](https://github.com/abeezfaulad/Recursive-Intelligence-Development/pull/110) implements face-local third-partial certificates for singleton, pair, and third-order interactions, retains the global Taylor bound for missing/local-inapplicable cases and orders four or higher, and records which certificate was used per interaction. When both are valid, it selects the tighter bound.
+
+The derivations used are:
+- singleton: (M_{iii}/6);
+- pair: ((M_{iij}+M_{ijj})/2);
+- triple: (M_{ijk}).
+
+These require the corresponding absolute third partial to be bounded uniformly over the entire relevant coordinate face. The function does not estimate or certify those suprema.
+
+The PR's benchmark-and-test workflow passed **566 tests, 39 skipped**. Its uploaded constructed-cubic scaling artifact verifies both local and global certificates for dimensions 1–10. At 10 interventions, exact FLIS uses 1,024 coalition evaluations; maximum observed error is 0.002, the face-local bound is 0.002, and the global bound is 4.003544 (about 2,002 times larger). This is a synthetic construction with analytically known derivatives only. It does not establish a useful certificate for learned neural models. PR #110 remains draft pending independent mathematical review. All six CI workflows on its current head have now passed: Python 3.10–3.13, package build/isolated installs, benchmark/tests (566 passed, 39 skipped), PyTorch backend, optional GCN/GAT, OGB MolHIV smoke, and GOOD-PCBA adapter tests. These are engineering checks, not scientific milestone passes.
+
+### Objective 1 — fresh S1 task-source candidate
+
+The consumed 31 GOOD-PCBA task identities remain permanently excluded from confirmatory reuse. A candidate fresh assay population has been identified in MoleculeNet ToxCast (617 binary tasks and approximately 8.6k compounds). Published dataset documentation warns of missing labels and imbalance; one study reports retaining 416 assays after requiring at least 50 positive and 50 negative labels. Sources:
+- [scikit-fingerprints ToxCast loader](https://scikit-fingerprints.readthedocs.io/latest/modules/datasets/generated/skfp.datasets.moleculenet.load_toxcast.html)
+- [DeepChem MoleculeNet ToxCast documentation](https://deepchem.readthedocs.io/en/latest/api_reference/moleculenet.html)
+- [ToxCast assay filtering study](https://pmc.ncbi.nlm.nih.gov/articles/PMC9172131/)
+
+ToxCast is **only a candidate**, not an approved S1 population. Before use, crosswalk assay identifiers against the consumed GOOD-PCBA task identities, freeze the exact data release and license, preserve missing-label masks, perform predeclared feasibility filtering, and establish scaffold-group separation before any model comparison. No confirmatory outcomes have been accessed for this candidate.
+
+**Status remains unchanged:** S1–S6 are NOT PASSED. The work above advances the mathematical implementation and the next S1 data-source feasibility plan; it does not alter the scientific release decision.
+
+
+## 12. Updated S1 source audit and CI evidence (2026-12-09)
+
+### ToxCast: source provenance and AID-level feasibility
+
+The official EPA October 2015 `invitrodb_v2` archive was downloaded and its ZIP integrity checked. Its `Assay_Summary_151020.csv` contains 1,192 rows and 86 columns. A strict historical crosswalk matched all **617/617** MoleculeNet ToxCast task names to unique EPA v2 AEIDs and all 617 official hit-call matrix columns; no suffix-stripping or fuzzy matching was used.
+
+An AID-level split allocated 219 assay IDs as 109 meta-training, 55 development, and 55 confirmatory AIDs, corresponding to 308 / 154 / 155 tasks. All 155 confirmatory tasks met the predeclared minimum support feasibility check (five positive and five negative support examples from ten distinct training scaffold groups). The confirmatory query labels were not read in this preflight.
+
+The full-budget development pilot (five seeds, five epochs, 6,509-compound training partition; 133 development tasks across 44 AID clusters) found RID-minus-matched-adapter query loss **+0.00083143** (positive means RID was worse), with a 95% AID-cluster bootstrap interval **[-0.00241921, +0.00391158]**. This is inconclusive and does not support a benefit claim. A 55-AID confirmatory population has estimated 80%-power minimum detectable absolute effect of about **0.00429** query-loss units; power for an effect of 0.002 is approximately 0.26. The protocol is not frozen or preregistered, so no confirmatory execution is authorized. **S1 remains NOT PASSED.**
+
+### FS-Mol: pinned metadata-only hierarchy audit
+
+The archived Microsoft FS-Mol repository metadata was pinned to commit `92aa95daba3f43863227e65be85a07b4a2ee754f`. CI fetched only `fsmol-0.1.json` and `target_info.csv`; no datapoint archives, molecular labels, support/query examples, or model outputs were loaded.
+
+The audited task-list folds contain 4,938 train + 40 validation + 157 test = **5,135** tasks. These fold counts agree with the per-fold counts in the 2021 paper, while the paper's headline total says 5,120; the source discrepancy must be resolved. The current metadata reports one train/test target-ID overlap (10608), which conflicts with the paper's stated target-disjoint intention and must be reconciled against the original ChEMBL27 target records before calling it leakage. Protein-family categories overlap 28/29 between train and test, and 1,898/4,938 training tasks lack a family annotation. FS-Mol is therefore not an off-the-shelf family-held-out benchmark; this does not contradict its stated target-disjoint split objective.
+
+The pinned metadata files have SHA-256:
+- task list: `f8d0e4d6031d47c82c7aef34c33b554c13648e5cb5c3fb7050070f4e79b23cf8`
+- target metadata: `089ef4a21977525d9fc50b9fa7bc28acc33e783f35d2ca82e16f3d78474c8b34`
+
+The reproducible audit artifact from S1 CI run [48264397938](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48264397938) is `fsmol_metadata_audit.json` inside artifact `fsmol-metadata-audit` (artifact SHA-256 `86c60231feecd8041fc68122bfaf2a569b927f166728c911987a5e48fd5fb287`). Run 22 completed successfully, including all regression tests, the pinned metadata fetch, and artifact upload. These are provenance and engineering checks, not model-performance evidence.
+
+### Current S1 decision
+
+The ToxCast AID-level pilot is inconclusive and underpowered for small effects; FS-Mol requires source-level reconciliation and molecular-overlap checks before admission. Neither dataset currently supports a confirmatory superiority claim. Keep confirmatory query labels sealed until the protocol, independent units, power, exclusions, estimand, code revision, and analysis are frozen and independently reviewed.

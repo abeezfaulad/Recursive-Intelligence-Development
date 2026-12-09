@@ -1,6 +1,6 @@
 # Second graph-level dataset assessment
 
-**Status:** GOOD-PCBA selected for a metadata/provenance preflight. No RID adapter or experiment is complete. No confirmatory run has been performed.
+**Status (2026-12-09):** The pinned GOOD-PCBA archive preflight, split metadata validation, scaffold-group partitioning, multi-label adapter, and one-epoch CPU smoke have been executed successfully in the recorded workflows. The adapter is still a smoke-level implementation; no dataset-scale matched comparison or confirmatory run has been performed.
 
 ## Recommendation: GOOD-PCBA, covariate shift, scaffold domain
 
@@ -50,7 +50,7 @@ The adapter must independently verify that scaffold IDs are disjoint across trai
 
 A standalone metadata preflight command and manual GitHub Actions workflow have been added in `src/rid/benchmarks/gnn_lab/goodpcba_preflight.py` and `.github/workflows/goodpcba-preflight.yml`. They verify the pinned archive SHA-256, selectively extract the three scaffold/covariate split files, validate label/domain metadata, check group disjointness, and partition the OOD validation scaffold groups into discovery and validation sets. See [the preflight procedure](goodpcba-preflight.md).
 
-**The archive preflight has not yet been executed.** Do not mark the metadata gate complete until the manual workflow passes and its artifact is reviewed. This is not a model adapter or performance experiment.
+**The archive preflight and split-integrity gate have been executed successfully** in the recorded workflow evidence referenced by the repository's loader/smoke documentation. The subsequent adapter smoke confirms data loading, masked multi-label training, and metric calculation only. Neither result is a model comparison or performance experiment. Before a confirmatory run, re-check the pinned archive checksum, group disjointness, licensing/attribution, and all split hashes from a clean environment.
 
 ## RID experiment design
 
@@ -83,3 +83,8 @@ The earlier OGB ogbg-ppa candidate remains blocked for species-disjoint evaluati
 - GOOD-PCBA source documentation: https://good.readthedocs.io/en/latest/_modules/GOOD/data/good_datasets/good_pcba.html
 - Pinned dataset manifest: https://huggingface.co/datasets/citrinegui/GOOD/blob/29cf40c24604cefaf95f9bd8eb055608ad09da86/dataset-manifest.json
 - GOOD NeurIPS 2022 paper: https://papers.nips.cc/paper_files/paper/2022/hash/0dc91de822b71c66a7f54fa121d8cbb9-Abstract-Datasets_and_Benchmarks.html
+
+
+## Updated execution boundary (2026-12-09)
+
+The completed preflight/smoke sequence establishes that the pinned archive can be verified and the selected processed splits can be loaded with scaffold-group disjointness checks. It does **not** establish the statistical independence of a future confirmatory population, does not validate an intervention, and does not authorize use of the prior consumed 31 S1 task identities. The GOOD-PCBA official OOD test split remains unavailable for model selection and must remain untouched until a newly frozen protocol is approved. The successful one-epoch CPU smoke is an engineering gate only; do not report its discovery/validation metrics as RID performance.
