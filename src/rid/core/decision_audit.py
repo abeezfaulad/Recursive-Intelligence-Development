@@ -10,7 +10,7 @@ from math import comb, isclose, isfinite
 from typing import Any
 
 from rid.core.evaluation import CandidateEvaluation
-from rid.core.flis_approx import FLISApproximation
+from rid.core.flis_approx import FLISApproximation, _add_up, _interaction_error_bound, _up
 
 
 def explain_candidate_evaluation(evaluation: CandidateEvaluation, *,
@@ -111,9 +111,37 @@ def audit_flis_approximation(approximation: FLISApproximation, *,
     m3 = float(approximation.third_derivative_bound)
     if not isfinite(m3) or m3 < 0:
         raise ValueError("third_derivative_bound must be finite and non-negative")
-    if set(approximation.interactions) != set(approximation.absolute_error_bounds):
+    if approximation.gradient_error_bounds and len(approximation.gradient_error_bounds) != approximation.dimension:
+        raise ValueError("gradient error-bound dimension mismatch")
+    if approximation.hessian_error_bounds and (
+        len(approximation.hessian_error_bounds) != approximation.dimension
+        or any(len(row) != approximation.dimension for row in approximation.hessian_error_bounds)
+    ):
+        raise ValueError("Hessian error-bound dimension mismatch")
+    gradient_errors = approximation.gradient_error_bounds or (0.0,) * approximation.dimension
+    hessian_errors = approximation.hessian_error_bounds or tuple(
+        (0.0,) * approximation.dimension for _ in range(approximation.dimension)
+    )
+    if any(not isfinite(float(v)) or float(v) < 0 for v in gradient_errors):
+        raise ValueError("gradient error bounds must be finite and non-negative")
+    if any(not isfinite(float(v)) or float(v) < 0 for row in hessian_errors for v in row):
+        raise ValueError("Hessian error bounds must be finite and non-negative")
+    for i in range(approximation.dimension):
+        for j in range(i + 1, approximation.dimension):
+            if not isclose(float(hessian_errors[i][j]), float(hessian_errors[j][i]), rel_tol=0.0, abs_tol=tol):
+                raise ValueError("Hessian error bounds must be symmetric")
+    interaction_keys = set(approximation.interactions)
+    if interaction_keys != set(approximation.absolute_error_bounds):
         raise ValueError("interaction and error-bound keys differ")
+    methods = dict(approximation.bound_methods)
+    local_bounds = dict(approximation.face_local_error_bounds)
+    if methods and set(methods) != interaction_keys:
+        raise ValueError("interaction and certificate-method keys differ")
+    if not set(local_bounds) <= interaction_keys:
+        raise ValueError("face-local certificate keys contain an unknown interaction")
     checked = 0
+    local_checked = 0
+    global_checked = 0
     for subset, estimate in approximation.interactions.items():
         if not isinstance(subset, frozenset) or not subset or any(
             isinstance(index, bool) or not isinstance(index, int)
@@ -125,16 +153,51 @@ def audit_flis_approximation(approximation: FLISApproximation, *,
         if not isfinite(estimate_value) or not isfinite(bound_value) or bound_value < 0:
             raise ValueError("interaction estimates and bounds must be finite; bounds non-negative")
         order = len(subset)
-        corner_sum = sum(comb(order, size) * size ** 1.5
-                         for size in range(1, order + 1))
-        expected = m3 * corner_sum / 6.0
-        if not isclose(bound_value, expected, rel_tol=tol, abs_tol=tol):
-            raise ValueError(f"incorrect Taylor error bound for interaction {sorted(subset)}")
+        expected_global = _interaction_error_bound(order, m3)
+        method = methods.get(subset, "global_operator_norm_taylor")
+        if method == "global_operator_norm_taylor":
+            if subset in local_bounds:
+                local_value = float(local_bounds[subset])
+                if not isfinite(local_value) or local_value < 0:
+                    raise ValueError("face-local error bounds must be finite and non-negative")
+                if local_value <= expected_global:
+                    raise ValueError("certificate provenance selects a looser global bound")
+            expected = expected_global
+            global_checked += 1
+        elif method == "face_local_third_partial":
+            if subset not in local_bounds or order > 3:
+                raise ValueError("face-local certificate provenance is incomplete")
+            local_value = float(local_bounds[subset])
+            if not isfinite(local_value) or local_value < 0:
+                raise ValueError("face-local error bounds must be finite and non-negative")
+            if local_value > expected_global:
+                raise ValueError("face-local certificate is looser than the global certificate")
+            expected = local_value
+            local_checked += 1
+        else:
+            raise ValueError(f"unknown certificate method {method!r}")
+        members = tuple(sorted(subset))
+        if len(members) == 1:
+            i = members[0]
+            derivative_uncertainty = _add_up(float(gradient_errors[i]), _up(0.5 * float(hessian_errors[i][i])))
+        elif len(members) == 2:
+            i, j = members
+            derivative_uncertainty = float(hessian_errors[i][j])
+        else:
+            derivative_uncertainty = 0.0
+        expected = _add_up(expected, derivative_uncertainty)
+        # A certificate is a one-sided claim: tolerance must never permit
+        # under-reporting the required deterministic error bound. Conservative
+        # overestimates are valid; underestimates are rejected exactly.
+        if bound_value < expected:
+            raise ValueError(f"understated Taylor error bound for interaction {sorted(subset)}")
         checked += 1
     return {
         "valid_internal_structure": True,
         "dimension": approximation.dimension,
         "interactions_checked": checked,
+        "global_certificates_checked": global_checked,
+        "face_local_certificates_checked": local_checked,
         "third_derivative_bound": m3,
         "taylor_order": approximation.taylor_order,
         "certified_bound_warning": (
