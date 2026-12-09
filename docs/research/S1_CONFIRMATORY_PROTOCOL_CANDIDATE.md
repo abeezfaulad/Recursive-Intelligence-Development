@@ -130,9 +130,13 @@ The current provisional confirmatory allocation has 95 name-based groups and 148
 
 A preliminary sensitivity calculation is recorded in [S1 independent-unit and power audit](S1_INDEPENDENT_UNITS_AND_POWER_AUDIT.md). Under an illustrative paired-cluster (t)-test with 95 independent clusters and two-sided (alpha=0.05), power ranges from about 0.49 for standardized effect 0.20 to about 0.82 for effect 0.30.
 
-This is not a formal power calculation because:
-- the 95 provisional groups are not independently validated;
-- no development-only paired family-level variance estimate has been frozen;
+A development-only variance pilot is now available from [workflow #645](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48247227139): 60 development tasks in 39 provisional groups, 3 seeds averaged within task, 3 epochs, and 512 training graphs. For the learned RID vs matched adapter-control primary contrast, the equal-family-weighted mean was -0.00006969, the sample SD of family means was 0.00394202, and the descriptive 95% family bootstrap interval was [-0.00123060, +0.00119438] (includes zero). This is a reduced-budget development pilot; the family groups remain unreviewed and the result is not confirmatory.
+
+The raw-effect sensitivity table in [S1 independent-unit and power audit](S1_INDEPENDENT_UNITS_AND_POWER_AUDIT.md) shows that, using this pilot SD and 39 provisional clusters, an assumed absolute improvement of 0.001 has about 0.34 power and would require approximately 124 clusters for 80% power; an assumed 0.002 improvement has about 0.87 power and would require approximately 33 clusters. These are assumption-driven scenarios, not selected practical margins.
+
+A formal power analysis remains blocked because:
+- the 95 provisional confirmatory groups are not independently validated;
+- the pilot used a reduced 512-graph/3-epoch training configuration, not the final frozen development configuration;
 - the practically meaningful improvement threshold has not been justified;
 - exclusions, multiplicity, and uncertain family mapping may reduce effective sample size.
 
@@ -174,6 +178,8 @@ The validation workflow [#640](https://github.com/abeezfaulad/Recursive-Intellig
 - The interval includes zero. This tiny one-seed/one-epoch smoke is only an execution and debugging check. It is not a powered development study, not a confirmatory result, and not evidence that RID improves future-task learning.
 - Other fixed/learned comparisons were also generated; they are exploratory and must not be used to select a confirmatory claim after inspecting them.
 
+A larger development-only variance pilot [workflow #645](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48247227139) then evaluated 60 development tasks across 39 provisional groups, with 3 seeds, 3 epochs, and 512 training graphs. Exact parameter matching passed and confirmatory query labels remained inaccessible. For learned RID minus matched adapter control, the equal-family-weighted mean was -0.00006969, the family-level sample SD was 0.00394202, and the descriptive 95% family bootstrap interval was [-0.00123060, +0.00119438] (includes zero). The raw-effect power sensitivity is documented in the independent-unit audit. This remains reduced-budget development evidence only.
+
 The exact development artifact is available from workflow #644 (artifact ID `16257370289`; SHA-256 `4075eb5ae46d18fcdae386b50e7612d67b51e2503d483fbf6760f0fba13efabd`). The 10-task pilot was repeated with the corrected CI installation and regression suite; its primary family-weighted estimate was -0.000486485 and 95% interval [-0.001543497, +0.000577548], again including zero. The artifact manifest confirms no confirmatory query labels were accessed and exact primary parameter matching passed.
 
 Validation commit `b3ab235ae9facf4e54de92227b7aba7d949558c51b28f232a33454e1881c0177` passed all seven CI workflow families, including Python 3.10–3.13, benchmark/tests, PyTorch backend, optional GCN/GAT, ToxCast preflight and both dedicated regression-test modules, package build, OGB MolHIV, and GOOD-PCBA checks. This closes the current CI/pipeline-validation defect, not the scientific S1 gates.
@@ -188,7 +194,7 @@ Preserve the manifest and output hashes in the final run record. Do not tune aga
 | Independent family review | Blocked | Independent reviewer and documented resolution of ambiguous/related assays |
 | Recompute allocation and support feasibility | Pending | Re-run preflight with reviewed family map |
 | Final primary estimand | Candidate only | Decide task-weighted vs equal-family-weighted based on target population |
-| Power and practical effect | Candidate only | Development-only family-level variance and justified (delta) |
+| Power and practical effect | Development variance pilot available; formal analysis blocked | Reviewed independent units, final-budget development variance, and justified practical (delta) |
 | Runner and regression CI | Smoke/CI passed; full development validation pending | Latest validation PR CI green, including cluster/power regression tests and 10-task smoke; larger full-development run remains unexecuted |
 | Protocol freeze and timestamp | Not started | All gates above completed and public timestamped preregistration |
 | Confirmatory query-label access | Prohibited until all gates pass | Preregistration timestamp and frozen manifest |
