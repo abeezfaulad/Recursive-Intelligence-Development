@@ -21,7 +21,7 @@ RID is an experimental research framework exploring whether structured knowledge
 representations can be evaluated and reorganized to improve learning on future,
 previously unseen tasks while controlling retention risk, uncertainty, and cost.
 
-> **Current status: RIDPy 1.0.0 software release; RIDPy 2.0.0 is NOT READY.** The V2 integration is under review and has not been released. The `v1.0.0` GitHub Release is published with wheel and source distribution, and the tag-triggered workflow completed its build, test, optional-extra, and PyPI Trusted Publishing jobs successfully. A post-merge clean-environment verification against public PyPI has also passed for the core package and the GNN and OGB optional install paths. RID remains an experimental research framework: it is not a production autonomous intelligence system and has not been shown to outperform established AI frameworks.
+> **Current status: RIDPy 1.0.0 software release; RIDPy 2.0.0 is NOT READY.** The V2 integration is under review and has not been released. The `v1.0.0` GitHub Release is published with wheel and source distribution, and the tag-triggered workflow completed its build, test, optional-extra, and PyPI Trusted Publishing jobs successfully. A post-merge clean-environment verification against public PyPI historically passed for the core package and the then-published GNN and OGB optional install paths; OGB is not part of the V2 candidate. RID remains an experimental research framework: it is not a production autonomous intelligence system and has not been shown to outperform established AI frameworks.
 
 ## Research objective
 
@@ -208,14 +208,13 @@ Install the latest stable release from public PyPI without pinning a version:
 pip install ridpy
 ```
 
-Optional graph-learning extras:
+Optional graph-learning extra:
 
 ```bash
 pip install "ridpy[gnn]"
-(The `[ogb]` extra is not distributed in the V2 integration candidate; OGB data use is disabled pending rights review.)
 ```
 
-Pip selects the latest stable release by default; a version pin or `--pre` is not needed for normal installation. The `relavect` distribution is a separate historical project and remains unchanged. See [CHANGELOG](CHANGELOG.md), [release checklist](RELEASE_CHECKLIST.md),
+The `[ogb]` extra and `rid-ogb-molhiv` entry point are intentionally absent from the V2 integration candidate because data rights remain unverified. Pip selects the latest stable release by default; a version pin or `--pre` is not needed for normal installation. The `relavect` distribution is a separate historical project and remains unchanged. See [CHANGELOG](CHANGELOG.md), [release checklist](RELEASE_CHECKLIST.md),
 [the v1.0.0 software release plan](docs/V1_RELEASE_PLAN.md), and [package build workflow](.github/workflows/package.yml).
 
 The benchmark writes `runs.csv`, `summary.csv`, and `results.json` into
