@@ -10,7 +10,7 @@ from math import comb, isclose, isfinite
 from typing import Any
 
 from rid.core.evaluation import CandidateEvaluation
-from rid.core.flis_approx import FLISApproximation
+from rid.core.flis_approx import FLISApproximation, _add_up, _up
 
 
 def explain_candidate_evaluation(evaluation: CandidateEvaluation, *,
@@ -111,6 +111,21 @@ def audit_flis_approximation(approximation: FLISApproximation, *,
     m3 = float(approximation.third_derivative_bound)
     if not isfinite(m3) or m3 < 0:
         raise ValueError("third_derivative_bound must be finite and non-negative")
+    if approximation.gradient_error_bounds and len(approximation.gradient_error_bounds) != approximation.dimension:
+        raise ValueError("gradient error-bound dimension mismatch")
+    if approximation.hessian_error_bounds and (
+        len(approximation.hessian_error_bounds) != approximation.dimension
+        or any(len(row) != approximation.dimension for row in approximation.hessian_error_bounds)
+    ):
+        raise ValueError("Hessian error-bound dimension mismatch")
+    gradient_errors = approximation.gradient_error_bounds or (0.0,) * approximation.dimension
+    hessian_errors = approximation.hessian_error_bounds or tuple(
+        (0.0,) * approximation.dimension for _ in range(approximation.dimension)
+    )
+    if any(not isfinite(float(v)) or float(v) < 0 for v in gradient_errors):
+        raise ValueError("gradient error bounds must be finite and non-negative")
+    if any(not isfinite(float(v)) or float(v) < 0 for row in hessian_errors for v in row):
+        raise ValueError("Hessian error bounds must be finite and non-negative")
     interaction_keys = set(approximation.interactions)
     if interaction_keys != set(approximation.absolute_error_bounds):
         raise ValueError("interaction and error-bound keys differ")
@@ -159,6 +174,16 @@ def audit_flis_approximation(approximation: FLISApproximation, *,
             local_checked += 1
         else:
             raise ValueError(f"unknown certificate method {method!r}")
+        members = tuple(sorted(subset))
+        if len(members) == 1:
+            i = members[0]
+            derivative_uncertainty = _add_up(float(gradient_errors[i]), _up(0.5 * float(hessian_errors[i][i])))
+        elif len(members) == 2:
+            i, j = members
+            derivative_uncertainty = float(hessian_errors[i][j])
+        else:
+            derivative_uncertainty = 0.0
+        expected = _add_up(expected, derivative_uncertainty)
         if not isclose(bound_value, expected, rel_tol=tol, abs_tol=tol):
             raise ValueError(f"incorrect Taylor error bound for interaction {sorted(subset)}")
         checked += 1
