@@ -35,7 +35,9 @@ The following remain experimental and may change without a 1.x compatibility
 guarantee:
 
 - implementation details and private names in specialist module packages;
-- GCN/GAT, OGB, GOOD-PCBA, and other benchmark adapters and result schemas;
+- the synthetic GCN/GAT laboratory and other research-only benchmark helpers;
+- historical OGB and GOOD-PCBA adapters, which are retired and disabled in the
+  current V2 candidate because source-specific dataset rights are unresolved;
 - research-only approximation methods and protocol-specific helpers not
   explicitly listed in `rid.api.__all__`;
 - internal SQLite schema and serialized state representation.
@@ -53,9 +55,10 @@ The installed command names are part of the supported interface:
 - `rid-freeze-protocol`
 - `rid-record-run`
 - `rid-gnn-lab` (requires `[gnn]`)
-- `rid-ogb-molhiv` (requires `[ogb]`)
-- `rid-goodpcba-preflight` (requires `[gnn]`)
-- `rid-goodpcba-smoke` (requires `[gnn]`)
+
+The OGB and GOOD-PCBA commands are not part of the current supported package
+surface. Historical source and research records are not authorization to run
+those retired dataset workflows.
 
 Documented options are supported for the 1.x series. New optional flags may
 be added; removal or incompatible reinterpretation requires a major version
@@ -65,9 +68,9 @@ unless a security or data-integrity fix requires otherwise.
 
 - Python: 3.10 or newer; CI is required on Python 3.10, 3.11, 3.12, and 3.13.
 - Core import must not require PyTorch, PyTorch Geometric, or OGB.
-- Install graph learning with `ridpy[gnn]`; install OGB experiments with
-  `ridpy[ogb]`.
-- The OGB extra currently constrains the supported PyTorch range to below 2.6.
+- Install the synthetic graph-learning laboratory with `ridpy[gnn]`.
+- There is no supported `[ogb]` extra. OGB and GOOD-PCBA data experiments are
+  disabled pending source-specific rights and protocol approval.
 
 ## Persistence and upgrade safety
 
