@@ -57,13 +57,6 @@ jobs:
             --name s1-epa-invitrodb-v2-oct2015-source \
             --dir epa_artifact
           cp epa_artifact/extracted/INVITRODB_V2_SUMMARY/Assay_Summary_151020.csv epa/Assay_Summary_151020.csv
-          python - <<'PY'
-          import csv, pathlib
-          source = pathlib.Path("epa_artifact/extracted/INVITRODB_V2_SUMMARY/hitc_Matrix_151020.csv")
-          with source.open("r", encoding="latin1", newline="") as stream:
-              header = next(csv.reader(stream))
-          pathlib.Path("epa/hitc_header.csv").write_text(",".join(header[:1]) + "," + ",".join(header[1:]) + "\\n", encoding="latin1")
-          PY
           echo "b73cd0e4b30c86dff797b1f1f1616340b5ec7668cae852e0672cec35eda2670d  epa/Assay_Summary_151020.csv" | sha256sum --check
           cp epa_artifact/SHA256SUMS epa/ORIGINAL_ARCHIVE_SHA256SUMS
           sha256sum epa/Assay_Summary_151020.csv | tee epa/ASSAY_SUMMARY_SHA256
@@ -85,9 +78,11 @@ jobs:
           assert len(metadata) == len(rows), "duplicate endpoint names in EPA v2 summary"
           missing = sorted(set(tasks) - set(metadata))
           assert not missing, f"historical endpoint names missing: {missing[:10]}"
-          with open("epa/hitc_header.csv", encoding="latin1", newline="") as f:
+          hit_matrix_path = "epa_artifact/extracted/INVITRODB_V2_SUMMARY/hitc_Matrix_151020.csv"
+          with open(hit_matrix_path, encoding="latin1", newline="") as f:
               hit_header = next(csv.reader(f))[1:]
-          assert set(tasks).issubset(set(hit_header)), "task missing from official hit-call matrix"
+          missing_hit = sorted(set(tasks) - set(hit_header))
+          assert not missing_hit, f"task missing from official hit-call matrix: {missing_hit[:10]}"
           fields = ["aeid","acid","aid","asid","assay_source_name","assay_name","assay_component_name","timepoint_hr","analysis_direction","signal_direction","intended_target_family","intended_target_family_sub","tissue","cell_short_name","assay_component_endpoint_desc","intended_target_gene_id","intended_target_gene_symbol"]
           out = pathlib.Path("results")
           out.mkdir(exist_ok=True)
