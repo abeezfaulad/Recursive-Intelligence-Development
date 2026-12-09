@@ -70,6 +70,7 @@ def analyze_manifest(manifest: dict) -> dict:
             "approximate_effective_task_count": n_tasks / design_effect,
         })
 
+    observed_cluster_count = confirmatory["family_group_count"]
     power_scenarios = []
     for effect in (0.2, 0.25, 0.3, 0.4, 0.5):
         n = 2
@@ -77,7 +78,10 @@ def analyze_manifest(manifest: dict) -> dict:
             n += 1
         power_scenarios.append({
             "standardized_effect": effect,
-            "power_at_95_clusters": _paired_t_power(95, effect),
+            "observed_provisional_cluster_count": observed_cluster_count,
+            "power_at_observed_provisional_cluster_count": _paired_t_power(
+                observed_cluster_count, effect
+            ),
             "clusters_for_80pct_power": n,
             "alpha_two_sided": 0.05,
         })
