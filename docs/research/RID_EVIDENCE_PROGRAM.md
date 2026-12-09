@@ -141,6 +141,15 @@ Outcome-blind metadata/task-list audit (official repository `main`, read-only fi
 - Observed nonempty family categories: 66 train, 19 validation, 29 test. Train-test family overlap is 28/29 test families; train-validation overlap is 19/19; validation-test overlap is 18/19. Thus the published task split is **not protein-family-disjoint** and cannot support a claim of unseen-family transfer as-is.
 - The full metadata table contains 27,004 assay rows, 2,696 distinct target IDs, and 78 distinct nonempty `protein_family` strings; most rows lack family annotation (17,715/27,004). These are source metadata counts, not counts of independent biological families.
 - Preliminary decision: FS-Mol remains a plausible **target-held-out few-shot replication** after handling the single target-ID overlap and verifying the actual data archive; it is not admissible as an off-the-shelf family-held-out benchmark. Family-level redesign would need an explicit missing-family policy and independent-unit review.
+- Reproducibility utility: `scripts/research/audit_fsmol_metadata.py`. After obtaining the pinned official task-list and target metadata files, run:
+  ```bash
+  python scripts/research/audit_fsmol_metadata.py \
+    --task-list datasets/fsmol-0.1.json \
+    --target-info datasets/targets/target_info.csv \
+    --output artifacts/fsmol_metadata_audit.json
+  ```
+  Its test suite uses synthetic metadata only and is included in the S1 validation workflow. It reads no molecule datapoint files or labels.
+
 
 - **Admission remains pending.** The official download endpoint could not be independently retrieved in this audit environment, so no archive checksum, task-family count, molecular overlap, scaffold overlap, or support-feasibility result is claimed. A GitHub issue also records a past report that the download link had failed; the link must be tested and pinned before any use.
 - The published task split is an assay/task split, not proof of target-family-disjoint evaluation. The 5,120 task count must not be treated as 5,120 independent biological units.
