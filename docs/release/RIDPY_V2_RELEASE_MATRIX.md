@@ -202,3 +202,22 @@ All four PRs remain open and draft. Green CI is not merge approval. No PR was me
 - #127's current Python/Rust/TypeScript core job passed, but complete PR CI has not finished at this snapshot.
 - #130's prior CI failures all came from the same invalid test fixture: a zero Taylor bound is correct when the third-derivative bound is zero, so a conservative claim of 42 must not be rejected. The fixture has been corrected to create a true underestimation.
 - The PR branches remain unmerged. No stable 2.0.0 candidate exists; no independent review or authorization for publication is recorded.
+
+
+## 2026-12-09 — Unified V2 integration branch status
+
+PR #125 has been expanded into the principal unified integration candidate. Current head at this snapshot: `36879a154edb317b63737b1aa025af88f0f36085fa39075ed71ecaec7d277667` (60 changed files; draft; GitHub reports mergeable=true). It now includes the five-module implementation, LKR atomicity tests, FLIS v2 adapter/spec/schemas/fixtures, Rust and TypeScript finite-set kernels, Unicode conformance, FLIS numerical audit changes, licensing policy, GOOD-PCBA retirement, OGB data-access removal, and non-publishing release workflow.
+
+| Specialist PR | Exact inspected head | Latest status | Integration disposition |
+|---|---|---|---|
+| #127 | `de4c3aefded405793b4fb424acd5a15515e9aa560f0b968402b88d27966d384d` | 7/7 successful | Carried into #125; finite-set FLIS only |
+| #130 | `947db5dfb182c1bcc838271e15917a159c16c0f4e2c0e9cc118e6c0f0c09026d` | 6/6 successful | Carried into #125; F-13 remains open |
+| #129 | `24aa4fd244ba2abe568c99945150a020bef92cd9430d193440aafea0628c5a70` | 6/6 successful | LKR concurrency and SQLite tests carried into #125 |
+| #128 | `6d0ba1885f081492f7a44b59e89f8db59316180df8b5f6ae937837b10a4b4f1d` | 7/7 successful | Non-publishing release workflow carried into #125 |
+| #132 | `c8846f899586064d138edfa8102cb13dccdcf8197cba4844079513fc458b98fe` | 6/6 successful | Apache/data boundary policy carried into #125 |
+| #133 | `4ead5b9c65f95584343475879dc2fa76db27eb146f8baeef94cc304884fe32aa` | 5/5 successful | GOOD-PCBA workflows and CLI retirement carried into #125 |
+| #134 | `41eb5860703d8074ee7b083e0a94afecf0c447babe4b817f7799585bf2a53bf1` | 10/10 successful | OGB data workflow removal carried into #125 |
+
+The #125 combined head has not yet completed CI. The latest push conformance workflow is queued; the latest PR workflow set was queued/in progress, with the OGB data-access-disabled validation job passing. The final public-API test commit was added after that check set, so only a fresh exact-head run can establish integrated status.
+
+The V2 candidate removes the OGB optional extra and `rid-ogb-molhiv` entry point, removes GOOD-PCBA workflow/entry points, and contains no dataset download/training/upload workflow. No dataset-rights clearance is claimed. Main remains 1.0.0 with its old tag-triggered publisher until an authorized merge of the safety change. No independent review, stable 2.0.0 candidate, merge, tag, GitHub Release, or PyPI publication exists. S1–S6 remain NOT PASSED; F-13 remains open.
