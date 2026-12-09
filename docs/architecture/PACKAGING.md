@@ -15,7 +15,6 @@ Optional capabilities are installed through extras:
 | none | Core engine, ASSE, SDPE, SFS, LKR, CKEE, FLIS | Lightweight framework |
 | `[dev]` | Tests, linting, build and release tools | Contributors |
 | `[gnn]` | PyTorch and PyTorch Geometric | GCN/GAT research lab |
-| `[ogb]` | Compatible PyTorch, PyG and OGB | OGB graph benchmarks |
 
 The core package must not import PyTorch, PyTorch Geometric, OGB, or other
 optional research dependencies during a normal `import rid`.
@@ -39,7 +38,7 @@ install. Install them only when needed:
 
 ```bash
 pip install "ridpy[gnn]"
-pip install "ridpy[ogb]"
+(The OGB extra is not included in the V2 candidate; source-specific data rights are unverified.)
 ```
 
 Pip normally selects the latest stable release and excludes pre-releases unless
@@ -65,7 +64,7 @@ Graph-learning research from a source checkout:
 
 ```bash
 python -m pip install ".[gnn]"
-python -m pip install ".[ogb]"
+(Do not install or run OGB data experiments in the current release candidate.)
 ```
 
 ## Public imports
@@ -94,7 +93,7 @@ for the supported surface and compatibility guarantees.
 
 - `rid`: canonical public import namespace backed by the framework implementation.
 - `rid.benchmarks`: synthetic benchmark and paired inference utilities.
-- `rid.benchmarks.gnn_lab`: optional GNN and OGB experiment adapters.
+- `rid.benchmarks.gnn_lab`: optional synthetic GNN research code; OGB/GOOD-PCBA real-data workflows are retired or disabled.
 - Dataset downloads and experiment outputs do not belong in the wheel.
 - The previously published `relavect` distribution remains separate and unchanged.
 - The wheel and source distribution must be inspected before each release.
@@ -131,3 +130,15 @@ See the [licensing and dataset-use policy](../LICENSING_AND_DATA_POLICY.md)
 for the current GOOD-PCBA boundary and required provenance checks. Inspect
 both the wheel and source distribution before every release to confirm that
 no local dataset or generated data artifact has entered the package.
+
+
+## Dataset restrictions for the V2 candidate
+
+GOOD-PCBA is retired from active research and release validation because 128
+PubChem assay source terms remain unresolved and the linked dataset licence
+text could not be independently inspected. OGB MolHIV data rights are also
+not cleared for RID use. The V2 candidate therefore exposes no OGB package
+extra or `rid-ogb-molhiv` console entry point, and automated workflows do not
+download, train on, or upload either dataset. Historical adapter code and
+engineering smoke results are not permission, confirmatory evidence, or a
+supported data-use path.
