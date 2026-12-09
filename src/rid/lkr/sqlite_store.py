@@ -192,6 +192,8 @@ class SQLiteKnowledgeStore:
         expected_version: int | None = None,
     ):
         """Apply a fixed patch atomically, optionally enforcing an expected version."""
+        if not isinstance(patch, Mapping):
+            raise TypeError("patch must be a mapping")
         return self.apply_transaction(
             evaluation,
             lambda _state, _next_version: patch,
