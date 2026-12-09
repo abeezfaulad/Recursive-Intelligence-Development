@@ -45,7 +45,7 @@ The following must remain labelled conditional, experimental, or incomplete:
 - The few-shot stability theorem is a conditional result for regularized linear-readout adaptation; it does not prove generalization, deep-GNN stability, or RID utility.
 - The FLIS Hessian approximation's deterministic remainder bound depends on a caller-supplied uniform derivative bound; the implementation does not independently certify that bound.
 - Synthetic and one-epoch graph workflows are execution/protocol checks, not confirmatory performance results.
-- The GOOD-PCBA confirmatory multi-seed experiment has not been completed. The current model-state-to-GNN integration remains incomplete.
+- GOOD-PCBA has been retired from active RID research and V2 release validation because source-specific terms remain unresolved. No further dataset access or experiment is permitted through the V2 branch; the former confirmatory plan is superseded, not merely incomplete.
 - No demonstrated practical advantage over matched baselines has been established.
 - Independent mathematical review, comprehensive novelty review, external security/reliability review, full five-module validation, and production database operations review remain open.
 
@@ -54,7 +54,7 @@ The negative synthetic benchmark result and the abstention/no-benefit smoke outc
 ## 5. Open repository work and operational gaps
 
 - PR [#67](https://github.com/abeezfaulad/Recursive-Intelligence-Development/pull/67) contains a preliminary GOOD-PCBA licensing audit and remains open. Do not redistribute or bundle dataset archives, extracted graphs, or dataset-derived tensors until the source terms and attribution are resolved.
-- PR [#68](https://github.com/abeezfaulad/Recursive-Intelligence-Development/pull/68) contains a prospective GOOD-PCBA preregistration and remains open. It is not a completed experiment or a formal external registry.
+- PR [#68](https://github.com/abeezfaulad/Recursive-Intelligence-Development/pull/68) is a historical GOOD-PCBA protocol draft only. It does not authorize dataset access or experiments and is superseded by the retirement decision until source-specific rights are independently established.
 - PR [#74](https://github.com/abeezfaulad/Recursive-Intelligence-Development/pull/74) carries documentation corrections for version-free installation and release-status consistency. It also changes the public-PyPI clean-install workflow to use normal stable resolution without `--pre`, asserts RIDPy >=1.0.0, and updates the workflow trigger so the check runs after merge. It adds a release-workflow guard that refuses to publish when the Git tag does not match the version in `pyproject.toml`.
 - Current branch-protection/ruleset evidence could not be obtained through the available GitHub administration API permission (403). This is an evidence limitation, not proof that protection is absent. A repository administrator must verify required reviews/checks, force-push restrictions, and bypass policy.
 - The Rule Book remains intentionally deferred until its owner supplies its contents. Do not invent or populate it.
