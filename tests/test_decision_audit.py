@@ -67,7 +67,7 @@ def test_flis_audit_rejects_forged_error_bound():
         absolute_error_bounds=MappingProxyType({frozenset({0}): 42.0}),
         third_derivative_bound=0.0,
     )
-    with pytest.raises(ValueError, match="incorrect Taylor error bound"):
+    with pytest.raises(ValueError, match="understated Taylor error bound"):
         audit_flis_approximation(forged)
 
 
