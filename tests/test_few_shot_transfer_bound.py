@@ -2,7 +2,10 @@ import math
 
 import pytest
 
-from rid.theory.few_shot_transfer import few_shot_transfer_bound
+from rid.theory.few_shot_transfer import (
+    few_shot_transfer_bound,
+    few_shot_transfer_bound_from_initialization_lipschitz,
+)
 
 
 def test_bound_matches_the_k_step_perturbation_recurrence():
@@ -116,3 +119,39 @@ def test_bound_rejects_non_integer_step_count():
     }
     with pytest.raises(ValueError, match="steps"):
         few_shot_transfer_bound(**values)
+
+
+
+def test_graph_distance_corollary_substitutes_lipschitz_initialization_bound():
+    args = {
+        "representation_distance": 0.03,
+        "step_size": 0.1,
+        "support_gradient_smoothness": 0.7,
+        "gradient_representation_sensitivity": 1.4,
+        "query_loss_parameter_lipschitz": 2.0,
+        "query_loss_representation_lipschitz": 0.5,
+        "steps": 5,
+    }
+    corollary = few_shot_transfer_bound_from_initialization_lipschitz(
+        initialization_parameter_lipschitz=4.0,
+        **args,
+    )
+    direct = few_shot_transfer_bound(
+        initial_parameter_distance=4.0 * args["representation_distance"],
+        **args,
+    )
+    assert corollary == direct
+
+
+def test_graph_distance_corollary_rejects_invalid_initialization_constant():
+    with pytest.raises(ValueError, match="initialization_parameter_lipschitz"):
+        few_shot_transfer_bound_from_initialization_lipschitz(
+            initialization_parameter_lipschitz=-1.0,
+            representation_distance=0.1,
+            step_size=0.1,
+            support_gradient_smoothness=0.1,
+            gradient_representation_sensitivity=0.1,
+            query_loss_parameter_lipschitz=1.0,
+            query_loss_representation_lipschitz=1.0,
+            steps=1,
+        )
