@@ -296,3 +296,17 @@ The reproducible audit artifact from S1 CI run [48264397938](https://github.com/
 ### Current S1 decision
 
 The ToxCast AID-level pilot is inconclusive and underpowered for small effects; FS-Mol requires source-level reconciliation and molecular-overlap checks before admission. Neither dataset currently supports a confirmatory superiority claim. Keep confirmatory query labels sealed until the protocol, independent units, power, exclusions, estimand, code revision, and analysis are frozen and independently reviewed.
+
+
+## 13. Default-branch integration and package prerelease candidate (2026-12-09)
+
+The following experimental software integrations are now on `main`:
+- PR #108 merged the release-readiness control document and latest ToxCast/FS-Mol evidence update (merge commit `b131e5772ec44171ef04dde0a0ead3c20d3d1103e5caf9e87c17dc5485de4e8a`).
+- PR #110 merged conditional face-local FLIS Taylor remainder certificates and their derivation note (merge commit `5446937ecbd27879d69472ea13bb41af9b93668548a8f436759bb08686adef67`). The independent mathematician review remains outstanding.
+- PR #93 merged the research-v2.1 experimental integration, shared FLIS fixture, and Rust/TypeScript finite-set kernel prototypes (merge commit `2db2a9bb1e6d8be157bf7755321cd3497c47bbe850d0e6dc4662e9cca36c551e`).
+
+On the integrated main commit, Python 3.10–3.13 compatibility and package build workflows completed successfully; the multi-language Rust/TypeScript workflow completed successfully. The benchmark/test and GOOD-PCBA adapter workflows were still running at the time of this snapshot. The exact 2.0.0a1 candidate branch has its own full PR workflow queued/in progress; do not treat the earlier main-branch green jobs as a substitute for validation of the versioned candidate commit.
+
+PR #124 prepares `ridpy==2.0.0a1` as an experimental alpha prerelease. It aligns `pyproject.toml`, `rid.__version__`, and `CITATION.cff`, and updates the README, changelog, scope note, and release checklist. **No v2.0.0a1 tag has been created and no PyPI upload has been initiated.**
+
+**Current release decision:** the 2.0.0a1 candidate may proceed only as an explicitly experimental software prerelease after its exact-commit workflows and artifact/security/provenance checks pass. S1–S6 remain NOT PASSED; the final validated research release remains blocked.
