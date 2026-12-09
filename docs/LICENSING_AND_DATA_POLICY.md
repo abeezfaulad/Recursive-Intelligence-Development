@@ -148,3 +148,25 @@ Before each RIDPy release:
 and derived data are quarantined pending deletion; no GOOD-PCBA data or
 derived artifact may be used in new RID experiments, redistributed, or
 packaged. No dataset is included in RIDPy.
+
+
+## 6. OGB MolHIV data-use boundary
+
+The OGB repository/software licence and the terms applicable to underlying
+MoleculeNet/PCBA records are separate questions. The repository has not
+completed an independent source-specific rights review for the OGB MolHIV
+data path. OGB documentation and a public download endpoint are not treated as
+proof that every upstream record is cleared for RID's intended use.
+
+**Project disposition (2026-12-09): OGB MolHIV real-data experiments are
+disabled in the RIDPy V2 candidate.** No OGB dataset download, training run,
+or data artifact upload is performed by the V2 CI or package workflow. The
+OGB optional package extra and console entry point are omitted from the V2
+candidate. Historical smoke artifacts are not confirmatory evidence and must
+not be reused as scientific results. Reconsideration requires a new explicit
+project decision, independent source-specific rights review, and a frozen
+S1 preregistration before any data access. No permission request or clearance
+work is planned.
+
+This is an operational restriction, not a legal conclusion that all OGB data
+use is prohibited.
