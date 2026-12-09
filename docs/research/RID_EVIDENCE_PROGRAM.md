@@ -1,0 +1,122 @@
+# RID evidence program: theory, mechanism, and future-task transfer
+
+**Status:** active research plan; no superiority claim is currently supported.
+**Created:** 2026-12-09
+**Applies to:** RIDPy v2 research, beginning with S1.
+**Rule:** evidence must be capable of falsifying RID. Do not select datasets, metrics, baselines, margins, or exclusions after seeing confirmatory outcomes.
+
+## 1. What “prove RID works” means
+
+There are distinct claims and they require distinct evidence:
+
+1. **Mathematical validity:** definitions are coherent; lemmas/theorems follow from stated assumptions; assumptions are measurable or independently certifiable.
+2. **Implementation validity:** code implements the mathematics, is deterministic where required, and passes unit/property/regression tests.
+3. **Mechanism validity:** the RID relational mechanism recovers or uses planted structural interactions under controlled conditions, and fails appropriately when those interactions are absent or shuffled.
+4. **Predictive utility:** RID improves held-out task risk against strong, parameter- and compute-matched controls.
+5. **Transfer utility:** the improvement persists on genuinely unseen task identities/families, with no task, scaffold, assay, or source leakage.
+6. **Practical utility:** any gain is large enough to matter relative to runtime, memory, tuning, and model complexity.
+
+Passing one level does not imply passing the next. A theorem about stability is not evidence of predictive superiority. A synthetic recovery result is not real-world transfer evidence.
+
+## 2. Current evidence ledger
+
+### Positive/valid evidence
+- Historical EPA October 2015 invitrodb_v2 source and 617/617 DeepChem task crosswalk are verified in the S1 provenance and preflight artifacts.
+- AID-level outcome-blind allocation keeps assay identities intact and has 155/155 confirmatory tasks meeting the support feasibility rule.
+- The full-budget AID development pilot and its power analysis are reproducible and confirmatory query labels remain unopened.
+- Existing FLIS synthetic planted-interaction tests provide mechanism-level evidence only.
+
+### Negative or inconclusive evidence (must remain visible)
+- GOOD-PCBA first relational attempt did not demonstrate lower query loss; the observed confirmatory comparison was unfavorable to RID and its interval included zero. Those consumed identities must not be reused.
+- ToxCast full-budget development contrast was +0.00083143 (RID worse), with a 95% AID bootstrap interval [-0.00241921, +0.00391158]. It is inconclusive and does not support a RID advantage.
+- With 55 confirmatory AIDs, estimated power is weak for small effects; approximately 0.26 at an absolute effect of 0.002 under the development variance estimate.
+- The few-shot stability theorem is a conditional perturbation bound. Its constants and assumptions are not yet certified for the complete nonlinear GINE training/adaptation pipeline.
+
+## 3. Research tracks and gates
+
+### Track A — mathematical claims
+- Maintain a claim-to-assumption table for every theorem.
+- For FLIS, separately validate approximation error, gradient/Hessian truncation error, and conditions under which the third-derivative remainder bound is finite.
+- For the few-shot theorem, prove only what follows from the stated common-support, smoothness, representation-sensitivity, initialization, and query-risk assumptions.
+- Add counterexamples for every omitted assumption (e.g. large initial parameter gap when representation gap is zero).
+- Do not label a standard perturbation lemma as novel. Novelty requires literature comparison and an explicit delta from prior work.
+
+**Pass condition:** independent mathematical review finds no invalid inference, and every empirical constant used in a certificate is measured with a valid upper bound or explicitly labelled diagnostic.
+
+### Track B — mechanism isolation
+Compare, on identical synthetic task generators:
+- RID relational mechanism;
+- parameter-matched dense/MLP control;
+- shuffled relation assignments;
+- no-relation ablation;
+- plain GNN/encoder;
+- an oracle mechanism where applicable.
+
+Generators must include (i) true planted interactions, (ii) purely additive/no-interaction tasks, (iii) irrelevant/noisy relations, (iv) correlated and redundant relations, and (v) distribution shift in relation semantics. Publish the generator equations, seeds, sample sizes, all metrics, and uncertainty.
+
+**Pass condition:** predeclared interaction scenarios show reproducible recovery/utility; no-interaction and shuffled controls do not show a spurious RID advantage. Report every scenario, including failures.
+
+### Track C — real-world future-task transfer
+- Keep ToxCast as one assay-identity transfer study; its current AID split is not a claim of unseen assay source or unseen target family.
+- Add at least one independently sourced benchmark with distinct task identities and a documented task hierarchy. Candidate datasets must be screened for leakage, support feasibility, label quality, and enough independent task clusters before any outcome comparison.
+- Prefer two or more domains with different data-generation mechanisms rather than several near-duplicate toxicity datasets.
+- Compare to strong conventional baselines and capacity/compute-matched controls.
+- Freeze splits and all selection decisions before confirmatory query labels are loaded.
+
+**Pass condition:** effect direction and uncertainty are reported per dataset; pooled claims require a justified hierarchical model and heterogeneity analysis. One favorable dataset cannot override unfavorable datasets.
+
+### Track D — implementation and systems
+- Test exact parameter and feature matching, optimizer-step equality, identical support IDs, seed aggregation, query-label access boundaries, and split hashes.
+- Measure training FLOPs or wall-clock, inference latency, peak memory, and parameter counts.
+- Add property tests for invariance, permutation behavior, gradient correctness, and numerical stability.
+- Run full regression suite and preserve CI logs/artifacts.
+
+**Pass condition:** reproducible clean runs from pinned source/data, no leakage guard violations, and all critical tests green.
+
+## 4. Statistical discipline
+
+- Primary endpoint, estimand, independent unit, practical effect threshold, alpha, power target, exclusions, and multiplicity correction are chosen before confirmatory access.
+- Seeds are algorithmic repetitions, not independent tasks.
+- Resample at the highest defensible independent unit; do not treat task columns or assay endpoints as independent merely because they are separate columns.
+- Report paired effect sizes and uncertainty, not just p-values.
+- Use equivalence/non-inferiority only with a justified margin and adequate power.
+- A null or wide interval is inconclusive, not proof of equivalence.
+- No early stopping because an interim result looks favorable; no repeated peeking at confirmatory outcomes.
+- Publish complete per-task and per-cluster results, not only aggregate means.
+
+## 5. Decision rule for the current S1
+
+The ToxCast dataset alone is not sufficiently powered for a small-effect superiority claim under the AID split. Do not open confirmatory query labels merely to obtain a result.
+
+Next steps:
+1. Freeze the current ToxCast development evidence and hashes.
+2. Identify and audit an independent benchmark candidate before model outcomes are inspected.
+3. Run outcome-blind support/query feasibility and independent-cluster power calculations for that benchmark.
+4. If combined evidence supports a defensible powered design, write and preregister a multi-dataset confirmatory protocol. Otherwise run an estimation-focused study with explicit inconclusive outcomes.
+5. Execute each confirmatory evaluation once, then publish all results.
+
+## 6. Publication language
+
+Until the relevant gates pass, use:
+- “candidate RID mechanism”
+- “development evidence”
+- “conditional mathematical bound”
+- “not demonstrated”
+- “inconclusive”
+
+Do not use:
+- “proven to outperform”
+- “guaranteed better learning”
+- “independent biological families” unless the unit and evidence justify it
+- “validated general intelligence architecture”
+
+## 7. Immediate deliverables
+
+- [ ] Independent benchmark selection and provenance audit
+- [ ] Outcome-blind task hierarchy and leakage audit
+- [ ] Multi-dataset power analysis
+- [ ] Synthetic interaction/no-interaction benchmark suite
+- [ ] Parameter/compute-matched baseline suite
+- [ ] Model-specific theorem/assumption audit
+- [ ] Public preregistration before confirmatory access
+- [ ] Reproducible full result package with negative and null findings
