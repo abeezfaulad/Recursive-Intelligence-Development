@@ -118,9 +118,10 @@ def test_missing_training_labels_are_preserved_and_not_counted_as_negative(tmp_p
         writer.writerows(rows)
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
     manifest = build_toxcast_preflight(
-        path, expected_sha256=digest, minimum_confirmatory_support_tasks=1
+        path, expected_sha256=digest, minimum_confirmatory_support_tasks=11
     )
-    assert all(not detail["support_feasible"] for detail in manifest["few_shot"]["support_audit"].values())
+    assert not manifest["few_shot"]["support_audit"]["assay_00"]["support_feasible"]
+    assert manifest["few_shot"]["support_audit"]["assay_01"]["support_feasible"]
     assert manifest["status"] == "preflight_failed_insufficient_confirmatory_support_tasks"
 
 
