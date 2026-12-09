@@ -45,8 +45,9 @@ jobs:
           if-no-files-found: error
 
   toxcast-s1-preflight:
-    if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'research/s1-toxcast-')
+    if: github.event_name == 'pull_request' && github.head_ref == 'research/s1-toxcast-runner-validation-v2'
     runs-on: ubuntu-latest
+    timeout-minutes: 180
     steps:
       - name: Configure Git SHA-256 object format
         run: git config --global init.defaultObjectFormat sha256
@@ -91,12 +92,12 @@ jobs:
             --manifest s1-toxcast-preflight/manifest.json \
             --task-group-map data/protocols/toxcast_task_group_map.provisional.json \
             --output-dir s1-toxcast-development \
-            --seeds 2026 \
-            --epochs 1 \
+            --seeds 2026 2027 2028 \
+            --epochs 3 \
             --batch-size 64 \
             --hidden-channels 64 \
             --max-training-graphs 512 \
-            --max-development-tasks 10
+            --max-development-tasks 60
       - name: Upload preflight and development smoke artifacts
         if: always()
         uses: actions/upload-artifact@v4
