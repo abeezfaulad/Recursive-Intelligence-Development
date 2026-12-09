@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any, Protocol, runtime_checkable
+from typing import Any, Callable, Protocol, runtime_checkable
 
 from rid.core.evaluation import CandidateEvaluation
 from .store import KnowledgeVersion
@@ -28,10 +28,24 @@ class KnowledgeStoreProtocol(Protocol):
         """Return defensive snapshots of all known versions."""
         ...
 
-    def apply(
-        self, evaluation: CandidateEvaluation, patch: Mapping[str, Any]
+    def apply_transaction(
+        self,
+        evaluation: CandidateEvaluation,
+        patch_factory: Callable[[Mapping[str, Any], int], Mapping[str, Any]],
+        *,
+        expected_version: int | None = None,
     ) -> KnowledgeVersion:
-        """Atomically append a patch guarded by an accepted evaluation."""
+        """Build a derived patch and append it atomically under a version guard."""
+        ...
+
+    def apply(
+        self,
+        evaluation: CandidateEvaluation,
+        patch: Mapping[str, Any],
+        *,
+        expected_version: int | None = None,
+    ) -> KnowledgeVersion:
+        """Atomically append a fixed patch guarded by an optional version."""
         ...
 
     def rollback(self, version: int) -> KnowledgeVersion:
