@@ -121,3 +121,28 @@ Update this matrix after each exact-head change, review, merge, validation run, 
 - PR #127 — review comment #7550597782 identifies overflow error-category mismatch in the Python adapter. Change requested; not merged.
 
 No independent review has been recorded. PR #131 latest head `db842ddbcc4a0ef9439ff2e1734d059bb70ed5de17152fcdcef7212e4c8b63af` has five checks pending. PR #132 head `6d469a2` has 6/6 CI success. PR #133 has 5/5 CI success. PR #134 hard-disables OGB data smoke pending rights and S1 preregistration; prior PR CI passed validation and skipped the data-smoke job. Main remains `2db2a9bb1e6d8be157bf7755321cd3497c47bbe850d0e6dc4662e9cca36c551e`; no PRs have been merged. Re-fetch PR heads, comments and checks before continuing.
+
+
+## 2026-12-09 — Live exact-head refresh after principal long run
+
+The earlier matrix tables are historical snapshots. The following is the current inspected state for this run and supersedes their older SHA/CI rows where they differ.
+
+| PR | Current inspected head | Workflow state | Integration state |
+|---|---|---|---|
+| #124 | `2d92eb2f2f11d2b7c56ab1a93d57a5ae24a5fb3b18f9c030fafa5b4f729e4fd1` | 7/7 completed success | Open; alpha only |
+| #125 | `a2538004d401991134ae49bfab7d6f9e60536cd811d51737d9821678d4745e13` | 6/6 completed success | Open; integrated transaction work still needs combined review |
+| #126 | `56a9a86c7f262ce8880a462de05b54db7d508763e013cfb5c8297c03b0116b70` | 6/6 completed success | Open; protocols only, S1–S6 NOT PASSED |
+| #127 | `6eeca3a75d55e507c466604c7d6c3c6add8b2737576ab2f2763090359ff94b0e` | 7/7 completed success | Open; finite-set FLIS kernels only |
+| #128 | `1a43b7d38b9276944dee04ba9555c72dca12f9472fbc35a41c2fb5e296ec2ff8` | No fresh exact-head run observed after regex fix | Open; GitHub reports mergeable=false; main still exposed |
+| #129 | `24aa4fd244ba2abe568c99945150a020bef92cd9430d193440aafea0628c5a70` | 6/6 completed success | Open; combined review still required |
+| #130 | `2f9e1a5882733193bdc783fa620a6c2a1de20908e3aea6785e3940c07457e6ea` | 6/6 completed success | Open; F-13 remains unresolved |
+| #131 | `1352fcc13fc3d7fae707cf9382631dff54e69ce631d14a8c303a9b3a840346ef` | 6/6 completed success | Open; control docs only |
+| #132 | `c8846f899586064d138edfa8102cb13dccdcf8197cba4844079513fc458b98fe` | 6/6 completed success | Open; data-rights boundary, not clearance |
+| #133 | `4ead5b9c65f95584343475879dc2fa76db27eb146f8baeef94cc304884fe32aa` | 5/5 completed success | Open; GOOD-PCBA workflow/CLI retirement not merged |
+| #134 | `41eb5860703d8074ee7b083e0a94afecf0c447babe4b817f7799585bf2a53bf1` | No fresh exact-head run observed after hard-disable simplification | Open; workflow now has only core tests, no OGB data path |
+
+For #124–#127 and #129–#133, the associated OGB workflow's core validation passed and its data-smoke job was skipped on the inspected run. PR #128's workflow fix and PR #134's final simplification require new exact-head CI. The previous CI successes do not establish dataset rights, scientific acceptance, independent review, or stable release readiness.
+
+The #128 release-validation workflow's CFF parser regex was corrected in its latest commit. Its package-version check intentionally still blocks until an exact stable 2.0.0 candidate exists: main metadata is 1.0.0 and #124 is 2.0.0a1. No stable candidate is present.
+
+**Current decision remains NOT READY.** No PR merged, no stable tag created, no GitHub Release or PyPI publication. Main's old tag-triggered publisher remains active until an approved integration of the safety change. S1–S6 remain NOT PASSED; F-13 remains open; GOOD-PCBA and OGB data are not cleared for use.
