@@ -193,8 +193,8 @@ Preserve the manifest and output hashes in the final run record. Do not tune aga
 | Historical EPA v2 crosswalk | Resolved (source-verified) | 617/617 exact endpoint and hit-matrix matches, unique AEIDs, source hashes recorded |
 | Assay-level split and support preflight | Passed preflight | AID-level 219-group split, 308/154/155 tasks, 155/155 confirmatory support-feasible; query labels not parsed |
 | Independent-unit review | Pending | Independent scientific review of AID as the primary unit and remaining source/target-family dependencies |
-| Development variance pilot | Running | Full development-only pilot on all 154 AID-held-out development tasks |
-| Power and practical effect | Pending | Recompute from AID-level development variance and justify any minimum effect threshold |
+| Development variance pilot | Completed (development-only) | 133 eligible tasks across 44 AID clusters; 5 seeds, 5 epochs, full training partition |
+| Power and practical effect | Underpowered for small effects | 55 confirmatory AIDs; MDE80=0.00429; power≈0.257 at effect 0.002 |
 | Protocol freeze and timestamp | Not started | Independent-unit decision, primary estimand, effect/decision rule, seeds, exclusions, stopping rule, runner and environment hashes |
 | Confirmatory query-label access | Prohibited until freeze | Frozen protocol and one-time confirmatory execution |
 
@@ -223,4 +223,30 @@ The current deterministic split uses largest-group-first task-count balancing, w
 
 **Not yet frozen:** the AID independence assumption requires an independent scientific review. The primary estimand, practical-effect threshold or estimation-only decision rule, confidence level, and power target must be frozen after the AID-level development pilot. The confirmatory query labels remain inaccessible until then.
 
-The next workflow is the full AID-level development pilot using all 154 development tasks, three fixed seeds (2026–2028), three epochs, batch size 64, hidden width 64, and 512 training graphs. Its result will replace the earlier provisional-family variance estimate for power planning.
+The full-budget AID-level development pilot has completed. The loader retained 133 of 154 development tasks across 44 AID clusters after the pre-specified discovery/validation query-feasibility rule (21 tasks excluded: 16 validation-only, 4 discovery-only, 1 both). Training used five seeds (2026–2030), five epochs, batch size 128, hidden width 64, and the full training partition of 6,509 compounds. Exact parameter matching passed.
+
+
+## 14. Full-budget development result and confirmatory decision rule
+
+The full-budget primary contrast (learned RID minus matched adapter control; positive means RID has higher query loss) is:
+
+- Equal-AID-weighted mean: +0.00083143.
+- Task-weighted mean: +0.00170407.
+- 10,000-resample AID bootstrap 95% interval: [−0.00261595, +0.00395633].
+- AID cluster win fraction for RID: 36.4%.
+- Confirmatory query labels accessed: false.
+
+This does not demonstrate an advantage for learned RID. The lower-budget pilot's negative point estimate did not persist at full training budget.
+
+The AID-level power analysis estimates cluster SD 0.01114967 and an 80%-power minimum detectable absolute effect of 0.00428874 with 55 confirmatory AID clusters at two-sided alpha 0.05. Power is approximately 0.257 for an absolute effect of 0.002; approximately 246 independent AIDs would be required for 80% power at that effect size, exceeding the 219 available. The current dataset is therefore underpowered for a small superiority effect of that magnitude.
+
+**Proposed confirmatory decision rule (estimation-first):**
+
+1. Report the equal-AID-weighted paired mean difference and a two-sided 95% AID-cluster bootstrap interval as the primary result.
+2. Negative values favour learned RID; positive values favour the matched adapter control.
+3. If the entire interval is below zero, report evidence favouring RID; if entirely above zero, report evidence favouring the control; if it includes zero, report the result as inconclusive.
+4. Do not interpret an interval containing zero as equivalence or proof of no effect. Report the pre-study MDE and power limitation alongside the estimate.
+5. Task-weighted mean, AID win fraction, and source/target-family aggregation sensitivities are secondary.
+6. No hyperparameter, task inclusion, model, or stopping-rule changes are permitted after confirmatory query-label access.
+
+The protocol remains unfrozen until the independent-unit review is complete and the user/project owner approves whether to proceed with this explicitly underpowered estimation design or add another independent dataset. No confirmatory query labels have been read.
