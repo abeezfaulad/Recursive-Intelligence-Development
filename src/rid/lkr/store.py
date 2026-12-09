@@ -120,6 +120,8 @@ class VersionedKnowledgeStore:
         expected_version: int | None = None,
     ):
         """Apply a fixed patch atomically; use apply_transaction for derived patches."""
+        if not isinstance(patch, Mapping):
+            raise TypeError("patch must be a mapping")
         return self.apply_transaction(
             evaluation,
             lambda _state, _next_version: patch,
