@@ -149,3 +149,11 @@ def test_typescript_ci_uses_npm_ci_and_rust_ci_uses_locked_resolution():
     assert "npm ci --prefix packages/rid-ts" in multi
     assert "cargo test --workspace --locked" in multi
     assert "cargo run --release --locked" in multi
+
+
+def test_rust_sbom_uses_locked_cargo_metadata_without_building_a_second_toolchain():
+    workflow = (WORKFLOWS / "supply-chain.yml").read_text(encoding="utf-8")
+    assert "cargo metadata --format-version 1 --locked" in workflow
+    assert "cargo install cargo-audit --locked" in workflow
+    assert "cargo-cyclonedx" not in workflow
+    assert "cargo audit --json" in workflow
