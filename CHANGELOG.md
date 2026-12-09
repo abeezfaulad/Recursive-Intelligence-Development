@@ -3,7 +3,7 @@
 This is a Python package prerelease candidate. It is distinct from the already-published `research-v2.1.0` research-generation bundle. The candidate is not published to PyPI until its exact-version build, clean-install, compatibility, package, and provenance checks pass.
 
 ### Added
-- Constrain optional PyTorch extras to the tested PyTorch 2.10–2.12 and PyG 2.8 compatibility window; update CPU package verification to PyTorch 2.10.0 and make dependency-audit failures fail the package workflow.
+- Constrain optional PyTorch extras to the tested PyTorch 2.13 and PyG 2.8 compatibility window; update CPU package verification to PyTorch 2.13.0 and make dependency-audit failures fail the package workflow.
 - Experimental adaptive FLIS policy and optional neural interaction proposal scorer.
 - Conditional few-shot transfer and interaction-improvement theory notes with explicit assumptions.
 - Rust and TypeScript finite-set FLIS kernel prototypes with a shared language-neutral fixture.
@@ -63,7 +63,7 @@ This is a **research-generation label**, not a `ridpy` Python package version. T
 
 ### Fixed
 - Load the OGB/PyG processed graph dataset with a narrow `torch.serialization.safe_globals` allowlist for `DataEdgeAttr`, retaining PyTorch weights-only deserialization instead of disabling the security default.
-- Pin the OGB smoke workflow to the patched PyTorch 2.10.0 CPU build so it matches the optional-extra compatibility window.
+- Pin the OGB smoke workflow to the patched PyTorch 2.13.0 CPU build so it matches the optional-extra compatibility window.
 - Reject non-finite training losses, gradients, and proposed SGD parameters before committing a mini-batch in both NumPy and PyTorch MLP backends; a rejected batch leaves the model parameters unchanged.
 - Reject NaN and infinite parameters when importing portable model states or loading NumPy/PyTorch checkpoints; validate all parameters before mutating the destination model and reject finite values that overflow the PyTorch target dtype.
 - Replace the public-PyPI verification workflow's undeclared `packaging` dependency with Python's standard-library distribution metadata API.
