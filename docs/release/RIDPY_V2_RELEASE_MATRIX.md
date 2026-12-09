@@ -12,12 +12,12 @@ Legend: `PASS (CI only)` means the exact PR head has the listed completed succes
 | PR | Workstream | Branch | Exact head SHA | Changed files | CI result | Review | Status / next action |
 |---|---|---|---|---:|---|---|---|
 | #128 | Release workflow safety | `fix/rid-v2-release-evidence-immutability` | `2cbe0042fe4c73855eeb54ec5e6948de3f2b53d01439b0ff076d77200758677b` | 2 | 7/7 success | None recorded | First review candidate; verify owner approval and repository protections |
-| #130 | FLIS numerical correctness | `fix/flis-local-certificate-audit` | `0037925ff5dc26c1abd03f0fa9602838df4394b1b3de231a139e35b40d0d26be` | 11 | 6/6 success | Principal review comment posted | Derivative-error propagation/outward widening added; F-13 remains open because caller-supplied third-derivative bounds and formal interval proof are unresolved |
-| #129 | LKR atomic commits | `fix/atomic-retention-commits` | `9c3e812d3484b874a0da05c810e649b10dd2fd8b3f966a641d869d240a43dd36` | 7 | 3/6 success; 3 pending | Principal review comment posted | Added defensive snapshots, CandidateEvaluation/patch and initial-state validation, strict version validation; OGB smoke gated to manual dispatch |
-| #127 | Cross-language FLIS | `task-7/multilanguage-conformance` | `18d82979f0372726c30b4b591072c23b97c1db2ba6254e29c4df40795243527e` | 26 | 2/7 success; 5 pending | Principal review comment posted | Python error mapping corrected after first CI exposed two missed branches; rerun pending. Rust/TS Shapley overflow checks included; full five-module ports remain out of scope |
-| #125 | Five-module integration | `audit/rid-five-module-integration-2026-12-09` | `0e2955a7c21b8e2447622a4420846ea6d6287927486143150e8f8d26b2ad527d` | 16 | 4/6 success; 2 pending | Principal integration comment posted | Integrated PR #129 transaction semantics; stale-evaluation tests cover memory and SQLite; OGB smoke gated to manual dispatch. Await 2 remaining checks |
-| #126 | Scientific evidence protocols | `research/s2-s6-scientific-validation-2026-12-09` | `c25bde0bb44216ecf9d2dfae279fbb2c808a6ee872421a5c49eda1eccb386f10` | 8 | 3/6 success; 3 pending | Principal status comment posted | Tracker records GOOD-PCBA retirement and manual-only OGB smoke; S1–S6 remain NOT PASSED |
-| #131 | Release-control documentation | `integration/ridpy-v2-release-control` | `5d4098d9b2817a06b5a63be728b10049985d49e118ab0faaddad55e16255871f` | 5 | 2/6 success; 4 pending | None recorded | Updated matrix/blockers/log and manual-only OGB workflow; draft control PR |
+| #130 | FLIS numerical correctness | `fix/flis-local-certificate-audit` | `89d4604e4b5729610e7ab622047b0a6946d75ebbbbb9abd99703bf440070f948` | 11 | 3/6 success; 3 pending | Principal review comment posted | Derivative-error propagation/outward widening and Hessian-error symmetry audit added; F-13 remains open because caller-supplied third-derivative bounds and formal interval proof are unresolved |
+| #129 | LKR atomic commits | `fix/atomic-retention-commits` | `6100fa06363866b347b9fa1ac88e5113410c9f97ef52650e538c7f3ff55bdd35` | 7 | 3/6 success; 3 pending | Principal review comment posted | Added defensive snapshots, CandidateEvaluation/patch and initial-state validation, strict version validation; OGB smoke gated to manual dispatch |
+| #127 | Cross-language FLIS | `task-7/multilanguage-conformance` | `18d82979f0372726c30b4b591072c23b97c1db2ba6254e29c4df40795243527e` | 26 | 7/7 success | Principal review comment posted | Python error mapping aligned to the wire contract; Rust/TS Shapley overflow checks included; full five-module ports remain out of scope |
+| #125 | Five-module integration | `audit/rid-five-module-integration-2026-12-09` | `6d075e39a5ccd35f57b72bf61b01d77729b2c3f879773a3b45961c461b3db4ec` | 16 | 4/6 success; 2 pending | Principal integration comment posted | Integrated PR #129 transaction semantics; stale-evaluation tests cover memory and SQLite; OGB smoke gated to manual dispatch. Await 2 remaining checks |
+| #126 | Scientific evidence protocols | `research/s2-s6-scientific-validation-2026-12-09` | `442d6b98aa07a3ba8e1dd06b05742163705aa816c212d4b200e6d331750bcb1e` | 8 | 1/6 success; 5 pending | Principal status comment posted | Tracker records GOOD-PCBA retirement, manual-only OGB smoke, and OGB rights still unverified; S1–S6 remain NOT PASSED |
+| #131 | Release-control documentation | `integration/ridpy-v2-release-control` | `7df72fbe5d2c4fe9152627b13a9b165ce9642cf2028992d79a423b324cb7f11a` | 5 | 0/6 completed; 6 pending | None recorded | Updated matrix/blockers/log and manual-only OGB workflow; draft control PR |
 | #124 | Package candidate | `release/ridpy-2.0.0a1` | `4d7cd002fedaaf3a94bded6ec5f66bf71d611da3c218c3fccda9168c9310592c` | 12 | 7/7 success | None recorded | Alpha candidate only; do not merge/publish. Create a new stable 2.0.0 candidate after integration |
 | #132 | Software/data licensing boundary | `docs/apache-license-and-dataset-boundary` | `6d469a223b5f6da6622c414d140069f6296ec9f0aea0992b5bdbbaf9b5eb66dd` | 4 | 6/6 success | Principal review comment posted | Clarifies Apache-2.0 software vs data terms; obsolete license classifier removed for PEP 639 compatibility |
 | #133 | GOOD-PCBA operational retirement | `chore/retire-goodpcba-ci-and-cli` | `12d5103c61bea667037b7fd686cbf499a24a9ae12353157a4d0216a865c669dd` | 5 | 5/5 success | None recorded | Deletes active GOOD-PCBA workflows and package CLI entry points; draft, not merged |
@@ -28,13 +28,12 @@ Legend: `PASS (CI only)` means the exact PR head has the listed completed succes
 
 - #124: 7/7 successful (alpha candidate; not suitable for stable release).
 - #125: 4/6 successful, 2 pending on current head; package build and OGB manual-only validation passed.
-- #126: 3/6 successful, 3 pending on the current docs/workflow-gate head.
-- #127: 7/7 successful after correcting two error-code assertions and adding Rust/TypeScript Shapley overflow checks.
+- #126: 1/6 successful, 5 pending on the current docs/workflow-gate and OGB-rights note head.
+- #127: 7/7 successful after correcting Python wire error categories and adding Rust/TypeScript Shapley overflow checks.
 - #128: 7/7 successful; validation-only, non-publishing branch.
-- #129: 6/6 successful.
-- #130: 6/6 successful.
 - #129: 3/6 successful, 3 pending on current input-validation head.
-- #131: 6/6 successful at head `9f2cc2769dba90d4c82a7c3292f21fb02cf92b995dac3b7f71f2503a82d63855`.
+- #130: 3/6 successful, 3 pending after Hessian-error symmetry audit test.
+- #131: 0/6 completed, 6 pending on the latest control-doc head.
 - #134: 6/6 successful; PR validation passed and data-smoke was skipped.
 - #132: 6/6 successful after PEP 639 fix.
 - #133: 5/5 successful; GOOD-PCBA workflow/CLI retirement remains unmerged.
@@ -112,13 +111,13 @@ Update this matrix after each exact-head change, review, merge, validation run, 
  
 ## 8. Principal integration review log
 
-- PR #131 — documentation-only control PR created on `integration/ridpy-v2-release-control`; exact head at creation `b43e9329459a0d4409b9ac6a3e2dab3fe07f3047afa6efa7cbdd946f5560fc7f`. Four associated workflows were in progress at last inspection. Not merged.
+- PR #131 — release-control documentation and manual-only OGB workflow PR; latest inspected head `7df72fbe5d2c4fe9152627b13a9b165ce9642cf2028992d79a423b324cb7f11a`; exact-head CI pending. Not merged.
 - PR #128 — amended to validation-only; removed automatic tag-triggered publishing. Exact-head 7/7 CI passed. No publisher is re-enabled; environment/repository protection settings remain unverified.
-- PR #130 — added derivative-estimation uncertainty propagation and outward interval widening. First CI exposed an exact-float assertion; fixed and rerun pending. F-13 remains open.
-- PR #129 — added defensive in-memory commit snapshots and strict version argument validation; exact-head 6/6 CI passed.
-- PR #127 — aligned Python v2 error codes and added Rust/TypeScript Shapley overflow rejection; exact-head CI pending.
+- PR #130 — added derivative-estimation uncertainty propagation, outward interval widening, and Hessian-error symmetry audit. Current exact-head CI 3/6 success, 3 pending. F-13 remains open.
+- PR #129 — added defensive snapshots, evaluation/patch/initial-state validation, and strict version argument checks; current exact-head CI 3/6 success, 3 pending.
+- PR #127 — aligned Python v2 error codes and added Rust/TypeScript Shapley overflow rejection; exact-head CI 7/7 passed.
 - PR #133 — added GOOD-PCBA workflow/CLI retirement; exact-head 5/5 CI passed. Not merged.
-- PR #132 — corrected PEP 639 classifier issue; new CI pending.
+- PR #132 — corrected PEP 639 classifier issue; exact-head CI 6/6 passed.
 - PR #127 — review comment #7550597782 identifies overflow error-category mismatch in the Python adapter. Change requested; not merged.
 
-No independent review has been recorded. PR #131 head `9f2cc2769dba90d4c82a7c3292f21fb02cf92b995dac3b7f71f2503a82d63855` has 6/6 CI success. PR #132 prior CI failed because the obsolete Apache license classifier is rejected by modern setuptools; commit `6d469a2` removes it and needs a new CI result. PR #133 has 5/5 CI success. PR #134 gates the OGB real-data smoke behind explicit manual dispatch; exact-head CI 6/6 passed, with data-smoke skipped on PR. Main remains `2db2a9bb1e6d8be157bf7755321cd3497c47bbe850d0e6dc4662e9cca36c551e`; no PRs have been merged. Re-fetch PR heads, comments and checks before continuing.
+No independent review has been recorded. PR #131 latest head `7df72fbe5d2c4fe9152627b13a9b165ce9642cf2028992d79a423b324cb7f11a` has six checks pending. PR #132 head `6d469a2` has 6/6 CI success. PR #133 has 5/5 CI success. PR #134 gates the OGB real-data smoke behind explicit manual dispatch; exact-head CI 6/6 passed, with data-smoke skipped on PR. Main remains `2db2a9bb1e6d8be157bf7755321cd3497c47bbe850d0e6dc4662e9cca36c551e`; no PRs have been merged. Re-fetch PR heads, comments and checks before continuing.
