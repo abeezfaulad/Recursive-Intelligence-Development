@@ -60,8 +60,11 @@ export function computeFlis(interventions, coalitionLosses) {
     }
     const members = new Set();
     for (const id of row.coalition) {
-      if (typeof id !== "string" || !isWellFormedUnicode(id) || !known.has(id)) {
-        throw new TypeError("unknown or invalid intervention: " + String(id));
+      if (typeof id !== "string" || !isWellFormedUnicode(id)) {
+        throw new TypeError("coalition members must be well-formed Unicode strings");
+      }
+      if (!known.has(id)) {
+        throw new TypeError("unknown intervention: " + id);
       }
       if (members.has(id)) throw new TypeError("coalition contains duplicate intervention identifiers");
       members.add(id);
