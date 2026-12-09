@@ -189,7 +189,7 @@ Preserve the manifest and output hashes in the final run record. Do not tune aga
 | Recompute allocation and support feasibility | Pending | Re-run preflight with reviewed family map |
 | Final primary estimand | Candidate only | Decide task-weighted vs equal-family-weighted based on target population |
 | Power and practical effect | Candidate only | Development-only family-level variance and justified (delta) |
-| Runner and regression CI | In progress | Latest PR CI green, including dedicated bootstrap tests |
+| Runner and regression CI | Smoke/CI passed; full development validation pending | Latest validation PR CI green, including cluster/power regression tests and 10-task smoke; larger full-development run remains unexecuted |
 | Protocol freeze and timestamp | Not started | All gates above completed and public timestamped preregistration |
 | Confirmatory query-label access | Prohibited until all gates pass | Preregistration timestamp and frozen manifest |
 
