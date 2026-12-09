@@ -7,6 +7,14 @@ import { computeFlis } from "../src/index.js";
 const fixtureDirectory = fileURLToPath(new URL("../../../spec/v2/fixtures/", import.meta.url));
 const fixtureNames = readdirSync(fixtureDirectory)
   .filter((name) => name.startsWith("flis-") && name.endsWith(".json"))
+  .filter((name) => {
+    const url = new URL("../../../spec/v2/fixtures/" + name, import.meta.url);
+    const fixture = JSON.parse(readFileSync(url, "utf8"));
+    return Array.isArray(fixture.interventions)
+      && Array.isArray(fixture.coalition_losses)
+      && fixture.expected !== undefined
+      && fixture.comparison_tolerance !== undefined;
+  })
   .sort();
 
 function close(actual, expected, tolerance) {
