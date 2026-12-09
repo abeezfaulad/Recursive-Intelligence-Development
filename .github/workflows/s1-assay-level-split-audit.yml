@@ -20,6 +20,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          mkdir -p source
           curl --fail --location --retry 3 --connect-timeout 30 --max-time 120 \
             https://raw.githubusercontent.com/abeezfaulad/Recursive-Intelligence-Development/21eec9f9cd0df88b1d0d126d30b700c7225aceeb2786206a08bf1754162ef0c3/src/rid/benchmarks/s1_toxcast_preflight.py \
             --output s1_toxcast_preflight.py
