@@ -18,7 +18,7 @@ GOOD-PCBA is retired from RID's active research and release-validation pipeline.
 
 ## Engineering remediation snapshot — 2026-12-09
 
-The following engineering remediation PRs were opened after the V2 adversarial audit. They are separate draft PRs and are not merged into `main`. Software remediation status does not change S1–S6 scientific acceptance states.
+Historical engineering-remediation snapshot from 2026-12-09. This table records the status at the time it was written and is not the current PR state. The applicable code changes from PRs #127–#130 and #132–#134 were consolidated into PR #125, which is now merged into `main`. Software integration does not change S1–S6 scientific acceptance states.
 
 | Finding | Remediation | Status at snapshot | Evidence boundary |
 |---|---|---|---|
@@ -70,4 +70,11 @@ Known output artifacts (small workflow output bundles; contents have not been in
 | 48324217507 | 16296241191 | 2027-03-09T14:28:17Z |
 | 48323071730 | 16294840991 | 2027-03-09T14:22:37Z |
 
-The GitHub connection can inspect artifact metadata but does not expose artifact deletion. These artifacts have not been deleted. Repository owner must delete them manually in Actions → run → Artifacts, or allow expiry, according to retention policy. The OGB data-smoke job is now hard-disabled with `if: false` across the open PR branches until upstream source rights and S1 preregistration are verified. Re-enabling it requires an explicit code change and review; no repository variable can silently enable it.
+The GitHub connection can inspect artifact metadata but does not expose artifact deletion. These artifacts have not been deleted. Repository owner must delete them manually in Actions → run → Artifacts, or allow expiry, according to retention policy. The OGB data-smoke workflow has been removed from the current `main` V2 candidate by merged PR #125. Older PR branches may still contain historical disabled workflow definitions; do not merge or re-enable those paths. Any future dataset use requires a new project decision, source-rights review, and preregistered protocol.
+
+## Post-integration update — 2026-12-10
+
+- Consolidated engineering PR #125 merged into `main` at `9ba8a489d8e4bf3438a52ca1232ce22db2d435997a2e0bc6eef5c7a63c4a878d`.
+- The integrated LKR transaction path, FLIS v2 finite-set language bindings, package/release controls, and GOOD-PCBA/OGB source-tree removals are now on `main`.
+- S1–S6 remain NOT PASSED. These S2–S6 files define proposed protocols and acceptance gates only; no experiment or milestone is thereby completed.
+- The OGB MolHIV workflow file was removed from this PR branch as well, so merging the research protocols cannot reintroduce an OGB workflow/data-smoke path.
