@@ -117,7 +117,7 @@ def test_lkr_rejects_invalid_store_inputs_consistently(knowledge_store):
             evaluate_candidate(Candidate("valid", "valid"), [0.8, 0.9], [0.0, 0.0]),
             [("key", "value")],
         )
-    with pytest.raises(ValueError, match="version must be an integer"):
+    with pytest.raises(ValueError, match="version must be a non-negative integer"):
         knowledge_store.rollback(True)
 
 
