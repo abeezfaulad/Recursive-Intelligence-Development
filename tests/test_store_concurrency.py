@@ -113,3 +113,8 @@ def test_in_memory_expected_version_rejects_non_integer_or_negative_values(bad_v
             lambda state, _version: state,
             expected_version=bad_version,
         )
+
+
+def test_in_memory_store_requires_initial_mapping():
+    with pytest.raises(TypeError, match="initial_state must be a mapping"):
+        VersionedKnowledgeStore([("not", "a mapping")])
