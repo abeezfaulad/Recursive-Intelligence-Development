@@ -135,10 +135,8 @@ def _load_pyg_collated(path: str | Path):
             'install with python -m pip install "ridpy[gnn]".'
         ) from exc
 
-    try:
-        payload = torch.load(path, map_location="cpu", weights_only=False)
-    except TypeError:  # Compatibility with older supported torch releases.
-        payload = torch.load(path, map_location="cpu")
+    # Restricted deserialization only; never fall back to unrestricted pickle.
+    payload = torch.load(path, map_location="cpu", weights_only=True)
     if not isinstance(payload, tuple) or len(payload) != 2:
         raise ValueError(f"unexpected PyG collated file format: {path}")
     data, slices = payload
@@ -221,93 +219,12 @@ def run_preflight(
     *,
     output_dir: str | Path = "goodpcba-preflight-results",
     seed: int = 2026,
-) -> dict:
-    """Verify the archive and prove the upstream scaffold split is disjoint."""
-    archive_path = Path(archive)
-    output = Path(output_dir)
-    output.mkdir(parents=True, exist_ok=True)
-    extracted = _extract_selected_files(archive_path, output)
-
-    inspected = {
-        name: _inspect_split(path)
-        for name, path in extracted.items()
-    }
-    train_name = "GOODPCBA/scaffold/processed/covariate_train.pt"
-    validation_name = "GOODPCBA/scaffold/processed/covariate_val.pt"
-    test_name = "GOODPCBA/scaffold/processed/covariate_test.pt"
-
-    group_counts = validate_group_disjointness({
-        "train": inspected[train_name]["group_ids"],
-        "ood_validation": inspected[validation_name]["group_ids"],
-        "ood_test": inspected[test_name]["group_ids"],
-    })
-    task_counts = {
-        inspected[name]["label_task_count"]
-        for name in (train_name, validation_name, test_name)
-    }
-    if len(task_counts) != 1:
-        raise ValueError("label task dimensions differ across the official splits")
-
-    (
-        discovery_groups,
-        validation_groups,
-        discovery_indices,
-        validation_indices,
-    ) = partition_validation_groups(inspected[validation_name]["group_ids"], seed=seed)
-
-    split_indices = {
-        "seed": int(seed),
-        "source_split": "GOODPCBA scaffold covariate OOD validation",
-        "discovery_group_ids": discovery_groups,
-        "validation_group_ids": validation_groups,
-        "discovery_graph_indices": discovery_indices,
-        "validation_graph_indices": validation_indices,
-    }
-    (output / "discovery-validation-groups.json").write_text(
-        json.dumps(split_indices, indent=2), encoding="utf-8"
+) -> dict
+    """Disabled: GOOD-PCBA is retired pending source-specific rights review."""
+    raise RuntimeError(
+        "GOOD-PCBA preflight is retired: source-specific data rights remain "
+        "unresolved; no dataset extraction or metadata inspection is permitted."
     )
-
-    summary = {
-        "status": "metadata_preflight_passed_not_an_experiment",
-        "mirror_snapshot": MIRROR_SNAPSHOT,
-        "archive_filename": ARCHIVE_FILENAME,
-        "archive_size_bytes": archive_path.stat().st_size,
-        "archive_sha256": ARCHIVE_SHA256,
-        "selected_processed_files": {
-            name: {
-                "path": extracted[name],
-                "graph_count": inspected[name]["graph_count"],
-                "scaffold_group_count": inspected[name]["scaffold_group_count"],
-                "label_task_count": inspected[name]["label_task_count"],
-                "observed_label_count": inspected[name]["observed_label_count"],
-                "missing_label_count": inspected[name]["missing_label_count"],
-                "tasks_with_both_classes": inspected[name]["tasks_with_both_classes"],
-            }
-            for name in extracted
-        },
-        "group_counts": group_counts,
-        "discovery_validation_group_counts": {
-            "discovery": len(discovery_groups),
-            "validation": len(validation_groups),
-        },
-        "discovery_validation_graph_counts": {
-            "discovery": len(discovery_indices),
-            "validation": len(validation_indices),
-        },
-        "seed": int(seed),
-        "limitations": [
-            "This validates the pinned processed metadata and split integrity only.",
-            "No model was trained and no RID performance was measured.",
-            "The discovery/validation partition is a deterministic split of GOOD's OOD validation groups; the official OOD test split remains untouched.",
-            "The official ID validation/test subsets are not claimed to be scaffold-disjoint from the training pool.",
-            "GOOD-PCBA is a molecular graph dataset and does not establish cross-domain graph generalization.",
-        ],
-    }
-    (output / "preflight-summary.json").write_text(
-        json.dumps(summary, indent=2), encoding="utf-8"
-    )
-    return summary
-
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
