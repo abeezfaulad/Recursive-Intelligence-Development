@@ -246,3 +246,34 @@ def test_fewshot_adaptation_supports_deterministic_minibatches():
     losses = goodpcba_per_graph_losses(model, graphs)
     assert losses.shape == (4,)
     assert np.isfinite(losses).all()
+
+
+def test_clipped_bce_per_graph_losses_obey_declared_range_and_drop_empty_graphs():
+    torch = pytest.importorskip("torch")
+    pytest.importorskip("torch_geometric")
+    from rid.benchmarks.gnn_lab.goodpcba_gnn import clipped_bce_per_graph_losses
+
+    logits = torch.tensor([[100.0, -100.0], [-100.0, 100.0], [0.0, 0.0]])
+    targets = torch.tensor([[1.0, 0.0], [0.0, 1.0], [float("nan"), float("nan")]])
+    clip = 2.5
+    losses = clipped_bce_per_graph_losses(logits, targets, logit_clip=clip)
+    bound = float(np.logaddexp(0.0, clip))
+    assert losses.shape == (2,)
+    assert torch.isfinite(losses).all()
+    assert bool((losses >= 0.0).all())
+    assert float(losses.max()) <= bound + 1e-6
+
+
+def test_clipped_bce_rejects_invalid_clip_or_nonbinary_labels():
+    torch = pytest.importorskip("torch")
+    pytest.importorskip("torch_geometric")
+    from rid.benchmarks.gnn_lab.goodpcba_gnn import clipped_bce_per_graph_losses
+
+    with pytest.raises(ValueError, match="positive"):
+        clipped_bce_per_graph_losses(
+            torch.zeros(1, 1), torch.ones(1, 1), logit_clip=0.0
+        )
+    with pytest.raises(ValueError, match="binary"):
+        clipped_bce_per_graph_losses(
+            torch.zeros(1, 1), torch.tensor([[2.0]]), logit_clip=2.0
+        )
