@@ -57,7 +57,10 @@ jobs:
       - name: Install RID and RDKit
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -e ".[gnn,toxcast]"
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -e ".[dev,gnn,toxcast]"
+      - name: Test ToxCast cluster and power audit guards
+        run: pytest -q tests/test_s1_toxcast_fewshot.py tests/test_s1_cluster_power_sensitivity.py
       - name: Download exact MoleculeNet ToxCast source bytes
         run: |
           curl --fail --location --retry 3 \
@@ -93,7 +96,7 @@ jobs:
             --batch-size 64 \
             --hidden-channels 64 \
             --max-training-graphs 512 \
-            --max-development-tasks 2
+            --max-development-tasks 10
       - name: Upload preflight and development smoke artifacts
         if: always()
         uses: actions/upload-artifact@v4
