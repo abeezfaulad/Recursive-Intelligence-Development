@@ -9,7 +9,11 @@ from .flis_v2 import (
     flis_v2_error_envelope,
     serialize_flis_v2_error,
 )
-from .flis_approx import FLISApproximation, approximate_flis_from_loss_derivatives
+from .flis_approx import (
+    FLISApproximation,
+    approximate_flis_from_loss_derivatives,
+    binary_logistic_affine_third_derivative_bound,
+)
 from .sequential import sequential_empirical_bernstein_bounds, sequential_hoeffding_bounds
 from .retention import (
     LEDGER_KEY,
@@ -21,7 +25,7 @@ from .retention import (
 __all__ = [
     "Candidate", "CandidateEvaluation", "FLISApproximation", "FLISResult",
     "LEDGER_KEY", "MAX_INTERVENTIONS", "RetentionBudgetExceeded", "append_retention_record",
-    "approximate_flis_from_loss_derivatives", "audit_flis_approximation",
+    "approximate_flis_from_loss_derivatives", "binary_logistic_affine_third_derivative_bound", "audit_flis_approximation",
     "compute_flis", "compute_flis_v2", "compute_flis_v2_json", "FLISV2Error",
     "flis_v2_error_envelope", "serialize_flis_v2_error", "evaluate_candidate", "explain_candidate_evaluation",
     "sequential_hoeffding_bounds", "sequential_empirical_bernstein_bounds",
