@@ -1,0 +1,126 @@
+import csv
+import hashlib
+
+import pytest
+
+from rid.benchmarks.s1_toxcast_preflight import build_toxcast_preflight
+
+
+def _write_fixture(path, *, query_labels=None):
+    fields = ["compound_id", "smiles", "scaffold_id"] + [f"assay_{i:02d}" for i in range(40)]
+    rows = []
+    # 100 scaffold groups, two compounds each; alternating labels ensure each
+    # assay has at least five distinct positive and negative training scaffolds.
+    for scaffold in range(100):
+        for member in range(2):
+            row = {
+                "compound_id": f"cmp-{scaffold}-{member}",
+                "smiles": f"C{scaffold}{member}",
+                "scaffold_id": f"scaffold-{scaffold}",
+            }
+            for task in range(40):
+                label = (scaffold + task + member) % 2
+                row[f"assay_{task:02d}"] = str(label)
+            rows.append(row)
+    if query_labels is not None:
+        # Mutate only non-training compound rows. A correct preflight must not
+        # change its task support feasibility or support-set identities.
+        for row in rows:
+            if row["scaffold_id"] not in query_labels:
+                continue
+            for task in range(40):
+                row[f"assay_{task:02d}"] = query_labels[row["scaffold_id"]]
+    with path.open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.DictWriter(stream, fieldnames=fields)
+        writer.writeheader()
+        writer.writerows(rows)
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def test_preflight_is_deterministic_and_splits_tasks_and_scaffolds(tmp_path):
+    path = tmp_path / "toxcast.csv"
+    digest = _write_fixture(path)
+    first = build_toxcast_preflight(path, expected_sha256=digest)
+    second = build_toxcast_preflight(path, expected_sha256=digest)
+    assert first == second
+    assert first["status"] == "preflight_passed_not_preregistered"
+    assert first["allocation"]["task_role_counts"] == {
+        "meta_train": 20, "development": 10, "confirmatory": 10
+    }
+    assert first["allocation"]["compound_scaffold_group_counts"] == {
+        "train": 70, "discovery": 15, "confirmatory": 15
+    }
+    assert first["leakage_controls"]["only_training_partition_label_values_parsed"]
+
+
+def test_query_label_changes_do_not_change_support_feasibility_or_support_ids(tmp_path):
+    first_path = tmp_path / "first.csv"
+    second_path = tmp_path / "second.csv"
+    digest = _write_fixture(first_path)
+    query_groups = {f"scaffold-{i}" for i in range(100)}
+    # The fixture's scaffold allocation is deterministic; query label values
+    # are changed for every scaffold, and the task/support split remains fixed.
+    changed_digest = _write_fixture(
+        second_path,
+        query_labels={group: "not-a-label" for group in query_groups},
+    )
+    first = build_toxcast_preflight(first_path, expected_sha256=digest)
+    second = build_toxcast_preflight(second_path, expected_sha256=changed_digest)
+    assert first["allocation"]["task_identity_roles"] == second["allocation"]["task_identity_roles"]
+    assert first["few_shot"]["confirmatory_support_sets"] == second["few_shot"]["confirmatory_support_sets"]
+    assert first["few_shot"]["support_audit"] == second["few_shot"]["support_audit"]
+
+
+def test_wrong_dataset_hash_fails_closed(tmp_path):
+    path = tmp_path / "toxcast.csv"
+    _write_fixture(path)
+    with pytest.raises(ValueError, match="SHA-256 mismatch"):
+        build_toxcast_preflight(path, expected_sha256="0" * 64)
+
+
+def test_duplicate_compound_identifiers_are_rejected(tmp_path):
+    path = tmp_path / "toxcast.csv"
+    digest = _write_fixture(path)
+    text = path.read_text()
+    lines = text.splitlines()
+    fields = lines[1].split(",")
+    fields[0] = lines[2].split(",")[0]
+    lines[1] = ",".join(fields)
+    path.write_text("\n".join(lines) + "\n")
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    with pytest.raises(ValueError, match="identifiers are not unique"):
+        build_toxcast_preflight(path, expected_sha256=digest)
+
+
+def test_missing_training_labels_are_preserved_and_not_counted_as_negative(tmp_path):
+    path = tmp_path / "toxcast.csv"
+    digest = _write_fixture(path)
+    rows = list(csv.DictReader(path.open()))
+    # Make the first assay missing for all but four distinct training compounds.
+    # This should make the task's support infeasible rather than treating blanks as negatives.
+    for row in rows:
+        row["assay_00"] = ""
+    with path.open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.DictWriter(stream, fieldnames=rows[0].keys())
+        writer.writeheader()
+        writer.writerows(rows)
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    manifest = build_toxcast_preflight(
+        path, expected_sha256=digest, minimum_confirmatory_support_tasks=1
+    )
+    assert all(not detail["support_feasible"] for detail in manifest["few_shot"]["support_audit"].values())
+    assert manifest["status"] == "preflight_failed_insufficient_confirmatory_support_tasks"
+
+
+def test_invalid_training_label_is_rejected(tmp_path):
+    path = tmp_path / "toxcast.csv"
+    digest = _write_fixture(path)
+    rows = list(csv.DictReader(path.open()))
+    rows[0]["assay_00"] = "0.5"
+    with path.open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.DictWriter(stream, fieldnames=rows[0].keys())
+        writer.writeheader()
+        writer.writerows(rows)
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    with pytest.raises(ValueError, match="must be 0 or 1"):
+        build_toxcast_preflight(path, expected_sha256=digest)
