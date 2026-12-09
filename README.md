@@ -359,3 +359,6 @@ The reported across-task standard error is descriptive, not a confidence
 certificate. Correct task sampling and support/query separation remain the
 caller's responsibility. See
 [the few-shot adaptation guide](docs/architecture/FEW_SHOT_ADAPTATION.md).
+
+
+Additional research evidence: [four-open-items evidence dossier](docs/research/RID_EVIDENCE_DOSSIER_FOUR_OPEN_ITEMS.md).
