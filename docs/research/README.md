@@ -10,7 +10,7 @@ Use this directory for literature reviews, originality audits, research question
 - [Cluster-aware inference](CLUSTER_AWARE_INFERENCE.md): paired cluster bootstrap with observation-weighted and equal-cluster-weighted estimands.
 - [Bootstrap calibration](BOOTSTRAP_CALIBRATION.md): simulation-based coverage, type-I error, and power diagnostics under a documented hierarchical generator.
 - [Bounded finite-sample inference](BOUNDED_INFERENCE.md): optional Hoeffding bounds for independent bounded episode outcomes with per-call Bonferroni allocation.
-- [Preliminary originality audit](ORIGINALITY_AUDIT_2026-12-06.md): targeted prior-art map for FLIS, continual graph learning, few-shot stability, and scientific-discovery workflows; not a systematic review.
+- [S1 few-shot transfer stability theorem](S1_FEW_SHOT_TRANSFER_THEOREM.md): conditional K-step gradient-adaptation stability theorem, proof, and assumptions; no learned-model constants are certified.\n- [S1 ToxCast fresh-task preflight](S1_TOXCAST_PREFLIGHT.md): outcome-blind task/scaffold allocation, missing-label policy, and five-shot support feasibility.\n- [Preliminary originality audit](ORIGINALITY_AUDIT_2026-12-06.md): targeted prior-art map for FLIS, continual graph learning, few-shot stability, and scientific-discovery workflows; not a systematic review.
 - [Experiment reproducibility](REPRODUCIBILITY.md): write-once run manifests and input verification.
 - [Structural experiment integration audit](STRUCTURAL_FUTURE_LEARNING_EXPERIMENT_AUDIT.md): identifies the missing bridge between RID decisions and real graph interventions.
 - [Matched structural episode runner](STRUCTURAL_EPISODE_RUNNER.md): experimental no-change/random/greedy/RID orchestration with callback and leakage limitations.
