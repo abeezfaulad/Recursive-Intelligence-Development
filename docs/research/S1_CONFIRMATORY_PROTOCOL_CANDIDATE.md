@@ -186,19 +186,41 @@ Validation commit `b3ab235ae9facf4e54de92227b7aba7d949558c51b28f232a33454e1881c0
 
 Preserve the manifest and output hashes in the final run record. Do not tune against confirmatory query outcomes.
 
-## 12. Blocking decisions and gates
+## 12. Blocking decisions and gates — updated 2026-12-09
 
 | Gate | State | Evidence needed |
 |---|---|---|
-| Official legacy-to-EPA endpoint crosswalk | Blocked | Historically compatible source release, checksummed annotation files, complete 617-row mapping |
-| Independent family review | Blocked | Independent reviewer and documented resolution of ambiguous/related assays |
-| Recompute allocation and support feasibility | Pending | Re-run preflight with reviewed family map |
-| Final primary estimand | Candidate only | Decide task-weighted vs equal-family-weighted based on target population |
-| Power and practical effect | Development variance pilot available; formal analysis blocked | Reviewed independent units, final-budget development variance, and justified practical (delta) |
-| Runner and regression CI | Smoke/CI passed; full development validation pending | Latest validation PR CI green, including cluster/power regression tests and 10-task smoke; larger full-development run remains unexecuted |
-| Protocol freeze and timestamp | Not started | All gates above completed and public timestamped preregistration |
-| Confirmatory query-label access | Prohibited until all gates pass | Preregistration timestamp and frozen manifest |
+| Historical EPA v2 crosswalk | <badge color="green">Resolved</badge> | 617/617 exact endpoint and hit-matrix matches, unique AEIDs, source hashes recorded |
+| Assay-level split and support preflight | <badge color="green">Passed preflight</badge> | AID-level 219-group split, 308/154/155 tasks, 155/155 confirmatory support-feasible; query labels not parsed |
+| Independent-unit review | Pending | Independent scientific review of AID as the primary unit and remaining source/target-family dependencies |
+| Development variance pilot | Running | Full development-only pilot on all 154 AID-held-out development tasks |
+| Power and practical effect | Pending | Recompute from AID-level development variance and justify any minimum effect threshold |
+| Protocol freeze and timestamp | Not started | Independent-unit decision, primary estimand, effect/decision rule, seeds, exclusions, stopping rule, runner and environment hashes |
+| Confirmatory query-label access | Prohibited until freeze | Frozen protocol and one-time confirmatory execution |
+
+The 60-task/39-provisional-group variance pilot is historical development evidence only. It is superseded for final power planning by the AID-level development pilot because the old groups did not preserve assay IDs across splits.
 
 ## 12. Decision rule
 
 No scientific S1 pass is declared by this draft, by a successful preflight, or by CI. The only confirmatory conclusion will be based on the single preregistered analysis with the predeclared primary estimand, practical threshold, and uncertainty procedure.
+
+
+## 13. AID-level protocol revision — 2026-12-09
+
+The earlier name-heuristic grouping and 378-group allocation are superseded. The official October 2015 EPA v2 hierarchy is now available, and the exact DeepChem crosswalk maps all 617 task columns to unique AEIDs and the original hit-call matrix. The candidate confirmatory cluster unit is the EPA assay ID (`aid`), which keeps all assay components and endpoints from the same assay in one partition.
+
+The current deterministic split uses largest-group-first task-count balancing, with SHA-256 tie-breaks and fixed 50/25/25 task proportions:
+
+- Meta-training: 109 AID clusters, 308 tasks.
+- Development: 55 AID clusters, 154 tasks.
+- Confirmatory: 55 AID clusters, 155 tasks.
+- Support: all 154 development tasks and all 155 confirmatory tasks have 5 positive and 5 negative support examples from distinct training scaffold groups.
+- Leakage: preflight records `confirmatory_query_label_values_parsed: false`.
+
+**Primary candidate estimand:** equal-AID-weighted mean of within-AID average paired class-balanced query log-loss differences for learned RID minus the matched adapter control. Negative values favor learned RID. The task-weighted mean remains a secondary descriptive estimand. The uncertainty interval resamples AID-level means, not pooled task rows.
+
+**Claim scope:** transfer to unseen assay identities within a landscape where some assay sources and target families are shared across partitions. The AID split is not a source-held-out or biological-target-family-held-out test. Source-level holdout has only 12 ASID groups; target-family holdout has only 4 confirmatory target-family clusters. These remain sensitivity analyses and cannot support broad unseen-source or unseen-family claims.
+
+**Not yet frozen:** the AID independence assumption requires an independent scientific review. The primary estimand, practical-effect threshold or estimation-only decision rule, confidence level, and power target must be frozen after the AID-level development pilot. The confirmatory query labels remain inaccessible until then.
+
+The next workflow is the full AID-level development pilot using all 154 development tasks, three fixed seeds (2026–2028), three epochs, batch size 64, hidden width 64, and 512 training graphs. Its result will replace the earlier provisional-family variance estimate for power planning.
