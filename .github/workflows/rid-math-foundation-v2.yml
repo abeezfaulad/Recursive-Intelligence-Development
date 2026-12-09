@@ -17,6 +17,7 @@ on:
       - "tests/test_paired_inference.py"
       - "tests/test_smooth_hessian.py"
       - "tests/test_goodpcba_gine_state_intervention.py"
+      - "tests/test_goodpcba_gnn.py"
       - "tests/test_transfer_theorem_sanity.py"
       - ".github/workflows/rid-math-foundation-v2.yml"
 
@@ -49,4 +50,4 @@ jobs:
       - run: python -m pip install --upgrade pip pytest numpy
       - name: Run mathematical theorem checks
         working-directory: ${{ env.RID_SOURCE }}
-        run: python -m pytest -q tests/test_flis_higher_order_remainder.py tests/test_transfer_theorem_sanity.py tests/test_ridge_structural_stability.py tests/test_paired_inference.py tests/test_smooth_hessian.py tests/test_goodpcba_gine_state_intervention.py
+        run: python -m pytest -q tests/test_flis_higher_order_remainder.py tests/test_transfer_theorem_sanity.py tests/test_ridge_structural_stability.py tests/test_paired_inference.py tests/test_smooth_hessian.py tests/test_goodpcba_gine_state_intervention.py tests/test_goodpcba_gnn.py
