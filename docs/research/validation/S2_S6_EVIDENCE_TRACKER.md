@@ -14,7 +14,7 @@
 
 ## Dataset retirement disposition — 2026-12-09
 
-GOOD-PCBA is retired from RID's active research and release-validation pipeline. No further GOOD-PCBA experiments, model training/tuning, redistribution, packaging, or publication are authorized by the project. Retained local copies and derived data are to be quarantined and handled for deletion under the data-retention process. Historical preflight and CPU-smoke runs are engineering diagnostics only; they are not S1 evidence, S3 attribution evidence, or model-performance results. The GOOD-PCBA source audit remains a historical record and is not a clearance determination. A replacement benchmark with independently verifiable rights is required before any molecular-graph S1/S3 work resumes.
+GOOD-PCBA is retired from RID's active research and release-validation pipeline. No further GOOD-PCBA experiments, model training/tuning, redistribution, packaging, or publication are authorized by the project. Retained local copies and derived data are to be quarantined and handled for deletion under the data-retention process. Historical preflight and CPU-smoke runs are engineering diagnostics only; they are not S1 evidence, S3 attribution evidence, or model-performance results. The GOOD-PCBA source audit remains a historical record and is not a clearance determination. A replacement benchmark with independently verifiable rights is required before any molecular-graph S1/S3 work resumes. Separately, the automatic OGB MolHIV one-epoch real-data smoke is being changed to pull-request tests only, with data smoke available solely by explicit manual dispatch after validation (PR #134). That smoke is non-confirmatory and must not be treated as S1 evidence.
 
 ## Engineering remediation snapshot — 2026-12-09
 
