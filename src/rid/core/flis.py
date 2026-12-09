@@ -47,7 +47,7 @@ class _FrozenDict(dict):
 def _finite_number(value: float, label: str) -> float:
     try:
         number = float(value)
-    except (TypeError, ValueError) as exc:
+    except (TypeError, ValueError, OverflowError) as exc:
         raise ValueError(f"{label} must be a finite real number") from exc
     if not isfinite(number):
         raise ValueError(f"{label} must be a finite real number")
@@ -64,6 +64,8 @@ def _normalize_coalition_losses(losses, items):
     known = set(items)
     normalized = {}
     for raw_coalition, raw_loss in losses.items():
+        if isinstance(raw_coalition, (str, bytes)):
+            raise ValueError("coalition keys must be collections, not strings or bytes")
         try:
             raw_members = tuple(raw_coalition)
         except TypeError as exc:
