@@ -296,3 +296,34 @@ The reproducible audit artifact from S1 CI run [48264397938](https://github.com/
 ### Current S1 decision
 
 The ToxCast AID-level pilot is inconclusive and underpowered for small effects; FS-Mol requires source-level reconciliation and molecular-overlap checks before admission. Neither dataset currently supports a confirmatory superiority claim. Keep confirmatory query labels sealed until the protocol, independent units, power, exclusions, estimand, code revision, and analysis are frozen and independently reviewed.
+
+
+## 13. RIDPy V2 remediation branch update (2026-12-10)
+
+Draft remediation PR [#135](https://github.com/abeezfaulad/Recursive-Intelligence-Development/pull/135) targets the principal V2 integration branch and remains unmerged.
+
+### Engineering remediations
+
+- The research-release workflow is manual, read-only, and non-publishing. The TestPyPI workflow is build-only. The stale OGB-extra job was removed from PyPI clean-install validation.
+- The release safety regression test now scans all repository workflows for release publishers, forced tag updates, mutable action references, and write-scoped contents/packages permissions.
+- The GOOD-PCBA loader and preflight fail closed; unrestricted pickle loading was removed and the retained compatibility deserializer uses PyTorch `weights_only=True`. The OGB MolHIV experiment runner fails closed.
+- README/architecture documentation now accurately describes the five modules as evaluator-driven, registry, local persistence, and descriptive-comparison components rather than implying autonomous task simulation, causal discovery, or full lifelong learning.
+- An unpublished `ridpy==2.0.0a1` candidate is aligned across `pyproject.toml`, `rid.__version__`, and `CITATION.cff`. It is not a stable 2.0.0 release and has not been published.
+- Python, Rust, and TypeScript now implement finite-set FLIS v2 JCS result and error envelopes with shared stable error codes. Byte-for-byte pair fixture checks were added across all three languages. This is kernel-level conformance only, not full five-module language parity.
+- All 14 workflow files were scanned and every external action reference is a full 40-character commit SHA. A test now enforces that policy.
+- A read-only CycloneDX SBOM and vulnerability-audit workflow was added for Python, npm, and Rust. Earlier attempts failed during SHA-256 checkout setup before the audits started; a correction configured Git SHA-256 before checkout. Do not treat those checkout failures as vulnerability findings. The current workflow execution must finish and the generated artifacts/findings must be reviewed.
+
+### Exact CI evidence
+
+The multi-language conformance workflow passed at commit `34af12232e5777fff2a91b0647316b440e34d4f3a934d6e3060da6e51fa6c900` (run [48384463692](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48384463692)). It passed Python, Rust, TypeScript, and the cross-language timing job. The remediation conformance workflow also passed at commit `05d74c23ae75abe21835720e066bf393a6d3b5d36bfea4bd13bbccad1ec850e7` (run [48384561005](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48384561005)), including the added immutable-action-reference test. Later updates to the supply-chain workflow, the JCS dependency pin, and documentation need their own exact-head completion evidence.
+
+### Remaining blockers
+
+- **F-13 remains OPEN.** The Taylor/face-local remainder bounds remain conditional on caller-supplied, uniformly valid third-derivative bounds. No model/domain-specific independent certificate or external mathematical review has been produced.
+- **S1–S6 remain NOT PASSED.** No fresh, rights-cleared, preregistered confirmatory experiment and independent replication are available. Historical synthetic and one-epoch pipeline results remain exploratory, including recorded negative outcomes.
+- **Full five-module cross-language parity remains OPEN.** Rust and TypeScript are FLIS finite-set kernels only.
+- **Supply-chain gate remains pending** until the corrected SBOM/vulnerability workflow completes, outputs are inspected, vulnerabilities are dispositioned, and dependency reproducibility is improved.
+- **Branch protection remains ADMIN-EVIDENCE REQUIRED.** The available administration API returned 403; that does not prove branch protection is absent. A repository administrator must confirm the active ruleset, required checks/reviews, force-push and bypass restrictions.
+- **Independent security review remains OPEN.** The workflow audit and package scanner are not a penetration test, threat model review, or full secret scan.
+
+**Current release decision:** the engineering remediation is materially advanced, but RIDPy V2 stable release and any validated-research/superiority claim remain NOT READY. No merge, stable tag, GitHub Release, TestPyPI publication, or PyPI publication has been performed.
