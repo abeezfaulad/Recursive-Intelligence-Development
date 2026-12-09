@@ -38,9 +38,9 @@ jobs:
       - name: Run complete Python test suite
         run: pytest -q
       - name: Run Rust FLIS tests
-        run: cargo test --workspace
+        run: cargo test --workspace --locked
       - name: Install TypeScript package dependencies
-        run: npm install --prefix packages/rid-ts --no-audit --no-fund --ignore-scripts
+        run: npm ci --prefix packages/rid-ts --no-audit --no-fund --ignore-scripts
       - name: Run TypeScript FLIS tests
         run: npm test --prefix packages/rid-ts
       - name: Verify TypeScript package archive
