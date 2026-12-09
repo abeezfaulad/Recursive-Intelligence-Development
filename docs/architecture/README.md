@@ -77,8 +77,10 @@ keep query labels out of proposal generation and tuning.
   optional Hoeffding mode provides finite-sample bounds only under independent,
   identically distributed observations inside valid caller-declared ranges;
   the implementation can check observed values against ranges but cannot prove
-  independence or range validity. Neither mode supplies time-uniform coverage
-  across repeated adaptive rounds.
+  independence or range validity. The one-shot `RIDFramework` modes do not supply time-uniform coverage
+  across repeated adaptive rounds. A separate alpha-spending helper exists for
+  sequential fresh-validation rounds and has stricter frozen-candidate and
+  conditionally independent sampling requirements.
 - The few-shot transfer theorem is a conditional stability result for
   regularized linear-readout adaptation. It does not prove query generalization,
   deep-GNN stability, RID utility, or novelty.
