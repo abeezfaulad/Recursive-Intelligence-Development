@@ -39,8 +39,15 @@ jobs:
           curl --fail --location --retry 3 --connect-timeout 30 --max-time 120 \
             https://raw.githubusercontent.com/abeezfaulad/Recursive-Intelligence-Development/fd6c01e139e38af598c20529750218d7582b048a44e31056e68a7b29d07ce720/tests/test_s1_toxcast_preflight.py \
             --output tests/test_s1_toxcast_preflight.py
-          python -m pip install --upgrade pip pytest rdkit
-          PYTHONPATH=src pytest -q tests/test_s1_toxcast_preflight.py
+          mkdir -p scripts
+          curl --fail --location --retry 3 --connect-timeout 30 --max-time 120 \
+            https://raw.githubusercontent.com/abeezfaulad/Recursive-Intelligence-Development/77a28c550d44ae89e027b4a7a7aade9df2bc0aed4e007a146e0557e9a7065fa6/scripts/s1_cluster_power_sensitivity.py \
+            --output scripts/s1_cluster_power_sensitivity.py
+          curl --fail --location --retry 3 --connect-timeout 30 --max-time 120 \
+            https://raw.githubusercontent.com/abeezfaulad/Recursive-Intelligence-Development/7f904e8909ac64263d5dd4c617fa48568686b28cf5e6dc8f48de2dccce29e931/tests/test_s1_cluster_power_sensitivity.py \
+            --output tests/test_s1_cluster_power_sensitivity.py
+          python -m pip install --upgrade pip pytest rdkit scipy
+          PYTHONPATH=src pytest -q tests/test_s1_toxcast_preflight.py tests/test_s1_cluster_power_sensitivity.py
       - name: Retrieve pinned DeepChem dataset and official EPA v2 metadata
         env:
           GH_TOKEN: ${{ github.token }}
