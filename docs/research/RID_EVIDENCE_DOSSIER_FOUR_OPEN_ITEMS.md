@@ -157,7 +157,7 @@ r=B\sqrt{\frac{2\log(2M/\delta)}{m}},
 
 and simultaneous intervals \([\widehat\mu-r,\widehat\mu+r]\), clipped to the known outcome range. This is distribution-free conditional on independent clusters and the declared bound. It does not turn correlated scaffolds into independent observations, and it may be conservative.
 
-For GOOD-PCBA binary labels, one possible bounded estimand is **clipped-logit BCE**. If each evaluated logit is clipped to \([-C,C]\), then each binary BCE term is at most \(\log(1+e^C)\). A graph's mean over its observed assay labels is in \([0,\log(1+e^C)]\), and a paired candidate-minus-control graph-loss difference lies in
+For GOOD-PCBA binary labels, one possible bounded estimand is **clipped-logit BCE**. The new `clipped_bce_per_graph_losses` function implements it and omits graphs with no observed labels, matching the scaffold-ID helper's alignment. If each evaluated logit is clipped to \([-C,C]\), then each binary BCE term is at most \(\log(1+e^C)\). A graph's mean over its observed assay labels is in \([0,\log(1+e^C)]\), and a paired candidate-minus-control graph-loss difference lies in
 
 \[
 [-B,B],\qquad B=\log(1+e^C).
