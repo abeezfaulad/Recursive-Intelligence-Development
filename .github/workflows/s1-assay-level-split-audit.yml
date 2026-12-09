@@ -1,0 +1,137 @@
+name: S1 historical assay-level split audit
+
+on:
+  push:
+    branches:
+      - research/s1-task-feasibility-audit
+    paths:
+      - ".github/workflows/s1-assay-level-split-audit.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rebuild-and-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out the active S1 protocol branch
+        uses: actions/checkout@v4
+        with:
+          ref: research/s1-toxcast-protocol
+          path: rid
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Retrieve pinned DeepChem dataset and official EPA v2 metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p source epa
+          curl --fail --location --retry 4 --connect-timeout 30 --max-time 600 \
+            https://deepchemdata.s3-us-west-1.amazonaws.com/datasets/toxcast_data.csv.gz \
+            --output source/toxcast_data.csv.gz
+          echo "02c8b96da666884a13746e4891fc10b4f81f51fa14e0060df1db7da0223b46c6  source/toxcast_data.csv.gz" | sha256sum --check
+          BASE="https://gaftp.epa.gov/COMPTOX/High_Throughput_Screening_Data/Previous_Data/ToxCast_Data_Release_Oct_2015/Summary_Files"
+          curl --fail --location --retry 4 --connect-timeout 30 --max-time 1800 \
+            "$BASE/INVITRODB_V2_SUMMARY.zip" --output epa/INVITRODB_V2_SUMMARY.zip
+          echo "bab1812a1a7a915dcdb824720600264217581446245d3f463c6671c84bdd3449  epa/INVITRODB_V2_SUMMARY.zip" | sha256sum --check
+          unzip -p epa/INVITRODB_V2_SUMMARY.zip '*/Assay_Summary_151020.csv' > epa/Assay_Summary_151020.csv
+          unzip -p epa/INVITRODB_V2_SUMMARY.zip '*/hitc_Matrix_151020.csv' | head -n 1 > epa/hitc_header.csv
+          sha256sum epa/Assay_Summary_151020.csv | tee epa/ASSAY_SUMMARY_SHA256
+      - name: Build exact 617-task historical crosswalk and candidate group maps
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import csv, gzip, json, pathlib, collections, hashlib
+          root = pathlib.Path(".")
+          with gzip.open("source/toxcast_data.csv.gz", "rt", encoding="utf-8-sig", newline="") as f:
+              task_names = next(csv.reader(f))
+          excluded = {"smiles", "compound_id", "cid", "name", "scaffold_id"}
+          tasks = [x for x in task_names if x not in excluded]
+          with open("epa/Assay_Summary_151020.csv", encoding="latin1", newline="") as f:
+              rows = list(csv.DictReader(f))
+          metadata = {r["assay_component_endpoint_name"]: r for r in rows}
+          assert len(tasks) == 617, f"expected 617 tasks, got {len(tasks)}"
+          assert len(metadata) == len(rows), "duplicate endpoint names in EPA v2 summary"
+          missing = sorted(set(tasks) - set(metadata))
+          assert not missing, f"historical endpoint names missing: {missing[:10]}"
+          with open("epa/hitc_header.csv", encoding="latin1", newline="") as f:
+              hit_header = next(csv.reader(f))[1:]
+          assert set(tasks).issubset(set(hit_header)), "task missing from official hit-call matrix"
+          fields = ["aeid","acid","aid","asid","assay_source_name","assay_name","assay_component_name","timepoint_hr","analysis_direction","signal_direction","intended_target_family","intended_target_family_sub","tissue","cell_short_name","assay_component_endpoint_desc","intended_target_gene_id","intended_target_gene_symbol"]
+          out = pathlib.Path("results")
+          out.mkdir(exist_ok=True)
+          with (out / "deepchem_617_to_epa_v2_crosswalk.csv").open("w", encoding="utf-8", newline="") as f:
+              writer = csv.DictWriter(f, fieldnames=["deepchem_task_index","task_name"] + fields)
+              writer.writeheader()
+              for i, task in enumerate(tasks):
+                  r = metadata[task]
+                  writer.writerow({"deepchem_task_index":i,"task_name":task,**{k:r.get(k,"") for k in fields}})
+          group_maps = {}
+          for key in ["acid","aid","asid"]:
+              mapping = {task:f"EPA2015_{key.upper()}_{metadata[task][key]}" for task in tasks}
+              group_maps[key] = mapping
+              (out / f"task_group_map_{key}.json").write_text(json.dumps(mapping, indent=2, sort_keys=True) + "\n")
+          report = {
+              "source": "EPA October 2015 invitrodb_v2 Assay_Summary_151020.csv",
+              "deepchem_task_count":len(tasks),
+              "exact_endpoint_name_matches":len(tasks)-len(missing),
+              "exact_hit_matrix_column_matches":len(tasks),
+              "unique_aeid":len({metadata[t]["aeid"] for t in tasks}),
+              "missing":missing,
+              "candidate_groups":{}
+          }
+          for key in ["acid","aid","asid"]:
+              groups=collections.defaultdict(list)
+              for task in tasks: groups[metadata[task][key]].append(task)
+              sizes=[len(v) for v in groups.values()]
+              report["candidate_groups"][key]={"group_count":len(groups),"largest_group":max(sizes),"singleton_groups":sum(x==1 for x in sizes)}
+          (out / "historical_crosswalk_report.json").write_text(json.dumps(report,indent=2)+"\n")
+          print(json.dumps(report,indent=2))
+          PY
+      - name: Install RDKit and run blind preflight for each grouping level
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --upgrade pip
+          python -m pip install rdkit
+          mkdir -p results/preflight
+          for level in acid aid asid; do
+            python rid/src/rid/benchmarks/s1_toxcast_preflight.py \
+              --csv source/toxcast_data.csv.gz \
+              --expected-sha256 02c8b96da666884a13746e4891fc10b4f81f51fa14e0060df1db7da0223b46c6 \
+              --task-group-map "results/task_group_map_${level}.json" \
+              --minimum-confirmatory-support-tasks 80 \
+              --output "results/preflight/manifest_${level}.json" || true
+          done
+          python - <<'PY'
+          import json, pathlib
+          summary={}
+          for level in ["acid","aid","asid"]:
+              p=pathlib.Path(f"results/preflight/manifest_{level}.json")
+              d=json.loads(p.read_text())
+              summary[level]={
+                "status":d["status"],
+                "group_counts":d["allocation"]["task_group_role_counts"],
+                "task_counts":d["allocation"]["task_role_counts"],
+                "confirmatory_tasks":d["few_shot"]["confirmatory_task_count"],
+                "confirmatory_support_feasible":d["few_shot"]["confirmatory_support_feasible_task_count"],
+                "minimum_required":d["few_shot"]["minimum_confirmatory_support_tasks"],
+                "confirmatory_query_labels_parsed":d["leakage_controls"]["confirmatory_query_label_values_parsed"]
+              }
+          pathlib.Path("results/preflight/summary.json").write_text(json.dumps(summary,indent=2)+"\n")
+          print(json.dumps(summary,indent=2))
+          PY
+      - name: Upload reproducible S1 split audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: s1-historical-aid-acid-split-audit
+          path: |
+            results/
+            epa/ASSAY_SUMMARY_SHA256
+          if-no-files-found: error
+          retention-days: 30
