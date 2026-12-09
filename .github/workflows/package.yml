@@ -105,11 +105,16 @@ jobs:
           set +e
           /tmp/rid-package-extras/bin/pip-audit --format=json --output package-audit/pip-audit.json
           audit_status=$?
+          printf "torch==2.10.0\\n" > package-audit/torch-upstream-requirements.txt
+          /tmp/rid-package-extras/bin/pip-audit --requirement package-audit/torch-upstream-requirements.txt --no-deps --format=json --output package-audit/torch-upstream-pip-audit.json
+          torch_audit_status=$?
           set -e
           echo "${audit_status}" > package-audit/pip-audit.exit
-          echo "pip-audit exit status: ${audit_status}"
-          if [ "${audit_status}" -ne 0 ]; then
-            echo "::warning::Known dependency vulnerabilities were reported; inspect the retained pip-audit artifact before release."
+          echo "${torch_audit_status}" > package-audit/torch-upstream-pip-audit.exit
+          echo "installed-environment pip-audit exit status: ${audit_status}"
+          echo "normalized upstream PyTorch pip-audit exit status: ${torch_audit_status}"
+          if [ "${audit_status}" -ne 0 ] || [ "${torch_audit_status}" -ne 0 ]; then
+            echo "::warning::A dependency vulnerability audit reported a finding or failed; inspect the retained JSON artifacts."
           fi
       - name: Upload dependency audit evidence
         uses: actions/upload-artifact@v4
@@ -124,4 +129,19 @@ jobs:
           path: dist/
           if-no-files-found: error
       - name: Enforce dependency vulnerability audit
-        run: test "$(cat package-audit/pip-audit.exit)" -eq 0
+        run: |
+          test "$(cat package-audit/pip-audit.exit)" -eq 0
+          test "$(cat package-audit/torch-upstream-pip-audit.exit)" -eq 0
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          report = json.loads(Path("package-audit/torch-upstream-pip-audit.json").read_text())
+          matches = [item for item in report.get("dependencies", []) if item.get("name") == "torch"]
+          assert len(matches) == 1, f"expected one audited PyTorch record, got {matches!r}"
+          torch = matches[0]
+          assert torch.get("version") == "2.10.0", torch
+          assert not torch.get("skip_reason"), torch
+          assert not torch.get("vulns"), torch
+          print("Normalized upstream PyTorch 2.10.0 vulnerability record verified.")
+          PY
