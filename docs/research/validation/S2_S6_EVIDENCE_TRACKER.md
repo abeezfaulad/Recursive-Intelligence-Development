@@ -49,3 +49,25 @@ Do not promote evidence between categories without satisfying the next category'
 - Report effect sizes, uncertainty, coverage, harm, and all arms; zero admissions is not evidence of useful safe operation.
 - Keep synthetic, exploratory real-data, confirmatory, and independent replication results in separate tables.
 - S2–S6 do not pass by virtue of protocol documents or software tests.
+
+
+### Historical automatic OGB MolHIV CI smokes — retention record
+
+Before the manual-only gate was applied, earlier PR heads automatically executed the one-epoch OGB MolHIV data-path smoke. These were non-confirmatory CI diagnostics, not S1/S3 evidence, and are not approved for performance claims. The source-rights review is incomplete; no further OGB data access is authorized until the rights gate is deliberately satisfied.
+
+Known output artifacts (small workflow output bundles; contents have not been inspected or reused):
+
+| Workflow run | Artifact ID | Scheduled expiry |
+|---:|---:|---|
+| 48275328646 | 16269102753 | 2027-03-09T09:52:56Z |
+| 48322755087 | 16294747829 | 2027-03-09T14:21:01Z |
+| 48320782766 | 16292888248 | 2027-03-09T14:11:10Z |
+| 48324792401 | 16296151706 | 2027-03-09T14:31:03Z |
+| 48322489858 | 16296350007 | 2027-03-09T14:19:44Z |
+| 48321687058 | 16293509300 | 2027-03-09T14:15:43Z |
+| 48324073724 | 16294966477 | 2027-03-09T14:27:33Z |
+| 48324016645 | 16295896004 | 2027-03-09T14:27:15Z |
+| 48324217507 | 16296241191 | 2027-03-09T14:28:17Z |
+| 48323071730 | 16294840991 | 2027-03-09T14:22:37Z |
+
+The GitHub connection can inspect artifact metadata but does not expose artifact deletion. These artifacts have not been deleted. Repository owner must delete them manually in Actions → run → Artifacts, or allow expiry, according to retention policy. The manual smoke job now additionally requires both a dispatch acknowledgement and repository variable `RID_OGB_DATA_RIGHTS_VERIFIED=true`; that variable is not set by this work.
