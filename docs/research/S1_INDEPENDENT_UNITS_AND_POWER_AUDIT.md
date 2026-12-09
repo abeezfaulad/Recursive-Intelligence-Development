@@ -125,6 +125,6 @@ python scripts/s1_cluster_power_sensitivity.py \
   --output s1-cluster-power-sensitivity.json
 ```
 
-The script uses the manifest's `task_to_group` and `task_identity_roles` fields only. It reports the partition cluster-size distributions, unequal-cluster design-effect sensitivity, and paired noncentral-(t) planning scenarios. It requires SciPy for the noncentral-(t) calculations.
+The script uses the manifest's `task_to_group` and `task_identity_roles` fields only. It reports the partition cluster-size distributions, unequal-cluster design-effect sensitivity, and paired noncentral-(t) planning scenarios. It requires SciPy for the noncentral-(t) calculations. The synthetic-manifest regression test passed in validation workflow #644.
 
 The family-size and power arithmetic is reproducible from the downloaded grouped preflight manifest and the formulas above. No model outcomes or confirmatory labels are used. The manifest and artifact hashes above identify the exact allocation artifact used for these calculations.
