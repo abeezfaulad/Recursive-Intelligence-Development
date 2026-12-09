@@ -69,3 +69,10 @@ The corrected scan is pending. Do not mark RID-10 passed until exact-head artifa
 At remediation head `6b4273d07ca1b059468c9436212f2def91c8360ff33afc0dc7c1ae101281c61a`, the complete conformance job passed in [run 48387906905](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48387906905). The job includes Python test suite, Rust `--locked` tests, npm `ci` + TypeScript tests, TypeScript package archive dry run, Python build and Twine check, clean wheel installation with package/import version equality, and the five-module integration-overhead benchmark.
 
 The dedicated latest supply-chain run for this head is [48387906943](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48387906943). It is still executing the Python `[dev,gnn]` SBOM/audit stage. Earlier completed supply scan [48386294143](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48386294143) reported zero Python, npm, and Rust audit findings on its recorded environment, with `setuptools==84.2.1`; however, its audited commit predates the latest lockfile and Rust SBOM workflow refactor. The current exact-head run, including the replacement Cargo-metadata SBOM generator, must complete before RID-10 is closed.
+
+
+### Default-branch release control status
+
+The default branch `main` still contains the legacy `v*` tag-push workflow that creates GitHub Releases and publishes to PyPI. The dedicated draft safety PR [#128](https://github.com/abeezfaulad/Recursive-Intelligence-Development/pull/128) replaces that path with manual, non-publishing validation and removes research-tag mutation. Its exact-head CI completed successfully across seven workflows on commit `6d0ba1885f081492f7a44b59e89f8db59316180df8b5f6ae937837b10a4b4f1d`.
+
+PR #128 is still draft and unmerged. Therefore its protection does **not** apply to `main` yet. The default-branch tag-triggered publisher remains a live repository configuration risk until an authorized change is merged. This remediation run has not merged PR #128 or changed `main`.
