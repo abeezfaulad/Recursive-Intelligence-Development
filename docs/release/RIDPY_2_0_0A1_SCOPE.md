@@ -6,7 +6,7 @@
 
 ## Dependency compatibility and security
 
-- Optional GNN/OGB/PyTorch extras target PyTorch `>=2.10,<2.13` and PyG `>=2.8,<2.9` pending broader compatibility testing. This avoids the known affected PyTorch ranges in GHSA-53q9-r3pm-6pq6 and GHSA-63cw-57p8-fm3p while remaining within the PyG 2.8 supported matrix.
+- Optional GNN/OGB/PyTorch extras target PyTorch `>=2.13,<2.14` and PyG `>=2.8,<2.9` pending broader compatibility testing. This avoids the known affected PyTorch ranges in GHSA-53q9-r3pm-6pq6, GHSA-63cw-57p8-fm3p, and the 2.10.0-specific PYSEC-2026-139 finding. PyG 2.8.1 compatibility with PyTorch 2.13.0 is being verified by the RID CI matrix; it is not claimed as an upstream PyG-supported combination until that verification completes.
 - The release workflow audits the installed dependency set and separately audits normalized upstream `torch==2.10.0`, because the PyPI vulnerability service does not recognize the CPU wheel's local `+cpu` version suffix. It fails if either audit reports a vulnerability or if the normalized PyTorch record is absent/skipped.
 - RIDPy itself is not a PyPI dependency and is not audited by pip-audit as an upstream package.
 
