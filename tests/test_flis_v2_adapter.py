@@ -152,7 +152,7 @@ def test_v2_adapter_is_available_from_canonical_public_facade():
 
 def test_python_adapter_matches_shared_invalid_request_error_corpus():
     fixture = json.loads(
-        (FIXTURE_DIR / "flis-invalid-cases.json").read_text(encoding="utf-8")
+        (FIXTURE_DIR.parent / "invalid" / "flis-invalid-cases.json").read_text(encoding="utf-8")
     )
     assert fixture["spec_version"] == "2.0"
     assert fixture["operation"] == "compute_flis"
