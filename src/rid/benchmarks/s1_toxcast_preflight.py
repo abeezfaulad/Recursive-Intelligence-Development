@@ -36,19 +36,62 @@ def _stable_key(seed: int, namespace: str, value: str) -> str:
     return hashlib.sha256(payload).hexdigest()
 
 
-def _read_csv(path: Path) -> tuple[list[str], list[dict[str, str]]]:
+def _read_metadata(
+    path: Path, metadata_columns: list[str]
+) -> tuple[list[str], list[dict[str, str | None]]]:
+    """Read only compound metadata columns; never materialize query labels."""
     opener = gzip.open if path.suffix.lower() == ".gz" else open
     with opener(path, "rt", encoding="utf-8-sig", newline="") as stream:
-        reader = csv.DictReader(stream)
-        if not reader.fieldnames:
-            raise ValueError("input CSV must have a header")
-        rows = list(reader)
+        reader = csv.reader(stream)
+        try:
+            headers = next(reader)
+        except StopIteration as exc:
+            raise ValueError("input CSV must have a header") from exc
+        if not headers or len(set(headers)) != len(headers):
+            raise ValueError("input CSV must have unique, non-empty column names")
+        missing = [name for name in metadata_columns if name not in headers]
+        if missing:
+            raise ValueError(f"input CSV is missing metadata columns: {missing}")
+        selected = {name: headers.index(name) for name in metadata_columns}
+        rows: list[dict[str, str | None]] = []
+        for row_number, values in enumerate(reader, start=2):
+            if len(values) > len(headers):
+                raise ValueError(f"CSV row {row_number} has more fields than the header")
+            rows.append({
+                name: values[index] if index < len(values) else None
+                for name, index in selected.items()
+            })
         if not rows:
             raise ValueError("input CSV must contain at least one compound")
-        if any(None in row for row in rows):
-            raise ValueError("CSV rows have more fields than the header")
-        return list(reader.fieldnames), rows
+        return list(headers), rows
 
+
+def _read_training_labels(
+    path: Path, task_names: list[str], training_row_indices: set[int]
+) -> dict[int, dict[str, str | None]]:
+    """Access label cells only for rows already assigned to the training split."""
+    opener = gzip.open if path.suffix.lower() == ".gz" else open
+    with opener(path, "rt", encoding="utf-8-sig", newline="") as stream:
+        reader = csv.reader(stream)
+        headers = next(reader, None)
+        if headers is None:
+            raise ValueError("input CSV must have a header")
+        if any(task not in headers for task in task_names):
+            raise ValueError("task columns changed between metadata and label passes")
+        task_indices = {task: headers.index(task) for task in task_names}
+        result: dict[int, dict[str, str | None]] = {}
+        for row_index, values in enumerate(reader):
+            if row_index not in training_row_indices:
+                continue
+            if len(values) > len(headers):
+                raise ValueError(f"training CSV row {row_index + 2} has extra fields")
+            result[row_index] = {
+                task: values[index] if index < len(values) else None
+                for task, index in task_indices.items()
+            }
+        if set(result) != training_row_indices:
+            raise ValueError("training label pass did not cover every training compound")
+        return result
 
 def _rdkit_scaffolds(smiles_values: Iterable[str]) -> tuple[list[str], list[str]]:
     try:
@@ -141,25 +184,21 @@ def _parse_training_label(value: str, *, row_id: str, task: str) -> int | None:
 
 
 def _select_support(
-    rows: list[dict[str, str]],
+    training_labels: dict[int, dict[str, str | None]],
     task_names: list[str],
     row_ids: list[str],
     scaffolds: list[str],
-    scaffold_split: dict[str, str],
     seed: int,
     shots_per_class: int,
 ) -> tuple[dict[str, list[str]], dict[str, dict]]:
-    train_indices = [
-        index for index, scaffold in enumerate(scaffolds)
-        if scaffold_split[scaffold] == "train"
-    ]
+    train_indices = sorted(training_labels)
     support_sets: dict[str, list[str]] = {}
     audit: dict[str, dict] = {}
     for task in task_names:
         by_class: dict[int, dict[str, list[int]]] = {0: {}, 1: {}}
         for index in train_indices:
             label = _parse_training_label(
-                rows[index][task], row_id=row_ids[index], task=task
+                training_labels[index][task], row_id=row_ids[index], task=task
             )
             if label is not None:
                 by_class[label].setdefault(scaffolds[index], []).append(index)
@@ -240,7 +279,11 @@ def build_toxcast_preflight(
     if seed < 0 or shots_per_class < 1 or minimum_confirmatory_support_tasks < 1:
         raise ValueError("seed must be non-negative and task/support minima positive")
 
-    headers, rows = _read_csv(source)
+    metadata_columns = [
+        name for name in (smiles_column, id_column, scaffold_column)
+        if name in {"smiles", id_column, scaffold_column} or name == smiles_column
+    ]
+    headers, rows = _read_metadata(source, metadata_columns)
     if smiles_column not in headers:
         raise ValueError(f"missing SMILES column {smiles_column!r}")
     if task_columns is None:
@@ -251,7 +294,7 @@ def build_toxcast_preflight(
     if len(set(task_columns)) != len(task_columns):
         raise ValueError("task_columns must be unique")
 
-    smiles = [row[smiles_column].strip() for row in rows]
+    smiles = [str(row[smiles_column] or "").strip() for row in rows]
     if any(not value for value in smiles):
         raise ValueError("SMILES values must be non-empty")
 
@@ -274,8 +317,13 @@ def build_toxcast_preflight(
 
     scaffold_split = _allocate_scaffolds(scaffolds, seed)
     task_roles = _allocate_tasks(task_columns, seed)
+    training_row_indices = {
+        index for index, scaffold in enumerate(scaffolds)
+        if scaffold_split[scaffold] == "train"
+    }
+    training_labels = _read_training_labels(source, task_columns, training_row_indices)
     support_sets, support_audit = _select_support(
-        rows, task_columns, row_ids, scaffolds, scaffold_split,
+        training_labels, task_columns, row_ids, scaffolds,
         seed, shots_per_class,
     )
 
