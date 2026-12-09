@@ -12,6 +12,18 @@
 | S5 operational risk | Persistence tests only; adaptive policies may abstain; risk-adjusted-single breached budgets in some shifts | Fault-injection matrix and calibrated-risk/coverage protocol | NOT PASSED | Full-path tests; independent calibration outcomes; frozen α and coverage floor |
 | S6 cross-domain | Source planning only; no independent multi-domain replication | Four-family source audit, leakage controls, harm-limit and replication design | NOT PASSED | Independent licensed sources, family-specific limits, external reproduction |
 
+## Engineering remediation snapshot — 2026-12-09
+
+The following engineering remediation PRs were opened after the V2 adversarial audit. They are separate draft PRs and are not merged into `main`. Software remediation status does not change S1–S6 scientific acceptance states.
+
+| Finding | Remediation | Status at snapshot | Evidence boundary |
+|---|---|---|---|
+| F-16 release tag mutation/stale evidence | [PR #128](https://github.com/abeezfaulad/Recursive-Intelligence-Development/pull/128) | Draft; standard CI and validation-only release workflow passed | No release, tag creation/movement, or PyPI publication performed. Repository tag-protection rules still require owner verification. |
+| F-03 atomic retention commit; F-04 duplicate commits | [PR #129](https://github.com/abeezfaulad/Recursive-Intelligence-Development/pull/129) | Draft; SQLite transaction support added after CI exposed backend incompatibility; newest CI rerun pending | No passing claim until the latest full matrix completes. Proposal lifecycle and Bonferroni denominator correction remain separate work. |
+| F-01 face-local FLIS audit; F-06/F-07 Python numerical/coalition defects | [PR #130](https://github.com/abeezfaulad/Recursive-Intelligence-Development/pull/130) | Draft; regression tests added; CI pending | F-13 outward-rounded interval arithmetic and derivative-estimation error remain unresolved. |
+
+Still open from the engineering audit: F-02 acceptance-object authenticity; F-05 evidence-to-commit provenance and append-only review; F-08 Unicode canonical-order parity; F-09 Python Shapley API and dimension cap; F-10 Rust/shared-fixture conformance; F-11 scaling-benchmark validity; F-12 streaming/variance-controlled Hessian estimation; remaining F-13 certificate arithmetic; F-14 exception consistency; F-15 backend/history behavior; and G-06 repeated-call statistical error control. These must not be marked complete by association with the PRs above.
+
 ## Evidence taxonomy
 
 - **Observed software behavior:** tests of implementation under stated configurations.
