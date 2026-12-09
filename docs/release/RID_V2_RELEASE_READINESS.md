@@ -8,7 +8,7 @@ This document reconciles the repository's current implementation and evidence wi
 
 ## 1. Release identity and claims
 
-RID is an experimental research framework exploring structural interventions for future-task learning. The current Python distribution is RIDPy 1.0.0. The published `research-v2.1.0` tag is a research-generation prerelease; it does not mean that `ridpy==2.0.0` has been published, nor that the five modules have complete implementations in every language.
+RID is an experimental research framework exploring structural interventions for future-task learning. The published default-branch distribution is RIDPy 1.0.0; the principal V2 integration branch carries an unpublished RIDPy 2.0.0a1 alpha candidate. Neither that alpha nor the published `research-v2.1.0` research-generation tag is a stable `ridpy==2.0.0` release, and neither means that the five modules have complete implementations in every language.
 
 V2 must use one of these explicit labels:
 
@@ -300,7 +300,7 @@ The ToxCast AID-level pilot is inconclusive and underpowered for small effects; 
 
 ## 13. RIDPy V2 remediation branch update (2026-12-10)
 
-Draft remediation PR [#135](https://github.com/abeezfaulad/Recursive-Intelligence-Development/pull/135) targets the principal V2 integration branch and remains unmerged.
+Draft remediation PR [#135](https://github.com/abeezfaulad/Recursive-Intelligence-Development/pull/135) was merged into the principal integration branch `audit/rid-five-module-integration-2026-12-09` at `cd5ddf495f505923800775af66b63545553546ce67dbc9c2fb905c77671a7a61`; this did not merge parent PR #125 into `main`.
 
 ### Engineering remediations
 
@@ -331,7 +331,7 @@ The multi-language conformance workflow passed at commit `34af12232e5777fff2a91b
 
 ## 14. RIDPy V2 remediation update — source quarantine and F-13 subcase (2026-12-10)
 
-The current remediation PR [#135](https://github.com/abeezfaulad/Recursive-Intelligence-Development/pull/135) remains draft and unmerged.
+Remediation PR [#135](https://github.com/abeezfaulad/Recursive-Intelligence-Development/pull/135) has been merged into the parent integration branch, not into `main`. Parent integration PR #125 remains open and draft.
 
 - **Dataset quarantine is now source removal.** The recursive V2 source tree has no GOOD-PCBA/OGB runtime adapters under `src/rid`; the dataset-specific GOOD-PCBA tests and OGB workflow have also been removed. This prevents accidental dataset use through V2 imports, but does not settle the third-party licenses or grant redistribution rights.
 - **Logistic derivative certificate.** For mean binary logistic loss with affine intervention logits (z_r(x)=b_r+a_r^\top x), the global bound (M_3(A)=\frac1{10m}\sum_r\|a_r\|_1^3) follows from (\sup_{p\in[0,1]}|p(1-p)(1-2p)|=1/(6\sqrt3)<0.1) and the trilinear Cauchy–Schwarz bound. The public helper computes this from the design matrix with outward rounding. Regression tests additionally exercise third-tensor contractions across multiple cube points and directions and reject large-integer float overflow. This closes only the third-derivative-bound subproblem for that objective family; baseline gradient/Hessian inputs and their numerical error bounds remain caller obligations. It does not close general F-13.
@@ -339,4 +339,4 @@ The current remediation PR [#135](https://github.com/abeezfaulad/Recursive-Intel
 - **Supply chain:** completed run [48387906943](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48387906943) was inspected: Python pip-audit, npm audit and Rust cargo audit all exited 0; CycloneDX reports contained zero known vulnerability records. Python dev/GNN environment lock reproduction remains partial because no complete committed Python lockfile exists.
 - **Main release workflow:** PR [#128](https://github.com/abeezfaulad/Recursive-Intelligence-Development/pull/128) is still draft/unmerged. The legacy tag-triggered publisher remains active on `main` until that safety PR or an equivalent authorized change is merged.
 
-The most recent full conformance run before this source-tree-quarantine update passed at a previous remediation head. New full conformance, multi-language, and supply-chain workflows are queued for the latest source tree; the release decision remains **NOT READY** until those exact-head checks finish and the administrative/research blockers remain visible.
+The source-tree-quarantine remediation was merged into the parent integration branch. Exact-head checks must always be read from the latest parent-branch commit; earlier green runs are not substitutes for checks on a newer head. Parent PR #125 remains open/draft and unmerged into `main`. The release decision remains **NOT READY** while the scientific, mathematical, administrative-protection, and independent-review blockers remain open.
