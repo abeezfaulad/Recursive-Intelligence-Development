@@ -99,8 +99,8 @@ def analyze_manifest(manifest: dict) -> dict:
         },
         "paired_cluster_power_sensitivity": power_scenarios,
         "limitations": [
-            "The supplied family groups are provisional name-normalization groups.",
-            "The number of groups is not evidence that they are independent biological units.",
+            "The supplied group map is a candidate hierarchy and requires independent-unit review.",
+            "The number of groups is not evidence that the mapped assay IDs are independent biological units.",
             "ICC values and standardized effects are assumptions, not estimates from confirmatory outcomes.",
             "A formal power analysis requires a reviewed independent-unit definition, a development-only variance estimate, and a justified practical effect threshold.",
         ],
@@ -131,6 +131,14 @@ def analyze_development_pilot(
     import random
     from statistics import mean, stdev
 
+    if bootstrap_replicates < 1:
+        raise ValueError("bootstrap_replicates must be positive")
+    if pilot.get("confirmatory_query_labels_accessed") is not False:
+        raise ValueError("development pilot must not have accessed confirmatory query labels")
+    if manifest.get("leakage_controls", {}).get("confirmatory_query_label_values_parsed") is not False:
+        raise ValueError("preflight manifest does not certify confirmatory query-label blindness")
+    if pilot.get("primary_parameter_match_passed") is not True:
+        raise ValueError("primary parameter matching did not pass")
     task_names = manifest["dataset"]["task_names"]
     allocation = manifest["allocation"]
     task_to_group = allocation["task_to_group"]
@@ -188,6 +196,10 @@ def analyze_development_pilot(
         return sorted_values[lower] * (1.0 - fraction) + sorted_values[upper] * fraction
 
     confirmatory_cluster_count = len(confirmatory_groups)
+    if confirmatory_cluster_count < 2:
+        raise ValueError("at least two confirmatory assay clusters are required for power analysis")
+    if cluster_sd <= 0.0:
+        raise ValueError("development AID cluster standard deviation must be positive")
     alpha = 0.05
     raw_effects = (0.001, 0.002, 0.003, 0.004, 0.005)
     power_rows = []
