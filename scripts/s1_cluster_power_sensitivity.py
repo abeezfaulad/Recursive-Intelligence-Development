@@ -109,15 +109,24 @@ def analyze_manifest(manifest: dict) -> dict:
 
 
 def _raw_paired_t_power(n: int, raw_effect: float, cluster_sd: float, alpha: float = 0.05) -> float:
-    from scipy.stats import nct, t
+    import math
+    from scipy.stats import nct, norm, t
 
     degrees = n - 1
     critical = float(t.ppf(1.0 - alpha / 2.0, degrees))
     noncentrality = abs(raw_effect) / (cluster_sd / (n ** 0.5))
-    return float(
+    value = float(
         nct.sf(critical, degrees, noncentrality)
         + nct.cdf(-critical, degrees, noncentrality)
     )
+    if math.isfinite(value):
+        return value
+    # SciPy's noncentral-t CDF can overflow for extreme noncentrality.
+    # Fall back to the large-sample normal approximation rather than
+    # returning a NaN or silently corrupting the MDE search.
+    z = abs(raw_effect) / (cluster_sd / (n ** 0.5))
+    zcrit = float(norm.ppf(1.0 - alpha / 2.0))
+    return float(norm.cdf(-zcrit - z) + norm.sf(zcrit - z))
 
 
 def analyze_development_pilot(
@@ -217,9 +226,14 @@ def analyze_development_pilot(
             "clusters_for_80pct_power": n_required if n_required <= 2000 else None,
         })
 
-    low, high = 0.0, max(0.01, 4.0 * cluster_sd)
+    from scipy.stats import norm
+    low = 0.0
+    normal_mde_start = (
+        float(norm.ppf(1.0 - alpha / 2.0)) + float(norm.ppf(0.80))
+    ) * cluster_sd / math.sqrt(confirmatory_cluster_count)
+    high = max(1e-6, 1.5 * normal_mde_start)
     while _raw_paired_t_power(confirmatory_cluster_count, high, cluster_sd, alpha) < 0.80:
-        high *= 2.0
+        high *= 1.5
     for _ in range(80):
         middle = (low + high) / 2.0
         if _raw_paired_t_power(confirmatory_cluster_count, middle, cluster_sd, alpha) < 0.80:
@@ -260,7 +274,7 @@ def analyze_development_pilot(
         "minimum_detectable_absolute_effect_for_80pct_power": high,
         "limitations": [
             "Variance is estimated only from development tasks and development query labels.",
-            "Power uses a paired one-sample noncentral-t approximation on AID cluster means.",
+            "Power uses a paired one-sample noncentral-t approximation on AID cluster means, with a normal fallback if the noncentral-t CDF is non-finite.",
             "The calculation assumes AID clusters are independent; independent-unit review is still required.",
             "The confirmatory query labels are not read by this analysis.",
             "The effect grid is a sensitivity analysis, not a declared practical-effect threshold.",
