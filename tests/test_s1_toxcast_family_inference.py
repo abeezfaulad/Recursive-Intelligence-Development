@@ -17,7 +17,7 @@ def test_family_bootstrap_targets_equal_family_weighting_with_unequal_sizes():
     assert result["mean_family_weighted_candidate_minus_control"] == pytest.approx(0.5)
     assert result["mean_task_weighted_candidate_minus_control"] == pytest.approx(0.6)
     assert result["mean_candidate_minus_control"] == pytest.approx(0.6)
-    assert result["interval_estimand"] == "equal-family-weighted mean of within-family task means"
+    assert result["interval_estimand"] == "equal-weight mean of within-family mean task differences"
     assert result["family_cluster_count"] == 2
     assert result["task_count"] == 5
 
@@ -32,13 +32,15 @@ def test_family_bootstrap_is_deterministic():
     assert first == second
 
 
-def test_family_bootstrap_rejects_single_cluster():
-    with pytest.raises(ValueError, match="at least two"):
-        _family_cluster_bootstrap(
-            {0: 0.1, 1: 0.2},
-            {0: "only", 1: "only"},
-            seed=1,
-        )
+def test_family_bootstrap_marks_single_cluster_as_non_inferential():
+    result = _family_cluster_bootstrap(
+        {0: 0.1, 1: 0.2},
+        {0: "only", 1: "only"},
+        seed=1,
+    )
+    assert result["status"] == "insufficient_independent_clusters_for_interval"
+    assert result["family_cluster_bootstrap_95pct_interval"] is None
+    assert result["bootstrap_replicates"] == 0
 
 
 def test_family_bootstrap_rejects_missing_group_mapping():
