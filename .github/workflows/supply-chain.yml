@@ -126,7 +126,7 @@ jobs:
               "dependencies": dependencies,
           }
           Path("supply-chain-artifacts/rust-sbom.cdx.json").write_text(
-              json.dumps(bom, indent=2, sort_keys=True) + "\\n",
+              json.dumps(bom, indent=2, sort_keys=True) + "\n",
               encoding="utf-8",
           )
           PY
