@@ -63,12 +63,15 @@ jobs:
           curl --fail --location --retry 3 \
             https://deepchemdata.s3-us-west-1.amazonaws.com/datasets/toxcast_data.csv.gz \
             --output toxcast_data.csv.gz
-          sha256sum toxcast_data.csv.gz | tee toxcast_data.sha256
+          EXPECTED_SHA="02c8b96da666884a13746e4891fc10b4f81f51fa14e0060df1db7da0223b46c6"
+          ACTUAL_SHA="$(sha256sum toxcast_data.csv.gz | cut -d ' ' -f 1)"
+          echo "$ACTUAL_SHA  toxcast_data.csv.gz" | tee toxcast_data.sha256
+          test "$ACTUAL_SHA" = "$EXPECTED_SHA"
       - name: Run outcome-blind S1 preflight
         id: preflight
         continue-on-error: true
         run: |
-          DATA_SHA="$(cut -d ' ' -f 1 toxcast_data.sha256)"
+          DATA_SHA="02c8b96da666884a13746e4891fc10b4f81f51fa14e0060df1db7da0223b46c6"
           rid-s1-toxcast-preflight \
             --csv toxcast_data.csv.gz \
             --expected-sha256 "$DATA_SHA" \
