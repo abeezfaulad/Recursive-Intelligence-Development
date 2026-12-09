@@ -7,6 +7,7 @@ on:
   push:
     branches:
       - research/s1-task-feasibility-audit
+      - research/s1-toxcast-protocol
     paths:
       - ".github/workflows/s1-validation.yml"
       - "src/rid/benchmarks/s1_toxcast_fewshot.py"
