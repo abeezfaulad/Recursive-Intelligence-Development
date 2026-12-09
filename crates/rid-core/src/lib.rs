@@ -62,6 +62,14 @@ impl fmt::Display for FlisError {
 
 impl std::error::Error for FlisError {}
 
+fn is_unicode_white_space(character: char) -> bool {
+    matches!(character,
+        '\u{0009}'..='\u{000D}' | '\u{0020}' | '\u{0085}' | '\u{00A0}' |
+        '\u{1680}' | '\u{2000}'..='\u{200A}' | '\u{2028}' | '\u{2029}' |
+        '\u{202F}' | '\u{205F}' | '\u{3000}'
+    )
+}
+
 fn canonical(mut coalition: Vec<String>) -> Vec<String> {
     coalition.sort();
     coalition
@@ -83,7 +91,7 @@ pub fn compute_flis(
 
     let mut known = HashSet::with_capacity(n);
     for id in interventions {
-        if id.trim().is_empty() {
+        if id.is_empty() || id.chars().all(is_unicode_white_space) {
             return Err(FlisError::EmptyIdentifier);
         }
         if !known.insert(id.clone()) {
@@ -219,6 +227,16 @@ mod tests {
             row(&["a", "b"], -1.7e308),
         ];
         assert_eq!(compute_flis(&items, &losses), Err(FlisError::NonFiniteResult));
+    }
+
+    #[test]
+    fn uses_the_normative_unicode_white_space_set() {
+        let whitespace_only = vec!["\u{0085}".into()];
+        assert_eq!(compute_flis(&whitespace_only, &[]), Err(FlisError::EmptyIdentifier));
+        // U+001C is not in Unicode White_Space, despite some runtime predicates.
+        let control = vec!["\u{001C}".into()];
+        let losses = vec![row(&[], 1.0), row(&["\u{001C}"], 0.5)];
+        assert!(compute_flis(&control, &losses).is_ok());
     }
 
     #[test]
