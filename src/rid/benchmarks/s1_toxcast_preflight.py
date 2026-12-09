@@ -164,7 +164,9 @@ def _allocate_tasks(task_names: list[str], seed: int) -> dict[str, str]:
     }
 
 
-def _parse_training_label(value: str, *, row_id: str, task: str) -> int | None:
+def _parse_training_label(value: str | None, *, row_id: str, task: str) -> int | None:
+    if value is None:
+        return None
     normalized = value.strip()
     if normalized in {"", "NA", "NaN", "nan", "null", "None", "-1"}:
         return None
@@ -245,7 +247,7 @@ def _select_support(
             "selected_negative_scaffold_ids": selected_negative_scaffolds,
             "support_feasible": bool(feasible),
         }
-        if feasible and scaffold_split:
+        if feasible:
             support_sets[task] = selected
     return support_sets, audit
 
