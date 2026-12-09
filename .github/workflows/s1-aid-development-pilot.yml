@@ -1,0 +1,80 @@
+name: S1 EPA v2 AID-level development pilot
+
+on:
+  push:
+    branches:
+      - research/s1-task-feasibility-audit
+    paths:
+      - ".github/workflows/s1-aid-development-pilot.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  aid-development-pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Retrieve pinned S1 implementation snapshot
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p rid source results
+          curl --fail --location --retry 3 --connect-timeout 30 --max-time 600 \
+            https://api.github.com/repos/abeezfaulad/Recursive-Intelligence-Development/tarball/4f36bea52ab286529613470f1e6284d833a8666085527eb778dfd90b0ceb4fcd \
+            --output source/rid-source.tar.gz
+          tar -xzf source/rid-source.tar.gz --strip-components=1 -C rid
+          test -f rid/pyproject.toml
+          sha256sum source/rid-source.tar.gz | tee source/RID_SOURCE_SHA256
+      - name: Retrieve pinned dataset and AID-level preflight artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 4 --connect-timeout 30 --max-time 600 \
+            https://deepchemdata.s3-us-west-1.amazonaws.com/datasets/toxcast_data.csv.gz \
+            --output source/toxcast_data.csv.gz
+          echo "02c8b96da666884a13746e4891fc10b4f81f51fa14e0060df1db7da0223b46c6  source/toxcast_data.csv.gz" | sha256sum --check
+          gh run download 48256701692 \
+            --repo abeezfaulad/Recursive-Intelligence-Development \
+            --name s1-historical-assay-level-split-audit \
+            --dir results
+          test -f results/results/preflight/manifest_aid.json
+          test -f results/results/task_group_map_aid.json
+      - name: Install CPU graph dependencies
+        working-directory: rid
+        env:
+          PIP_NO_CACHE_DIR: "1"
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -e ".[dev,gnn,toxcast]"
+      - name: Run all AID-held-out development tasks
+        working-directory: rid
+        run: |
+          python -m rid.benchmarks.s1_toxcast_fewshot \
+            --csv ../source/toxcast_data.csv.gz \
+            --manifest ../results/results/preflight/manifest_aid.json \
+            --task-group-map ../results/results/task_group_map_aid.json \
+            --output-dir ../results/aid-development-pilot \
+            --seeds 2026 2027 2028 \
+            --epochs 3 \
+            --batch-size 64 \
+            --hidden-channels 64 \
+            --device cpu \
+            --max-training-graphs 512
+      - name: Upload AID-level development evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: s1-epa-v2-aid-development-pilot
+          path: |
+            results/results/preflight/manifest_aid.json
+            results/results/task_group_map_aid.json
+            results/aid-development-pilot/
+            source/
+          if-no-files-found: warn
+          retention-days: 30
