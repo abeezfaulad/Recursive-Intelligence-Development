@@ -219,7 +219,7 @@ def run_preflight(
     *,
     output_dir: str | Path = "goodpcba-preflight-results",
     seed: int = 2026,
-) -> dict
+) -> dict:
     """Disabled: GOOD-PCBA is retired pending source-specific rights review."""
     raise RuntimeError(
         "GOOD-PCBA preflight is retired: source-specific data rights remain "
