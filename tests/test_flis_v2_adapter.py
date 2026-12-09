@@ -148,3 +148,16 @@ def test_v2_adapter_is_available_from_canonical_public_facade():
     assert rid.compute_flis_v2 is public_compute_flis_v2
     assert rid.FLISV2Error is PublicFLISV2Error
     assert PublicMaxInterventions == 20
+
+
+def test_python_adapter_matches_shared_invalid_request_error_corpus():
+    fixture = json.loads(
+        (FIXTURE_DIR / "flis-invalid-cases.json").read_text(encoding="utf-8")
+    )
+    assert fixture["spec_version"] == "2.0"
+    assert fixture["operation"] == "compute_flis"
+
+    for case in fixture["cases"]:
+        with pytest.raises(FLISV2Error) as error:
+            compute_flis_v2(case["request"])
+        assert error.value.code == case["expected_error_code"], case["id"]
