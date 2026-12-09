@@ -13,29 +13,29 @@ Legend: `PASS (CI only)` means the exact PR head has the listed completed succes
 |---|---|---|---|---:|---|---|---|
 | #128 | Release workflow safety | `fix/rid-v2-release-evidence-immutability` | `2cbe0042fe4c73855eeb54ec5e6948de3f2b53d01439b0ff076d77200758677b` | 2 | 7/7 success | None recorded | First review candidate; verify owner approval and repository protections |
 | #130 | FLIS numerical correctness | `fix/flis-local-certificate-audit` | `0037925ff5dc26c1abd03f0fa9602838df4394b1b3de231a139e35b40d0d26be` | 11 | 6/6 success | Principal review comment posted | Derivative-error propagation/outward widening added; F-13 remains open because caller-supplied third-derivative bounds and formal interval proof are unresolved |
-| #129 | LKR atomic commits | `fix/atomic-retention-commits` | `8ddff3a827a6e78e8c2e05687510725aa66c315693e9cdcbdd5a2d5d593bb528` | 5 | 6 workflows queued/in progress | Principal review comment posted | Added defensive snapshots, CandidateEvaluation/patch validation, and strict version validation; latest exact-head CI pending |
+| #129 | LKR atomic commits | `fix/atomic-retention-commits` | `9c3e812d3484b874a0da05c810e649b10dd2fd8b3f966a641d869d240a43dd36` | 7 | 3/6 success; 3 pending | Principal review comment posted | Added defensive snapshots, CandidateEvaluation/patch and initial-state validation, strict version validation; OGB smoke gated to manual dispatch |
 | #127 | Cross-language FLIS | `task-7/multilanguage-conformance` | `18d82979f0372726c30b4b591072c23b97c1db2ba6254e29c4df40795243527e` | 26 | 2/7 success; 5 pending | Principal review comment posted | Python error mapping corrected after first CI exposed two missed branches; rerun pending. Rust/TS Shapley overflow checks included; full five-module ports remain out of scope |
-| #125 | Five-module integration | `audit/rid-five-module-integration-2026-12-09` | `677a42f25dd49db4e923a4b698dbf57ba652b06d714ac84a0196535f2ea193a4` | 13+ | 6 workflows queued/in progress | Principal integration comment posted | Integrated PR #129 transaction semantics; stale-evaluation tests now cover memory and SQLite. Previous CI failures fixed; latest exact-head run pending |
-| #126 | Scientific evidence protocols | `research/s2-s6-scientific-validation-2026-12-09` | `9bb3eaa42495b83b4b53dfed11a185225115287f68131dcc0c1dab9505569f1c` | 7 | Exact-head CI pending | Principal status comment posted | Tracker now also records manual-only OGB smoke gate; GOOD-PCBA retired; S1–S6 remain NOT PASSED |
-| #131 | Release-control documentation | `integration/ridpy-v2-release-control` | `9f2cc2769dba90d4c82a7c3292f21fb02cf92b995dac3b7f71f2503a82d63855` | 4 | 6/6 success | None recorded | Updated matrix, blockers, and completion log; this control PR remains draft |
+| #125 | Five-module integration | `audit/rid-five-module-integration-2026-12-09` | `0e2955a7c21b8e2447622a4420846ea6d6287927486143150e8f8d26b2ad527d` | 16 | 4/6 success; 2 pending | Principal integration comment posted | Integrated PR #129 transaction semantics; stale-evaluation tests cover memory and SQLite; OGB smoke gated to manual dispatch. Await 2 remaining checks |
+| #126 | Scientific evidence protocols | `research/s2-s6-scientific-validation-2026-12-09` | `c25bde0bb44216ecf9d2dfae279fbb2c808a6ee872421a5c49eda1eccb386f10` | 8 | 3/6 success; 3 pending | Principal status comment posted | Tracker records GOOD-PCBA retirement and manual-only OGB smoke; S1–S6 remain NOT PASSED |
+| #131 | Release-control documentation | `integration/ridpy-v2-release-control` | `5d4098d9b2817a06b5a63be728b10049985d49e118ab0faaddad55e16255871f` | 5 | 2/6 success; 4 pending | None recorded | Updated matrix/blockers/log and manual-only OGB workflow; draft control PR |
 | #124 | Package candidate | `release/ridpy-2.0.0a1` | `4d7cd002fedaaf3a94bded6ec5f66bf71d611da3c218c3fccda9168c9310592c` | 12 | 7/7 success | None recorded | Alpha candidate only; do not merge/publish. Create a new stable 2.0.0 candidate after integration |
 | #132 | Software/data licensing boundary | `docs/apache-license-and-dataset-boundary` | `6d469a223b5f6da6622c414d140069f6296ec9f0aea0992b5bdbbaf9b5eb66dd` | 4 | 6/6 success | Principal review comment posted | Clarifies Apache-2.0 software vs data terms; obsolete license classifier removed for PEP 639 compatibility |
 | #133 | GOOD-PCBA operational retirement | `chore/retire-goodpcba-ci-and-cli` | `12d5103c61bea667037b7fd686cbf499a24a9ae12353157a4d0216a865c669dd` | 5 | 5/5 success | None recorded | Deletes active GOOD-PCBA workflows and package CLI entry points; draft, not merged |
-| #134 | S1 experiment workflow safety | `research/gate-automatic-ogb-data-smoke` | `491a4f243a8d208290f0f928fd825ce68ccff50afe7660643f60c3924528379b` | 1 | Exact-head CI pending | None recorded | PR runs core tests only; OGB data smoke requires explicit manual dispatch and successful validation; no data experiment run |
+| #134 | S1 experiment workflow safety | `research/gate-automatic-ogb-data-smoke` | `491a4f243a8d208290f0f928fd825ce68ccff50afe7660643f60c3924528379b` | 1 | 6/6 success | Principal comment posted | PR runs core tests only; OGB data smoke requires explicit manual dispatch and successful validation; data-smoke job skipped on PR |
 | #67 | Dataset licensing/provenance | `docs/goodpcba-license-audit` | `ff8d953c5ac3ec070f1abf792b171ce074b35bf6852e868bc6512b3b7817df0f` | 2 | Not counted as release CI | None recorded | Historical source-term audit; no permission obtained or claimed. Dataset retired from active pipeline |
 
 ### Current exact-head CI status
 
 - #124: 7/7 successful (alpha candidate; not suitable for stable release).
-- #125: 6 workflows queued/in progress on the current head; prior run failures led to fixes in patch validation, unique candidate IDs, and rollback test expectations.
-- #126: 5/6 successful, 1 pending.
+- #125: 4/6 successful, 2 pending on current head; package build and OGB manual-only validation passed.
+- #126: 3/6 successful, 3 pending on the current docs/workflow-gate head.
 - #127: 7/7 successful after correcting two error-code assertions and adding Rust/TypeScript Shapley overflow checks.
 - #128: 7/7 successful; validation-only, non-publishing branch.
 - #129: 6/6 successful.
 - #130: 6/6 successful.
-- #129: 6 workflows queued/in progress on the latest input-validation head.
+- #129: 3/6 successful, 3 pending on current input-validation head.
 - #131: 6/6 successful at head `9f2cc2769dba90d4c82a7c3292f21fb02cf92b995dac3b7f71f2503a82d63855`.
-- #134: exact-head CI pending after adding a dependency from the data-smoke job to successful validation.
+- #134: 6/6 successful; PR validation passed and data-smoke was skipped.
 - #132: 6/6 successful after PEP 639 fix.
 - #133: 5/5 successful; GOOD-PCBA workflow/CLI retirement remains unmerged.
 
@@ -45,11 +45,15 @@ Legend: `PASS (CI only)` means the exact PR head has the listed completed succes
 | PRs | Shared paths | Required resolution |
 |---|---|---|
 | #125 + #127 | `src/rid/api.py` | Integrate one canonical export/API contract |
-| #125 + #129 | `src/rid/engine.py`, `src/rid/lkr/sqlite_store.py`, `src/rid/lkr/store.py` | Review transaction semantics and shared tests together |
+| #125 + #129 | `src/rid/engine.py`, `src/rid/lkr/sqlite_store.py`, `src/rid/lkr/store.py` | #125 now incorporates the transaction contract; verify identical behavior and combined concurrency/rollback tests |
 | #125 + #130 | `src/rid/api.py` | Reconcile API exports and audit result schema |
 | #127 + #130 | `src/rid/api.py`, `src/rid/core/__init__.py` | Reconcile FLIS v2 adapter and numerical audit exports |
+| #124 + #132 | `README.md` | Replace alpha-candidate wording with stable release status while retaining the Apache/data licensing boundary |
+| #124 + #133 | `pyproject.toml`, `.github/workflows/package.yml` | Preserve stable packaging metadata while removing retired GOOD-PCBA CLI checks |
+| #124/#125/#126/#129/#131/#134 | `.github/workflows/ogb-molhiv.yml` | Keep the manual-only OGB data-smoke gate; no automatic real-data training on PRs |
 
 No PR in the matrix is approved for merge merely because its CI is green. Recompute conflicts after each integration commit.
+
 
 ## 3. Release gate matrix
 
@@ -94,11 +98,11 @@ GOOD-PCBA is retired from active RID research and release validation. Do not run
 ## 7. Integration order
 
 1. #128 release workflow safety (branch hardened; main still needs integration).
-2. #130 FLIS numerical correctness.
-3. #129 LKR atomicity.
-4. #127 language-neutral FLIS contract.
-5. #125 five-module integration.
-6. #126 evidence and documentation reconciliation; incorporate #67 licensing status.
+2. #133 GOOD-PCBA retirement and #134 OGB automatic-experiment gate.
+3. #130 FLIS numerical correctness (F-13 still open).
+4. #129 LKR atomicity and #125 five-module transaction integration.
+5. #127 language-neutral FLIS contract.
+6. #126 evidence protocols and #132 licensing boundary; S1–S6 remain NOT PASSED.
 7. Build a new stable package candidate at `2.0.0`, replacing rather than publishing the alpha path.
 8. Run all gates against one exact commit and obtain independent review.
 9. Obtain explicit user authorization before stable publication.
@@ -117,4 +121,4 @@ Update this matrix after each exact-head change, review, merge, validation run, 
 - PR #132 — corrected PEP 639 classifier issue; new CI pending.
 - PR #127 — review comment #7550597782 identifies overflow error-category mismatch in the Python adapter. Change requested; not merged.
 
-No independent review has been recorded. PR #131 head `9f2cc2769dba90d4c82a7c3292f21fb02cf92b995dac3b7f71f2503a82d63855` has 6/6 CI success. PR #132 prior CI failed because the obsolete Apache license classifier is rejected by modern setuptools; commit `6d469a2` removes it and needs a new CI result. PR #133 has 5/5 CI success. PR #134 gates the OGB real-data smoke behind explicit manual dispatch; exact-head CI pending. Main remains `2db2a9bb1e6d8be157bf7755321cd3497c47bbe850d0e6dc4662e9cca36c551e`; no PRs have been merged. Re-fetch PR heads, comments and checks before continuing.
+No independent review has been recorded. PR #131 head `9f2cc2769dba90d4c82a7c3292f21fb02cf92b995dac3b7f71f2503a82d63855` has 6/6 CI success. PR #132 prior CI failed because the obsolete Apache license classifier is rejected by modern setuptools; commit `6d469a2` removes it and needs a new CI result. PR #133 has 5/5 CI success. PR #134 gates the OGB real-data smoke behind explicit manual dispatch; exact-head CI 6/6 passed, with data-smoke skipped on PR. Main remains `2db2a9bb1e6d8be157bf7755321cd3497c47bbe850d0e6dc4662e9cca36c551e`; no PRs have been merged. Re-fetch PR heads, comments and checks before continuing.
