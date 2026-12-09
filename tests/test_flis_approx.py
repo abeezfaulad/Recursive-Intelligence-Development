@@ -312,6 +312,8 @@ def test_binary_logistic_affine_certificate_is_uniform_and_outward_rounded():
     one_dimensional_bound = binary_logistic_affine_third_derivative_bound([[1.0]])
     assert abs(coefficient) <= one_dimensional_bound
     assert Decimal.from_float(one_dimensional_bound) >= Decimal("0.1")
+    # The nearest binary64 value is already above 0.1, so no extra ULP is needed.
+    assert one_dimensional_bound == float(Decimal("0.1"))
 
 
 def test_binary_logistic_affine_certificate_is_zero_for_zero_design():
