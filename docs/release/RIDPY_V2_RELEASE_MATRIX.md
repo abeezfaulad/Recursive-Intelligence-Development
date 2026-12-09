@@ -238,3 +238,16 @@ Completed successfully on this exact head:
 - Push-triggered RID Five-Module Integration Audit conformance job.
 
 Still running: the same-runner Python/Rust/TypeScript timing comparison. Do not call the combined PR fully green until this job completes. PR #125 remains draft/unmerged and has no independent review.
+ 
+
+## 2026-12-09 — Final combined candidate head and CI queue
+
+PR #125 latest exact head is `b47257bba746a8aa041dd32b91a15961534847e187402fcc34b7547bfb38eac1` (draft, open, GitHub reports mergeable=true). This head adds regression checks that prevent the V2 package from reintroducing OGB/GOOD-PCBA extras or console entry points and prevent tag-triggered publishing from returning.
+
+- OGB data-access-disabled validation: passed.
+- Python FLIS reference fixtures: passed.
+- Remaining exact-head workflows (Python compatibility, benchmark/PyTorch, package build, optional GCN/GAT, Rust/TypeScript FLIS and timing): in progress/queued at the last poll; no failure recorded.
+- Push-triggered five-module integration conformance passed on the preceding code-equivalent head; the latest commit is documentation/test-only and has its own push audit queued.
+- The full prior code-equivalent head `36879a154edb317b63737b1aa025af88f0f36085fa39075ed71ecaec7d277667` passed package, benchmark/core, optional GCN/GAT, OGB-disabled validation, Rust, TypeScript, Python fixtures, same-runner timing, and push conformance. Its Python 3.10–3.13 matrix also passed. The newer head still needs its own exact-head CI completion.
+
+No independent review is recorded. Main remains at 1.0.0 with the tag-triggered publisher; the V2 integration remains unmerged and unreleased. S1–S6 NOT PASSED; F-13 open; no dataset rights clearance.
