@@ -8,9 +8,9 @@
 
 | Open item | Evidence found or created | Strength now | Remaining gap |
 |---|---|---|---|
-| 1. GINE/MLP stability | Published GIN structural-stability theorems; derived a layerwise perturbation certificate for this repository's GINE block under fixed-node, bounded-degree, bounded-feature assumptions; existing scaffold-disjoint loader and paired callbacks | Formal conditional result + reproducible implementation audit plan | Numerically instantiate constants on pinned GOOD-PCBA model/data; compare bound with actual drift; no global training-trajectory guarantee |
-| 2. Neural Hessian certification | Published SmoothHess method for Gaussian-smoothed ReLU interactions; identified why raw ReLU Hessian is zero a.e. / distributional at kinks; exact FLIS remains an available non-derivative reference | Literature-backed method choice and precise estimand | Implement estimator, preregister smoothing scale, quantify MC error and compare against exact coalition dividends |
-| 3. Real-task FLIS estimation | Existing GOOD-PCBA archive hash, scaffold-disjoint train/OOD validation/test preflight, discovery/validation scaffold split, per-scaffold paired callback and cluster bootstrap; added bounded cluster-level Hoeffding interval helper | Existing leakage controls + new finite-sample inference implementation/tests | Run on pinned real archive; justify independent scaffold sampling; choose and freeze clipping bound and family size before outcomes |
+| 1. GINE/MLP stability | Published GIN structural-stability theorems; derived and implemented a layerwise perturbation certificate for this repository's GINE block; compared its bound with actual logits on paired toy graphs | Formal conditional result + 30 passing CPU PyTorch/PyG tests on push and PR | Numerically instantiate constants on pinned GOOD-PCBA data; compare bound informativeness on real scaffolds; no global training-trajectory guarantee |
+| 2. Neural Hessian certification | Published SmoothHess method; implemented Gaussian-smoothed Hessian estimator from gradients; quadratic and ReLU calibration tests | Working estimator + numerical calibration tests; lightweight CI passed | Preregister smoothing scale and MC budget for RID models; compare against exact coalition dividends on held-out interventions |
+| 3. Real-task FLIS estimation | Existing GOOD-PCBA archive hash and scaffold splits; added bounded cluster-level Hoeffding interval, clipped-BCE metric, and range/alignment tests | Executable finite-sample inference and bounded metric; lightweight CI passed | Run on pinned real archive; justify independent scaffold sampling; freeze clipping bound and candidate family before outcomes |
 | 4. Independent mathematical review | External published results used for adversarial comparison; proof-obligation checklist below | Literature triangulation, not independent peer review | A mathematically qualified person outside the RID authoring process must review the proofs and implementation |
 
 ---
@@ -219,3 +219,11 @@ A reviewer not involved in deriving the results should be asked to independently
 ## Evidence boundary
 
 This dossier creates a model-specific mathematical route, an executable bounded cluster-inference primitive, and a literature-grounded Hessian alternative. It does **not** claim that the GINE certificate has already been evaluated on the pinned real dataset, that SmoothHess has already been implemented in RID, that real-task FLIS has passed, or that independent review has occurred.
+
+
+## Current CI evidence (2026-12-09)
+
+- Lightweight theorem/inference workflow on the current branch head: **36 passed, 28 skipped**. Skips are optional PyTorch/PyG tests not installed in that job.
+- Dedicated CPU PyTorch/PyG workflow on the current branch head: **30 passed** for `tests/test_goodpcba_gine_state_intervention.py` and `tests/test_goodpcba_gnn.py`, on both push and pull-request events.
+- The GINE test suite includes a paired-graph check that compares the computed structural-stability upper bound with the actual logit drift of the implemented GINE model.
+- These are deterministic toy-graph/software checks. They are not a real GOOD-PCBA confirmatory FLIS experiment and do not substitute for external mathematical review.
