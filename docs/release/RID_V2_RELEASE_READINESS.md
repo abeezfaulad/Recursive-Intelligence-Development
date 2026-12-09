@@ -1,0 +1,162 @@
+# RID V2 release-readiness audit
+
+**Snapshot:** 2026-12-09  
+**Target:** RID research V2 package and release  
+**Decision:** NOT READY for a validated or superiority-claiming V2 release. A clearly labelled experimental software/research release may be prepared only after the software, reproducibility, documentation, and provenance gates below are satisfied.
+
+This document reconciles the repository's current implementation and evidence with the limitations identified in the external review. It is a release-control document, not evidence that any gate has passed.
+
+## 1. Release identity and claims
+
+RID is an experimental research framework exploring structural interventions for future-task learning. The current Python distribution is RIDPy 1.0.0. The published `research-v2.1.0` tag is a research-generation prerelease; it does not mean that `ridpy==2.0.0` has been published, nor that the five modules have complete implementations in every language.
+
+V2 must use one of these explicit labels:
+
+- **Experimental software release:** software interfaces and reproducibility are packaged; scientific superiority remains unproven.
+- **Validated research release:** requires the relevant confirmatory evidence and independent reviews. This label is not currently justified.
+- **Production system:** out of scope for V2 unless separate security, operational, deployment, and support gates are completed.
+
+Prohibited claims until supported by new evidence: general intelligence improvement, universal transfer benefit, universal safety, superiority to PyTorch/TensorFlow, production readiness, and novelty of FLIS or RID as a whole.
+
+## 2. External review: disposition of each criticism
+
+| Review criticism | Current disposition | V2 action |
+|---|---|---|
+| Not a production autonomous system | Accurate scope boundary | Keep explicit; do not market as autonomous production AI |
+| No proven superiority | Accurate | Preserve negative and inconclusive results; gate all superiority claims on S1–S6 |
+| Not a PyTorch/TensorFlow replacement | Accurate | Position PyTorch as an optional backend; do not build a framework-replacement claim |
+| No demonstrated RID-specific neural advantage | Accurate | Integrate structural proposals with neural adaptation only behind matched controls and independent validation |
+| Minimal MLP engine | Accurate | Document NumPy/PyTorch MLP scope; add no unsupported claims about convolution, attention, distributed or mixed-precision support |
+| API cannot verify evidence truth or split independence | Accurate | Strengthen typed provenance and fail-closed validation; state that caller-owned data provenance still needs external verification |
+| Model state is parameter transfer, not general interchange | Accurate | Version the current format and document its exact scope; defer optimizer/graph interchange |
+| Few-shot transfer not demonstrated | Accurate | S1 remains incomplete; design a fresh confirmatory study |
+| Conservative policy did not beat no-change | Preserve as negative evidence | Report coverage and utility together; do not present zero admissions as safety success |
+| GNN results depend on task generator | Preserve | Report per-family heterogeneity and task-generator sensitivity |
+| Smoke tests are not benchmarks | Accurate | Label every smoke, pilot, and confirmatory result distinctly |
+| Mathematics is conditional | Accurate | Publish assumptions, counterexamples, proof scope, and independent review status |
+| Single-maintainer / limited external engagement | Accurate risk | Add contribution guide, issue templates, reproducible reviewer packet, and invite independent review; do not imply community validation |
+
+## 3. S1–S6 scientific gates
+
+The six milestones are sequential for official superiority evidence. Only the earliest incomplete milestone may be active. Exploratory engineering on later topics may be retained, but it must not be reported as a passed milestone.
+
+### S1 — Future-task few-shot adaptation
+
+**Status: NOT PASSED / incomplete.**
+
+- The original GOOD-PCBA development attempt did not demonstrate an advantage.
+- The v1 confirmatory execution failed during result assembly after loading the official OOD confirmatory payload and evaluating the 31 preassigned task identities. Those identities are consumed and must not be reused for a confirmatory claim.
+- This is an execution failure, not a positive or negative confirmatory result.
+- PR #107's later GINE stability audit is a topology stress test, not the missing five-arm few-shot transfer experiment. Its global certificate was below the observed drift for 256/256 cases but beat the pairwise triangle bound in 0/256 cases; the certificate is therefore empirically vacuous at the tested scale.
+
+**Required next work:** repair and regression-test the runner without accessing any confirmatory data; design a chemically valid intervention or label-preserving internal-state intervention; parameter-match controls; freeze estimand, margins, power, splits, seeds, code and analysis; reserve a fresh independent test source/task set; execute once and report every arm and failure. Do not reuse the consumed 31 identities.
+
+### S2 — Knowledge retention
+
+**Status: NOT PASSED / blocked as an official milestone.**
+
+Exploratory evidence is mixed, including cases where RID did not improve forgetting and cases where the retention/acquisition trade-off remains unresolved. A conditional smoothness-based bound is not empirical retention evidence.
+
+**Required next work after S1 passes:** predeclare old-task panel and damage estimand; compare RID with matched controls on a sequential task stream; show reduced old-task degradation while new-task performance remains within a non-inferiority margin; report cumulative retention and uncertainty.
+
+### S3 — Relational structure and FLIS attribution
+
+**Status: NOT PASSED / blocked as an official milestone.**
+
+Synthetic recovery and Hessian-interval tests are useful mechanism checks, not real-data attribution. A real-data intervention study remains to be run.
+
+**Required next work after S2 passes:** execute a preregistered factorial study separating relation features, FLIS selection, and their interaction; match parameters, compute, and information; include shuffled and negative controls; validate exact and approximate FLIS; report the interaction contrast and uncertainty.
+
+### S4 — Matched-budget efficiency
+
+**Status: NOT PASSED / blocked as an official milestone.**
+
+The synthetic fixed-quality pilot suggests fewer training rows and lower query error in that microbenchmark, but timing intervals crossed zero and traced allocation increased by about 90.6 KB. No general runtime or memory advantage is established.
+
+**Required next work after S3 passes:** measure quality/resource Pareto curves on declared hardware with interleaved method order, warmups, repeated seeds, peak memory, throughput, and energy where measurable. Pass only a preregistered practical resource margin at matched quality.
+
+### S5 — Uncertainty, harmful-update control, useful coverage
+
+**Status: NOT PASSED / blocked as an official milestone.**
+
+SQLite multi-process integrity tests support the tested local storage configuration only. They do not establish calibrated uncertainty, low harmful-admission risk, or useful coverage.
+
+**Required next work after S4 passes:** validate calibration on independent outcomes; predeclare minimum useful coverage and maximum harmful-admission risk; bound both with appropriate one-sided intervals; account for repeated adaptive decisions; test the actual commit path.
+
+### S6 — Cross-domain generalization and independent replication
+
+**Status: NOT PASSED / blocked as an official milestone.**
+
+Dataset-source planning is not cross-domain validation. No independent multi-domain replication is complete.
+
+**Required next work after S5 passes:** test at least three independently sourced task families across at least two materially distinct domains; freeze shared mechanisms and per-domain harm margins; report heterogeneity and failures; obtain an independent end-to-end reproduction.
+
+## 4. Mathematical foundation and FLIS
+
+The mathematical package must distinguish:
+
+1. Exact finite-set interaction identities (Möbius inversion) from claims about usefulness.
+2. Taylor/Hessian approximations from exact FLIS, with the expansion point, smoothness domain, derivative bound, truncation order, and remainder stated.
+3. Smoothed Hessian estimates for nonsmooth ReLU networks from raw pointwise Hessians; these are not interchangeable.
+4. Conditional few-step adaptation stability from query generalization or actual neural-network superiority.
+5. A theorem's mathematical validity from the implementation satisfying its assumptions.
+
+PR #107 reports successful focused tests and a GOOD-PCBA GINE stability audit, but its global certificate was vacuous at the tested scale. Tightening the certificate is a research task, not a release-note wording fix. The mathematical claims also require independent human review and a literature/originality audit before novelty claims.
+
+## 5. Software and package completion gates
+
+### Python package
+
+- [ ] Clean install from source and exact wheel in isolated environments.
+- [ ] Test supported Python versions and declared optional extras (NumPy, PyTorch, GNN/OGB where supported).
+- [ ] API compatibility and deprecation policy documented.
+- [ ] Determinism, persistence, corrupt-state rejection, and model-state round-trip tested.
+- [ ] Security/dependency/license audit and SBOM or equivalent dependency inventory.
+- [ ] Reproducible build metadata and release checksums.
+- [ ] Examples run from a clean environment and clearly mark illustrative data.
+
+### Cross-language package
+
+- [ ] Rust and TypeScript finite-set FLIS kernels pass shared fixtures.
+- [ ] Explicitly label Rust/TypeScript as FLIS kernel prototypes, not complete ports of all five modules.
+- [ ] Publish language-specific API docs, versioning, compatibility matrix, and package artifacts only after independent clean-install checks.
+- [ ] Do not promise identical floating-point results where numeric semantics differ; define tolerances and canonical fixtures.
+
+### Five-module integration
+
+- [ ] ASSE: typed, bounded proposals cannot bypass the guarded commit path.
+- [ ] SDPE: hypotheses carry provenance, uncertainty, falsification criteria, and researcher review state.
+- [ ] SFS: simulation uncertainty and calibration limits are explicit.
+- [ ] LKR: atomic versioning, checksums, rollback, backup/restore, concurrency and crash/fault recovery are tested.
+- [ ] CKEE: observed and simulated outcomes remain distinct; assumptions and leakage controls are explicit.
+- [ ] Integration: common versioned state/proposal/evidence schema; provenance preserved end-to-end; every mutation passes through one guarded commit boundary.
+
+### Evidence and reproducibility
+
+- [ ] Every result is tagged as unit test, smoke, exploratory pilot, development, confirmatory, or independent replication.
+- [ ] Protocol, source revision, data hashes, seeds, estimand, practical margin, sample-size plan, exclusions and analysis are frozen before confirmatory outcomes.
+- [ ] No consumed holdout is reused.
+- [ ] Raw per-task or per-seed results, uncertainty, coverage, abstentions, resource metrics, and negative results are retained.
+- [ ] Reproduction instructions work from a clean checkout.
+- [ ] Independent reviewers can reproduce the key result without privileged access to author-only context.
+
+## 6. Release decision rule
+
+A V2 **experimental software release** can be considered when all software, cross-language scope, documentation, provenance, and reproducibility items applicable to the actual shipped artifacts pass. It must prominently state that S1–S6 are not passed and that RID-specific superiority is unproven.
+
+A V2 **validated research release** additionally requires sequential passage of S1–S6, independent mathematical review, independent reproduction, and completion of the relevant five-module validation criteria.
+
+A V2 **production release** is a separate future project requiring external security review, operational monitoring, supported deployment and recovery procedures, maintainer/support commitments, and application-specific validation.
+
+No milestone may be marked passed solely because code, CI, synthetic tests, or a smoke workflow exists.
+
+## 7. Current work queue
+
+1. Reconcile and merge only non-conflicting research documentation after review; keep consumed holdout records immutable.
+2. Complete S1 runner schema repair and regression tests in isolation; do not run the consumed confirmatory workflow.
+3. Design a valid intervention and a fresh S1 test population; have the protocol independently reviewed before access.
+4. Complete independent proof and originality review of the V2 mathematics; tighten or explicitly retire the vacuous GINE certificate.
+5. Finish five-module integration, API/versioning, cross-language fixture and clean-install checks.
+6. Run a release-candidate audit and publish only the scope actually supported by evidence.
+
+**Rule Book:** reserved for user-supplied rules. Do not draft or populate it until its contents are provided.
