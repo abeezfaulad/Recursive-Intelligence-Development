@@ -322,3 +322,13 @@ For PR #125 head `36879a154edb317b63737b1aa025af88f0f36085fa39075ed71ecaec7d2776
 - [ ] Independent review remains outstanding; PR #125 is still draft and unmerged.
 
 These results are engineering evidence only. They do not pass S1–S6, close F-13, establish full five-module cross-language parity, or clear dataset rights. No stable candidate, tag, release, or publication exists.
+
+
+## 2026-12-09 — Final integration candidate safety tests
+
+- [x] Added package-workflow negative assertions preventing OGB/GOOD-PCBA extras and console scripts from returning.
+- [x] Added release-workflow safety tests asserting the release workflow remains manual validation-only, with no tag-push trigger, GitHub Release action, PyPI publisher, or write permission.
+- [x] Added data-workflow tests asserting OGB workflow has no manual data-smoke job and GOOD-PCBA workflows remain deleted.
+- Latest PR #125 head: `b47257bba746a8aa041dd32b91a15961534847e187402fcc34b7547bfb38eac1`.
+- Exact-head CI at last poll: OGB-disabled validation and Python FLIS reference fixtures passed; other Python, package, benchmark, GNN, Rust, TypeScript, and timing checks were queued or running. No failure was observed. Do not claim full exact-head success until every job completes.
+- PR #125 remains draft and unmerged; independent review remains outstanding.
