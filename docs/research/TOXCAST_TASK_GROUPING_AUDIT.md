@@ -21,3 +21,9 @@ The mapping is generated without assay outcome labels. It conservatively co-grou
 This is a naming-convention heuristic, not an EPA-curated biological/assay ontology. It can both over-group and under-group related assays. Before confirmatory use, independently crosswalk the task names to the matching ToxCast/invitrodb assay-component and endpoint metadata, review every group, and record any corrections in a versioned mapping. The grouped preflight is only a sensitivity analysis until that review is complete.
 
 The preflight manifest stores the full task-to-group mapping and its SHA-256, so the exact allocation is reproducible.
+
+## Provisional grouped preflight observation
+
+The map produced 378 groups over 617 task names. Its canonical JSON mapping SHA-256, as recorded by the preflight manifest, is `fe5439f58d35ec36b50659d6d7bbc787b4501fa516bcfa36d3366b6166635815`. The grouped real-data preflight (workflow run 48236135897) allocated 189/94/95 groups to meta-training/development/confirmatory and 332/137/148 assay tasks to those roles. All 137 development and 148 confirmatory assay tasks met the ten-distinct-training-scaffold support rule.
+
+This result establishes only that the *provisional mapping* is executable and has enough training-side support under the current threshold. It does not validate biological independence or the correctness of family assignments. The map must be crosswalked to official EPA/invitrodb assay-component and endpoint metadata and reviewed before the confirmatory task population can be frozen.
