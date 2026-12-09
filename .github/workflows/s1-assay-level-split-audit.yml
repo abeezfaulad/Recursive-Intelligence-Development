@@ -121,7 +121,7 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install rdkit
           mkdir -p results/preflight
-          for level in acid aid asid; do
+          for level in acid aid; do
             python s1_toxcast_preflight.py \
               --csv source/toxcast_data.csv.gz \
               --expected-sha256 02c8b96da666884a13746e4891fc10b4f81f51fa14e0060df1db7da0223b46c6 \
@@ -132,7 +132,7 @@ jobs:
           python - <<'PY'
           import json, pathlib
           summary={}
-          for level in ["acid","aid","asid"]:
+          for level in ["acid","aid"]:
               p=pathlib.Path(f"results/preflight/manifest_{level}.json")
               d=json.loads(p.read_text())
               summary[level]={
@@ -144,6 +144,12 @@ jobs:
                 "minimum_required":d["few_shot"]["minimum_confirmatory_support_tasks"],
                 "confirmatory_query_labels_parsed":d["leakage_controls"]["confirmatory_query_label_values_parsed"]
               }
+          report=json.loads(pathlib.Path("results/historical_crosswalk_report.json").read_text())
+          summary["asid"]={
+            "status":"not_run_below_minimum_independent_group_count",
+            "group_count":report["candidate_groups"]["asid"]["group_count"],
+            "reason":"12 source groups are below the preflight's 20-group minimum; retain as source-held-out sensitivity only"
+          }
           pathlib.Path("results/preflight/summary.json").write_text(json.dumps(summary,indent=2)+"\n")
           print(json.dumps(summary,indent=2))
           PY
