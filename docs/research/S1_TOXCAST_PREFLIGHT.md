@@ -44,6 +44,13 @@ rid-s1-toxcast-preflight \
 
 The generated manifest contains the dataset checksum, task roles and family roles, scaffold roles, exact development/confirmatory support examples, per-task training-side support feasibility, pipeline source hash, and explicit leakage policy.
 
+## Companion audits
+
+- [EPA assay crosswalk provenance and version-compatibility audit](S1_EPA_CROSSWALK_PROVENANCE.md)
+- [Independent-unit and power sensitivity audit](S1_INDEPENDENT_UNITS_AND_POWER_AUDIT.md)
+
+These companion documents make the official-source retrieval state, provisional cluster-size distribution, and design-only power assumptions explicit. They do not authorize confirmatory access.
+
 ## What this does not establish
 
 - The initial identity-level run meets the support feasibility threshold, but this does not establish that the provisional assay-family grouping is valid or that the grouped confirmatory population retains enough independent tasks.
