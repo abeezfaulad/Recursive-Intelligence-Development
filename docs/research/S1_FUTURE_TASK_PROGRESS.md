@@ -218,3 +218,44 @@ The S1 development script's source blob was identical on the pilot commit `7ce63
 ### Overall milestone decision
 
 **S1 remains ACTIVE and incomplete.** GOOD-PCBA attempt 1 is closed as NOT DEMONSTRATED on development data. It closes the first study attempt only, not the milestone. Continue S1 through scientifically justified redesign and a new frozen evaluation while the official OOD-test outcomes remain untouched. S2–S6 remain blocked.
+
+
+## 12. Fresh ToxCast path and general adaptation-stability result (2026-12-09)
+
+GOOD-PCBA attempt 1 remains closed as NOT DEMONSTRATED. A separate fresh-task path is now implemented against the MoleculeNet/DeepChem ToxCast source; it does not reuse the 31 consumed GOOD-PCBA confirmatory assay identities.
+
+### Outcome-blind preflight implementation
+
+Added `src/rid/benchmarks/s1_toxcast_preflight.py` and the command `rid-s1-toxcast-preflight`.
+
+- Assay identities are allocated deterministically 50% meta-training, 25% development, and 25% confirmatory before training labels are parsed.
+- Compound scaffold groups are allocated 70% training, 10% discovery, 10% validation, and 10% confirmatory without using labels.
+- The first CSV pass accesses only SMILES/compound/scaffold metadata. The second pass accesses label cells only for training-partition compounds.
+- Missing labels remain missing; they are not converted to negatives.
+- A five-positive/five-negative support set is feasible only when all ten molecules come from ten distinct training scaffold groups.
+- Exact development and confirmatory support identities, all task/scaffold assignments, the dataset SHA-256, and the pipeline SHA-256 are written to a machine-readable manifest.
+- The CLI requires an explicit expected SHA-256 and fails closed on a mismatch. Raw dataset files are not uploaded as CI artifacts.
+
+The default 80 support-feasible confirmatory-task threshold is an operational preflight floor, **not** a statistical power calculation. The real source download and manifest audit are still pending. The source URL is documented, but its exact bytes/release and licensing/provenance record must be independently reviewed before preregistration.
+
+### General few-shot adaptation-stability theorem
+
+Added `docs/research/S1_FEW_SHOT_TRANSFER_THEOREM.md` and `rid.theory.few_shot_transfer.few_shot_transfer_bound`.
+
+For two learners receiving the same support sample, if support gradients are uniformly \(\beta\)-Lipschitz in parameters, their fixed-parameter gradient discrepancy is at most \(\kappa\delta_x\), and query risk is Lipschitz in parameters/representation, the proof gives
+
+\[
+\|\theta_K^c-\theta_K^d\|_2
+\le (1+\alpha\beta)^K d_0
++\alpha\kappa\delta_x\sum_{j=0}^{K-1}(1+\alpha\beta)^j.
+\]
+
+This is a standard conditional perturbation result and an abstract generalization of the ridge-specific recurrence already recorded in M4; it is **not** a novelty or superiority claim. The code evaluates the bound from caller-supplied constants and does not certify those constants. It applies to deterministic full-batch gradient descent under the stated assumptions, not automatically to Adam, stochastic training, or arbitrary GNNs.
+
+### Software checks
+
+The latest full benchmark/test job reported **596 passed, 41 skipped** on Python 3.11, including the new ToxCast preflight and theorem-bound tests. The broader compatibility/package/optional-backend checks and the guarded real-data ToxCast preflight are being checked separately. Software success does not establish a scientific S1 pass.
+
+### Current S1 decision
+
+**S1 remains ACTIVE — not passed.** The ToxCast preflight implementation and conditional theorem are completed as engineering/theory milestones, but the real-data feasibility manifest, independent protocol review, complete matched-baseline learner runner, and one-time confirmatory experiment are still required. Do not open confirmatory query labels before the source, task population, learner, baseline, endpoint, inference method, practical margin, stopping rule, and analysis code are frozen.
