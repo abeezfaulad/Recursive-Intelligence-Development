@@ -1,6 +1,6 @@
 # S1 ToxCast fresh-task preflight
 
-**Status:** the pinned real dataset has passed an initial identity-level preflight; a provisional family-grouped preflight is being run. Neither run is preregistered or confirmatory evidence.
+**Status:** the pinned real dataset has passed both an initial identity-level preflight and a provisional family-grouped preflight. Neither run is preregistered or confirmatory evidence.
 
 ## Why this dataset
 
