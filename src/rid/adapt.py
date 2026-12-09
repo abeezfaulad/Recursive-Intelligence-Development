@@ -7,7 +7,7 @@ it is not a meta-learning algorithm and makes no transfer guarantee by itself.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from math import fsum, isfinite, sqrt
+from math import fsum, isfinite, log, sqrt
 from numbers import Real
 from statistics import fmean, stdev
 from typing import Callable, Iterable, Mapping, Sequence
@@ -365,9 +365,109 @@ def evaluate_few_shot_regression(
     )
 
 
+@dataclass(frozen=True)
+class FewShotComparison:
+    """Paired candidate-minus-baseline inference over matched task episodes.
+
+    Improvements are baseline query MSE minus candidate query MSE, so
+    positive values favor the candidate. The Hoeffding lower bound is valid
+    only for independent task-level differences in the declared range.
+    """
+
+    task_ids: tuple[str, ...]
+    paired_improvements: tuple[float, ...]
+    mean_improvement: float
+    standard_error: float
+    improvement_lcb: float
+    improvement_ucb: float
+    confidence_alpha: float
+    difference_bounds: tuple[float, float]
+    n_tasks: int
+
+    @property
+    def confidently_improves(self) -> bool:
+        return self.improvement_lcb > 0.0
+
+
+def compare_few_shot_regression(
+    baseline: FewShotRegressionEvaluation,
+    candidate: FewShotRegressionEvaluation,
+    *,
+    difference_bounds: tuple[float, float],
+    confidence_alpha: float = 0.05,
+) -> FewShotComparison:
+    """Compare methods using paired task-level query-MSE differences.
+
+    The paired improvement for task i is baseline_mse[i] - candidate_mse[i].
+    Task IDs and order must match. The interval uses a two-sided Hoeffding
+    radius (alpha/2 per tail). confidence_alpha is per comparison; callers
+    making multiple comparisons must allocate alpha across them.
+
+    Independent task sampling and a valid deterministic difference range are
+    required for coverage. This function checks observed values but cannot
+    verify independence or sampling design.
+    """
+    if not isinstance(baseline, FewShotRegressionEvaluation) or not isinstance(
+        candidate, FewShotRegressionEvaluation
+    ):
+        raise TypeError("baseline and candidate must be FewShotRegressionEvaluation values")
+    if baseline.task_ids != candidate.task_ids:
+        raise ValueError("baseline and candidate must contain identical task IDs in identical order")
+    if (
+        not baseline.task_ids
+        or len(baseline.task_ids) != len(baseline.task_mse)
+        or len(candidate.task_ids) != len(candidate.task_mse)
+        or len(set(baseline.task_ids)) != len(baseline.task_ids)
+    ):
+        raise ValueError("evaluations must contain unique task IDs aligned with non-empty task scores")
+    for score in (*baseline.task_mse, *candidate.task_mse):
+        if _finite_real(score, "task MSE") < 0.0:
+            raise ValueError("task MSE values must be non-negative")
+    if isinstance(confidence_alpha, bool):
+        raise ValueError("confidence_alpha must be between zero and one")
+    try:
+        alpha = float(confidence_alpha)
+        if len(difference_bounds) != 2:
+            raise ValueError
+        if isinstance(difference_bounds[0], bool) or isinstance(difference_bounds[1], bool):
+            raise ValueError
+        lower, upper = float(difference_bounds[0]), float(difference_bounds[1])
+    except (TypeError, ValueError, IndexError) as exc:
+        raise ValueError("invalid confidence_alpha or difference_bounds") from exc
+    if not isfinite(alpha) or not 0.0 < alpha < 1.0:
+        raise ValueError("confidence_alpha must be between zero and one")
+    if not isfinite(lower) or not isfinite(upper) or lower > upper:
+        raise ValueError("difference_bounds must be a finite ordered pair")
+
+    improvements = tuple(
+        _finite_real(base, "baseline task MSE")
+        - _finite_real(new, "candidate task MSE")
+        for base, new in zip(baseline.task_mse, candidate.task_mse)
+    )
+    if any(value < lower or value > upper for value in improvements):
+        raise ValueError("observed paired improvement falls outside difference_bounds")
+    n = len(improvements)
+    mean = fsum(improvements) / n
+    se = stdev(improvements) / sqrt(n) if n > 1 else 0.0
+    radius = (upper - lower) * sqrt(log(2.0 / alpha) / (2.0 * n))
+    return FewShotComparison(
+        task_ids=baseline.task_ids,
+        paired_improvements=improvements,
+        mean_improvement=mean,
+        standard_error=se,
+        improvement_lcb=mean - radius,
+        improvement_ucb=mean + radius,
+        confidence_alpha=alpha,
+        difference_bounds=(lower, upper),
+        n_tasks=n,
+    )
+
+
 __all__ = [
     "RidgeFewShotRegressor",
     "FewShotRegressionTask",
     "FewShotRegressionEvaluation",
     "evaluate_few_shot_regression",
+    "FewShotComparison",
+    "compare_few_shot_regression",
 ]
