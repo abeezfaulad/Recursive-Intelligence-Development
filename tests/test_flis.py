@@ -228,3 +228,22 @@ def test_finite_improvements_that_overflow_mobius_transform_are_rejected():
 def test_string_coalition_keys_are_rejected_instead_of_split_into_characters():
     with pytest.raises(ValueError, match="not strings"):
         compute_flis({"ab": 1.0}, ["a", "b"])
+
+
+def test_unhashable_intervention_identifier_has_documented_value_error():
+    with pytest.raises(ValueError, match="must be hashable"):
+        compute_flis({}, [["A"]])
+
+
+def test_unhashable_coalition_member_has_documented_value_error():
+    with pytest.raises(ValueError, match="members must be hashable"):
+        compute_flis({(): 1.0, (["A"],): 0.0}, ["A"])
+
+
+def test_string_order_keys_are_rejected_instead_of_split():
+    with pytest.raises(ValueError, match="not strings"):
+        compute_flis(
+            {(): 2.0, ("A",): 1.0},
+            ["A"],
+            ordered_losses={"A": 1.0},
+        )
