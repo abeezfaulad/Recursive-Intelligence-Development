@@ -165,6 +165,8 @@ If each coalition estimate is an average of \(m\) independent task-level observa
 \]
 and probability at least \(1-\delta\). The independent unit must be the independent task or cluster, not automatically each row. Repeated adaptive selection requires sample splitting, a uniform complexity argument, or a valid correction for reuse.
 
+**Current benchmark applicability check.** The existing synthetic structural-transfer benchmark averages squared query losses over generated episodes, but its Gaussian inputs/noise and squared loss are not bounded. Therefore the displayed Hoeffding radius cannot be applied to those raw benchmark outcomes as written. A confirmatory FLIS estimator must either predeclare and justify loss clipping (and report the clipping estimand), or use a concentration method whose tail assumptions are independently justified. Episodes/tasks—not individual query rows—are the independent units for task-transfer claims. The discovery/validation split is useful, but it does not by itself provide a bounded-loss confidence guarantee.
+
 **Individual-score caveat.** Selecting a coalition by summing individual scores is justified only with an approximation condition. If
 \[
 F(S)=c+\sum_{i\in S}\phi_i+r(S),\qquad
@@ -295,4 +297,11 @@ The recurrence, Möbius inversion, Shapley efficiency, finite-family \(2\epsilon
 
 A claim about the actual RID implementation still requires model-specific evidence for: parameter alignment; an invariant region; contraction or an alternative stability condition; graph-distance-to-update perturbation; query-risk regularity; certified derivative bounds (if Hessian FLIS is used); valid task/cluster sampling; optimizer error; and a leakage-free FLIS selection protocol.
 
-**No theorem in this document establishes universal RID superiority, real-world efficacy, or that the current neural/GNN implementation meets the assumptions.** The conditional results are complete at the abstract mathematical level; model-specific instantiation and independent review remain open.
+| Implemented component | What is established here | What is not established |
+|---|---|---|
+| `RidgeFewShotRegressor` | Closed-form perturbation bound under aligned support/query feature and norm assumptions; numerical check against the implementation | That any particular RID graph encoder supplies the required Lipschitz constants |
+| NumPy `RIDModel` (ReLU MLP) | The abstract finite-step theorem applies if its hypotheses are proved | Global contractivity, invariant-region bounds, or certified higher derivatives across ReLU region changes |
+| GNN / GINE experiment adapters | No new global guarantee is asserted | Graph-distance-to-gradient bounds, stochastic-training stability, and derivative certificates |
+| Exact `compute_flis` / state-intervention FLIS | Exact finite coalition Möbius decomposition for supplied coalition values | Statistical estimation, causal interpretation, or future-task transfer from the exact transform alone |
+
+**No theorem in this document establishes universal RID superiority, real-world efficacy, or that the current neural/GNN implementation meets the assumptions.** The abstract conditional results and the ridge-specific corollary are mathematically developed and numerically checked; neural/GNN instantiation, real-task FLIS concentration, and independent mathematical review remain open.
