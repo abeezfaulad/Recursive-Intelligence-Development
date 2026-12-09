@@ -20,12 +20,11 @@ This record separates repository changes from external proof obligations. A soft
 
 ## Exact-head verification
 
-The remediation branch has had successful conformance runs at prior commits, including:
+At remediation head `b8f1b45c63f26a395c2671026c432ba0583f1d346c83a46fc06ca6271c7b2cb7`, the full conformance run [48392666058](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48392666058) passed. It reported **645 Python tests passed, 8 skipped**, Rust workspace tests passed, TypeScript tests passed, TypeScript package dry-run passed, Python wheel/sdist build and Twine checks passed, clean wheel installation passed, and the integration benchmark passed.
 
-- `09b04d80eb2c40d877cc9f180ae9d969139c51cf8a6184da71cafb55c920a4eb` — full Python/Rust/TypeScript, package build, clean-wheel install, and integration-overhead benchmark.
-- `d06be0fbfe3e74015cc21661091f3053e38aa20aad1358871634c5ff18685460` — full conformance plus the multi-language Python/Rust/TypeScript kernel test and benchmark workflow. Both passed.
+The shared FLIS valid and invalid fixture coverage had already passed all four multi-language jobs at commit `02d79bef624fa40125214c931bdc52b2a77893bd1979dd635461dfa5a6c32e5c` in [run 48389816108](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48389816108). That workflow passed the Python reference fixtures, Rust core, TypeScript SDK, and same-runner timing tests, including the shared invalid-request error corpus.
 
-Newer commits add JCS wire adapters, immutable action-pin enforcement, and a first SBOM/vulnerability audit workflow. Their exact-head runs are being executed separately; prior green runs do not certify these later changes. This record must be refreshed with the exact SHA, run URLs, and audit outcomes before any release decision.
+The latest PR head has since advanced to `d90a19858447fe0d4f7f1227c8a90d8c11d76c6b9588f505b4ed29fa4a28b5a9`. New exact-head conformance, multi-language, and supply-chain runs are queued/running; earlier green runs are not being substituted for these checks. The latest source code and report should be treated as pending those exact-head results.
 
 A successful conformance workflow does not certify mathematical assumptions, research outcomes, legal rights, or security beyond the checks performed.
 
@@ -42,7 +41,7 @@ A successful conformance workflow does not certify mathematical assumptions, res
 
 ## Release decision
 
-- **Software remediation branch:** code changes are implemented; conformance passed at prior exact heads. The latest source-tree-quarantine head is undergoing its own conformance and multi-language reruns.
+- **Software remediation branch:** release-safety, dataset-runtime removal, FLIS wire conformance and scoped F-13 work are implemented. Conformance passed at `b8f1b45c...`; the current head's latest conformance, multi-language and supply-chain checks are pending.
 - **RIDPy V2 stable:** NOT READY. PR #135 is draft and unmerged; integration into PR #125 is pending.
 - **Research validated:** NOT VALIDATED. The third-derivative-bound component of F-13 is partially closed for affine-logit binary logistic loss only; general F-13 remains open. S1–S6 remain NOT PASSED.
 - **Dataset rights:** GOOD-PCBA and OGB remain unapproved for new RID experiments or redistribution. Their runtime adapters, dataset-specific tests, and OGB workflow were removed from the V2 source/test/workflow trees. This is a software quarantine, not legal clearance.
@@ -61,14 +60,14 @@ The remediation:
 - Commit the generated `Cargo.lock` and `packages/rid-ts/package-lock.json`; use `cargo test --workspace --locked` and `npm ci` in CI.
 - Pin the Python runtime JCS dependency to `rfc8785==0.1.4`.
 
-The initial setuptools finding was remediated. The completed scan below confirms setuptools 84.2.1 and zero known findings across Python, npm, and Rust for its audited dependency snapshot. This is a dated advisory scan, not a guarantee against unknown/future vulnerabilities; a full committed Python lockfile remains outstanding.
+The initial setuptools finding was remediated. A 103-distribution version-pinned Linux/CPython 3.11 audit environment lock is now committed at `requirements/python-audit-py311-linux.lock` and used by the supply-chain workflow. This improves repeatability for that specific audit environment but is not a cross-platform or all-supported-Python-version lock and does not include package hashes. The exact-head supply-chain run using this lock is still pending; zero-vulnerability results from earlier dependency snapshots do not close the current scan.
 
 
 ### Latest exact-head conformance
 
 At remediation head `6b4273d07ca1b059468c9436212f2def91c8360ff33afc0dc7c1ae101281c61a`, the complete conformance job passed in [run 48387906905](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48387906905). The job includes Python test suite, Rust `--locked` tests, npm `ci` + TypeScript tests, TypeScript package archive dry run, Python build and Twine check, clean wheel installation with package/import version equality, and the five-module integration-overhead benchmark.
 
-The complete supply-chain audit [48387906943](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48387906943) passed and its Python/npm/Rust reports were inspected below. Newer commits add the logistic derivative helper, extra tests, and removal of retired data adapters; the exact-head supply scan for the latest source-tree-quarantine head is being rerun.
+The complete earlier supply-chain audit [48387906943](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48387906943) passed and its Python/npm/Rust reports were inspected below. That report is a historical snapshot at its recorded commit; later changes added a scoped Python audit lock and removed the retired data adapters. The exact-head scan for the current source is still pending, so the earlier zero-finding result is not treated as the current verdict.
 
 
 ### Default-branch release control status
@@ -120,10 +119,12 @@ Tests cover the scalar coefficient maximum, outward rounding, zero design, inval
 
 ### Latest source-tree-quarantine head
 
-The current PR #135 head at the time of this update is `2217b718228351c93f4069d52f1639f51c772581c0039cbad9ab145c68406372`. At this commit, the recursive source tree contains no GOOD-PCBA or OGB implementation module under `src/rid`, no dataset-specific GOOD-PCBA test module, and no OGB workflow. The release-safety tests assert that the retired imports are absent. The latest validation runs are queued:
+The current PR #135 head at the time of this update is `d90a19858447fe0d4f7f1227c8a90d8c11d76c6b9588f505b4ed29fa4a28b5a9`. The recursive source tree contains no GOOD-PCBA or OGB implementation module under `src/rid`, no dataset-specific tests, no OGB workflow, and no obsolete GOOD-PCBA trigger. Regression tests assert the retired import names cannot be resolved.
 
-- Remediation conformance: [48391296414](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48391296414)
-- Multi-language conformance: [48391310817](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48391310817)
-- Supply-chain audit: [48391296430](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48391296430)
+At the current head, the following exact-head runs have been started:
 
-The default branch remains unprotected. Direct branch metadata for `main` returns `protected: false`, `protection.enabled: false`, and required-status-check enforcement `off`; the repository rulesets API returns an empty list. This is a confirmed administrative blocker, not merely an API-permission uncertainty. No branch protection change has been made because no repository administration write tool is available.
+- Remediation conformance: [48392723326](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48392723326)
+- Multi-language conformance: [48392738891](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48392738891)
+- Supply-chain audit: [48392723305](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48392723305)
+
+The default branch remains unprotected. Direct branch metadata for `main` returns `protected: false`, `protection.enabled: false`, and required-status-check enforcement `off`; the repository rulesets API returns an empty list. The non-publishing stable validation workflow therefore fails closed unless a repository administrator both enables the required protection settings and configures the Actions secret `RID_PROTECTION_AUDIT_TOKEN` with read-only repository-administration access. The workflow uses that separate token only to query branch protection; it does not grant write access. No branch-protection change has been made because no repository administration write tool is available.
