@@ -163,12 +163,19 @@ def test_ckee_rejects_non_real_or_non_finite_utility(value):
         ScenarioOutcome("invalid", "invalid utility", value)
 
 
-def test_engine_rejects_stale_evaluation_after_concurrent_commit():
+@pytest.mark.parametrize("backend", ("memory", "sqlite"))
+def test_engine_rejects_stale_evaluation_after_concurrent_commit(backend, tmp_path):
     from concurrent.futures import ThreadPoolExecutor
     from threading import Event
 
-    store = VersionedKnowledgeStore({"count": 0})
-    framework = RIDFramework({}, knowledge_store=store, retention_budget=0.1)
+    path = tmp_path / "stale-engine.sqlite"
+    if backend == "memory":
+        shared_store = VersionedKnowledgeStore({"count": 0})
+    else:
+        with SQLiteKnowledgeStore(path, {"count": 0}):
+            pass
+        shared_store = None
+
     entered = Event()
     release = Event()
 
@@ -178,17 +185,48 @@ def test_engine_rejects_stale_evaluation_after_concurrent_commit():
         return {"future_gains": [0.8, 0.9], "old_task_damages": [0.0, 0.0]}
 
     candidate = Candidate("stale-engine-candidate", "stale update")
-    with ThreadPoolExecutor(max_workers=1) as pool:
-        future = pool.submit(framework.evaluate_and_apply, [candidate], evaluator)
-        assert entered.wait(timeout=10)
-        concurrent = evaluate_candidate(
-            Candidate("concurrent-store-candidate", "concurrent update"),
-            [0.8, 0.9],
-            [0.0, 0.0],
+
+    def run_engine():
+        engine_store = (
+            shared_store
+            if backend == "memory"
+            else SQLiteKnowledgeStore(path)
         )
-        store.apply(concurrent, {"count": 1}, expected_version=0)
+        framework = RIDFramework({}, knowledge_store=engine_store, retention_budget=0.1)
+        try:
+            return framework.evaluate_and_apply([candidate], evaluator)
+        finally:
+            if backend == "sqlite":
+                engine_store.close()
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        future = pool.submit(run_engine)
+        assert entered.wait(timeout=10)
+        concurrent_store = (
+            shared_store
+            if backend == "memory"
+            else SQLiteKnowledgeStore(path)
+        )
+        try:
+            concurrent = evaluate_candidate(
+                Candidate("concurrent-store-candidate", "concurrent update"),
+                [0.8, 0.9],
+                [0.0, 0.0],
+            )
+            concurrent_store.apply(concurrent, {"count": 1}, expected_version=0)
+        finally:
+            if backend == "sqlite":
+                concurrent_store.close()
         release.set()
         result = future.result(timeout=10)
+
+    if backend == "memory":
+        final_state = shared_store.current
+        history = shared_store.history
+    else:
+        with SQLiteKnowledgeStore(path) as final_store:
+            final_state = final_store.current
+            history = final_store.history
 
     assert result.committed_version is None
     assert result.selected is None
@@ -198,6 +236,6 @@ def test_engine_rejects_stale_evaluation_after_concurrent_commit():
     )
     assert stale_report.accepted is False
     assert "concurrent_knowledge_update" in stale_report.reasons
-    assert store.current.version == 1
-    assert store.current.state["count"] == 1
-    assert len(store.history) == 2
+    assert final_state.version == 1
+    assert final_state.state["count"] == 1
+    assert len(history) == 2
