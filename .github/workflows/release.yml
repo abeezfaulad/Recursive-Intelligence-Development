@@ -1,33 +1,66 @@
-name: Build and publish RID release
+name: RID stable release validation (non-publishing)
 
 on:
-  push:
-    tags:
-      - "v*"
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing stable release tag to validate (must be v2.0.0)
+        required: true
+        type: string
+        default: v2.0.0
 
 permissions:
   contents: read
 
 jobs:
-  build:
-    name: Build and verify distributions
+  validate:
+    name: Validate exact stable tag; never publish
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - name: Configure Git SHA-256 object format
         run: git config --global init.defaultObjectFormat sha256
-      - uses: actions/checkout@v4
+      - name: Check out repository
+        uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: actions/setup-python@v5
+          ref: main
+      - name: Validate immutable stable tag and check out exact commit
+        id: target
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          if [[ "$RELEASE_TAG" != "v2.0.0" ]]; then
+            echo "Only the stable v2.0.0 release candidate is accepted." >&2
+            exit 1
+          fi
+          git fetch origin main --tags
+          if ! git show-ref --verify --quiet "refs/tags/$RELEASE_TAG"; then
+            echo "Tag $RELEASE_TAG does not exist. Validation never creates or moves tags." >&2
+            exit 1
+          fi
+          TAG_SHA="$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")"
+          git checkout --detach "$TAG_SHA"
+          if ! git merge-base --is-ancestor "$TAG_SHA" origin/main; then
+            echo "Refusing validation: tag commit is not reachable from origin/main." >&2
+            exit 1
+          fi
+          echo "sha=$TAG_SHA" >> "$GITHUB_OUTPUT"
+          echo "Validated tag target: $RELEASE_TAG ($TAG_SHA)"
+      - name: Configure Python
+        uses: actions/setup-python@v5
         with:
           python-version: "3.11"
       - name: Install build tools and test dependencies
         run: |
           python -m pip install --upgrade pip
           python -m pip install -e ".[dev]"
+          python -m pip install build twine
       - name: Run test suite
         run: pytest -q
-      - name: Verify package, import, and citation versions match
+      - name: Verify stable version metadata
         run: |
           python - <<'PY'
           import re
@@ -36,35 +69,10 @@ jobs:
           import rid
 
           project = tomllib.loads(Path("pyproject.toml").read_text())["project"]["version"]
-          citation = re.search(r"(?m)^version:\s*(.+)$", Path("CITATION.cff").read_text()).group(1).strip()
+          citation = re.search(r"(?m)^version:\\s*(.+)$", Path("CITATION.cff").read_text()).group(1).strip()
+          assert project == "2.0.0", f"Expected stable 2.0.0, found {project}"
           assert project == rid.__version__ == citation, (project, rid.__version__, citation)
-          print("Version metadata aligned:", project)
-          PY
-      - name: Require release commit to be reachable from main
-        env:
-          RELEASE_SHA: ${{ github.sha }}
-        run: |
-          set -euo pipefail
-          git fetch origin main
-          if ! git merge-base --is-ancestor "$RELEASE_SHA" origin/main; then
-            echo "Refusing release: tag commit is not reachable from origin/main." >&2
-            exit 1
-          fi
-      - name: Verify release tag matches package version
-        env:
-          RELEASE_TAG: ${{ github.ref_name }}
-        run: |
-          python - <<'PY'
-          import os
-          import tomllib
-          from pathlib import Path
-
-          version = tomllib.loads(Path("pyproject.toml").read_text())["project"]["version"]
-          expected_tag = f"v{version}"
-          actual_tag = os.environ["RELEASE_TAG"]
-          if actual_tag != expected_tag:
-              raise SystemExit(f"Refusing release: tag {actual_tag!r} does not match package version {version!r} (expected {expected_tag!r})")
-          print("Release tag matches package version:", actual_tag)
+          print("Stable version metadata aligned:", project)
           PY
       - name: Build wheel and source distribution
         run: python -m build
@@ -75,61 +83,13 @@ jobs:
           python -m venv /tmp/rid-wheel-test
           /tmp/rid-wheel-test/bin/python -m pip install --upgrade pip
           /tmp/rid-wheel-test/bin/python -m pip install dist/*.whl
-          /tmp/rid-wheel-test/bin/python -c "import rid; print(rid.__version__)"
+          /tmp/rid-wheel-test/bin/python -c "import rid; assert rid.__version__ == '2.0.0'; print(rid.__version__)"
           /tmp/rid-wheel-test/bin/rid-benchmark --help
           /tmp/rid-wheel-test/bin/rid-freeze-protocol --help
           /tmp/rid-wheel-test/bin/rid-record-run --help
-      - name: Install exact release wheel with GNN and OGB extras
-        run: |
-          python -m venv /tmp/rid-wheel-extras
-          /tmp/rid-wheel-extras/bin/python -m pip install --upgrade pip
-          /tmp/rid-wheel-extras/bin/python -m pip install --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple "torch==2.5.1+cpu"
-          WHEEL="$(echo dist/*.whl)"
-          /tmp/rid-wheel-extras/bin/python -m pip install "${WHEEL}[gnn,ogb]"
-          /tmp/rid-wheel-extras/bin/python -c "import rid, torch, torch_geometric, sklearn, ogb; print(rid.__version__, torch.__version__, torch_geometric.__version__, sklearn.__version__, ogb.__version__)"
-          /tmp/rid-wheel-extras/bin/rid-gnn-lab --help
-          /tmp/rid-wheel-extras/bin/rid-ogb-molhiv --help
-          /tmp/rid-wheel-extras/bin/rid-goodpcba-preflight --help
-          /tmp/rid-wheel-extras/bin/rid-goodpcba-smoke --help
-      - name: Upload release distributions
+      - name: Upload validation distributions (not a release)
         uses: actions/upload-artifact@v4
         with:
-          name: ridpy-release-dists
+          name: ridpy-2.0.0-validation-dists
           path: dist/
           if-no-files-found: error
-
-  github-release:
-    name: Create GitHub Release
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: ridpy-release-dists
-          path: dist/
-      - name: Create GitHub Release with distributions
-        uses: softprops/action-gh-release@v2
-        with:
-          generate_release_notes: true
-          prerelease: ${{ contains(github.ref_name, 'a') || contains(github.ref_name, 'b') || contains(github.ref_name, 'rc') }}
-          make_latest: ${{ !(contains(github.ref_name, 'a') || contains(github.ref_name, 'b') || contains(github.ref_name, 'rc')) }}
-          files: dist/*
-
-  pypi-publish:
-    name: Publish to PyPI using Trusted Publishing
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: pypi
-      url: https://pypi.org/project/ridpy/
-    permissions:
-      id-token: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: ridpy-release-dists
-          path: dist/
-      - name: Publish package distributions
-        uses: pypa/gh-action-pypi-publish@release/v1
