@@ -260,12 +260,14 @@ def approximate_flis_from_loss_derivatives(
             estimate = 0.0
 
         estimates[subset] = estimate
+        global_bound = _interaction_error_bound(len(subset), m3)
         local_bound = _local_interaction_error_bound(members, local_bounds)
-        if local_bound is not None:
+        if local_bound is not None and local_bound <= global_bound:
             bounds[subset] = local_bound
             bound_methods[subset] = "face_local_third_partial"
         else:
-            bounds[subset] = _interaction_error_bound(len(subset), m3)
+            # Both certificates are valid; retain the tighter one.
+            bounds[subset] = global_bound
             bound_methods[subset] = "global_operator_norm_taylor"
 
     return FLISApproximation(
