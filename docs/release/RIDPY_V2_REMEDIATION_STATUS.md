@@ -42,10 +42,10 @@ A successful conformance workflow does not certify mathematical assumptions, res
 
 ## Release decision
 
-- **Software remediation branch:** implemented changes; exact-head conformance workflow passed.
+- **Software remediation branch:** code changes are implemented; conformance passed at prior exact heads. The latest source-tree-quarantine head is undergoing its own conformance and multi-language reruns.
 - **RIDPy V2 stable:** NOT READY. PR #135 is draft and unmerged; integration into PR #125 is pending.
-- **Research validated:** NOT VALIDATED. F-13 and S1–S6 remain open.
-- **Dataset rights:** GOOD-PCBA and OGB remain unapproved for new RID experiments or redistribution. The fail-closed controls are operational safeguards, not legal opinions.
+- **Research validated:** NOT VALIDATED. The third-derivative-bound component of F-13 is partially closed for affine-logit binary logistic loss only; general F-13 remains open. S1–S6 remain NOT PASSED.
+- **Dataset rights:** GOOD-PCBA and OGB remain unapproved for new RID experiments or redistribution. Their runtime adapters, dataset-specific tests, and OGB workflow were removed from the V2 source/test/workflow trees. This is a software quarantine, not legal clearance.
 - **Publication:** no stable tag, GitHub Release, TestPyPI publication, or PyPI publication was performed.
 
 Do not close the remaining research, licensing, or administrative gates based on the successful conformance workflow.
@@ -61,14 +61,14 @@ The remediation:
 - Commit the generated `Cargo.lock` and `packages/rid-ts/package-lock.json`; use `cargo test --workspace --locked` and `npm ci` in CI.
 - Pin the Python runtime JCS dependency to `rfc8785==0.1.4`.
 
-The corrected scan is pending. Do not mark RID-10 passed until exact-head artifact review confirms the resolved setuptools version and all three reports have been reviewed.
+The initial setuptools finding was remediated. The completed scan below confirms setuptools 84.2.1 and zero known findings across Python, npm, and Rust for its audited dependency snapshot. This is a dated advisory scan, not a guarantee against unknown/future vulnerabilities; a full committed Python lockfile remains outstanding.
 
 
 ### Latest exact-head conformance
 
 At remediation head `6b4273d07ca1b059468c9436212f2def91c8360ff33afc0dc7c1ae101281c61a`, the complete conformance job passed in [run 48387906905](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48387906905). The job includes Python test suite, Rust `--locked` tests, npm `ci` + TypeScript tests, TypeScript package archive dry run, Python build and Twine check, clean wheel installation with package/import version equality, and the five-module integration-overhead benchmark.
 
-The dedicated latest supply-chain run for this head is [48387906943](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48387906943). It is still executing the Python `[dev,gnn]` SBOM/audit stage. Earlier completed supply scan [48386294143](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48386294143) reported zero Python, npm, and Rust audit findings on its recorded environment, with `setuptools==84.2.1`; however, its audited commit predates the latest lockfile and Rust SBOM workflow refactor. The current exact-head run, including the replacement Cargo-metadata SBOM generator, must complete before RID-10 is closed.
+The complete supply-chain audit [48387906943](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48387906943) passed and its Python/npm/Rust reports were inspected below. Newer commits add the logistic derivative helper, extra tests, and removal of retired data adapters; the exact-head supply scan for the latest source-tree-quarantine head is being rerun.
 
 
 ### Default-branch release control status
@@ -92,28 +92,32 @@ All three audit-exit-code files in the artifact contain `0`. This is a scan of t
 ### F-13: proved model-specific logistic-loss subcase
 
 The remediation branch now exposes `binary_logistic_affine_third_derivative_bound(A)` in the public Python API. For
-[
-L(x)=\frac1m\sum_{r=1}^m
+\\[\nL(x)=\frac1m\sum_{r=1}^m
 \left[\log(1+e^{b_r+a_r^\top x})-y_r(b_r+a_r^\top x)\right],
 \qquad y_r\in[0,1],
-]
-the third derivative tensor is
-[
-D^3L(x)=\frac1m\sum_{r=1}^m
+\\]\nthe third derivative tensor is
+\\[\nD^3L(x)=\frac1m\sum_{r=1}^m
 p_r(1-p_r)(1-2p_r)\,a_r\otimes a_r\otimes a_r,
 \qquad p_r=\sigma(b_r+a_r^\top x).
-]
-Since `max |p(1-p)(1-2p)| = 1/(6√3) < 0.1`, and
-[
-|a_r^\top u|,|a_r^\top v|,|a_r^\top w|
+\\]\nSince `max |p(1-p)(1-2p)| = 1/(6√3) < 0.1`, and
+\\[\n|a_r^\top u|,|a_r^\top v|,|a_r^\top w|
 \le \|a_r\|_2^3\le\|a_r\|_1^3
-]
-for unit Euclidean directions (u,v,w), a global bound is
+\\]\nfor unit Euclidean directions \\(u,v,w\\), a global bound is
 [
 \boxed{M_3=\frac1{10m}\sum_{r=1}^{m}\|a_r\|_1^3.}
-]
-It is uniform over all (x\in\mathbb R^d), hence over the full Boolean intervention cube. The implementation treats finite input floats as exact binary64 values, accumulates positive terms with Decimal ceiling rounding, and rounds the final float upward. Invalid/ragged/overflowing inputs fail closed.
+\\]\nIt is uniform over all (x\in\mathbb R^d), hence over the full Boolean intervention cube. The implementation treats finite input floats as exact binary64 values, accumulates positive terms with Decimal ceiling rounding, and rounds the final float upward. Invalid/ragged/overflowing inputs fail closed.
 
 Tests cover the scalar coefficient maximum, outward rounding, zero design, invalid input, large-integer conversion overflow, and direct third-tensor contractions over multiple intervention points and unit directions. The conformance job passed at commit `02d79bef624fa40125214c931bdc52b2a77893bd1979dd635461dfa5a6c32e5c` in [run 48389800464](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48389800464), before the last additional contraction/overflow tests were added.
 
 **Limitations:** this result only certifies the specified affine-logit binary logistic objective. It does not certify nonlinear intervention-to-logit mappings, arbitrary neural networks/GNNs, ReLU behavior across activation boundaries, multiclass softmax losses, or other objectives. The FLIS approximation still receives baseline gradient and Hessian values from the caller; their estimation/numerical errors must be independently bounded or derived. Thus general F-13 is not closed, and independent mathematical review of even this subcase remains required.
+
+
+### Latest source-tree-quarantine head
+
+The current PR #135 head at the time of this update is `2217b718228351c93f4069d52f1639f51c772581c0039cbad9ab145c68406372`. At this commit, the recursive source tree contains no GOOD-PCBA or OGB implementation module under `src/rid`, no dataset-specific GOOD-PCBA test module, and no OGB workflow. The release-safety tests assert that the retired imports are absent. The latest validation runs are queued:
+
+- Remediation conformance: [48391296414](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48391296414)
+- Multi-language conformance: [48391310817](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48391310817)
+- Supply-chain audit: [48391296430](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48391296430)
+
+The default branch remains unprotected. Direct branch metadata for `main` returns `protected: false`, `protection.enabled: false`, and required-status-check enforcement `off`; the repository rulesets API returns an empty list. This is a confirmed administrative blocker, not merely an API-permission uncertainty. No branch protection change has been made because no repository administration write tool is available.
