@@ -7,7 +7,7 @@ from rid.lkr.store import ConcurrentKnowledgeUpdate, VersionedKnowledgeStore
 
 
 def _evaluation(candidate_id):
-    return evaluate_candidate(Candidate(candidate_id, {}), [0.5, 0.6], [0.0, 0.0])
+    return evaluate_candidate(Candidate(candidate_id, candidate_id), [0.5, 0.6], [0.0, 0.0])
 
 
 def test_concurrent_commits_against_same_version_fail_closed():
