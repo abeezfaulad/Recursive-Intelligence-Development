@@ -128,6 +128,14 @@ FS-Mol is a few-shot molecular bioactivity benchmark derived from ChEMBL27. A pu
 
 Source: https://datasets-benchmarks-proceedings.neurips.cc/paper_files/paper/2021/file/8d3bba7425e7c98c50f52ca1b52d3735-Paper-round2.pdf
 
+Official-source audit (2026-12-09):
+- The Microsoft repository is the primary project source and identifies the dataset as a ChEMBL27-derived few-shot benchmark. Its README specifies the official archive at `https://figshare.com/ndownloader/files/31345321`, with train/valid/test folders and a versioned task-list file `datasets/fsmol-0.1.json`.
+- The repository's `datasets/targets/target_info.csv` metadata schema includes ChEMBL assay ID, target ID, assay type, organism, target protein family and super-family annotations, EC classifications, and target confidence. This is a usable starting point for task-to-target hierarchy reconstruction, but its fields are incomplete for some rows and must be audited rather than assumed complete.
+- The dataset directory is explicitly licensed CC BY-SA 3.0; the remainder of the repository code is MIT. Dataset redistribution and derivative artifacts must preserve the dataset license obligations.
+- The GitHub repository was archived on 2026-10-21. The source is therefore a frozen historical release rather than an actively maintained feed.
+- **Admission remains pending.** The official download endpoint could not be independently retrieved in this audit environment, so no archive checksum, task-family count, molecular overlap, scaffold overlap, or support-feasibility result is claimed. A GitHub issue also records a past report that the download link had failed; the link must be tested and pinned before any use.
+- The published task split is an assay/task split, not proof of target-family-disjoint evaluation. The 5,120 task count must not be treated as 5,120 independent biological units.
+
 Admission gates before model outcomes:
 - Pin the official archive, release, license, checksums, and exact task metadata.
 - Establish whether the published train/validation/test target split can be reproduced exactly.
