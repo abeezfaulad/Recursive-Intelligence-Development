@@ -1,17 +1,13 @@
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
-from types import SimpleNamespace
-
 import pytest
 
+from rid.core.evaluation import Candidate, evaluate_candidate
 from rid.lkr.store import ConcurrentKnowledgeUpdate, VersionedKnowledgeStore
 
 
 def _evaluation(candidate_id):
-    return SimpleNamespace(
-        accepted=True,
-        candidate=SimpleNamespace(candidate_id=candidate_id, payload={}),
-    )
+    return evaluate_candidate(Candidate(candidate_id, {}), [0.5, 0.6], [0.0, 0.0])
 
 
 def test_concurrent_commits_against_same_version_fail_closed():
