@@ -70,3 +70,26 @@ def test_pypi_clean_install_does_not_install_retired_ogb_extra():
     assert "clean-ogb-extra:" not in workflow
     assert "ridpy[ogb]" not in workflow
     assert "rid-ogb-molhiv" not in workflow
+
+
+def test_all_third_party_workflow_actions_are_pinned_to_full_commit_shas():
+    import re
+
+    action_refs = re.compile(r"^[0-9a-f]{40}$")
+    mutable = []
+    for path in sorted(WORKFLOWS.glob("*.yml")) + sorted(WORKFLOWS.glob("*.yaml")):
+        for line_number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            match = re.match(r"\s*uses:\s*([^\s#]+)", line)
+            if not match:
+                continue
+            reference = match.group(1).rsplit("@", 1)[-1]
+            if not action_refs.fullmatch(reference):
+                mutable.append(f"{path.relative_to(ROOT)}:{line_number}: {match.group(1)}")
+    assert not mutable, "Workflow actions must use immutable 40-character SHAs:\n" + "\n".join(mutable)
+
+
+def test_release_workflows_have_no_write_permissions():
+    for path in sorted(WORKFLOWS.glob("*.yml")) + sorted(WORKFLOWS.glob("*.yaml")):
+        lowered = path.read_text(encoding="utf-8").lower()
+        assert "contents: write" not in lowered, f"{path.relative_to(ROOT)} grants contents:write"
+        assert "packages: write" not in lowered, f"{path.relative_to(ROOT)} grants packages:write"
