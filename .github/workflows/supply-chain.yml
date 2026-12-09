@@ -17,6 +17,8 @@ jobs:
     permissions:
       contents: read
     steps:
+      - name: Configure Git SHA-256 object format
+        run: git config --global init.defaultObjectFormat sha256
       - name: Check out exact commit
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Set up Python
@@ -83,6 +85,7 @@ jobs:
       - name: Record toolchain and dependency manifest metadata
         if: always()
         run: |
+          mkdir -p supply-chain-artifacts
           python --version > supply-chain-artifacts/tool-versions.txt
           node --version >> supply-chain-artifacts/tool-versions.txt
           npm --version >> supply-chain-artifacts/tool-versions.txt
