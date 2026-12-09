@@ -1,5 +1,7 @@
 name: RID multi-language core
 
+# Keep the principal integration branch on the same push-validation path as main.
+
 on:
   pull_request:
     paths:
