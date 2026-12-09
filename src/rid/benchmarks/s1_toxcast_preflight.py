@@ -162,19 +162,27 @@ def _select_support(
             if label is not None:
                 by_class[label].setdefault(scaffolds[index], []).append(index)
 
+        positive_candidates = sorted(
+            by_class[1],
+            key=lambda scaffold: _stable_key(seed, f"support:{task}:1", scaffold),
+        )
+        selected_positive_scaffolds = positive_candidates[:shots_per_class]
+        negative_candidates = sorted(
+            set(by_class[0]) - set(selected_positive_scaffolds),
+            key=lambda scaffold: _stable_key(seed, f"support:{task}:0", scaffold),
+        )
+        selected_negative_scaffolds = negative_candidates[:shots_per_class]
+        class_counts = {
+            "1": len(by_class[1]),
+            "0": len(by_class[0]),
+        }
+
         selected: list[str] = []
-        class_counts: dict[str, int] = {}
-        for label in (1, 0):
-            candidates = sorted(
-                by_class[label],
-                key=lambda scaffold: _stable_key(
-                    seed, f"support:{task}:{label}", scaffold
-                ),
-            )
-            class_counts[str(label)] = len(candidates)
-            if len(candidates) < shots_per_class:
-                continue
-            for scaffold in candidates[:shots_per_class]:
+        for label, chosen_scaffolds in (
+            (1, selected_positive_scaffolds),
+            (0, selected_negative_scaffolds),
+        ):
+            for scaffold in chosen_scaffolds:
                 indices = sorted(
                     by_class[label][scaffold],
                     key=lambda index: _stable_key(
@@ -184,14 +192,17 @@ def _select_support(
                 selected.append(row_ids[indices[0]])
 
         feasible = (
-            class_counts["1"] >= shots_per_class
-            and class_counts["0"] >= shots_per_class
+            len(selected_positive_scaffolds) == shots_per_class
+            and len(selected_negative_scaffolds) == shots_per_class
+            and not set(selected_positive_scaffolds).intersection(selected_negative_scaffolds)
             and len(selected) == 2 * shots_per_class
             and len(set(selected)) == len(selected)
         )
         audit[task] = {
             "training_positive_scaffold_count": class_counts["1"],
             "training_negative_scaffold_count": class_counts["0"],
+            "selected_positive_scaffold_ids": selected_positive_scaffolds,
+            "selected_negative_scaffold_ids": selected_negative_scaffolds,
             "support_feasible": bool(feasible),
         }
         if feasible and scaffold_split:
