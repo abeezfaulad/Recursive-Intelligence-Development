@@ -2,6 +2,23 @@
 
 For the current V2 scope and release decision, see [RID V2 release-readiness audit](docs/release/RID_V2_RELEASE_READINESS.md). This is a separate V2 plan; it does not change the published RIDPy 1.0.0 release status below.
 
+## RIDPy V2 stable-release gate — current status (2026-12-09)
+
+**NOT READY — STOP.** This section supersedes the older 0.3.x and V1 release notes below for any V2 decision. Those entries are historical records, not current V2 authorization.
+
+- **Target:** `ridpy==2.0.0`; main still reports `1.0.0`. No stable V2 tag, release, or exact `2.0.0` wheel/sdist exists.
+- **Integration:** draft PR #125 carries the five-module runtime, LKR atomicity, FLIS v2 spec/adapter, Rust and TypeScript finite-set kernels, numerical audit, licensing boundary, dataset retirement, and non-publishing release workflow. Its exact-head combined CI is still running; green specialist PRs are not a substitute.
+- **Publication safety:** main still has the old tag-triggered publisher until the safety change is integrated. The PR #125 branch replaces it with manual validation-only behavior. Do not create or push a V2 tag.
+- **Dataset boundary:** GOOD-PCBA is retired; 128 PubChem assay source terms remain unresolved. OGB MolHIV rights are not cleared. The V2 candidate removes both dataset workflows and package entry points/extras where applicable. Do not run or redistribute either dataset.
+- **Scientific evidence:** S1–S6 remain NOT PASSED. Synthetic results and historical OGB/GOOD-PCBA smoke runs do not prove real-data transfer or superiority.
+- **Numerical proof:** FLIS F-13 remains open. The audit checks internal consistency and rejects understated bounds, but the caller-supplied third-derivative bound is not independently established uniformly over the intervention domain; the implementation is not machine-checked interval arithmetic.
+- **Cross-language scope:** Rust and TypeScript currently implement the finite-set FLIS kernel only, not all five RID modules.
+- **Independent review:** no independent review of the final combined integration has been recorded.
+- **Repository controls:** branch/tag protections remain unverified because the integration cannot read the administrative settings.
+- **Authorization:** no merge, stable tag, GitHub Release, or PyPI publication has been authorized or performed by this run.
+
+Proceed only after the exact combined PR #125 head passes all CI, an independent reviewer approves the integrated diff, scientific and numerical blockers are explicitly accepted or closed with evidence, repository protections are verified, a clean exact-commit `2.0.0` candidate is built and hashed, and the owner explicitly authorizes release.
+
 ## RIDPy 1.0.0 software release
 
 **Historical V1 status: released as experimental research software.** The `v1.0.0` tag and GitHub Release exist. The tag-triggered workflow completed successfully, including package tests, version alignment, wheel/sdist build, Twine validation, exact-wheel clean installation, combined optional-extra installation/CLI checks, GitHub Release creation, and PyPI Trusted Publishing upload.
