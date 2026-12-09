@@ -40,6 +40,8 @@ The current v4.3 workbook is not the only relevant official source. The EPA arch
 
 The v3.5 archive is a later release than the 2016 source paper and should be treated as a bridge/candidate source, not automatically the original source version. The historical v1/v2 archive and the v3.5 annotation are candidates to compare against the pinned 617 task names. We must identify the best-supported original release before assigning source-version IDs.
 
+The v4.3 Clowder file page marks the workbook as processed and public, but its license field is blank. Do not redistribute the workbook as part of RID artifacts unless its reuse terms are confirmed; record only the checksum, extracted metadata, and derived crosswalk as permitted.
+
 ## Compatibility finding
 
 Do not treat the current v4.3 annotation workbook as automatically compatible with the 617 task columns in the pinned MoleculeNet/DeepChem matrix.
