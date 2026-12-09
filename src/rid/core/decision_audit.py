@@ -10,7 +10,7 @@ from math import comb, isclose, isfinite
 from typing import Any
 
 from rid.core.evaluation import CandidateEvaluation
-from rid.core.flis_approx import FLISApproximation, _add_up, _up
+from rid.core.flis_approx import FLISApproximation, _add_up, _interaction_error_bound, _up
 
 
 def explain_candidate_evaluation(evaluation: CandidateEvaluation, *,
@@ -153,9 +153,7 @@ def audit_flis_approximation(approximation: FLISApproximation, *,
         if not isfinite(estimate_value) or not isfinite(bound_value) or bound_value < 0:
             raise ValueError("interaction estimates and bounds must be finite; bounds non-negative")
         order = len(subset)
-        corner_sum = sum(comb(order, size) * size ** 1.5
-                         for size in range(1, order + 1))
-        expected_global = m3 * corner_sum / 6.0
+        expected_global = _interaction_error_bound(order, m3)
         method = methods.get(subset, "global_operator_norm_taylor")
         if method == "global_operator_norm_taylor":
             if subset in local_bounds:
@@ -172,7 +170,7 @@ def audit_flis_approximation(approximation: FLISApproximation, *,
             local_value = float(local_bounds[subset])
             if not isfinite(local_value) or local_value < 0:
                 raise ValueError("face-local error bounds must be finite and non-negative")
-            if local_value > expected_global + tol:
+            if local_value > expected_global:
                 raise ValueError("face-local certificate is looser than the global certificate")
             expected = local_value
             local_checked += 1
@@ -188,8 +186,11 @@ def audit_flis_approximation(approximation: FLISApproximation, *,
         else:
             derivative_uncertainty = 0.0
         expected = _add_up(expected, derivative_uncertainty)
-        if not isclose(bound_value, expected, rel_tol=tol, abs_tol=tol):
-            raise ValueError(f"incorrect Taylor error bound for interaction {sorted(subset)}")
+        # A certificate is a one-sided claim: tolerance must never permit
+        # under-reporting the required deterministic error bound. Conservative
+        # overestimates are valid; underestimates are rejected exactly.
+        if bound_value < expected:
+            raise ValueError(f"understated Taylor error bound for interaction {sorted(subset)}")
         checked += 1
     return {
         "valid_internal_structure": True,
