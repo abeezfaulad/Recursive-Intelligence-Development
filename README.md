@@ -353,9 +353,9 @@ Prioritize mathematical precision, clear assumptions, reproducible experiments,
 tests, and honest reporting. Do not describe a proposed capability as
 implemented or a hypothesis as proven.
 
-## License
+## License and third-party data
 
-Apache License 2.0. See [LICENSE](LICENSE).
+RID's original software is licensed under the Apache License 2.0. See [LICENSE](LICENSE) and the [licensing and dataset-use policy](docs/LICENSING_AND_DATA_POLICY.md). This software license does not relicense or grant rights to third-party datasets. In particular, GOOD-PCBA is not bundled with RIDPy; its redistribution and dataset-derived artifacts remain uncleared pending source-level provenance and terms review.
 
 ## Few-shot regression adaptation (experimental)
 
