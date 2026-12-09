@@ -1,6 +1,6 @@
 # S1 ToxCast fresh-task preflight
 
-**Status:** implementation and synthetic regression tests; not yet executed on the pinned real dataset, not preregistered, and not confirmatory evidence.
+**Status:** the pinned real dataset has passed an initial identity-level preflight; a provisional family-grouped preflight is being run. Neither run is preregistered or confirmatory evidence.
 
 ## Why this dataset
 
@@ -18,7 +18,7 @@ Sources:
 
 The command `rid-s1-toxcast-preflight` takes a local CSV/CSV.GZ and requires the independently verified SHA-256 as an explicit argument. It will not silently download or accept an unpinned changing dataset.
 
-1. Assay identities are allocated by a seed-namespaced SHA-256 ordering, before any label values are parsed: 50% meta-training, 25% development, 25% confirmatory. By default this is an individual-assay split and is explicitly marked exploratory. A curated JSON task-to-assay-family map can be supplied with `--task-group-map`; all assays in a family are then kept in the same role. Family grouping is required before confirmatory use because correlated assays must not cross task roles.
+1. Assay identities are allocated by a seed-namespaced SHA-256 ordering, before any label values are parsed: 50% meta-training, 25% development, 25% confirmatory. By default this is an individual-assay split and is explicitly marked exploratory. A provisional JSON task-to-assay-family map is supplied with `--task-group-map`; all assays in a family are then kept in the same role. The current map is a name-normalization heuristic, not an EPA-curated ontology, and requires independent metadata review before confirmatory use.
 2. Molecules are assigned to scaffold groups independently of labels: 70% training, 10% discovery, 10% validation, 10% confirmatory. RDKit Bemis-Murcko scaffolds are computed unless an independently audited scaffold column is supplied.
 3. Empty Murcko scaffolds are represented by a per-molecule acyclic canonical-SMILES group, avoiding the pathological assignment of all acyclic compounds to one shared scaffold.
 4. The first CSV pass reads only SMILES/compound/scaffold metadata. After task and scaffold roles are fixed, a second pass accesses label cells only for training-partition rows. Missing labels remain missing. Each held-out assay receives five positive and five negative support compounds, selected from ten distinct training scaffold groups when feasible.
@@ -36,6 +36,7 @@ python -m pip install -e ".[toxcast,dev]"
 rid-s1-toxcast-preflight \
   --csv toxcast_data.csv.gz \
   --expected-sha256 <independently-verified-sha256> \
+  --task-group-map data/protocols/toxcast_task_group_map.provisional.json \
   --output s1-toxcast-preflight/manifest.json
 ```
 
@@ -43,7 +44,7 @@ The generated manifest contains the dataset checksum, task roles and family role
 
 ## What this does not establish
 
-- It does not prove that the real data meet the support feasibility threshold until run against the pinned source file.
+- The initial identity-level run meets the support feasibility threshold, but this does not establish that the provisional assay-family grouping is valid or that the grouped confirmatory population retains enough independent tasks.
 - It does not establish statistical power or independent task sampling; assay dependencies require analysis.
 - It does not train a model, compare RID against a parameter/compute-matched control, or establish transfer.
 - It does not authorize opening confirmatory query labels.
@@ -51,8 +52,8 @@ The generated manifest contains the dataset checksum, task roles and family role
 
 ## Next experimental sequence
 
-1. Run and review this preflight on the exact source file.
-2. Curate and independently audit an assay-family mapping from source metadata; independently audit task allocation, scaffold separation, support selection, and missing-label handling.
+1. Independently review the provisional name-normalization map against official EPA/invitrodb assay-component and endpoint metadata; correct and freeze it.
+2. Run and review the family-grouped preflight on the exact source file; independently audit task allocation, scaffold separation, support selection, and missing-label handling.
 3. Freeze a parameter- and compute-matched comparison: plain GINE, conventional capacity-matched control, RID first-order, RID second-order, shuffled-relation control, and no-relation ablation.
 4. Use only meta-training tasks for encoder fitting and development tasks/discovery compounds for hyperparameter exploration and validation compounds for model and baseline selection.
 5. Validate the complete adaptation-map assumptions needed by the few-shot transfer theorem; graph similarity alone is not sufficient.
