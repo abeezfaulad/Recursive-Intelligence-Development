@@ -92,3 +92,6 @@ alpha-spending Hoeffding bounds when the caller supplies fresh independent
 sampling units and valid deterministic ranges. It does not track rounds,
 verify sample freshness, or commit candidates; callers remain responsible for
 the protocol.
+
+
+- [S2 conditional local retention bound v2](S2_LOCAL_RETENTION_BOUND_V2.md): standard smoothness/descent-lemma upper bound for one fixed-parameter update, conditional on a valid uniform smoothness constant and a certified old-task gradient-error bound. This is a design utility, not an empirical S2 result or a novel RID theorem.
