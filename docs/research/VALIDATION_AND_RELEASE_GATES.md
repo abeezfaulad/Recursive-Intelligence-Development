@@ -3,9 +3,11 @@
 > **Current dataset-policy override (2026-12-09):** OGB MolHIV and GOOD-PCBA are
 > retired from current RID research and release validation because source-specific
 > rights are not cleared. Their historical preflight/smoke results below are
-> retained solely as historical engineering records. Current data-loading and
-> experiment entry points fail closed; do not run, redistribute, or reuse these
-> datasets or their derived artifacts for new RID experiments.
+> retained solely as historical engineering records. All dataset-specific source
+> adapters, loaders, runners, tests, workflows, and obsolete trigger files have
+> been removed from the active RID package tree; only historical reports and Git
+> history remain. Do not restore, run, redistribute, or reuse these datasets or
+> their derived artifacts for new RID experiments.
 
 **Status:** research plan; not evidence of completed validation  
 **Applies to:** RID research framework, all five modules, and v1.0 release decisions
