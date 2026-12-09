@@ -45,6 +45,8 @@ class SQLiteKnowledgeStore:
             or max_state_bytes < 1
         ):
             raise ValueError("max_state_bytes must be a positive integer or None")
+        if initial_state is not None and not isinstance(initial_state, Mapping):
+            raise TypeError("initial_state must be a mapping")
         self.max_state_bytes=max_state_bytes
         self.path=str(path)
         Path(self.path).parent.mkdir(parents=True,exist_ok=True)
