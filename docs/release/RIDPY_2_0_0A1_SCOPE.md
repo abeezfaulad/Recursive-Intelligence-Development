@@ -4,6 +4,11 @@
 **Package version:** `2.0.0a1`  
 **Research-generation bundle:** `research-v2.1.0`
 
+## Dependency compatibility and security
+
+- Optional GNN/OGB/PyTorch extras target PyTorch `>=2.10,<2.13` and PyG `>=2.8,<2.9` pending broader compatibility testing. This avoids the known affected PyTorch ranges in GHSA-53q9-r3pm-6pq6 and GHSA-63cw-57p8-fm3p while remaining within the PyG 2.8 supported matrix.
+- The release workflow audits the installed dependency set and fails when the vulnerability audit reports a finding. RIDPy itself is not a PyPI dependency and is not audited by pip-audit as an upstream package.
+
 ## What this prerelease contains
 
 - The Python RID package and existing five-module research API.
