@@ -14,6 +14,7 @@ from typing import Hashable, Iterable, Mapping, TypeVar
 
 Item = TypeVar("Item", bound=Hashable)
 Coalition = frozenset[Hashable]
+MAX_INTERVENTIONS = 20
 
 
 class _FrozenDict(dict):
@@ -106,6 +107,18 @@ class FLISResult:
         object.__setattr__(self, "improvements", _FrozenDict(self.improvements))
         object.__setattr__(self, "interactions", _FrozenDict(self.interactions))
 
+    @property
+    def shapley_values(self) -> Mapping[Hashable, float]:
+        """Return exact Shapley allocations by distributing each dividend equally."""
+        values = {item: 0.0 for item in self.interventions}
+        for coalition, dividend in self.interactions.items():
+            share = dividend / len(coalition)
+            for item in coalition:
+                values[item] = _finite_number(
+                    values[item] + share, "Shapley allocation"
+                )
+        return _FrozenDict(values)
+
     def reconstructed_improvement(self, coalition: Iterable[Hashable]) -> float:
         """Reconstruct improvement by summing interactions within a coalition."""
         target = frozenset(coalition)
@@ -145,6 +158,10 @@ def compute_flis(
     No sampling is performed.
     """
     items = tuple(interventions)
+    if len(items) > MAX_INTERVENTIONS:
+        raise ValueError(
+            f"at most {MAX_INTERVENTIONS} interventions are supported by the Python reference"
+        )
     try:
         unique_count = len(set(items))
     except TypeError as exc:
@@ -215,4 +232,4 @@ def compute_flis(
     )
 
 
-__all__ = ["FLISResult", "compute_flis"]
+__all__ = ["FLISResult", "MAX_INTERVENTIONS", "compute_flis"]
