@@ -145,7 +145,7 @@ jobs:
                 "task_counts":d["allocation"]["task_role_counts"],
                 "confirmatory_tasks":d["few_shot"]["confirmatory_task_count"],
                 "confirmatory_support_feasible":d["few_shot"]["confirmatory_support_feasible_task_count"],
-                "minimum_required":d["few_shot"]["minimum_confirmatory_support_tasks"],
+                "minimum_required":d["few_shot"]["minimum_confirmatory_support_feasible_tasks"],
                 "confirmatory_query_labels_parsed":d["leakage_controls"]["confirmatory_query_label_values_parsed"]
               }
           report=json.loads(pathlib.Path("results/historical_crosswalk_report.json").read_text())
