@@ -121,6 +121,7 @@ def test_face_local_pair_certificate_is_tighter_and_contains_exact_interaction()
     lower, upper = result.interval((0, 1))
     assert lower <= exact_pair_improvement <= upper
     assert result.absolute_error_bounds[key] == pytest.approx(0.4)
+    assert result.bound_methods[key] == "face_local_third_partial"
     assert result.absolute_error_bounds[key] < (2.0 + 2.0 ** 1.5) / 6.0
 
 
@@ -136,6 +137,7 @@ def test_face_local_third_order_certificate_recovers_sparse_cubic_bound():
     key = frozenset({0, 1, 2})
     assert result.interactions[key] == 0.0
     assert result.absolute_error_bounds[key] == pytest.approx(0.002)
+    assert result.bound_methods[key] == "face_local_third_partial"
     assert result.absolute_error_bounds[key] < 1.44 * (
         3 + 3 * 2 ** 1.5 + 3 ** 1.5
     ) / 6.0
@@ -173,6 +175,7 @@ def test_missing_face_local_partials_fall_back_to_global_certificate():
     assert fallback_result.absolute_error_bounds[key] == pytest.approx(
         global_result.absolute_error_bounds[key]
     )
+    assert fallback_result.bound_methods[key] == "global_operator_norm_taylor"
 
 
 def test_rejects_invalid_coordinatewise_third_derivative_bounds():
