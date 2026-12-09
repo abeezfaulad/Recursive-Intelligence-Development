@@ -113,16 +113,29 @@ A name-only match remains provisional. Unmatched and ambiguous rows must remain 
 - Workflow #648 is capturing the raw file-page HTML and references to download/API routes so the actual UI download path can be identified. Until the resulting artifact is inspected, the file bytes remain unavailable and no local checksum verification is claimed.
 - The captured HTML from workflow #648 revealed the actual JavaScript download route: `/files/{id}/blob` (the `downloadFile()` function opens this path). Validation workflow #649 (run ID `48248779080`) used that route successfully for both workbooks, and the downloaded bytes match the published SHA-256 values. The artifact was downloaded and inspected; the candidate crosswalk statistics are recorded above.
 
+## Historical release candidate identified — 2026-12-09
+
+The strongest historical candidate is now the **October 2015 invitrodb_v2 release**, not v4.3:
+
+- EPA's archived 2017 data page identifies the October 2015 release as `invitrodb_v2` and reports 821 assay endpoints. [EPA historical release page](https://19january2017snapshot.epa.gov/chemical-research/toxicity-forecaster-toxcasttm-data_.html).
+- EPA's October 2015 summary archive index exposes `INVITRODB_V2_SUMMARY.zip` (88 MB) and `README_INVITRODB_V2_SUMMARY.pdf`. The README lists `Assay_Summary_151020.csv`, `Chemical_Summary_151020.csv`, and the result matrices. [EPA October 2015 summary archive](https://gaftp.epa.gov/COMPTOX/High_Throughput_Screening_Data/Previous_Data/ToxCast_Data_Release_Oct_2015/Summary_Files/).
+- The EPA README identifies the 2015 assay summary as containing all annotations and quality statistics for the released assay set. The 2014 EPA annotation guide explains that endpoint names encode assay/component/analysis and that analysis direction and signal direction are distinct fields. [EPA ToxCast assay annotation guide](https://www.epa.gov/sites/default/files/2015-08/documents/toxcast_assay_annotation_data_users_guide_20141021.pdf).
+- The DeepChem loader's 617 task names and S3 matrix URL are explicit, and its cited paper is Richard et al. (2016), but the loader itself does not identify the source invitrodb release or a source-file checksum. The 617 tasks may be a filtered subset of the 821 endpoints, but this has not yet been tested against the original `Assay_Summary_151020.csv`.
+
+A third-party parser schema for the 2015 file places `assay_component_endpoint_name` at column 38, `analysis_direction` at 44, `signal_direction` at 47, and `intended_target_family` at 50. This is a useful independent description of the file layout, not a substitute for the original file. [Parser schema](https://github.com/DouglasConnect/opentox-toxcast/blob/004f7fbb3535971ff08371210e11aca47b3598bc/importer/releases/2015-10-20/parser-schema.yaml).
+
+**Current limitation:** the 88 MB 2015 ZIP and its assay-information companion were identified but not retrieved in this run. Therefore, do not yet promote the v2 candidate to verified source provenance. The next step is to obtain `Assay_Summary_151020.csv` (or the official 2015 assay-information archive), verify its checksum and row/column structure, and compare the 617 task names against the exact endpoint-name field before using its family/direction annotations.
+
 ## Remaining provenance blocker
 
-Workbook retrieval is no longer blocked. The remaining blocker is historical compatibility: v4.3 is a later database release, and the exact invitrodb version behind the DeepChem/MoleculeNet processed matrix has not been established. The official historical archive must be inspected for the source-version assay identifiers and aliases. Until then, retain the 142 unmatched tasks and all normalized matches as unresolved candidates; do not treat the current 378 task-name groups as verified independent units.
+Workbook retrieval is no longer blocked. The remaining blocker is historical compatibility: October 2015 invitrodb_v2 is the strongest source-release candidate, but the original Assay_Summary_151020.csv has not yet been retrieved or matched. v4.3 remains a later-release bridge only. Until then, retain the 142 unmatched tasks and all normalized matches as unresolved candidates; do not treat the current 378 task-name groups as verified independent units.
 
 ## Next reproducible action
 
-1. Retrieve the official historical invitrodb v1/v2 annotation release(s) most likely to underlie the processed DeepChem matrix and record checksums.
-2. Compare legacy assay identifiers, names, readouts, cell models, species, timepoints, and directions against the 617 task columns.
-3. Reconcile the 142 unmatched tasks and validate all normalized alias candidates; preserve one-to-many and many-to-one relationships.
-4. Rebuild a version-aware 617-row crosswalk with source-version identifiers and evidence references.
+1. Retrieve the October 2015 invitrodb_v2 assay-information archive and extract the original Assay_Summary_151020.csv; record file and archive checksums.
+2. Compare the 617 task names against the exact v2 assay_component_endpoint_name column, retaining direction, intended target family, assay source, cell model, organism, timepoint, and AEID.
+3. Reconcile unmatched and duplicate/alias cases; preserve one-to-many and many-to-one relationships.
+4. Compare the v2 result to the v4.3 bridge crosswalk and document additions, removals, and renames.
 5. Have an independent reviewer assess the historical mapping and family hierarchy before changing task allocation or freezing the confirmatory protocol.
 
 ## Scientific status
