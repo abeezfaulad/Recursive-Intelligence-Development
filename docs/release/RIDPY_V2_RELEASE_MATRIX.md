@@ -146,3 +146,11 @@ For #124–#127 and #129–#133, the associated OGB workflow's core validation p
 The #128 release-validation workflow's CFF parser regex was corrected in its latest commit. Its package-version check intentionally still blocks until an exact stable 2.0.0 candidate exists: main metadata is 1.0.0 and #124 is 2.0.0a1. No stable candidate is present.
 
 **Current decision remains NOT READY.** No PR merged, no stable tag created, no GitHub Release or PyPI publication. Main's old tag-triggered publisher remains active until an approved integration of the safety change. S1–S6 remain NOT PASSED; F-13 remains open; GOOD-PCBA and OGB data are not cleared for use.
+
+
+## 2026-12-09 — Superseding workflow check update
+
+- PR #128 latest head is now `6d0ba1885f081492f7a44b59e89f8db59316180df8b5f6ae937837b10a4b4f1d`. It includes the CFF regex correction and removes the OGB manual/data-smoke job entirely. GitHub reports mergeable=true, but no check runs were yet associated with this newest commit at the last refresh.
+- PR #134 latest head `41eb5860703d8074ee7b083e0a94afecf0c447babe4b817f7799585bf2a53bf1` removes the OGB dispatch and data-smoke path entirely. Its 10-check suite had 9 completed successes and 1 PyTorch backend check still in progress at the last refresh; no failure was recorded.
+- The prior PR #134 check run on the preceding commit completed with core tests successful and the data-smoke job skipped. The current commit has no OGB data-smoke job at all.
+- These are code/CI safety improvements only. They do not change the release decision: NOT READY, no merge, no tag, no publication. Main's old tag-triggered publisher remains until PR #128 is reviewed and integrated.
