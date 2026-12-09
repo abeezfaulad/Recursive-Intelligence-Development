@@ -5,7 +5,7 @@ operator-norm bound on the third derivative over the intervention cube.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from itertools import combinations
 from math import comb, fsum, isfinite
 from types import MappingProxyType
@@ -26,6 +26,7 @@ class FLISApproximation:
     absolute_error_bounds: Mapping[frozenset[int], float]
     third_derivative_bound: float
     taylor_order: int = 2
+    bound_methods: Mapping[frozenset[int], str] = field(default_factory=dict)
 
     def interval(self, subset: Iterable[int]) -> tuple[float, float]:
         """Return estimate plus/minus its deterministic truncation-error bound."""
@@ -245,6 +246,7 @@ def approximate_flis_from_loss_derivatives(
     )
     estimates: dict[frozenset[int], float] = {}
     bounds: dict[frozenset[int], float] = {}
+    bound_methods: dict[frozenset[int], str] = {}
 
     for subset in requested:
         members = tuple(sorted(subset))
@@ -259,17 +261,19 @@ def approximate_flis_from_loss_derivatives(
 
         estimates[subset] = estimate
         local_bound = _local_interaction_error_bound(members, local_bounds)
-        bounds[subset] = (
-            local_bound
-            if local_bound is not None
-            else _interaction_error_bound(len(subset), m3)
-        )
+        if local_bound is not None:
+            bounds[subset] = local_bound
+            bound_methods[subset] = "face_local_third_partial"
+        else:
+            bounds[subset] = _interaction_error_bound(len(subset), m3)
+            bound_methods[subset] = "global_operator_norm_taylor"
 
     return FLISApproximation(
         dimension=dimension,
         interactions=MappingProxyType(estimates),
         absolute_error_bounds=MappingProxyType(bounds),
         third_derivative_bound=m3,
+        bound_methods=MappingProxyType(bound_methods),
     )
 
 
