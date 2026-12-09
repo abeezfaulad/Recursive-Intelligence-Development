@@ -4,11 +4,6 @@ on:
   pull_request:
     branches:
       - research/s1-task-feasibility-audit
-  push:
-    branches:
-      - research/s1-task-feasibility-audit
-    paths:
-      - ".github/workflows/s1-epa-legacy-source.yml"
   workflow_dispatch:
 
 permissions:
@@ -68,6 +63,7 @@ jobs:
           retention-days: 30
 
   s1-regression:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
