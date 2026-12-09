@@ -21,7 +21,7 @@ The command `rid-s1-toxcast-preflight` takes a local CSV/CSV.GZ and requires the
 1. Assay identities are allocated by a seed-namespaced SHA-256 ordering, before any label values are parsed: 50% meta-training, 25% development, 25% confirmatory.
 2. Molecules are assigned to scaffold groups independently of labels: 70% training, 10% discovery, 10% validation, 10% confirmatory. RDKit Bemis-Murcko scaffolds are computed unless an independently audited scaffold column is supplied.
 3. Empty Murcko scaffolds are represented by a per-molecule acyclic canonical-SMILES group, avoiding the pathological assignment of all acyclic compounds to one shared scaffold.
-4. Only training-partition labels are parsed. Missing labels remain missing. Each held-out assay receives five positive and five negative support compounds, selected from ten distinct training scaffold groups when feasible.
+4. The first CSV pass reads only SMILES/compound/scaffold metadata. After task and scaffold roles are fixed, a second pass accesses label cells only for training-partition rows. Missing labels remain missing. Each held-out assay receives five positive and five negative support compounds, selected from ten distinct training scaffold groups when feasible.
 5. The confirmatory task identities and confirmatory compound-scaffold groups are frozen in the manifest. Query label values in discovery, validation, and confirmatory partitions are not inspected by this preflight.
 6. No GOOD-PCBA task identities or outcomes are reused.
 
