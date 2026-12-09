@@ -49,10 +49,9 @@ def _read_metadata(
             raise ValueError("input CSV must have a header") from exc
         if not headers or len(set(headers)) != len(headers):
             raise ValueError("input CSV must have unique, non-empty column names")
-        missing = [name for name in metadata_columns if name not in headers]
-        if missing:
-            raise ValueError(f"input CSV is missing metadata columns: {missing}")
-        selected = {name: headers.index(name) for name in metadata_columns}
+        selected = {
+            name: headers.index(name) for name in metadata_columns if name in headers
+        }
         rows: list[dict[str, str | None]] = []
         for row_number, values in enumerate(reader, start=2):
             if len(values) > len(headers):
@@ -298,14 +297,14 @@ def build_toxcast_preflight(
     if any(not value for value in smiles):
         raise ValueError("SMILES values must be non-empty")
 
-    if scaffold_column in headers and all(row[scaffold_column].strip() for row in rows):
-        scaffolds = [row[scaffold_column].strip() for row in rows]
+    if scaffold_column in headers and all((row[scaffold_column] or "").strip() for row in rows):
+        scaffolds = [(row[scaffold_column] or "").strip() for row in rows]
         canonical = None
     else:
         canonical, scaffolds = _rdkit_scaffolds(smiles)
 
-    if id_column in headers and all(row[id_column].strip() for row in rows):
-        row_ids = [row[id_column].strip() for row in rows]
+    if id_column in headers and all((row[id_column] or "").strip() for row in rows):
+        row_ids = [(row[id_column] or "").strip() for row in rows]
     elif canonical is not None:
         row_ids = canonical
     else:
