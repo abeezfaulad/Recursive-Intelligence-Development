@@ -32,12 +32,16 @@ jobs:
       - name: Create audit output directory
         run: mkdir -p supply-chain-artifacts
 
+      - name: Install the committed Python 3.11 Linux audit lock
+        run: |
+          python -m pip install --no-deps -r requirements/python-audit-py311-linux.lock
+          python -m pip install --no-deps .
+          python -m pip check
+          python -c "import rid, torch, torch_geometric, sklearn, rfc8785; print(rid.__version__, torch.__version__, torch_geometric.__version__, sklearn.__version__, rfc8785.__version__ if hasattr(rfc8785, '__version__') else 'rfc8785 installed')"
+
       - name: Generate Python environment SBOM and audit
         id: python-audit
         run: |
-          python -m pip install --upgrade pip setuptools
-          python -m pip install ".[dev,gnn]"
-          python -m pip install pip-audit
           set +e
           pip-audit --local --format cyclonedx-json --output supply-chain-artifacts/python-sbom.cdx.json
           audit_status=$?
@@ -152,6 +156,7 @@ jobs:
           git rev-parse HEAD > supply-chain-artifacts/audited-commit.txt
           python -m pip freeze --all > supply-chain-artifacts/python-environment-freeze.txt
           cp pyproject.toml supply-chain-artifacts/
+          cp requirements/python-audit-py311-linux.lock supply-chain-artifacts/
           cp packages/rid-ts/package.json supply-chain-artifacts/
           if [[ -f packages/rid-ts/package-lock.json ]]; then cp packages/rid-ts/package-lock.json supply-chain-artifacts/; fi
           cp Cargo.toml supply-chain-artifacts/
