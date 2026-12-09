@@ -37,3 +37,13 @@ test("rejects duplicate and unknown identifiers", () => {
 test("publishes the explicit exponential-compute cap", () => {
   assert.equal(flisLimits.maxInterventions, 20);
 });
+
+
+test("uses the normative Unicode White_Space set", () => {
+  assert.throws(() => computeFlis(["\u0085"], []), /non-empty well-formed Unicode/);
+  const result = computeFlis(["\u001c"], [
+    { coalition: [], loss: 1 },
+    { coalition: ["\u001c"], loss: 0.5 },
+  ]);
+  assert.equal(result.interactions.length, 1);
+});
