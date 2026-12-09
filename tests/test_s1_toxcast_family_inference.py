@@ -14,9 +14,9 @@ def test_family_bootstrap_targets_equal_family_weighting_with_unequal_sizes():
         seed=123,
         replicates=2000,
     )
-    assert result["equal_family_weighted_mean_candidate_minus_control"] == pytest.approx(0.5)
-    assert result["mean_candidate_minus_control"] == pytest.approx(0.5)
-    assert result["task_weighted_mean_candidate_minus_control"] == pytest.approx(0.6)
+    assert result["mean_family_weighted_candidate_minus_control"] == pytest.approx(0.5)
+    assert result["mean_task_weighted_candidate_minus_control"] == pytest.approx(0.6)
+    assert result["mean_candidate_minus_control"] == pytest.approx(0.6)
     assert result["interval_estimand"] == "equal-family-weighted mean of within-family task means"
     assert result["family_cluster_count"] == 2
     assert result["task_count"] == 5
@@ -38,4 +38,23 @@ def test_family_bootstrap_rejects_single_cluster():
             {0: 0.1, 1: 0.2},
             {0: "only", 1: "only"},
             seed=1,
+        )
+
+
+def test_family_bootstrap_rejects_missing_group_mapping():
+    with pytest.raises(ValueError, match="mapping is missing"):
+        _family_cluster_bootstrap(
+            {0: 0.1, 1: 0.2},
+            {0: "A"},
+            seed=1,
+        )
+
+
+def test_family_bootstrap_rejects_nonpositive_replicates():
+    with pytest.raises(ValueError, match="replicates must be positive"):
+        _family_cluster_bootstrap(
+            {0: 0.1, 1: 0.2},
+            {0: "A", 1: "B"},
+            seed=1,
+            replicates=0,
         )
