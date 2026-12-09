@@ -1,7 +1,7 @@
 name: RID S1 ToxCast Preflight
 on:
   pull_request:
-    branches: [main]
+    branches: [main, research/s1-task-feasibility-audit]
   workflow_dispatch:
 jobs:
   toxcast-preflight-tests:
