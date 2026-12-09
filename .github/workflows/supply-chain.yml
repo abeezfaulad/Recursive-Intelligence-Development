@@ -36,7 +36,7 @@ jobs:
         id: python-audit
         run: |
           python -m pip install --upgrade pip setuptools
-          python -m pip install .
+          python -m pip install ".[dev,gnn]"
           python -m pip install pip-audit
           set +e
           pip-audit --local --format cyclonedx-json --output supply-chain-artifacts/python-sbom.cdx.json
