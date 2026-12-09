@@ -190,8 +190,9 @@ def _load_ogb_dataset(dataset_class, *, torch, root):
     if safe_globals is None:
         return dataset_class(name="ogbg-molhiv", root=root)
     from torch_geometric.data.data import DataEdgeAttr, DataTensorAttr
+    from torch_geometric.data.storage import GlobalStorage
 
-    with safe_globals([DataEdgeAttr, DataTensorAttr]):
+    with safe_globals([DataEdgeAttr, DataTensorAttr, GlobalStorage]):
         return dataset_class(name="ogbg-molhiv", root=root)
 
 
