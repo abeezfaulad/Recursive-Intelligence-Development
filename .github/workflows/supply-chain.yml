@@ -47,7 +47,7 @@ jobs:
 
       - name: Install TypeScript dependencies and generate SBOM
         run: |
-          npm install --prefix packages/rid-ts --no-audit --no-fund --ignore-scripts
+          npm ci --prefix packages/rid-ts --no-audit --no-fund --ignore-scripts
           npm sbom --prefix packages/rid-ts --sbom-format cyclonedx > supply-chain-artifacts/typescript-sbom.cdx.json
 
       - name: Audit npm dependencies
@@ -63,7 +63,6 @@ jobs:
         run: |
           cargo install cargo-cyclonedx --locked
           cargo install cargo-audit --locked
-          cargo generate-lockfile
 
       - name: Generate Rust SBOM
         run: |
