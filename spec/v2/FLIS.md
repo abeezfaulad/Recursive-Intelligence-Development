@@ -74,7 +74,7 @@ The portable result contains:
 - interactions: one Möbius dividend row for each non-empty coalition.
 - shapley_values: one allocation row for each intervention, in caller order.
 
-The result JSON envelope is specified in schema/flis-result.schema.json. In-memory APIs may use idiomatic field naming and types; a wire adapter is responsible for the canonical snake_case JSON envelope.
+The result JSON envelope is specified in schema/flis-result.schema.json. All language adapters emit this same snake_case envelope. Python exposes `compute_flis_v2(mapping)` and `compute_flis_v2_json(raw_json)`; Rust exposes `compute_flis_v2_json(raw_json)`; TypeScript exposes `computeFlisV2(request)` and `computeFlisV2Json(request)`. The JSON-returning functions use RFC 8785 JCS. The shared `fixtures/flis-pair.jcs` fixture is compared byte-for-byte by each language's tests. Python's JSON-text adapter returns UTF-8 bytes; Rust and TypeScript return strings.
 
 ## 6. Numeric comparison
 
@@ -89,7 +89,7 @@ Unless an individual fixture overrides them, both tolerances are \(10^{-12}\). I
 
 ## 7. Error categories
 
-A wire adapter should expose these stable categories irrespective of the language's idiomatic exception mechanism:
+All three language adapters expose these stable categories irrespective of their idiomatic exception mechanism. Error responses use the envelope schema in `schema/flis-error.schema.json` with `spec_version`, `operation`, and `error: {code, message}`. Each language also exposes a canonical JCS error serializer.
 
 | Code | Meaning |
 |---|---|
@@ -103,4 +103,4 @@ A wire adapter should expose these stable categories irrespective of the languag
 | NONFINITE_RESULT | Finite inputs overflow during arithmetic |
 | LIMIT_EXCEEDED | More than 20 interventions in the portable profile |
 
-The current Python, Rust, and TypeScript direct APIs do not yet expose one identical structured error envelope. This table is the target for future wire adapters; do not claim error-API parity until those adapters are tested.
+The stable codes and canonical error envelope are covered by Python, Rust, and TypeScript regression tests. Raw JSON duplicate-member detection is implemented in Python and Rust adapters. The TypeScript adapter accepts an already-parsed JavaScript object; callers that ingest raw JSON must reject duplicate object member names during parsing before passing the object to this API.
