@@ -28,6 +28,7 @@ class FLISApproximation:
     third_derivative_bound: float
     taylor_order: int = 2
     bound_methods: Mapping[frozenset[int], str] = field(default_factory=dict)
+    face_local_error_bounds: Mapping[frozenset[int], float] = field(default_factory=dict)
 
     def interval(self, subset: Iterable[int]) -> tuple[float, float]:
         """Return estimate plus/minus its deterministic truncation-error bound."""
@@ -254,6 +255,7 @@ def approximate_flis_from_loss_derivatives(
     estimates: dict[frozenset[int], float] = {}
     bounds: dict[frozenset[int], float] = {}
     bound_methods: dict[frozenset[int], str] = {}
+    face_local_error_bounds: dict[frozenset[int], float] = {}
 
     for subset in requested:
         members = tuple(sorted(subset))
@@ -269,6 +271,8 @@ def approximate_flis_from_loss_derivatives(
         estimates[subset] = estimate
         global_bound = _interaction_error_bound(len(subset), m3)
         local_bound = _local_interaction_error_bound(members, local_bounds)
+        if local_bound is not None:
+            face_local_error_bounds[subset] = local_bound
         if local_bound is not None and local_bound <= global_bound:
             bounds[subset] = local_bound
             bound_methods[subset] = "face_local_third_partial"
@@ -283,6 +287,7 @@ def approximate_flis_from_loss_derivatives(
         absolute_error_bounds=MappingProxyType(bounds),
         third_derivative_bound=m3,
         bound_methods=MappingProxyType(bound_methods),
+        face_local_error_bounds=MappingProxyType(face_local_error_bounds),
     )
 
 
