@@ -181,145 +181,16 @@ def _evaluate(kind, candidate, support, future, retention, atom_dims, bond_dims,
 def run_ogb_molhiv(*, seeds=2, epochs=20, root="data/ogb", output_dir="ogb-molhiv-results",
                    device=None, support_size=256, discovery_size=256,
                    validation_size=256, retention_size=256):
-    """Run GCN/GAT RID selection; report official validation only, never test."""
-    started = time.perf_counter()
-    (torch, _, _, _, _, _, _, Dataset, Evaluator, atom_dims_fn, bond_dims_fn) = _optional_dependencies()
-    from rid import RIDFramework
-    from rid.sfs import Candidate
+    """Disabled: OGB MolHIV is not approved for RID V2 data use.
 
-    if seeds < 1 or epochs < 1:
-        raise ValueError("seeds and epochs must be positive")
-    if device is None:
-        device = "cuda" if torch.cuda.is_available() else "cpu"
-    device = torch.device(device)
-    if device.type == "cuda" and not torch.cuda.is_available():
-        raise ValueError("CUDA requested but unavailable")
-
-    dataset = Dataset(name="ogbg-molhiv", root=root)
-    split = dataset.get_idx_split()
-    train_idx = np.asarray(split["train"], dtype=np.int64)
-    official_valid = [dataset[int(i)] for i in split["valid"].tolist()]
-    train_labels = np.asarray([float(dataset[int(i)].y.view(-1)[0]) for i in train_idx])
-    required = support_size + discovery_size + validation_size + 2 * retention_size
-    if required > len(train_idx):
-        raise ValueError("requested internal partitions exceed official training split")
-    atom_dims, bond_dims = atom_dims_fn(), bond_dims_fn()
-    candidates = [
-        Candidate("edge_keep_090", "Mild stochastic edge thinning", payload="0.9"),
-        Candidate("edge_keep_075", "Moderate stochastic edge thinning", payload="0.75"),
-    ]
-    rows = []
-    evaluator = Evaluator(name="ogbg-molhiv")
-
-    for seed in range(seeds):
-        # Internal decisions are confined to official train; official valid/test stay untouched.
-        selected = stratified_partition(
-            train_labels,
-            [support_size, discovery_size, validation_size, retention_size, retention_size],
-            seed=seed,
-        )
-        pools = [[dataset[int(train_idx[j])] for j in indices] for indices in selected]
-        support, discovery, validation, retention_discovery, retention_validation = pools
-        for kind in ("gcn", "gat"):
-            base_disc, base_ret = _evaluate(
-                kind, Candidate("baseline", "No edge thinning", payload="1.0"),
-                support, discovery, retention_discovery, atom_dims, bond_dims,
-                seed=seed + 100, epochs=epochs, device=device
-            )
-
-            def discovery_eval(candidate):
-                fut, old = _evaluate(kind, candidate, support, discovery, retention_discovery,
-                                     atom_dims, bond_dims, seed=seed + 100, epochs=epochs, device=device)
-                return {"future_gains": (base_disc - fut).tolist(),
-                        "old_task_damages": (old - base_ret).tolist()}
-
-            def validation_eval(candidate):
-                fut, old = _evaluate(kind, candidate, support, validation, retention_validation,
-                                     atom_dims, bond_dims, seed=seed + 200, epochs=epochs, device=device)
-                base_fut, base_old = _evaluate(
-                    kind, Candidate("baseline", "No edge thinning", payload="1.0"),
-                    support, validation, retention_validation, atom_dims, bond_dims,
-                    seed=seed + 200, epochs=epochs, device=device
-                )
-                return {"future_gains": (base_fut - fut).tolist(),
-                        "old_task_damages": (old - base_old).tolist()}
-
-            controller = RIDFramework(
-                {"architecture": kind, "edge_keep_probability": 1.0},
-                retention_weight=1.0, retention_budget=0.10, confidence_z=1.645
-            )
-            decision = controller.evaluate_and_apply_validated(
-                candidates, discovery_eval, validation_eval
-            )
-            keep = float(decision.selected.candidate.payload) if decision.selected else 1.0
-            baseline_model = _fit(kind, support, atom_dims, bond_dims, seed=seed + 300,
-                                  epochs=epochs, device=device, keep_probability=1.0)
-            rid_model = _fit(kind, support, atom_dims, bond_dims, seed=seed + 300,
-                             epochs=epochs, device=device, keep_probability=keep)
-            valid_pred, valid_y, _ = _predictions(baseline_model, official_valid, device)
-            rid_valid_pred, _, _ = _predictions(rid_model, official_valid, device)
-            valid_base_auc = evaluator.eval({"y_true": valid_y.reshape(-1, 1), "y_pred": valid_pred.reshape(-1, 1)})["rocauc"]
-            valid_rid_auc = evaluator.eval({"y_true": valid_y.reshape(-1, 1), "y_pred": rid_valid_pred.reshape(-1, 1)})["rocauc"]
-            rows.append({
-                "seed": seed, "architecture": kind, "selected_edge_keep_probability": keep,
-                "rid_committed": decision.committed_version is not None,
-                "official_valid_roc_auc_baseline": float(valid_base_auc),
-                "official_valid_roc_auc_rid": float(valid_rid_auc),
-                "official_valid_roc_auc_difference": float(valid_rid_auc - valid_base_auc),
-                "support_graphs": len(support), "discovery_graphs": len(discovery),
-                "validation_graphs": len(validation), "retention_graphs_per_gate": retention_size,
-                "official_valid_graphs": len(official_valid),
-                "epochs": epochs,
-            })
-
-    summary = {}
-    for kind in ("gcn", "gat"):
-        group = [r for r in rows if r["architecture"] == kind]
-        differences = np.asarray([r["official_valid_roc_auc_difference"] for r in group])
-        mean = float(differences.mean())
-        se = float(differences.std(ddof=1) / math.sqrt(len(differences))) if len(differences) > 1 else float("nan")
-        summary[kind] = {
-            "episodes": len(group), "mean_validation_roc_auc_difference": mean,
-            "descriptive_normal_95pct_interval": [mean - 1.96 * se, mean + 1.96 * se] if math.isfinite(se) else None,
-            "rid_commit_rate": float(np.mean([r["rid_committed"] for r in group])),
-            "mean_validation_roc_auc_baseline": float(np.mean([r["official_valid_roc_auc_baseline"] for r in group])),
-            "mean_validation_roc_auc_rid": float(np.mean([r["official_valid_roc_auc_rid"] for r in group])),
-        }
-    try:
-        ogb_version = importlib.metadata.version("ogb")
-    except importlib.metadata.PackageNotFoundError:
-        ogb_version = "unknown"
-    result = {
-        "dataset": "ogbg-molhiv", "split": "official scaffold split",
-        "status": "real_dataset_experiment_descriptive_not_confirmatory",
-        "seeds": seeds, "epochs": epochs, "device": str(device),
-        "dataset_size": len(dataset), "official_split_sizes": {k: len(v) for k, v in split.items()},
-        "versions": {"python": sys.version, "torch": torch.__version__,
-                     "torch_geometric": importlib.metadata.version("torch-geometric"),
-                     "ogb": ogb_version, "numpy": np.__version__},
-        "git_sha": os.environ.get("GITHUB_SHA", "not-provided"),
-        "elapsed_seconds": time.perf_counter() - started,
-        "summary": summary, "runs": rows,
-        "limitations": [
-            "The internal RID gate partitions are random stratified subsets of official train, not scaffold-disjoint from each other.",
-            "The official test partition is never indexed, predicted on, or evaluated by this experiment module.",
-            "Official validation is a development metric and repeated CI executions are not confirmatory evidence.",
-            "Edge thinning is training-time structural regularization, not a general knowledge-graph edit.",
-            "Support-only training from scratch is a deliberately constrained few-shot setup and may underfit.",
-            "Seed-level intervals are descriptive; graph-level uncertainty and multiple-testing corrections are still required.",
-            "No superiority claim follows without preregistered replication and independent review.",
-        ],
-    }
-    output = Path(output_dir)
-    output.mkdir(parents=True, exist_ok=True)
-    (output / "results.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
-    import csv
-    with (output / "results.csv").open("w", newline="", encoding="utf-8") as handle:
-        writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
-        writer.writeheader()
-        writer.writerows(rows)
-    return result
-
+    Source-specific dataset rights and the confirmatory S1 protocol have not
+    been cleared. The partition helper remains available for synthetic tests;
+    this runner must not download, load, or evaluate OGB data.
+    """
+    raise RuntimeError(
+        "OGB MolHIV experiments are disabled: dataset rights and confirmatory "
+        "protocol approval are unresolved."
+    )
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
