@@ -21,7 +21,7 @@ RID is an experimental research framework exploring whether structured knowledge
 representations can be evaluated and reorganized to improve learning on future,
 previously unseen tasks while controlling retention risk, uncertainty, and cost.
 
-> **Current status: RIDPy 1.0.0 software release.** The `v1.0.0` GitHub Release is published with wheel and source distribution, and the tag-triggered workflow completed its build, test, optional-extra, and PyPI Trusted Publishing jobs successfully. A post-merge clean-environment verification against public PyPI has also passed for the core package and the GNN and OGB optional install paths. RID remains an experimental research framework: it is not a production autonomous intelligence system and has not been shown to outperform established AI frameworks.
+> **Current status: RIDPy 1.0.0 software release; RIDPy 2.0.0 is NOT READY.** The V2 integration is under review and has not been released. The `v1.0.0` GitHub Release is published with wheel and source distribution, and the tag-triggered workflow completed its build, test, optional-extra, and PyPI Trusted Publishing jobs successfully. A post-merge clean-environment verification against public PyPI has also passed for the core package and the GNN and OGB optional install paths. RID remains an experimental research framework: it is not a production autonomous intelligence system and has not been shown to outperform established AI frameworks.
 
 ## Research objective
 
@@ -151,7 +151,7 @@ and [experiment reproducibility](docs/research/REPRODUCIBILITY.md).
 
 RID provides the canonical `rid` Python import namespace. The public API exposes the names listed in `rid.api.__all__` from the canonical `rid` namespace. The PyPI distribution name is `ridpy`; install it with `pip install ridpy`. See the [v1 API compatibility policy](docs/architecture/API_COMPATIBILITY.md). The previously published `relavect` distribution remains separate and unchanged.
 
-RID is distributed as one package, `ridpy`, with optional `dev`, `gnn`, and `ogb` extras. The five modules share one core framework and should remain version-aligned rather than becoming independently versioned packages. Common components are available from `rid.api`:
+RID is distributed as one package, `ridpy`, with optional `dev` and `gnn` extras. OGB data access is not part of the current supported release path because source-specific data rights and S1 preregistration have not been verified. The five modules share one core framework and should remain version-aligned rather than becoming independently versioned packages. Common components are available from `rid.api`:
 
 ```python
 from rid.api import (
@@ -187,16 +187,9 @@ python -m pip install -e ".[gnn]"
 rid-gnn-lab --seeds 3 --epochs 20
 ```
 
-The optional OGB MolHIV experiment downloads the public OGB dataset on first run:
+**OGB MolHIV data experiments are currently disabled and are not an approved RID benchmark.** Upstream source-specific data rights have not been independently verified and S1 has not passed. The OGB data workflow, manual dispatch, package extra, and console entry point are removed from the V2 integration branch. Do not download or run the real-data experiment or report its historical smoke output as evidence. The historical protocol remains in [the OGB experiment design](docs/research/gnn-gat-lab-protocol.md).
 
-```bash
-python -m pip install -e ".[ogb]"
-rid-ogb-molhiv --seeds 3 --epochs 20
-```
-
-It uses the official scaffold validation/test splits and archives run-level CSV/JSON evidence. The internal RID gate is confined to the official training partition. See the [OGB experiment protocol](docs/research/gnn-gat-lab-protocol.md). The real-data workflow is manual and must be run before claiming a real-data result.
-
-For paired graph outcomes with dependent observations, use the [cluster-aware inference helper](docs/research/CLUSTER_AWARE_INFERENCE.md). The [preregistration template](docs/research/EXPERIMENT_PREREGISTRATION_TEMPLATE.md) must be completed and frozen before any future confirmatory test is accessed; a write-once SHA-256/revision manifest helper is available through `rid-freeze-protocol`. The [second-dataset assessment](docs/research/second-dataset-assessment.md) selects GOOD-PCBA and records its scaffold-group provenance, split semantics, and multi-label requirements. The archive preflight, masked multi-label GNN adapter, split-preserving train/discovery/validation loader, and CPU smoke workflow are implemented. The pinned archive preflight and one-epoch CPU smoke workflow have both passed. The smoke trained on 256 graphs and evaluated separate 128-graph discovery/validation subsets; it is only an execution check, not a benchmark. The official OOD test split was not used for model training, selection, or evaluation; its metadata was inspected by preflight for split-integrity checks. See the [preflight procedure](docs/research/goodpcba-preflight.md) and [loader/smoke protocol](docs/research/goodpcba-loader-smoke.md). The [PPA species-metadata gate](docs/research/ppa-species-metadata-gate.md) retains the earlier OGB PPA blocker because per-graph species metadata was not verified. Neither assessment is a substitute for validating the statistical design.
+For paired graph outcomes with dependent observations, use the [cluster-aware inference helper](docs/research/CLUSTER_AWARE_INFERENCE.md). The [preregistration template](docs/research/EXPERIMENT_PREREGISTRATION_TEMPLATE.md) must be completed and frozen before any future confirmatory test is accessed; a write-once SHA-256/revision manifest helper is available through `rid-freeze-protocol`. **GOOD-PCBA is retired** from active RID research and release validation: 128 PubChem assay source terms remain unresolved, and the linked dataset licence text was not independently inspectable. Its prior preflight and CPU smoke are historical engineering checks only; do not run new experiments or reuse their metrics. See the [licensing and dataset-use policy](docs/LICENSING_AND_DATA_POLICY.md). The [PPA species-metadata gate](docs/research/ppa-species-metadata-gate.md) retains the earlier OGB PPA blocker because per-graph species metadata was not verified. Neither assessment is a substitute for validating the statistical design.
 
 See [the GCN/GAT lab protocol](docs/research/gnn-gat-lab-protocol.md) for the synthetic smoke test and real-data experiment design. Neither is evidence of RID superiority until independent analysis supports that conclusion.
 
@@ -219,7 +212,7 @@ Optional graph-learning extras:
 
 ```bash
 pip install "ridpy[gnn]"
-pip install "ridpy[ogb]"
+(The `[ogb]` extra is not distributed in the V2 integration candidate; OGB data use is disabled pending rights review.)
 ```
 
 Pip selects the latest stable release by default; a version pin or `--pre` is not needed for normal installation. The `relavect` distribution is a separate historical project and remains unchanged. See [CHANGELOG](CHANGELOG.md), [release checklist](RELEASE_CHECKLIST.md),
@@ -252,8 +245,7 @@ plus conditional false-admission. It is exploratory, not confirmatory.
 
 ## Benchmark status
 
-The v1.0.0 tag workflow passed the required test suite, package build, exact-wheel base/extra installation checks, and Trusted Publishing upload. The optional GCN/GAT and OGB MolHIV workflows are software/pipeline checks; the OGB run is a one-seed/one-epoch pipeline smoke test, not confirmatory evidence. The official OGB test split is not a future confirmatory holdout.
-Passing software CI does not establish scientific superiority. The previously published `ridpy==0.3.1a1` passed clean core installation and CLI checks. The v1.0.0 exact release wheel passed clean base and combined optional-extra installation/CLI checks in the tag workflow. The post-merge public-PyPI clean-install workflow passed for the core package and the GNN and OGB optional install paths.
+The v1.0.0 tag workflow and public-PyPI installation checks are historical software-release evidence. The prior OGB one-seed/one-epoch smoke was non-confirmatory and OGB data use is now disabled pending source-rights review and S1 preregistration. GOOD-PCBA preflight/CPU-smoke checks are also historical and the benchmark is retired. None of these runs establish scientific superiority or confirmatory real-data transfer. Passing software CI does not establish scientific superiority. The v1.0.0 exact release wheel passed its then-current base and optional-extra installation checks; those historical checks do not authorize current OGB or GOOD-PCBA data use.
 The GNN experiment checks the conditional parameter-stability bounds and compares
 continuous and discrete graph propagation under balanced teacher-task modes. Its
 results show that performance depends on the task generator; neither representation
@@ -261,7 +253,7 @@ wins universally. Results are retained as a workflow artifact.
 
 Read [the synthetic policy benchmark report](docs/research/benchmark-report.md), [the few-shot GNN benchmark report](docs/research/gnn-fewshot-report.md), [the few-shot transfer theorem audit](docs/research/few-shot-transfer-theorem.md), [the conditional transfer/FLIS guarantees](docs/research/RID_FEWSHOT_TRANSFER_GUARANTEE.md), [the interaction-based conditional improvement theorem](docs/research/RID_INTERACTION_IMPROVEMENT_THEOREM.md), and [the validation and release gates](docs/research/VALIDATION_AND_RELEASE_GATES.md). The current
 conservative policy abstains frequently and did not outperform the no-change
-baseline on average. The published 0.3.1a1 GNN extra predates the scikit-learn dependency required by the current adapter; the 1.0.0 candidate includes the corrected metadata and is undergoing exact-wheel extra-install checks. This negative result is part of the research record, not
+baseline on average. The published 0.3.1a1 GNN extra predates the scikit-learn dependency required by the adapter; the 1.0.0 release included corrected metadata. This negative result is part of the research record, not
 something to hide. The benchmark is synthetic and is not a comparison with
 trained foundation models or established AI frameworks.
 
@@ -315,13 +307,13 @@ self-modification pathways.
 - [x] Add sequential empirical-Bernstein bounds as a lower-variance alternative to Hoeffding; they can tighten low-variance decisions while preserving alpha-spending coverage under bounded, fresh, independent sampling assumptions (not a universal power improvement).
 - [x] Add an optional two-layer GCN/GAT synthetic few-shot lab with a RID discovery/validation adapter.
 - [x] Run and archive the optional GCN/GAT synthetic workflow.
-- [x] Implement the OGB MolHIV official-scaffold-split experiment adapter and manual workflow.
-- [x] Execute the OGB MolHIV one-seed/one-epoch pipeline smoke test and archive the result (not confirmatory evidence).
+- [x] (Historical) Implement the OGB MolHIV official-scaffold-split experiment adapter; real-data use is now disabled pending rights review.
+- [x] (Historical, non-confirmatory) Execute an OGB MolHIV one-seed/one-epoch pipeline smoke; do not reuse as research evidence.
 - [ ] Run a preregistered multi-seed real-data experiment using a fresh independent test source.
-- [x] Audit GOOD-PCBA as the next graph-level dataset candidate and document its pinned archive provenance, scaffold-domain metadata, and split semantics.
-- [x] Implement and execute the pinned GOOD-PCBA archive/metadata preflight; verify scaffold group disjointness and create discovery/validation indices.
-- [x] Implement and CI-test the masked multi-label GNN adapter, split-preserving loader, and CPU smoke workflow; execute a one-epoch pinned-data CPU smoke. Dataset-scale experiments and license/attribution review remain pending.
-- [x] Extend the GCN/GAT lab to the OGB MolHIV graph-level molecular dataset with scaffold-split development-only validation and a manual experiment workflow; the official test partition remains untouched.
+- [x] (Historical) Audit GOOD-PCBA; subsequently retired because source-specific rights remain unresolved.
+- [x] (Historical engineering check only) Implement and execute the pinned GOOD-PCBA preflight; benchmark now retired, no further use.
+- [x] (Historical engineering check only) Implement the masked multi-label adapter/loader and execute a one-epoch smoke; GOOD-PCBA is retired and its unresolved source terms prohibit further RID use.
+- [x] (Historical) Extend the GCN/GAT lab to OGB MolHIV; real-data workflow is disabled pending rights review and preregistration.
 - [x] Add a checksummed SQLite WAL persistence adapter with backup and rollback.
 - [x] Add automated tests for concurrent SQLite writers, injected transaction failure, and process-exit recovery.
 - [ ] Complete production database operations review, including multi-process contention, disk/I/O failure behavior, schema migrations, backup/restore drills, and external reliability review.
@@ -334,7 +326,7 @@ self-modification pathways.
 - [x] Prepare package metadata, optional extras, console entry points, citation metadata, changelog, and tag-triggered release automation.
 - [x] Verify package build on CI, configure PyPI Trusted Publishing, and publish RID `0.3.1a1` through the successful tag-triggered release workflow.
 - [x] Verify clean public PyPI base installation, core import, and `rid-benchmark --help` in an isolated Python 3.11 environment.
-- [ ] Verify public PyPI installation of optional `[gnn]` and `[ogb]` extras.
+- [ ] Verify public PyPI installation of optional `[gnn]` extra only; OGB extra is not distributed in the V2 candidate.
 - [ ] Validate each module independently and obtain external mathematical review.
 - [ ] Complete security, performance, and production-readiness audits.
 
@@ -355,7 +347,7 @@ implemented or a hypothesis as proven.
 
 ## License and third-party data
 
-RID's original software is licensed under the Apache License 2.0. See [LICENSE](LICENSE) and the [licensing and dataset-use policy](docs/LICENSING_AND_DATA_POLICY.md). This software license does not relicense or grant rights to third-party datasets. In particular, GOOD-PCBA is not bundled with RIDPy; its redistribution and dataset-derived artifacts remain uncleared pending source-level provenance and terms review.
+RID's original software is licensed under the Apache License 2.0. See [LICENSE](LICENSE) and the [licensing and dataset-use policy](docs/LICENSING_AND_DATA_POLICY.md). This software license does not relicense or grant rights to third-party datasets. GOOD-PCBA is retired and not bundled; its source-specific terms remain unresolved. OGB MolHIV is also not approved for V2 data use because source-specific rights have not been verified.
 
 ## Few-shot regression adaptation (experimental)
 
