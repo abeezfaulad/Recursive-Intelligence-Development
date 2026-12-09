@@ -312,6 +312,8 @@ def build_toxcast_preflight(
         "dataset": {
             "name": "MoleculeNet ToxCast",
             "source_file": source.name,
+            "source_url": "https://deepchemdata.s3-us-west-1.amazonaws.com/datasets/toxcast_data.csv.gz",
+            "source_release_policy": "Exact downloaded bytes identified by SHA-256; upstream URL alone is not treated as an immutable version",
             "sha256": actual_sha256,
             "row_count": len(rows),
             "task_count": len(task_columns),
