@@ -23,7 +23,7 @@ def _identifier(value: Any, label: str) -> str:
         value.encode("utf-8", errors="strict")
     except UnicodeEncodeError as exc:
         raise FLISV2Error(
-            "INVALID_IDENTIFIER", f"{label} must contain only Unicode scalar values"
+            "EMPTY_OR_INVALID_IDENTIFIER", f"{label} must contain only Unicode scalar values"
         ) from exc
     return value
 
@@ -59,30 +59,32 @@ def compute_flis_v2(request: Mapping[str, Any]) -> dict[str, Any]:
     if set(request) != required:
         raise FLISV2Error("INVALID_ARGUMENT", "request fields do not match the v2 schema")
     if request["spec_version"] != "2.0" or request["operation"] != "compute_flis":
-        raise FLISV2Error("INVALID_REQUEST", "unsupported FLIS spec version or operation")
+        raise FLISV2Error("INVALID_ARGUMENT", "unsupported FLIS spec version or operation")
 
     raw_items = request["interventions"]
-    if not isinstance(raw_items, list) or len(raw_items) > 20:
-        raise FLISV2Error("INVALID_REQUEST", "interventions must be a list of at most 20 identifiers")
+    if not isinstance(raw_items, list):
+        raise FLISV2Error("INVALID_ARGUMENT", "interventions must be a list")
+    if len(raw_items) > 20:
+        raise FLISV2Error("LIMIT_EXCEEDED", "interventions must contain at most 20 identifiers")
     items = [_identifier(item, "intervention identifier") for item in raw_items]
     if len(set(items)) != len(items):
-        raise FLISV2Error("INVALID_REQUEST", "intervention identifiers must be unique")
+        raise FLISV2Error("DUPLICATE_INTERVENTION", "intervention identifiers must be unique")
 
     rows = request["coalition_losses"]
     if not isinstance(rows, list):
-        raise FLISV2Error("INVALID_REQUEST", "coalition_losses must be a list")
+        raise FLISV2Error("INVALID_ARGUMENT", "coalition_losses must be a list")
 
     known = set(items)
     losses: dict[frozenset[str], float] = {}
     for index, row in enumerate(rows):
         if not isinstance(row, Mapping) or set(row) != {"coalition", "loss"}:
-            raise FLISV2Error("INVALID_REQUEST", f"coalition row {index} has invalid fields")
+            raise FLISV2Error("INVALID_ARGUMENT", f"coalition row {index} has invalid fields")
         raw_coalition = row["coalition"]
         if not isinstance(raw_coalition, list):
-            raise FLISV2Error("INVALID_REQUEST", f"coalition row {index} must contain a list")
+            raise FLISV2Error("INVALID_ARGUMENT", f"coalition row {index} must contain a list")
         members = [_identifier(item, "coalition member") for item in raw_coalition]
         if len(set(members)) != len(members):
-            raise FLISV2Error("INVALID_REQUEST", f"coalition row {index} contains duplicate members")
+            raise FLISV2Error("DUPLICATE_COALITION", f"coalition row {index} contains duplicate members")
         coalition = frozenset(members)
         if not coalition <= known:
             raise FLISV2Error("UNKNOWN_INTERVENTION", f"coalition row {index} contains an unknown intervention")
@@ -100,9 +102,9 @@ def compute_flis_v2(request: Mapping[str, Any]) -> dict[str, Any]:
     try:
         result = compute_flis(losses, items)
     except (OverflowError, ValueError) as exc:
-        if isinstance(exc, FLISV2Error):
-            raise
-        raise FLISV2Error("INVALID_REQUEST", str(exc)) from exc
+        # Request structure and finite losses were validated above. A numeric
+        # failure in the core operation is therefore a non-finite result.
+        raise FLISV2Error("NONFINITE_RESULT", str(exc)) from exc
 
     baseline = _finite_result(result.baseline_loss, "baseline loss")
     total = 1 << len(items)
