@@ -38,7 +38,9 @@ class RIDFramework:
     and gate multiplicity, but does not provide sequential error control
     across repeated calls. An optional candidate_commit_transform callback can
     materialize a selected candidate into the versioned state after acceptance;
-    by default the engine stores candidate metadata only.
+    by default the engine stores candidate metadata only. The transform runs
+    inside the store transaction against a defensive snapshot and must be
+    side-effect-free: external effects cannot be rolled back with the store.
     """
 
     def __init__(
