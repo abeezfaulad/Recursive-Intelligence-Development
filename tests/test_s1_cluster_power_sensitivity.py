@@ -1,8 +1,17 @@
+import importlib.util
+from pathlib import Path
+
 import pytest
 
-scipy_stats = pytest.importorskip("scipy.stats")
+pytest.importorskip("scipy.stats")
 
-from scripts.s1_cluster_power_sensitivity import analyze_manifest
+_module_path = Path(__file__).resolve().parents[1] / "scripts" / "s1_cluster_power_sensitivity.py"
+_spec = importlib.util.spec_from_file_location("s1_cluster_power_sensitivity", _module_path)
+if _spec is None or _spec.loader is None:
+    raise RuntimeError("could not load S1 cluster sensitivity script")
+_module = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_module)
+analyze_manifest = _module.analyze_manifest
 
 
 def test_cluster_sensitivity_uses_manifest_allocation_and_no_labels():
