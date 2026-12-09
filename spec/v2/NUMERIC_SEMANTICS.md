@@ -27,7 +27,7 @@ The FLIS v2 wire adapters now emit the same RFC 8785 canonical response envelope
 - Rust: `compute_flis_v2_json(raw_request)` returns the canonical JSON `String`.
 - TypeScript: `computeFlisV2Json(request)` accepts a validated JavaScript request object and returns the canonical JSON `string`; `computeFlisV2` returns the in-memory envelope.
 
-The byte-for-byte `flis-pair.jcs` fixture is checked in all three language test suites. The common error envelope is defined by `schema/flis-error.schema.json`; each adapter exposes the stable error codes and a canonical error serializer. Python and Rust parse raw JSON and reject duplicate object member names. The TypeScript object API receives an already-parsed object, so callers that need duplicate-member rejection must reject duplicates during their JSON parsing stage before constructing the request object.
+The byte-for-byte `flis-pair.jcs` fixture is checked in all three language test suites. The shared `flis-invalid-cases.json` corpus is also executed by Python, Rust, and TypeScript tests; each case fixes the expected stable error category. The common error envelope is defined by `schema/flis-error.schema.json`; each adapter exposes the stable error codes and a canonical error serializer. Python and Rust parse raw JSON and reject duplicate object member names. The TypeScript object API receives an already-parsed object, so callers that need duplicate-member rejection must reject duplicates during their JSON parsing stage before constructing the request object.
 
 This establishes JCS response parity for the finite-set FLIS v2 envelope on the tested fixtures. It does not establish full five-module language parity, identical floating-point bits for all possible inputs, or identical raw JSON parser behavior.
 
