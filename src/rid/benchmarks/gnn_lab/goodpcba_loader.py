@@ -6,7 +6,6 @@ from pathlib import Path
 
 import numpy as np
 
-from .goodpcba_preflight import ARCHIVE_SHA256, SELECTED_MEMBERS, _graph_vector
 
 
 def _torch_stack():
@@ -137,94 +136,3 @@ def build_goodpcba_loaders(
         "GOOD-PCBA is retired: source-specific data rights remain unresolved; "
         "no dataset loading or experiments are permitted."
     )
-    torch, _, DataLoader, Subset = _torch_stack()
-    root = Path(preflight_dir)
-    summary_path = root / "preflight-summary.json"
-    split_path = root / "discovery-validation-groups.json"
-    if not summary_path.is_file() or not split_path.is_file():
-        raise FileNotFoundError("preflight summary and split-index JSON are required")
-    summary = json.loads(summary_path.read_text(encoding="utf-8"))
-    if summary.get("status") != "metadata_preflight_passed_not_an_experiment":
-        raise ValueError("unrecognized or incomplete GOOD-PCBA preflight status")
-    if summary.get("archive_sha256") != ARCHIVE_SHA256:
-        raise ValueError("preflight archive hash does not match the pinned dataset")
-    split = json.loads(split_path.read_text(encoding="utf-8"))
-    if split.get("source_split") != "GOODPCBA scaffold covariate OOD validation":
-        raise ValueError("discovery/validation indices have an unexpected source")
-    discovery = split.get("discovery_graph_indices", [])
-    validation = split.get("validation_graph_indices", [])
-    if set(discovery).intersection(validation):
-        raise ValueError("discovery and validation graph indices overlap")
-    declared_discovery_groups = split.get("discovery_group_ids", [])
-    declared_validation_groups = split.get("validation_group_ids", [])
-    if set(declared_discovery_groups).intersection(declared_validation_groups):
-        raise ValueError("declared discovery and validation scaffold groups overlap")
-
-    processed = root / "processed"
-    train_key = "GOODPCBA/scaffold/processed/covariate_train.pt"
-    val_key = "GOODPCBA/scaffold/processed/covariate_val.pt"
-    expected = {
-        train_key: processed / "covariate_train.pt",
-        val_key: processed / "covariate_val.pt",
-    }
-    for key, path in expected.items():
-        if key not in summary.get("selected_processed_files", {}):
-            raise ValueError(f"preflight summary is missing {key}")
-        if not path.is_file():
-            raise FileNotFoundError(path)
-        expected_size = SELECTED_MEMBERS[key][0]
-        if path.stat().st_size != expected_size:
-            raise ValueError(f"processed file size mismatch: {path}")
-
-    train_dataset = _load_collated_dataset(expected[train_key])
-    val_dataset = _load_collated_dataset(expected[val_key])
-    if max(discovery + validation, default=-1) >= len(val_dataset):
-        raise ValueError("validation indices exceed the processed validation split")
-    train_groups = _graph_vector(train_dataset.data, train_dataset.slices, "domain_id")
-    val_groups = _graph_vector(val_dataset.data, val_dataset.slices, "domain_id")
-    group_audit = _validate_scaffold_partitions(
-        train_groups,
-        val_groups,
-        discovery,
-        validation,
-        declared_discovery_groups,
-        declared_validation_groups,
-    )
-    rng = np.random.default_rng(seed)
-    train_indices = _sample_indices(range(len(train_dataset)), train_limit, rng)
-    discovery_indices = _sample_indices(discovery, discovery_limit, rng)
-    validation_indices = _sample_indices(validation, validation_limit, rng)
-
-    train_subset = Subset(train_dataset, train_indices)
-    discovery_subset = Subset(val_dataset, discovery_indices)
-    validation_subset = Subset(val_dataset, validation_indices)
-    generator = torch.Generator().manual_seed(seed)
-    loaders = {
-        "train": DataLoader(train_subset, batch_size=batch_size, shuffle=True,
-                            generator=generator),
-        "discovery": DataLoader(discovery_subset, batch_size=batch_size, shuffle=False),
-        "validation": DataLoader(validation_subset, batch_size=batch_size, shuffle=False),
-    }
-    sample = train_dataset[train_indices[0]]
-    atom_feature_cardinalities = _training_feature_cardinalities(
-        getattr(train_dataset.data, "x", None), "training atom features"
-    )
-    bond_feature_cardinalities = _training_feature_cardinalities(
-        getattr(train_dataset.data, "edge_attr", None), "training bond features"
-    )
-    metadata = {
-        "atom_feature_cardinalities": atom_feature_cardinalities,
-        "bond_feature_cardinalities": bond_feature_cardinalities,
-        "num_tasks": int(sample.y.reshape(1, -1).shape[-1]),
-        "selected_graph_counts": {
-            "train": len(train_subset),
-            "discovery": len(discovery_subset),
-            "validation": len(validation_subset),
-        },
-        "seed": int(seed),
-        "scaffold_group_audit": group_audit,
-        "official_ood_test_loaded_by_model_loader": False,
-        "official_ood_test_used_for_model_training_or_evaluation": False,
-        "preflight_inspected_ood_test_metadata": True,
-    }
-    return loaders, metadata
