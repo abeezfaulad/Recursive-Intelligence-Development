@@ -61,9 +61,9 @@ jobs:
               "Provides-Extra: nn",
               'Requires-Dist: numpy>=1.26; extra == "nn"',
               "Provides-Extra: torch",
-              'Requires-Dist: torch<2.13,>=2.10; extra == "torch"',
-              'Requires-Dist: torch<2.13,>=2.10; extra == "gnn"',
-              'Requires-Dist: torch<2.13,>=2.10; extra == "ogb"',
+              'Requires-Dist: torch<2.14,>=2.13; extra == "torch"',
+              'Requires-Dist: torch<2.14,>=2.13; extra == "gnn"',
+              'Requires-Dist: torch<2.14,>=2.13; extra == "ogb"',
               'Requires-Dist: torch-geometric<2.9,>=2.8; extra == "gnn"',
               'Requires-Dist: torch-geometric<2.9,>=2.8; extra == "ogb"',
           ]
@@ -89,7 +89,7 @@ jobs:
         run: |
           python -m venv /tmp/rid-package-extras
           /tmp/rid-package-extras/bin/python -m pip install --upgrade pip "setuptools>=84.1.0"
-          /tmp/rid-package-extras/bin/python -m pip install --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple "torch==2.10.0"
+          /tmp/rid-package-extras/bin/python -m pip install --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple "torch==2.13.0"
           WHEEL="$(echo dist/*.whl)"
           /tmp/rid-package-extras/bin/python -m pip install "${WHEEL}[gnn,ogb,structural]"
           /tmp/rid-package-extras/bin/python -c "import rid, torch, torch_geometric, sklearn, ogb; print(rid.__version__, torch.__version__, torch_geometric.__version__, sklearn.__version__, ogb.__version__)"
@@ -105,7 +105,7 @@ jobs:
           set +e
           /tmp/rid-package-extras/bin/pip-audit --format=json --output package-audit/pip-audit.json
           audit_status=$?
-          printf "torch==2.10.0\\n" > package-audit/torch-upstream-requirements.txt
+          printf "torch==2.13.0\\n" > package-audit/torch-upstream-requirements.txt
           /tmp/rid-package-extras/bin/pip-audit --requirement package-audit/torch-upstream-requirements.txt --no-deps --format=json --output package-audit/torch-upstream-pip-audit.json
           torch_audit_status=$?
           set -e
@@ -140,8 +140,8 @@ jobs:
           matches = [item for item in report.get("dependencies", []) if item.get("name") == "torch"]
           assert len(matches) == 1, f"expected one audited PyTorch record, got {matches!r}"
           torch = matches[0]
-          assert torch.get("version") == "2.10.0", torch
+          assert torch.get("version") == "2.13.0", torch
           assert not torch.get("skip_reason"), torch
           assert not torch.get("vulns"), torch
-          print("Normalized upstream PyTorch 2.10.0 vulnerability record verified.")
+          print("Normalized upstream PyTorch 2.13.0 vulnerability record verified.")
           PY
