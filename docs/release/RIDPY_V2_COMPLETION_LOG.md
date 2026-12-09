@@ -200,3 +200,34 @@ This is the durable execution record for preparing stable `ridpy==2.0.0`. Update
 - [x] The rights gate has been propagated across all open PR branches to prevent future automatic/manual OGB data smoke without review.
 - [ ] Existing OGB artifacts cannot be deleted through the available GitHub connection. Repository owner must delete them manually in Actions → run → Artifacts or allow scheduled expiry. The same applies to the two historical GOOD-PCBA artifacts recorded in issue #6.
 - [ ] OGB MolHIV is not approved as a replacement benchmark until upstream source rights are independently verified. S1 remains NOT PASSED.
+
+
+## 2026-12-09 — Principal long-run follow-up (live GitHub refresh)
+
+### Exact-head workflow refresh
+- [x] Re-fetched current PR metadata and workflow runs for #124–#134.
+- [x] #124–#127 and #129–#133 latest inspected heads have completed successful associated workflows. These CI results are engineering checks only; they do not close scientific or independent-review gates.
+- [x] Inspected job-level results for the OGB validation workflow: the core validation job passed and the data-smoke job was skipped on the previously inspected head.
+- [x] Confirmed PRs #124–#134 remain open and unmerged in the inspected state.
+
+### OGB data-use hardening
+- [x] Further reduced PR #134 workflow to pull-request core/partition validation only.
+- [x] Removed manual dispatch, the data-smoke job, OGB dependency installation, training command, and OGB artifact upload. This is stricter than a manually gated experiment and matches the project's current no-permission/no-clearance disposition.
+- [x] Commit: `41eb5860703d8074ee7b083e0a94afecf0c447babe4b817f7799585bf2a53bf1`.
+- [ ] Fresh exact-head CI not yet returned for this commit.
+
+### Release workflow correction
+- [x] Re-inspected PR #128 release validation workflow and found that its raw regular expression searched for a literal backslash before `s`, so it could not parse the normal CFF version field.
+- [x] Corrected the expression to `r"(?m)^version:\s*(.+)$"`.
+- [x] Commit: `1a43b7d38b9276944dee04ba9555c72dca12f9472fbc35a41c2fb5e296ec2ff8`.
+- [ ] Fresh exact-head CI not yet returned; GitHub currently reports PR #128 as not mergeable, so inspect/reconcile its mergeability before any integration.
+- [ ] Main still has package version `1.0.0`; PR #124 remains alpha `2.0.0a1`. No stable 2.0.0 candidate exists.
+
+### Remaining hard blockers
+- No independent reviews recorded.
+- No merges authorized or performed.
+- Main's existing tag-triggered release publisher remains active until PR #128 is safely integrated.
+- Repository branch/tag protections remain unverified (rulesets list empty; branch-protection read denied).
+- GOOD-PCBA local copies and historical artifacts still require owner-side quarantine/deletion or expiry; no source-rights clearance is claimed.
+- OGB MolHIV remains unapproved and is not run by the updated PR #134 workflow.
+- F-13, S1–S6, full five-module review, exact stable package build, and release authorization remain open.
