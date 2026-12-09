@@ -40,6 +40,16 @@ jobs:
           assert project == rid.__version__ == citation, (project, rid.__version__, citation)
           print("Version metadata aligned:", project)
           PY
+      - name: Require release commit to be reachable from main
+        env:
+          RELEASE_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          if ! git merge-base --is-ancestor "$RELEASE_SHA" origin/main; then
+            echo "Refusing release: tag commit is not reachable from origin/main." >&2
+            exit 1
+          fi
       - name: Verify release tag matches package version
         env:
           RELEASE_TAG: ${{ github.ref_name }}
