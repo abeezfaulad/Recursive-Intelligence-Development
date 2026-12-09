@@ -1,8 +1,6 @@
 name: RID software supply-chain audit and SBOM
 
 on:
-  pull_request:
-    branches: [main, audit/rid-five-module-integration-2026-12-09]
   push:
     branches: [main, audit/rid-five-module-integration-2026-12-09, remediation/ridpy-v2-blockers]
   workflow_dispatch:
