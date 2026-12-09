@@ -37,7 +37,7 @@ A successful conformance workflow does not certify mathematical assumptions, res
 | RID-03 — S1–S6 scientific acceptance | **OPEN** | Frozen protocols, rights-cleared datasets, preregistered baselines/ablations, confirmatory experiments, complete results including negative outcomes, reproducibility artifacts, and independent replication. No confirmatory pass is claimed. |
 | RID-05 — V2 package version | **ALPHA CANDIDATE BUILD PASSED; STABLE RELEASE OPEN** | An unpublished `2.0.0a1` candidate is aligned across `pyproject.toml`, `rid.__version__`, and `CITATION.cff`. The wheel/sdist build, metadata validation, and isolated wheel installation passed in remediation CI. Stable `2.0.0` remains blocked pending the remaining gates and API compatibility review. |
 | RID-09 — cross-language canonical serialization | **IMPLEMENTED FOR THE FINITE-SET FLIS V2 WIRE PROFILE; FULL LANGUAGE PARITY STILL OPEN** | Python, Rust, and TypeScript now expose the same snake_case result envelope, JCS response serialization, stable error codes, a common error schema, and byte-for-byte pair fixture tests. The TypeScript API accepts an already-parsed object; raw duplicate-key rejection is performed by the Python and Rust JSON-text adapters, and TS callers must reject duplicate keys before object construction. This is not five-module parity or a bit-identical floating-point guarantee. Exact latest-head workflow results are pending. |
-| RID-10 — supply-chain hardening | **PARTIALLY IMPLEMENTED; AUDIT RUN PENDING** | All action references in the 14 workflow files were changed to immutable 40-character commit SHAs; a regression test now rejects mutable tags and write-scoped permissions. A read-only CycloneDX SBOM and vulnerability-audit workflow was added for Python, npm, and Rust. The first audit run must complete and its reports must be reviewed; dependency lockfile coverage and independent supply-chain assessment remain open. |
+| RID-10 — supply-chain hardening | **PARTIALLY IMPLEMENTED; REMEDIATION RUNS PENDING** | All action references in the 14 workflow files were changed to immutable 40-character commit SHAs; regression tests reject mutable refs and write-scoped workflow permissions. Read-only CycloneDX SBOM and vulnerability audit workflows cover Python, npm, and Rust. Rust `Cargo.lock` and TypeScript `package-lock.json` are committed and CI now uses `cargo --locked` and `npm ci`; the Python JCS runtime dependency is exact-pinned. The first scan found two unique setuptools advisories in the scanner's inherited setuptools 79.0.1 (one was duplicated as two advisory records); the build-system floor was raised to 83.0.0 and the scanner now upgrades setuptools before scanning. The corrected scan and its artifacts must finish and be reviewed. Full Python dev/optional-extra locking and independent supply-chain assessment remain open. |
 | RID-11 — branch protection | **OPEN / ADMIN EVIDENCE REQUIRED** | Repository administrator must provide ruleset/branch-protection evidence for required reviews/checks, force-push restrictions, and bypass policy. |
 
 ## Release decision
@@ -49,3 +49,16 @@ A successful conformance workflow does not certify mathematical assumptions, res
 - **Publication:** no stable tag, GitHub Release, TestPyPI publication, or PyPI publication was performed.
 
 Do not close the remaining research, licensing, or administrative gates based on the successful conformance workflow.
+
+
+### Supply-chain audit finding and remediation
+
+The first completed SBOM run `48384993323` produced CycloneDX artifacts. It found that the audit job's inherited `setuptools==79.0.1` component was affected by the 2026 GHSA/PYSEC advisories (the PYSEC-2026-3447 record appeared twice in the SBOM under alias IDs). The scan exited non-zero for Python; npm and Rust reported zero known vulnerabilities. This was a scanner/build-tool environment finding, not a vulnerability in the RID runtime package.
+
+The remediation:
+- Raise `build-system.requires` to `setuptools>=83.0.0`, which includes the upstream fix for the Unicode-normalization source-distribution exclusion issue.
+- Upgrade `pip` and `setuptools` before the Python environment audit.
+- Commit the generated `Cargo.lock` and `packages/rid-ts/package-lock.json`; use `cargo test --workspace --locked` and `npm ci` in CI.
+- Pin the Python runtime JCS dependency to `rfc8785==0.1.4`.
+
+The corrected scan is pending. Do not mark RID-10 passed until exact-head artifact review confirms the resolved setuptools version and all three reports have been reviewed.
