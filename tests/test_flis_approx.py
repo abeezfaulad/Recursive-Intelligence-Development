@@ -209,3 +209,83 @@ def test_face_local_certificate_never_replaces_a_tighter_global_bound():
     global_bound = (2.0 + 2.0 ** 1.5) / 6.0
     assert result.absolute_error_bounds[key] == pytest.approx(global_bound)
     assert result.bound_methods[key] == "global_operator_norm_taylor"
+
+
+def test_rejects_non_finite_approximation_estimate_from_finite_derivatives():
+    with pytest.raises(ValueError, match="interaction estimate"):
+        approximate_flis_from_loss_derivatives(
+            [-1.7e308],
+            [[-1.7e308]],
+            third_derivative_bound=0.0,
+        )
+
+
+def test_interval_rejects_overflowing_endpoints():
+    result = approximate_flis_from_loss_derivatives(
+        [0.0],
+        [[0.0]],
+        third_derivative_bound=1.0,
+    )
+    key = frozenset({0})
+    from dataclasses import replace
+    forged = replace(
+        result,
+        interactions={key: 1.7e308},
+        absolute_error_bounds={key: 1.7e308},
+    )
+    with pytest.raises(ValueError, match="interval exceeds"):
+        forged.interval((0,))
+
+
+def test_derivative_estimation_uncertainty_is_propagated_to_singleton_and_pair():
+    result = approximate_flis_from_loss_derivatives(
+        [0.0, 0.0],
+        [[0.0, 0.0], [0.0, 0.0]],
+        third_derivative_bound=0.0,
+        subsets=[(0,), (0, 1)],
+        gradient_error_bounds=[0.03, 0.04],
+        hessian_error_bounds=[[0.02, 0.05], [0.05, 0.06]],
+    )
+    assert result.absolute_error_bounds[frozenset({0})] >= 0.03 + 0.5 * 0.02
+    assert result.absolute_error_bounds[frozenset({0, 1})] >= 0.05
+    from rid.core import audit_flis_approximation
+    report = audit_flis_approximation(result)
+    assert report["interactions_checked"] == 2
+
+
+def test_interval_rounds_endpoints_outwards():
+    result = approximate_flis_from_loss_derivatives(
+        [0.0], [[0.0]], third_derivative_bound=0.1
+    )
+    key = frozenset({0})
+    lower, upper = result.interval((0,))
+    assert lower < result.interactions[key] - result.absolute_error_bounds[key]
+    assert upper > result.interactions[key] + result.absolute_error_bounds[key]
+
+
+def test_rejects_invalid_derivative_estimation_error_bounds():
+    with pytest.raises(ValueError, match="gradient_error_bounds"):
+        approximate_flis_from_loss_derivatives(
+            [0.0], [[0.0]], third_derivative_bound=1.0,
+            gradient_error_bounds=[-0.1],
+        )
+    with pytest.raises(ValueError, match="hessian_error_bounds"):
+        approximate_flis_from_loss_derivatives(
+            [0.0], [[0.0]], third_derivative_bound=1.0,
+            hessian_error_bounds=[[0.0, 0.1]],
+        )
+
+
+def test_audit_rejects_asymmetric_hessian_estimation_error_bounds():
+    from dataclasses import replace
+    result = approximate_flis_from_loss_derivatives(
+        [0.0, 0.0],
+        [[0.0, 0.0], [0.0, 0.0]],
+        third_derivative_bound=0.0,
+        subsets=[(0, 1)],
+        hessian_error_bounds=[[0.0, 0.0], [0.0, 0.0]],
+    )
+    malformed = replace(result, hessian_error_bounds=((0.0, 0.1), (0.2, 0.0)))
+    from rid.core import audit_flis_approximation
+    with pytest.raises(ValueError, match="Hessian error bounds must be symmetric"):
+        audit_flis_approximation(malformed)
