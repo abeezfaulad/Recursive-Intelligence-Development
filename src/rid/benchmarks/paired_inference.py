@@ -126,3 +126,71 @@ def paired_cluster_report(
     if not np.all(np.isfinite(rid)) or not np.all(np.isfinite(control)):
         raise ValueError("loss values must all be finite")
     return cluster_bootstrap_mean(rid - control, cluster_ids, **bootstrap_options)
+
+
+def bounded_cluster_hoeffding(
+    differences: Sequence[float],
+    cluster_ids: Sequence[Hashable],
+    *,
+    absolute_bound: float,
+    confidence: float = 0.95,
+    family_size: int = 1,
+) -> dict[str, float | int | str]:
+    """Distribution-free simultaneous Hoeffding interval over independent clusters.
+
+    Inputs must be one paired outcome per graph/observation, already clipped or
+    otherwise justified to lie in [-absolute_bound, absolute_bound]. The method
+    first averages observations within each independent cluster, then gives
+    each cluster equal weight. It does not make correlated clusters independent;
+    the caller must justify the cluster sampling design.
+    """
+    import math
+
+    values = np.asarray(differences, dtype=float).reshape(-1)
+    ids = list(cluster_ids)
+    if values.size == 0 or len(ids) != values.size:
+        raise ValueError("differences and cluster_ids must be non-empty and aligned")
+    if not np.all(np.isfinite(values)):
+        raise ValueError("differences must be finite")
+    if not np.isfinite(absolute_bound) or absolute_bound <= 0:
+        raise ValueError("absolute_bound must be finite and positive")
+    if np.any(np.abs(values) > absolute_bound + 1e-12):
+        raise ValueError("differences exceed the declared absolute_bound")
+    if not 0.0 < confidence < 1.0:
+        raise ValueError("confidence must be between 0 and 1")
+    if isinstance(family_size, bool) or int(family_size) != family_size or family_size < 1:
+        raise ValueError("family_size must be a positive integer")
+
+    groups: dict[Hashable, list[float]] = defaultdict(list)
+    for value, cluster in zip(values, ids):
+        try:
+            groups[cluster].append(float(value))
+        except TypeError as exc:
+            raise ValueError("cluster identifiers must be hashable") from exc
+    cluster_means = np.asarray(
+        [float(np.mean(group)) for group in groups.values()], dtype=float
+    )
+    n = int(cluster_means.size)
+    if n < 2:
+        raise ValueError("at least two independent clusters are required")
+
+    alpha = (1.0 - confidence) / int(family_size)
+    radius = 2.0 * absolute_bound * math.sqrt(
+        math.log(2.0 / alpha) / (2.0 * n)
+    )
+    estimate = float(cluster_means.mean())
+    return {
+        "estimand": "equal_cluster_weighted_mean_paired_difference",
+        "estimate": estimate,
+        "lower": max(-2.0 * absolute_bound, estimate - radius),
+        "upper": min(2.0 * absolute_bound, estimate + radius),
+        "radius": radius,
+        "confidence": float(confidence),
+        "family_size": int(family_size),
+        "n_clusters": n,
+        "n_observations": int(values.size),
+        "absolute_bound": float(absolute_bound),
+        "interval": "two_sided_cluster_level_hoeffding_bonferroni",
+        "assumption": "independent clusters; each cluster mean lies in [-absolute_bound, absolute_bound]",
+        "warning": "Coverage is conditional on the declared independent-cluster sampling design and valid outcome bound.",
+    }
