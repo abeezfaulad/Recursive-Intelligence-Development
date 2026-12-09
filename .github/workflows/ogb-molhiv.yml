@@ -33,6 +33,7 @@ jobs:
         run: pytest -q
 
   data-smoke:
+    needs: validation
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_data_smoke == true }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
