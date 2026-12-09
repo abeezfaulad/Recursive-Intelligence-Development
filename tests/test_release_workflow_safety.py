@@ -218,3 +218,14 @@ def test_python_supply_chain_audit_uses_committed_platform_lock():
     assert "pip install --no-deps -r requirements/python-audit-py311-linux.lock" in workflow
     assert "pip install --no-deps ." in workflow
     assert "cp requirements/python-audit-py311-linux.lock supply-chain-artifacts/" in workflow
+
+
+def test_stable_release_validation_fails_closed_without_main_branch_protection():
+    workflow = (WORKFLOWS / "release.yml").read_text(encoding="utf-8")
+    assert "administration: read" in workflow
+    assert 'branches/main/protection' in workflow
+    assert ".required_pull_request_reviews.required_approving_review_count >= 1" in workflow
+    assert ".required_status_checks.strict == true" in workflow
+    assert ".enforce_admins.enabled == true" in workflow
+    assert ".allow_force_pushes.enabled == false" in workflow
+    assert ".allow_deletions.enabled == false" in workflow
