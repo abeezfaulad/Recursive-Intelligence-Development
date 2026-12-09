@@ -27,9 +27,13 @@ integration path, but their independent scientific validation is incomplete.
    valid causal design.
 7. **FLIS — interaction analysis.** Compute exact finite-set Möbius interactions
    from complete coalition measurements, or use the second-order
-   gradient/Hessian approximation with a caller-supplied uniform
-   third-derivative bound. The approximation's deterministic error interval is
-   valid only if that bound is valid over the full intervention cube.
+   gradient/Hessian approximation with a uniform third-derivative bound. For
+   affine-logit binary logistic loss, `binary_logistic_affine_third_derivative_bound`
+   derives a global bound from the intervention design matrix. Baseline
+   gradient/Hessian values and their numerical errors remain caller
+   responsibilities; general nonlinear/neural/multiclass objectives still
+   require independently justified bounds. Any deterministic error interval is
+   valid only when its derivative assumptions hold over the full intervention cube.
 
 ## Public API example
 
@@ -69,14 +73,19 @@ keep query labels out of proposal generation and tuning.
 ## Current implementation boundaries
 
 - Candidate payloads are recorded as metadata; the engine does not execute them.
-- The statistical decision bounds use normal approximations. They are not
-  distribution-free guarantees and require calibration for dependent,
-  heavy-tailed, small, or shifted samples.
+- The default statistical decision bounds use normal approximations. An
+  optional Hoeffding mode provides finite-sample bounds only under independent,
+  identically distributed observations inside valid caller-declared ranges;
+  the implementation can check observed values against ranges but cannot prove
+  independence or range validity. Neither mode supplies time-uniform coverage
+  across repeated adaptive rounds.
 - The few-shot transfer theorem is a conditional stability result for
   regularized linear-readout adaptation. It does not prove query generalization,
   deep-GNN stability, RID utility, or novelty.
-- The GCN/GAT and OGB MolHIV workflows are software/pipeline checks. The
-  one-seed/one-epoch OGB run is not confirmatory performance evidence.
+- The synthetic GCN/GAT workflow is an engineering/pipeline check. The
+  historical one-seed/one-epoch OGB run was not confirmatory performance
+  evidence; the OGB data workflow and package path have been removed from the
+  V2 candidate, and OGB data use remains disabled pending a new rights decision.
 - SQLite has automated tests for concurrent writers, injected transaction
   failure, and process-exit recovery. Broader production operations,
   multi-process contention, disk/I/O failures, backup/restore drills, and
