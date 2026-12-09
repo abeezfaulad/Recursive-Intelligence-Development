@@ -65,7 +65,9 @@ class VersionedKnowledgeStore:
         patch_factory receives a defensive state snapshot and the unique next
         version number. It runs while the store lock is held, so read-modify-
         write invariants (including retention ledgers) cannot lose concurrent
-        updates. expected_version makes stale evaluations fail closed.
+        updates. expected_version makes stale evaluations fail closed. The
+        callback must be side-effect-free; external effects cannot be rolled
+        back if the transaction fails.
         """
         if not isinstance(evaluation, CandidateEvaluation):
             raise TypeError("evaluation must be a CandidateEvaluation")
