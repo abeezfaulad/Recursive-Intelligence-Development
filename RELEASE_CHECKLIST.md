@@ -1,5 +1,23 @@
 # RID Release Checklist
 
+## RIDPy 2.0.0a1 experimental prerelease candidate
+
+**Status: candidate only; not published.** This prerelease packages the experimental research-v2 implementation while preserving the distinction between software integration and scientific validation.
+
+- [ ] Exact package/import/citation versions aligned at `2.0.0a1`.
+- [ ] Python 3.10–3.13 tests, package build, Twine metadata, and exact-wheel clean installation pass on the candidate commit.
+- [ ] Optional GNN/OGB extras and advertised CLI entry points install and run from the exact wheel.
+- [ ] Rust workspace and TypeScript shared-fixture tests pass; both remain finite-set FLIS kernel prototypes, not five-module ports.
+- [ ] Release artifact contents, dependency inventory, licenses, and checksums reviewed.
+- [ ] Experimental scope, negative synthetic results, and S1–S6 NOT PASSED status are visible in release notes.
+- [ ] Release owner reviews the exact candidate commit before tagging `v2.0.0a1`.
+
+No validated-research or production claim is authorized by this prerelease.
+
+---
+
+# RID Release Checklist
+
 For the current V2 scope and release decision, see [RID V2 release-readiness audit](docs/release/RID_V2_RELEASE_READINESS.md). This is a separate V2 plan; it does not change the published RIDPy 1.0.0 release status below.
 
 ## RIDPy 1.0.0 software release
