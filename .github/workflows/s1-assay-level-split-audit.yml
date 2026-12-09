@@ -29,6 +29,18 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+      - name: Run S1 preflight regression suite
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p src/rid/benchmarks tests
+          cp s1_toxcast_preflight.py src/rid/benchmarks/s1_toxcast_preflight.py
+          touch src/rid/__init__.py src/rid/benchmarks/__init__.py
+          curl --fail --location --retry 3 --connect-timeout 30 --max-time 120 \
+            https://raw.githubusercontent.com/abeezfaulad/Recursive-Intelligence-Development/fd6c01e139e38af598c20529750218d7582b048a44e31056e68a7b29d07ce720/tests/test_s1_toxcast_preflight.py \
+            --output tests/test_s1_toxcast_preflight.py
+          python -m pip install --upgrade pip pytest rdkit
+          PYTHONPATH=src pytest -q tests/test_s1_toxcast_preflight.py
       - name: Retrieve pinned DeepChem dataset and official EPA v2 metadata
         shell: bash
         run: |
