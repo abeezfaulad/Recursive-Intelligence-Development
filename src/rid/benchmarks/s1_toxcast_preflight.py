@@ -427,6 +427,8 @@ def main() -> None:
         },
         "output": args.output,
     }, indent=2))
+    if manifest["status"] != "preflight_passed_not_preregistered":
+        raise SystemExit(2)
 
 
 if __name__ == "__main__":
