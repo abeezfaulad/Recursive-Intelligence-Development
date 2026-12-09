@@ -59,16 +59,77 @@ jobs:
           echo "$audit_status" > supply-chain-artifacts/typescript-audit-exit-code.txt
           echo "NPM_AUDIT_STATUS=$audit_status" >> "$GITHUB_ENV"
 
-      - name: Install Rust SBOM and vulnerability audit tools
-        run: |
-          cargo install cargo-cyclonedx --locked
-          cargo install cargo-audit --locked
+      - name: Install Rust vulnerability audit tool
+        run: cargo install cargo-audit --locked
 
-      - name: Generate Rust SBOM
+      - name: Generate Rust SBOM from locked Cargo metadata
         run: |
-          cd crates/rid-core
-          cargo cyclonedx --format json --override-filename rust-sbom
-          cp rust-sbom.json ../../supply-chain-artifacts/rust-sbom.cdx.json
+          cargo metadata --format-version 1 --locked > supply-chain-artifacts/cargo-metadata.json
+          python - <<'PY'
+          import json
+          import uuid
+          from pathlib import Path
+          from urllib.parse import quote
+
+          metadata = json.loads(Path("supply-chain-artifacts/cargo-metadata.json").read_text())
+          packages = metadata.get("packages", [])
+          ids = {}
+          components = []
+          for package in packages:
+              name, version = package["name"], package["version"]
+              bom_ref = f"pkg:cargo/{quote(name, safe='')}@{version}"
+              ids[package["id"]] = bom_ref
+              component = {
+                  "type": "library",
+                  "bom-ref": bom_ref,
+                  "name": name,
+                  "version": version,
+                  "purl": bom_ref,
+              }
+              license_expression = package.get("license")
+              if license_expression:
+                  component["licenses"] = [
+                      {"expression": license_expression}
+                  ]
+              components.append(component)
+
+          dependencies = []
+          for node in (metadata.get("resolve") or {}).get("nodes", []):
+              ref = ids.get(node["id"])
+              if ref is None:
+                  continue
+              dependencies.append({
+                  "ref": ref,
+                  "dependsOn": [
+                      ids[dep["pkg"]]
+                      for dep in node.get("deps", [])
+                      if dep.get("pkg") in ids
+                  ],
+              })
+
+          root_id = metadata.get("resolve", {}).get("root")
+          root_ref = ids.get(root_id) if root_id else None
+          bom = {
+              "bomFormat": "CycloneDX",
+              "specVersion": "1.5",
+              "serialNumber": "urn:uuid:" + str(uuid.uuid4()),
+              "version": 1,
+              "metadata": {
+                  "component": next(
+                      (component for component in components if component["bom-ref"] == root_ref),
+                      {"type": "application", "name": "RID Rust workspace"},
+                  )
+              },
+              "components": [
+                  component for component in components if component["bom-ref"] != root_ref
+              ],
+              "dependencies": dependencies,
+          }
+          Path("supply-chain-artifacts/rust-sbom.cdx.json").write_text(
+              json.dumps(bom, indent=2, sort_keys=True) + "\\n",
+              encoding="utf-8",
+          )
+          PY
 
       - name: Audit Rust dependencies
         run: |
