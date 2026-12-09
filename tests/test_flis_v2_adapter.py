@@ -80,7 +80,7 @@ def test_v2_adapter_rejects_surrogates_and_bool_losses():
     invalid_identifier = {**base, "interventions": ["\ud800"]}
     with pytest.raises(FLISV2Error) as error:
         compute_flis_v2(invalid_identifier)
-    assert error.value.code == "INVALID_IDENTIFIER"
+    assert error.value.code == "EMPTY_OR_INVALID_IDENTIFIER"
 
     invalid_loss = {**base, "coalition_losses": [
         {"coalition": [], "loss": True},
@@ -88,7 +88,7 @@ def test_v2_adapter_rejects_surrogates_and_bool_losses():
     ]}
     with pytest.raises(FLISV2Error) as error:
         compute_flis_v2(invalid_loss)
-    assert error.value.code == "NONFINITE_INPUT"
+    assert error.value.code == "INVALID_ARGUMENT"
 
 
 def test_v2_adapter_uses_normative_error_categories():
