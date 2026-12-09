@@ -22,7 +22,7 @@ The command `rid-s1-toxcast-preflight` takes a local CSV/CSV.GZ and requires the
 2. Molecules are assigned to scaffold groups independently of labels: 70% training, 10% discovery, 10% validation, 10% confirmatory. RDKit Bemis-Murcko scaffolds are computed unless an independently audited scaffold column is supplied.
 3. Empty Murcko scaffolds are represented by a per-molecule acyclic canonical-SMILES group, avoiding the pathological assignment of all acyclic compounds to one shared scaffold.
 4. Only training-partition labels are parsed. Missing labels remain missing. Each held-out assay receives five positive and five negative support compounds, selected from ten distinct training scaffold groups when feasible.
-5. The confirmatory task identities and confirmatory compound-scaffold groups are frozen in the manifest. Query label values in discovery and confirmatory partitions are not inspected by this preflight.
+5. The confirmatory task identities and confirmatory compound-scaffold groups are frozen in the manifest. Query label values in discovery, validation, and confirmatory partitions are not inspected by this preflight.
 6. No GOOD-PCBA task identities or outcomes are reused.
 
 The default minimum of 80 support-feasible confirmatory tasks is an operational feasibility floor only. It is not a power calculation and must be justified or changed before preregistration, never after confirmatory outcomes are seen.
@@ -54,7 +54,7 @@ The generated manifest contains the dataset checksum, task roles, scaffold roles
 1. Run and review this preflight on the exact source file.
 2. Independently audit task allocation, scaffold separation, support selection, and missing-label handling.
 3. Freeze a parameter- and compute-matched comparison: plain GINE, conventional capacity-matched control, RID first-order, RID second-order, shuffled-relation control, and no-relation ablation.
-4. Use only meta-training tasks for encoder fitting and development tasks/discovery compounds for model and baseline selection.
+4. Use only meta-training tasks for encoder fitting and development tasks/discovery compounds for hyperparameter exploration and validation compounds for model and baseline selection.
 5. Validate the complete adaptation-map assumptions needed by the few-shot transfer theorem; graph similarity alone is not sufficient.
 6. Publish the exact protocol and code revision before opening confirmatory task/compound query labels.
 7. Run the confirmatory comparison once. If it fails, report NOT DEMONSTRATED; do not retune on the same confirmatory population.
