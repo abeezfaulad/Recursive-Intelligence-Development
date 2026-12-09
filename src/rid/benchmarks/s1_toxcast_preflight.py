@@ -436,6 +436,7 @@ def build_toxcast_preflight(
             "source_url": "https://deepchemdata.s3-us-west-1.amazonaws.com/datasets/toxcast_data.csv.gz",
             "source_release_policy": "Exact downloaded bytes identified by SHA-256; upstream URL alone is not treated as an immutable version",
             "sha256": actual_sha256,
+            "file_size_bytes": source.stat().st_size,
             "row_count": len(original_row_indices) + len(invalid_smiles_exclusions),
             "valid_compound_count": len(rows),
             "invalid_smiles_exclusion_count": len(invalid_smiles_exclusions),
