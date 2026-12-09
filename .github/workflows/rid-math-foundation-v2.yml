@@ -10,6 +10,8 @@ on:
     paths:
       - "docs/research/RID_MATHEMATICAL_FOUNDATION_V2.md"
       - "tests/test_flis_higher_order_remainder.py"
+      - "tests/test_ridge_structural_stability.py"
+      - "tests/test_transfer_theorem_sanity.py"
       - ".github/workflows/rid-math-foundation-v2.yml"
 
 permissions:
@@ -41,4 +43,4 @@ jobs:
       - run: python -m pip install --upgrade pip pytest numpy
       - name: Run mathematical theorem checks
         working-directory: ${{ env.RID_SOURCE }}
-        run: python -m pytest -q tests/test_flis_higher_order_remainder.py tests/test_transfer_theorem_sanity.py
+        run: python -m pytest -q tests/test_flis_higher_order_remainder.py tests/test_transfer_theorem_sanity.py tests/test_ridge_structural_stability.py
