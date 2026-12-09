@@ -169,6 +169,10 @@ pub fn compute_flis(
         }
     }
 
+    if shapley.iter().any(|value| !value.is_finite()) {
+        return Err(FlisError::NonFiniteResult);
+    }
+
     Ok(FlisResult {
         interventions: interventions.to_vec(),
         baseline_loss,
@@ -203,6 +207,18 @@ mod tests {
         let items = vec!["a".into()];
         assert_eq!(compute_flis(&items, &[row(&[], 1.0)]), Err(FlisError::MissingCoalitions(1)));
         assert_eq!(compute_flis(&items, &[row(&[], f64::NAN), row(&["a"], 0.0)]), Err(FlisError::NonFiniteLoss));
+    }
+
+    #[test]
+    fn rejects_shapley_overflow_from_finite_coalition_losses() {
+        let items = vec!["a".into(), "b".into()];
+        let losses = vec![
+            row(&[], 0.0),
+            row(&["a"], -1.7e308),
+            row(&["b"], 1.7e308),
+            row(&["a", "b"], -1.7e308),
+        ];
+        assert_eq!(compute_flis(&items, &losses), Err(FlisError::NonFiniteResult));
     }
 
     #[test]
