@@ -110,8 +110,8 @@ def _family_cluster_bootstrap(
         "bootstrap_replicates": replicates,
         "interval_estimand": "equal-weight mean of within-family mean task differences",
         "interpretation": (
-            "development-only descriptive interval; provisional assay families are "
-            "not validated independent units"
+            "development-only descriptive interval; EPA v2 AID assay groups are the "
+            "provisional cluster units and require independent scientific review"
         ),
     }
 
@@ -392,8 +392,8 @@ def run_toxcast_development_pilot(
         "family_cluster_bootstrap_summary": summary,
         "limitations": [
             "development-only pilot; confirmatory query labels were not accessed",
-            "provisional assay-family map is a task-name heuristic and not an independently reviewed ontology",
-            "family-cluster intervals are descriptive until the family map and independent-unit definition are reviewed",
+            "task groups are exact EPA October 2015 v2 assay IDs; AID independence remains subject to independent scientific review",
+            "source-level and target-family-held-out sensitivities are underpowered and do not support broader transfer claims",
             "this pilot does not establish a scientific S1 pass or general RID superiority",
         ],
     }
