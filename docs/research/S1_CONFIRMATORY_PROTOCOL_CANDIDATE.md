@@ -174,7 +174,11 @@ The validation workflow [#640](https://github.com/abeezfaulad/Recursive-Intellig
 - The interval includes zero. This tiny one-seed/one-epoch smoke is only an execution and debugging check. It is not a powered development study, not a confirmatory result, and not evidence that RID improves future-task learning.
 - Other fixed/learned comparisons were also generated; they are exploratory and must not be used to select a confirmatory claim after inspecting them.
 
-The exact development artifact is available from the workflow run. Preserve its manifest and output hashes in the final run record. Do not tune against confirmatory query outcomes.
+The exact development artifact is available from workflow #644 (artifact ID `16257370289`; SHA-256 `4075eb5ae46d18fcdae386b50e7612d67b51e2503d483fbf6760f0fba13efabd`). The 10-task pilot was repeated with the corrected CI installation and regression suite; its primary family-weighted estimate was -0.000486485 and 95% interval [-0.001543497, +0.000577548], again including zero. The artifact manifest confirms no confirmatory query labels were accessed and exact primary parameter matching passed.
+
+Validation commit `b3ab235ae9facf4e54de92227b7aba7d949558c51b28f232a33454e1881c0177` passed all seven CI workflow families, including Python 3.10–3.13, benchmark/tests, PyTorch backend, optional GCN/GAT, ToxCast preflight and both dedicated regression-test modules, package build, OGB MolHIV, and GOOD-PCBA checks. This closes the current CI/pipeline-validation defect, not the scientific S1 gates.
+
+Preserve the manifest and output hashes in the final run record. Do not tune against confirmatory query outcomes.
 
 ## 12. Blocking decisions and gates
 
