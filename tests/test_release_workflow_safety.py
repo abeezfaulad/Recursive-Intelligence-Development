@@ -125,3 +125,27 @@ def test_build_system_requires_patched_setuptools():
     requirements = config["build-system"]["requires"]
     setuptools_requirement = next(item for item in requirements if item.startswith("setuptools"))
     assert setuptools_requirement == "setuptools>=83.0.0"
+
+
+def test_cross_language_package_manifests_have_committed_lockfiles():
+    import json
+    import tomllib
+
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    assert "rfc8785==0.1.4" in project["project"]["dependencies"]
+
+    cargo_lock = ROOT / "Cargo.lock"
+    npm_lock = ROOT / "packages" / "rid-ts" / "package-lock.json"
+    assert cargo_lock.is_file()
+    assert npm_lock.is_file()
+    npm = json.loads(npm_lock.read_text(encoding="utf-8"))
+    assert npm["lockfileVersion"] == 3
+    assert npm["packages"][""]["dependencies"]["canonicalize"] == "5.1.0"
+    assert npm["packages"]["node_modules/canonicalize"]["version"] == "5.1.0"
+
+
+def test_typescript_ci_uses_npm_ci_and_rust_ci_uses_locked_resolution():
+    multi = (WORKFLOWS / "multilang-core.yml").read_text(encoding="utf-8")
+    assert "npm ci --prefix packages/rid-ts" in multi
+    assert "cargo test --workspace --locked" in multi
+    assert "cargo run --release --locked" in multi
