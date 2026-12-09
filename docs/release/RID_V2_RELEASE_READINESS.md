@@ -258,7 +258,7 @@ The derivations used are:
 
 These require the corresponding absolute third partial to be bounded uniformly over the entire relevant coordinate face. The function does not estimate or certify those suprema.
 
-The PR's benchmark-and-test workflow passed **566 tests, 39 skipped**. Its uploaded constructed-cubic scaling artifact verifies both local and global certificates for dimensions 1–10. At 10 interventions, exact FLIS uses 1,024 coalition evaluations; maximum observed error is 0.002, the face-local bound is 0.002, and the global bound is 4.003544 (about 2,002 times larger). This is a synthetic construction with analytically known derivatives only. It does not establish a useful certificate for learned neural models. PR #110 remains draft pending the full workflow matrix and independent mathematical review.
+The PR's benchmark-and-test workflow passed **566 tests, 39 skipped**. Its uploaded constructed-cubic scaling artifact verifies both local and global certificates for dimensions 1–10. At 10 interventions, exact FLIS uses 1,024 coalition evaluations; maximum observed error is 0.002, the face-local bound is 0.002, and the global bound is 4.003544 (about 2,002 times larger). This is a synthetic construction with analytically known derivatives only. It does not establish a useful certificate for learned neural models. PR #110 remains draft pending independent mathematical review. All six CI workflows on its current head have now passed: Python 3.10–3.13, package build/isolated installs, benchmark/tests (566 passed, 39 skipped), PyTorch backend, optional GCN/GAT, OGB MolHIV smoke, and GOOD-PCBA adapter tests. These are engineering checks, not scientific milestone passes.
 
 ### Objective 1 — fresh S1 task-source candidate
 
