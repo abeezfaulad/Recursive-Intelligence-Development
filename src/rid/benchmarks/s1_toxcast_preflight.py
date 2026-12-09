@@ -146,22 +146,48 @@ def _allocate_scaffolds(scaffolds: list[str], seed: int) -> dict[str, str]:
     }
 
 
-def _allocate_tasks(task_names: list[str], seed: int) -> dict[str, str]:
+def _allocate_tasks(
+    task_names: list[str],
+    seed: int,
+    task_group_mapping: dict[str, str] | None = None,
+) -> tuple[dict[str, str], dict[str, str], dict[str, str]]:
     if len(task_names) < 20:
         raise ValueError("at least 20 assay tasks are required")
     if len(set(task_names)) != len(task_names):
         raise ValueError("assay task names must be unique")
-    ranked = sorted(task_names, key=lambda value: _stable_key(seed, "task", value))
-    n_meta = int(math.floor(0.50 * len(ranked)))
-    n_development = int(math.floor(0.25 * len(ranked)))
-    return {
-        task: (
+    if task_group_mapping is None:
+        task_to_group = {task: task for task in task_names}
+    else:
+        if set(task_group_mapping) != set(task_names):
+            raise ValueError("task-group mapping must cover exactly the declared assay tasks")
+        task_to_group = {}
+        for task, group in task_group_mapping.items():
+            normalized = str(group).strip()
+            if not normalized:
+                raise ValueError(f"task group for {task!r} must be non-empty")
+            task_to_group[task] = normalized
+
+    unique_groups = sorted(set(task_to_group.values()))
+    if len(unique_groups) < 20:
+        raise ValueError("at least 20 independent task groups are required")
+    ranked_groups = sorted(
+        unique_groups,
+        key=lambda value: _stable_key(seed, "task-group", value),
+    )
+    n_meta = int(math.floor(0.50 * len(ranked_groups)))
+    n_development = int(math.floor(0.25 * len(ranked_groups)))
+    group_roles = {
+        group: (
             "meta_train" if index < n_meta else
             "development" if index < n_meta + n_development else
             "confirmatory"
         )
-        for index, task in enumerate(ranked)
+        for index, group in enumerate(ranked_groups)
     }
+    task_roles = {
+        task: group_roles[task_to_group[task]] for task in task_names
+    }
+    return task_roles, group_roles, task_to_group
 
 
 def _parse_training_label(value: str | None, *, row_id: str, task: str) -> int | None:
@@ -261,6 +287,7 @@ def build_toxcast_preflight(
     id_column: str = DEFAULT_ID_COLUMN,
     scaffold_column: str = DEFAULT_SCAFFOLD_COLUMN,
     task_columns: list[str] | None = None,
+    task_group_mapping: dict[str, str] | None = None,
     shots_per_class: int = 5,
     minimum_confirmatory_support_tasks: int = DEFAULT_MIN_CONFIRMATORY_SUPPORT_TASKS,
     output_path: str | Path | None = None,
@@ -316,7 +343,9 @@ def build_toxcast_preflight(
         )
 
     scaffold_split = _allocate_scaffolds(scaffolds, seed)
-    task_roles = _allocate_tasks(task_columns, seed)
+    task_roles, task_group_roles, task_to_group = _allocate_tasks(
+        task_columns, seed, task_group_mapping
+    )
     training_row_indices = {
         index for index, scaffold in enumerate(scaffolds)
         if scaffold_split[scaffold] == "train"
@@ -353,7 +382,11 @@ def build_toxcast_preflight(
     manifest = {
         "schema_version": "rid-s1-toxcast-preflight-1",
         "status": (
-            "preflight_passed_not_preregistered"
+            (
+                "preflight_passed_task_family_grouped_not_preregistered"
+                if task_group_mapping is not None else
+                "preflight_passed_task_identity_only_not_preregistered"
+            )
             if minimum_passed else
             "preflight_failed_insufficient_confirmatory_support_tasks"
         ),
@@ -380,6 +413,18 @@ def build_toxcast_preflight(
         "allocation": {
             "seed": seed,
             "task_identity_roles": task_roles,
+            "task_to_group": task_to_group,
+            "task_group_roles": task_group_roles,
+            "task_grouping_policy": (
+                "curated_assay_family_mapping"
+                if task_group_mapping is not None else
+                "individual_assay_identity_only"
+            ),
+            "task_group_role_counts": {
+                "meta_train": sum(role == "meta_train" for role in task_group_roles.values()),
+                "development": sum(role == "development" for role in task_group_roles.values()),
+                "confirmatory": sum(role == "confirmatory" for role in task_group_roles.values()),
+            },
             "task_role_counts": {
                 "meta_train": len(meta_train_tasks),
                 "development": len(development_tasks),
@@ -436,6 +481,7 @@ def build_toxcast_preflight(
             "This is a data/task feasibility preflight, not a model experiment or a power analysis.",
             "The 80-task threshold is an operational feasibility floor, not a claim of statistical power.",
             "Task-level dependence and compound-level clustering require a predeclared confirmatory inference procedure.",
+            "Without a curated task-group map, assay identities are split individually and correlated assay families may cross task roles; this mode is exploratory only.",
             "Query label values are intentionally not inspected by this preflight.",
             "No GOOD-PCBA task identities or outcomes are reused.",
             "The raw dataset source, release, checksum, featurizer, and licensing record must be independently reviewed before preregistration.",
@@ -457,6 +503,10 @@ def main() -> None:
     parser.add_argument("--smiles-column", default=DEFAULT_SMILES_COLUMN)
     parser.add_argument("--id-column", default=DEFAULT_ID_COLUMN)
     parser.add_argument("--scaffold-column", default=DEFAULT_SCAFFOLD_COLUMN)
+    parser.add_argument(
+        "--task-group-map",
+        help="Optional JSON object mapping every assay task name to a predeclared assay-family/group ID",
+    )
     parser.add_argument("--shots-per-class", type=int, default=5)
     parser.add_argument(
         "--minimum-confirmatory-support-tasks",
@@ -464,6 +514,13 @@ def main() -> None:
         default=DEFAULT_MIN_CONFIRMATORY_SUPPORT_TASKS,
     )
     args = parser.parse_args()
+    task_group_mapping = None
+    if args.task_group_map:
+        task_group_mapping = json.loads(
+            Path(args.task_group_map).read_text(encoding="utf-8")
+        )
+        if not isinstance(task_group_mapping, dict):
+            raise ValueError("--task-group-map must contain a JSON object")
     manifest = build_toxcast_preflight(
         args.csv,
         expected_sha256=args.expected_sha256,
@@ -486,7 +543,7 @@ def main() -> None:
         },
         "output": args.output,
     }, indent=2))
-    if manifest["status"] != "preflight_passed_not_preregistered":
+    if not manifest["status"].startswith("preflight_passed_"):
         raise SystemExit(2)
 
 
