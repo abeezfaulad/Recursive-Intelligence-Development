@@ -1,10 +1,10 @@
 """Exact-versus-Hessian FLIS scaling and approximation audit.
 
 The benchmark uses a deterministic polynomial loss with known derivatives.
-It reports the exact number of coalition evaluations (2**k), wall-clock
-runtime, approximation error for requested interactions, and the certified
-Taylor error bounds. The derivative bound is analytically valid for this
-synthetic cubic objective; real models must supply their own valid bound.
+It reports exact coalition evaluations (2**k), wall-clock runtime, and both
+global and face-local certified error bounds. All derivative bounds are
+analytically valid for this constructed objective only; real models must
+supply independently justified bounds over the relevant full faces.
 """
 from __future__ import annotations
 
@@ -145,8 +145,8 @@ def write_results(rows, output_dir):
     json_path.write_text(json.dumps({
         "status": "synthetic_algorithmic_scaling",
         "warning": (
-            "Timing is machine-dependent. The cubic derivative bound is valid "
-            "for this constructed objective only, not for arbitrary learned models."
+            "Timing is machine-dependent. Global and face-local derivative bounds are "
+            "valid for this constructed objective only, not arbitrary learned models."
         ),
         "results": rows,
     }, indent=2), encoding="utf-8")
