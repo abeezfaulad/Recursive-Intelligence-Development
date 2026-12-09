@@ -10,7 +10,7 @@
 | B-02 | Release-critical | No independent PR review | GitHub review submissions empty for #67 and #124-#130 | Independent reviewer reviews exact final diffs |
 | B-03 | Release-critical | Main's tag-triggered release workflow can still publish automatically because PR #128 is not merged | Main `.github/workflows/release.yml`; PR #128 updated branch now validation-only and exact-head 7/7 CI passed | Integrate reviewed validation-only workflow; only add a publisher after a protected release environment with required reviewers is independently verified |
 | B-04 | High | Branch/tag protection settings unverified | Rulesets list empty; branch protection endpoint 403 | Obtain admin-visible evidence and configure protections |
-| B-05 | High | LKR and five-module PRs overlap in engine/store files | #125/#129 changed-file intersection | Integrate in order, add combined concurrency/rollback tests |
+| B-05 | High | LKR and five-module PRs overlap in engine/store files | #125 branch now incorporates #129 atomic transaction contract and adds stale-evaluation tests for memory and SQLite; latest CI pending | Review combined diff and require full exact-head CI pass |
 | B-06 | High | FLIS API changes overlap | #125/#127/#130 shared `src/rid/api.py`; #127/#130 share `core/__init__.py` | Resolve one canonical public API and test compatibility |
 | B-07 | High | F-13 numerical certification incomplete | PR #130 body; issue #109 | Implement/explicitly scope outward rounding, derivative error and validity domain; independent math review |
 | B-08 | High | Five-module integration not yet reviewed as a whole | PR #125 draft | Combined integration and persistence validation on exact commit |
@@ -51,3 +51,5 @@ A blocker is closed only when its exit condition is evidenced in the repository 
 | B-16 | High | **Code change committed; CI pending** | PR #127 Python adapter error codes aligned to spec; Rust and TypeScript now reject non-finite Shapley accumulation. Exact-head workflows queued/in progress. |
 | B-17 | High | **Integration dependency** | PR #125 currently reads state before applying patches; must be reconciled with PR #129 `apply_transaction(expected_version=...)` so transforms and cumulative retention updates happen under the store lock/SQLite transaction. |
 
+
+| B-18 | High | Automatic OGB MolHIV real-data smoke runs on every PR while S1 preregistration is incomplete | Main `.github/workflows/ogb-molhiv.yml`; PR #134 | Merge the manual-only gate; PR validation must not download/train on OGB; data smoke only after explicit dispatch and successful tests |
