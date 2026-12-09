@@ -1,0 +1,179 @@
+# S1 few-shot transfer — confirmatory protocol candidate
+
+**Status:** protocol draft for review; NOT preregistered, NOT frozen, and NOT authorization to access confirmatory query labels.
+**Version:** candidate 0.1
+**Date:** 2026-12-09
+
+This document consolidates the currently implemented S1 design into a testable protocol candidate. It deliberately leaves unresolved scientific decisions visible rather than filling them with arbitrary values.
+
+## 1. Research question
+
+When the same future assay task and the same few labeled support examples are provided, does a learned RID relational molecular encoder produce lower query prediction risk than a parameter-matched learned non-relational adapter control on assay families held out from meta-training?
+
+This is a future-task adaptation question. Training loss similarity or performance on meta-training tasks is not the target claim.
+
+## 2. Dataset and immutable inputs
+
+- Dataset: MoleculeNet/DeepChem ToxCast.
+- Raw CSV SHA-256: `02c8b96da666884a13746e4891fc10b4f81f51fa14e0060df1db7da0223b46c6`.
+- 617 assay task columns, 8,597 raw compound rows.
+- 18 invalid SMILES were excluded label-blind in the preflight; 8,579 compounds remain.
+- The exact dataset source, task-name list commit, task map, preflight manifest, and implementation hashes must be recorded in the final protocol.
+- The current task map is provisional. No confirmatory task allocation is frozen until the EPA source-version crosswalk and independent family review pass.
+
+## 3. Allocation and leakage controls
+
+### Assay task/family allocation
+
+The current provisional allocation is:
+
+| Role | Provisional groups | Assay tasks |
+|---|---:|---:|
+| Meta-training | 189 | 332 |
+| Development | 94 | 137 |
+| Confirmatory | 95 | 148 |
+
+These are allocation counts from a name-normalization heuristic, not validated biological-family counts.
+
+### Compound/scaffold allocation
+
+The grouped preflight allocated compounds by Bemis–Murcko scaffold group, with acyclic compounds grouped by canonical SMILES rather than all being assigned to one empty scaffold:
+
+| Role | Compounds | Scaffold groups |
+|---|---:|---:|
+| Training | 6,509 | 3,126 |
+| Discovery | 795 | 446 |
+| Validation | 607 | 446 |
+| Confirmatory query | 668 | 448 |
+
+All split roles are fixed without reading outcome labels. The final protocol must pin the exact scaffold assignment manifest.
+
+### Few-shot support
+
+- Five positive and five negative examples per eligible task.
+- Support examples are selected only from the training compound partition.
+- The support selector requires ten distinct training scaffold groups when feasible.
+- The same support identities must be used for all compared model arms.
+- Confirmatory query compounds are held out from training, hyperparameter selection, and support selection.
+- Confirmatory query labels remain inaccessible until the protocol is timestamped and all gates are passed.
+
+## 4. Model arms
+
+The current development runner implements:
+
+1. Plain GINE encoder.
+2. Parameter-matched non-relational control.
+3. Fixed RID relational GINE.
+4. Learned RID relational GINE.
+5. Learned RID matched adapter control.
+
+### Candidate primary contrast
+
+Learned RID relational GINE versus learned RID matched adapter control.
+
+The runner checks exact total parameter-count equality and matching head input feature counts for this pair. Confirmatory execution must also verify equal training epochs, batch sizes, support examples, tuning grid, seed schedule, data access, and compute budget. If any equality check fails, the primary comparison is invalid and must be reported as such.
+
+### Secondary contrasts
+
+- Learned RID versus plain GINE.
+- Fixed RID versus plain GINE.
+- Fixed RID versus matched non-relational control.
+
+Secondary claims must be multiplicity-adjusted using a method fixed before confirmatory access.
+
+## 5. Adaptation and tuning
+
+- Fit encoder weights only on meta-training tasks and training compounds.
+- For each held-out task, fit the task-specific readout from the same 5-positive/5-negative support set.
+- Select logistic regularization (C) using development discovery compounds only.
+- Use development validation compounds to check the selected pipeline and baselines.
+- Never tune architecture, hyperparameters, exclusions, or analysis using confirmatory query outcomes.
+- The current development defaults are seeds 2026, 2027, 2028 and (C in {10^{-4},10^{-3},10^{-2},10^{-1},1,10}). Final epoch count, batch size, hidden width, device, deterministic settings, and stopping behavior must be explicitly frozen from development-only validation before preregistration.
+
+Seeds are repeated algorithmic runs, not independent experimental units. Aggregate them within task before family-level inference.
+
+## 6. Outcome and estimands
+
+For task (t), let (L_{t,R}) and (L_{t,C}) denote the query class-balanced log loss for learned RID and its matched control. Define:
+
+[
+Delta_t=L_{t,R}-L_{t,C}.
+]
+
+Negative values favor RID.
+
+The runner's task-level class-balanced loss gives positive and negative classes equal weight and averages within scaffold-group cells before pairing model arms.
+
+Two candidate aggregate estimands must be distinguished:
+
+- **Task-weighted:** mean of (Delta_t) across assay tasks.
+- **Equal-family-weighted:** mean of within-family task-average (Delta_t), with each independently validated family contributing equal weight.
+
+The equal-family-weighted estimate is the candidate primary estimand if family is confirmed as the independent unit. The task-weighted estimate should also be reported as a secondary descriptive estimand. The final choice must be frozen before preregistration.
+
+The revised development helper reports both estimands. Its cluster bootstrap resamples family means and targets the equal-family-weighted estimand; it does not pool task rows within sampled clusters.
+
+## 7. Inference
+
+Candidate plan, subject to independent review:
+
+- Resampling unit: independently reviewed assay family or a justified higher-level cluster.
+- Cluster bootstrap: 2,000 replicates, fixed seed, percentile 95% interval.
+- Sensitivity analysis: a small-sample cluster-robust or family-level paired permutation/sign procedure, selected and implemented before preregistration.
+- Average seeds within task; do not treat seeds or task columns within a family as independent replicates.
+- Report all family-level values, task counts per family, cluster counts, uncertainty intervals, exclusions, and all model-arm outcomes.
+- If the independent family count is too small or cluster structure is invalid, report descriptive results only and do not claim a confirmatory interval.
+
+The current provisional confirmatory allocation has 95 name-based groups and 148 tasks. This does not prove 95 independent biological units.
+
+## 8. Power and practical effect
+
+A preliminary sensitivity calculation is recorded in [S1 independent-unit and power audit](S1_INDEPENDENT_UNITS_AND_POWER_AUDIT.md). Under an illustrative paired-cluster (t)-test with 95 independent clusters and two-sided (alpha=0.05), power ranges from about 0.49 for standardized effect 0.20 to about 0.82 for effect 0.30.
+
+This is not a formal power calculation because:
+- the 95 provisional groups are not independently validated;
+- no development-only paired family-level variance estimate has been frozen;
+- the practically meaningful improvement threshold has not been justified;
+- exclusions, multiplicity, and uncertain family mapping may reduce effective sample size.
+
+Before preregistration, estimate paired family-level variance from development data only, specify a scientifically justified minimum effect (delta), and calculate power for the final independent-unit structure. Do not use confirmatory outcomes to choose (delta).
+
+## 9. Exclusions and missingness
+
+The final protocol must freeze:
+- the 18 label-blind invalid-SMILES exclusions and their row/hash audit;
+- exact task and compound eligibility rules;
+- minimum query examples per class and minimum distinct query scaffold groups;
+- treatment of missing labels (never recode missing as inactive);
+- behavior when a model arm fails, does not converge, or returns invalid predictions;
+- whether any task/family is excluded for data-only feasibility reasons and how the exclusion is reported.
+
+No exclusion may be introduced because it weakens or reverses the RID result.
+
+## 10. Confirmatory execution and stopping
+
+After independent family review, power analysis, code validation, and preregistration:
+
+1. Pin source CSV, crosswalk, family map, split manifest, code commit, environment, and run configuration hashes.
+2. Make confirmatory query labels accessible only to the frozen evaluation runner.
+3. Execute one preregistered confirmatory run.
+4. Publish all outcomes, confidence intervals, task/family counts, missingness, failures, exclusions, deviations, and artifacts.
+5. Do not selectively rerun, retune, or revise the primary estimand after seeing confirmatory outcomes.
+6. If the primary interval does not meet the predeclared superiority and practical-effect criteria, report the claim as not demonstrated.
+
+## 11. Blocking decisions and gates
+
+| Gate | State | Evidence needed |
+|---|---|---|
+| Official legacy-to-EPA endpoint crosswalk | Blocked | Historically compatible source release, checksummed annotation files, complete 617-row mapping |
+| Independent family review | Blocked | Independent reviewer and documented resolution of ambiguous/related assays |
+| Recompute allocation and support feasibility | Pending | Re-run preflight with reviewed family map |
+| Final primary estimand | Candidate only | Decide task-weighted vs equal-family-weighted based on target population |
+| Power and practical effect | Candidate only | Development-only family-level variance and justified (delta) |
+| Runner and regression CI | In progress | Latest PR CI green, including dedicated bootstrap tests |
+| Protocol freeze and timestamp | Not started | All gates above completed and public timestamped preregistration |
+| Confirmatory query-label access | Prohibited until all gates pass | Preregistration timestamp and frozen manifest |
+
+## 12. Decision rule
+
+No scientific S1 pass is declared by this draft, by a successful preflight, or by CI. The only confirmatory conclusion will be based on the single preregistered analysis with the predeclared primary estimand, practical threshold, and uncertainty procedure.
