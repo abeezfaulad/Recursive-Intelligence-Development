@@ -115,6 +115,8 @@ class SQLiteKnowledgeStore:
         expected_version: int | None = None,
     ):
         """Build and persist a derived patch inside one SQLite transaction."""
+        if not isinstance(evaluation, CandidateEvaluation):
+            raise TypeError("evaluation must be a CandidateEvaluation")
         if not evaluation.accepted:
             raise ValueError("cannot apply a candidate that failed evaluation gates")
         if not callable(patch_factory):
