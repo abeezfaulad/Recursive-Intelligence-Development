@@ -1,0 +1,27 @@
+name: RID mathematical foundation v2
+
+on:
+  push:
+    branches:
+      - research/rid-mathematical-foundation-v2
+  pull_request:
+    branches:
+      - research/fewshot-transfer-guarantee-v1
+    paths:
+      - "docs/research/RID_MATHEMATICAL_FOUNDATION_V2.md"
+      - "tests/test_flis_higher_order_remainder.py"
+      - ".github/workflows/rid-math-foundation-v2.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  higher-order-flis-remainder:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install --upgrade pip pytest numpy
+      - run: python -m pytest -q tests/test_flis_higher_order_remainder.py
