@@ -9,9 +9,19 @@ def test_exact_coalition_count_is_exponential_and_approximation_is_certified():
         2, 4, 8, 16, 32, 64
     ]
     assert all(row["bound_verified"] for row in rows)
+    assert all(row["local_bound_verified"] for row in rows)
+    assert all(row["global_bound_verified"] for row in rows)
     assert all(
         row["max_abs_error"] <= row["max_certified_error_bound"] + 1e-12
         for row in rows
+    )
+    assert all(
+        row["max_abs_error"] <= row["max_global_certified_error_bound"] + 1e-12
+        for row in rows
+    )
+    assert rows[-1]["max_certified_error_bound"] == 0.002
+    assert rows[-1]["max_global_certified_error_bound"] > (
+        100 * rows[-1]["max_certified_error_bound"]
     )
 
 

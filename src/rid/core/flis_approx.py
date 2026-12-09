@@ -1,11 +1,11 @@
 """Second-order Taylor approximation to finite-set FLIS interactions.
 
-The approximation is certified when the caller supplies a valid uniform
-operator-norm bound on the third derivative over the intervention cube.
+Certificates use a global third-derivative operator bound or tighter
+face-local coordinatewise third-partial bounds for interactions of order 1–3.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from itertools import combinations
 from math import comb, fsum, isfinite
 from types import MappingProxyType
@@ -17,8 +17,9 @@ class FLISApproximation:
     """Second-order FLIS estimates and deterministic absolute-error bounds.
 
     Keys are non-empty frozensets of zero-based intervention coordinates.
-    interval(subset) returns the certified interval implied by the supplied
-    third-derivative bound. The intervals are deterministic, not statistical.
+    interval(subset) returns the certified interval implied by the
+    supplied deterministic derivative certificates. The intervals are
+    deterministic, not statistical.
     """
 
     dimension: int
@@ -26,6 +27,7 @@ class FLISApproximation:
     absolute_error_bounds: Mapping[frozenset[int], float]
     third_derivative_bound: float
     taylor_order: int = 2
+    bound_methods: Mapping[frozenset[int], str] = field(default_factory=dict)
 
     def interval(self, subset: Iterable[int]) -> tuple[float, float]:
         """Return estimate plus/minus its deterministic truncation-error bound."""
@@ -133,6 +135,64 @@ def _interaction_error_bound(order: int, third_derivative_bound: float) -> float
     return bound
 
 
+def _normalize_coordinatewise_third_derivative_bounds(
+    bounds: Mapping[tuple[int, int, int], float] | None,
+    dimension: int,
+) -> Mapping[tuple[int, int, int], float]:
+    """Normalize certified coordinatewise third-partial bounds.
+
+    A key is a multiset of three intervention indices. Its value must bound
+    the absolute mixed partial uniformly on the face spanned by those indices.
+    """
+    if bounds is None:
+        return MappingProxyType({})
+    normalized: dict[tuple[int, int, int], float] = {}
+    for raw_key, raw_value in bounds.items():
+        try:
+            members = tuple(raw_key)
+        except TypeError as exc:
+            raise ValueError(
+                "coordinatewise derivative keys must contain three indices"
+            ) from exc
+        if len(members) != 3:
+            raise ValueError("coordinatewise derivative keys must contain three indices")
+        if any(
+            isinstance(index, bool) or not isinstance(index, int)
+            for index in members
+        ):
+            raise ValueError("coordinatewise derivative indices must be integers")
+        if any(index < 0 or index >= dimension for index in members):
+            raise ValueError("coordinatewise derivative index is out of range")
+        key = tuple(sorted(members))
+        if key in normalized:
+            raise ValueError("coordinatewise derivative keys contain duplicates")
+        value = _finite_float(raw_value, "coordinatewise third-derivative bound")
+        if value < 0:
+            raise ValueError("coordinatewise third-derivative bounds must be non-negative")
+        normalized[key] = value
+    return MappingProxyType(normalized)
+
+
+def _local_interaction_error_bound(
+    members: tuple[int, ...],
+    bounds: Mapping[tuple[int, int, int], float],
+) -> float | None:
+    """Return a face-local bound when all required partial bounds are supplied."""
+    if len(members) == 1:
+        value = bounds.get((members[0],) * 3)
+        return None if value is None else value / 6.0
+    if len(members) == 2:
+        left, right = members
+        first = bounds.get((left, left, right))
+        second = bounds.get((left, right, right))
+        if first is None or second is None:
+            return None
+        return 0.5 * (first + second)
+    if len(members) == 3:
+        return bounds.get(members)
+    return None
+
+
 def approximate_flis_from_loss_derivatives(
     loss_gradient: Sequence[float],
     loss_hessian: Sequence[Sequence[float]],
@@ -140,6 +200,7 @@ def approximate_flis_from_loss_derivatives(
     third_derivative_bound: float,
     subsets: Iterable[Iterable[int]] | None = None,
     symmetry_tolerance: float = 1e-8,
+    coordinatewise_third_derivative_bounds: Mapping[tuple[int, int, int], float] | None = None,
 ) -> FLISApproximation:
     """Approximate loss-based FLIS interactions with a certified Taylor bound.
 
@@ -161,10 +222,22 @@ def approximate_flis_from_loss_derivatives(
     S subseteq B, and summing the absolute Mobius coefficients. The bound is
     deterministic and can be conservative.
 
-    This routine does not estimate derivatives or certify M3. The caller must
-    obtain derivatives and a valid uniform third-derivative bound from the
-    model/analysis. Uncertified point estimates do not make the output bound
-    rigorous.
+    For singleton, pair, and third-order interactions, callers may additionally
+    supply coordinatewise_third_derivative_bounds. Each key is a sorted
+    three-index multiset (for example (i,i,j)); its value must bound the
+    absolute corresponding third partial uniformly over the entire face
+    spanned by those coordinates. When all partial bounds needed for an
+    interaction are present, the face-local certificate is compared with the
+    global certificate and used only when it is no looser:
+      singleton {i}: M_iii / 6
+      pair {i,j}: (M_iij + M_ijj) / 2
+      triple {i,j,k}: M_ijk
+    Missing or looser local bounds fall back to the global Taylor certificate.
+    Orders four and above always use the global certificate.
+
+    This routine does not estimate derivatives or certify any supplied bound.
+    The caller must justify global and face-local bounds over their full
+    domains. Uncertified point estimates do not make the output bound rigorous.
     """
     gradient, hessian = _normalize_derivatives(
         loss_gradient, loss_hessian, symmetry_tolerance
@@ -175,8 +248,12 @@ def approximate_flis_from_loss_derivatives(
         raise ValueError("third_derivative_bound must be non-negative")
 
     requested = _normalize_subsets(subsets, dimension)
+    local_bounds = _normalize_coordinatewise_third_derivative_bounds(
+        coordinatewise_third_derivative_bounds, dimension
+    )
     estimates: dict[frozenset[int], float] = {}
     bounds: dict[frozenset[int], float] = {}
+    bound_methods: dict[frozenset[int], str] = {}
 
     for subset in requested:
         members = tuple(sorted(subset))
@@ -190,13 +267,22 @@ def approximate_flis_from_loss_derivatives(
             estimate = 0.0
 
         estimates[subset] = estimate
-        bounds[subset] = _interaction_error_bound(len(subset), m3)
+        global_bound = _interaction_error_bound(len(subset), m3)
+        local_bound = _local_interaction_error_bound(members, local_bounds)
+        if local_bound is not None and local_bound <= global_bound:
+            bounds[subset] = local_bound
+            bound_methods[subset] = "face_local_third_partial"
+        else:
+            # Both certificates are valid; retain the tighter one.
+            bounds[subset] = global_bound
+            bound_methods[subset] = "global_operator_norm_taylor"
 
     return FLISApproximation(
         dimension=dimension,
         interactions=MappingProxyType(estimates),
         absolute_error_bounds=MappingProxyType(bounds),
         third_derivative_bound=m3,
+        bound_methods=MappingProxyType(bound_methods),
     )
 
 
