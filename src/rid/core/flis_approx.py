@@ -11,9 +11,9 @@ from dataclasses import dataclass, field
 from decimal import Decimal, ROUND_CEILING, localcontext
 from itertools import combinations
 from math import comb, fsum, isfinite, nextafter, inf
+from numbers import Real
 from types import MappingProxyType
 from typing import Iterable, Mapping, Sequence
-from numbers import Real
 
 
 @dataclass(frozen=True)
@@ -408,7 +408,12 @@ def binary_logistic_affine_third_derivative_bound(
                 raise ValueError(
                     f"intervention_design[{row_index}][{column_index}] must be a real number"
                 )
-            value = float(raw_value)
+            try:
+                value = float(raw_value)
+            except (OverflowError, TypeError, ValueError) as exc:
+                raise ValueError(
+                    f"intervention_design[{row_index}][{column_index}] must be finite"
+                ) from exc
             if not isfinite(value):
                 raise ValueError(
                     f"intervention_design[{row_index}][{column_index}] must be finite"
