@@ -120,3 +120,29 @@ Do not use:
 - [ ] Model-specific theorem/assumption audit
 - [ ] Public preregistration before confirmatory access
 - [ ] Reproducible full result package with negative and null findings
+
+## 8. Independent benchmark candidates (literature screen only; not yet admitted)
+
+### Primary candidate: FS-Mol
+FS-Mol is a few-shot molecular bioactivity benchmark derived from ChEMBL27. A published benchmark description reports 5,120 target tasks, with 4,938 training, 40 validation, and 157 test tasks, and 489,133 measurements across 233,786 compounds. It is much larger at the task level than ToxCast and is sourced from a distinct data-generation pipeline. It is therefore the first candidate for an independent task-transfer replication.
+
+Source: https://datasets-benchmarks-proceedings.neurips.cc/paper_files/paper/2021/file/8d3bba7425e7c98c50f52ca1b52d3735-Paper-round2.pdf
+
+Admission gates before model outcomes:
+- Pin the official archive, release, license, checksums, and exact task metadata.
+- Establish whether the published train/validation/test target split can be reproduced exactly.
+- Define target-family clustering using target identifiers and protein-family annotations; do not equate target IDs with independent biological families automatically.
+- Check compound identity overlap with ToxCast after canonicalization/InChI standardization, and separately report scaffold overlap.
+- Audit task label counts, support feasibility, assay heterogeneity, and family counts outcome-blind.
+- Recompute power at the defensible target-family cluster level.
+- Do not inspect test labels or run RID/control comparisons until the protocol is frozen.
+
+### Secondary candidate: TopU-LBVS
+TopU-LBVS advertises target-specific few-shot tiers, including graph-ML representations and small active pools. It could provide a modern prospective-style virtual-screening stress test, but its task definitions, target-family overlap, license, and split construction need independent review. It is not yet an admitted confirmatory dataset.
+
+Sources:
+- https://huggingface.co/datasets/topu-benchmark/topu-lbvs
+- https://huggingface.co/datasets/topu-benchmark/topu-lbvs-few-tier1
+
+### Not sufficient as independent primary evidence by themselves
+Tox21, SIDER, MUV, and other MoleculeNet collections are useful secondary stress tests, but some have few tasks or may share compound sources and assay ecosystems. They must not be treated as independent replications without compound/source overlap analysis.
