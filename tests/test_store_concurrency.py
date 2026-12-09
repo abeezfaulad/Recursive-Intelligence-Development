@@ -91,3 +91,29 @@ def test_sqlite_concurrent_commits_against_same_version_fail_closed(tmp_path):
         assert len(final.history) == 2
     finally:
         final.close()
+
+
+def test_committed_snapshot_cannot_mutate_in_memory_history():
+    store = VersionedKnowledgeStore({"nested": {"value": 1}})
+    committed = store.apply(_evaluation("snapshot"), {"nested": {"value": 2}})
+    committed.state["nested"]["value"] = 999
+    assert store.current.state["nested"]["value"] == 2
+    assert store.history[1].state["nested"]["value"] == 2
+
+
+@pytest.mark.parametrize("bad_version", [True, -1, 1.0, "1"])
+def test_in_memory_rollback_rejects_non_integer_or_negative_versions(bad_version):
+    store = VersionedKnowledgeStore({"value": 0})
+    with pytest.raises(ValueError, match="non-negative integer"):
+        store.rollback(bad_version)
+
+
+@pytest.mark.parametrize("bad_version", [True, -1, 1.0, "1"])
+def test_in_memory_expected_version_rejects_non_integer_or_negative_values(bad_version):
+    store = VersionedKnowledgeStore({"value": 0})
+    with pytest.raises(ValueError, match="expected_version"):
+        store.apply_transaction(
+            _evaluation("bad-version"),
+            lambda state, _version: state,
+            expected_version=bad_version,
+        )
