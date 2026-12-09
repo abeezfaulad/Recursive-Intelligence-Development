@@ -3,9 +3,6 @@
 These checks exercise polynomial examples with known derivative bounds. They
 do not certify derivative bounds for arbitrary RID neural networks.
 """
-import itertools
-import math
-
 import numpy as np
 
 
