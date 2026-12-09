@@ -23,6 +23,9 @@ def test_python_reference_matches_every_shared_v2_flis_fixture():
         fixture = json.loads(fixture_path.read_text(encoding="utf-8"))
         assert fixture["spec_version"] == "2.0"
         assert fixture["operation"] == "compute_flis"
+        # Error-only corpora are exercised by the dedicated adapter tests.
+        if "coalition_losses" not in fixture:
+            continue
 
         losses = {
             frozenset(row["coalition"]): row["loss"]
