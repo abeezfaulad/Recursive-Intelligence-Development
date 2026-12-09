@@ -3,6 +3,7 @@
 This is a Python package prerelease candidate. It is distinct from the already-published `research-v2.1.0` research-generation bundle. The candidate is not published to PyPI until its exact-version build, clean-install, compatibility, package, and provenance checks pass.
 
 ### Added
+- Constrain optional PyTorch extras to the tested PyTorch 2.10–2.12 and PyG 2.8 compatibility window; update CPU package verification to PyTorch 2.10.0 and make dependency-audit failures fail the package workflow.
 - Experimental adaptive FLIS policy and optional neural interaction proposal scorer.
 - Conditional few-shot transfer and interaction-improvement theory notes with explicit assumptions.
 - Rust and TypeScript finite-set FLIS kernel prototypes with a shared language-neutral fixture.
