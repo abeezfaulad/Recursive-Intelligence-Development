@@ -56,7 +56,7 @@ The negative synthetic benchmark result and the abstention/no-benefit smoke outc
 - PR [#67](https://github.com/abeezfaulad/Recursive-Intelligence-Development/pull/67) contains a preliminary GOOD-PCBA licensing audit and remains open. Do not redistribute or bundle dataset archives, extracted graphs, or dataset-derived tensors until the source terms and attribution are resolved.
 - PR [#68](https://github.com/abeezfaulad/Recursive-Intelligence-Development/pull/68) is a historical GOOD-PCBA protocol draft only. It does not authorize dataset access or experiments and is superseded by the retirement decision until source-specific rights are independently established.
 - PR [#74](https://github.com/abeezfaulad/Recursive-Intelligence-Development/pull/74) carries documentation corrections for version-free installation and release-status consistency. It also changes the public-PyPI clean-install workflow to use normal stable resolution without `--pre`, asserts RIDPy >=1.0.0, and updates the workflow trigger so the check runs after merge. It adds a release-workflow guard that refuses to publish when the Git tag does not match the version in `pyproject.toml`.
-- The repository Rulesets API returned an empty list, while the direct branch-protection endpoint returned 403 (`Resource not accessible by integration`). The empty ruleset list does not establish whether classic branch protection is active. This is an evidence limitation, not proof that protection is absent. A repository administrator must verify required reviews/checks, force-push restrictions, and bypass policy.
+- The GitHub branch metadata endpoint now returns `protected=false`, `protection.enabled=false`, and required-status-check enforcement off for `main`; the repository Rulesets API returns an empty list. A repository administrator must configure required reviews/checks, force-push restrictions, and bypass policy.
 - The Rule Book remains intentionally deferred until its owner supplies its contents. Do not invent or populate it.
 
 ## 6. Release installation
@@ -67,7 +67,7 @@ Normal installation is version-free:
 pip install ridpy
 ```
 
-The historical v1.0.0 package included optional graph-learning and OGB paths. RIDPy V2 candidate source intentionally omits OGB extras and disables both OGB MolHIV and GOOD-PCBA data-loading/preflight entry points because source-specific rights are not cleared. Do not run or redistribute either dataset through the V2 branch. The V2 candidate retains the optional `[gnn]` research extra only; this does not authorize a dataset use.
+The historical v1.0.0 package included optional graph-learning and OGB paths. RIDPy V2 source has removed the GOOD-PCBA and OGB dataset adapters, loaders, preflight routines, dataset-specific tests, and OGB workflow because source-specific rights are not cleared. Do not download, run, or redistribute either dataset through the V2 branch. The V2 candidate retains the optional `[gnn]` research extra only; this does not authorize a dataset use.
 
 On Arch Linux, use a virtual environment if the system Python enforces externally managed environments.
 
@@ -77,12 +77,12 @@ The separate draft PR [#135](https://github.com/abeezfaulad/Recursive-Intelligen
 
 - Alpha package metadata `2.0.0a1` is aligned across Python package, import namespace, and citation metadata; it is not published.
 - Automatic research GitHub Release and TestPyPI publication paths were converted to read-only validation/build-only workflows.
-- GOOD-PCBA loading and preflight now fail closed, with restricted deserialization and no unrestricted pickle fallback; the OGB MolHIV runner fails closed.
+- GOOD-PCBA/OGB runtime adapters and data-specific tests have been removed from the V2 source/test trees. Historical implementation source remains in Git history only; no dataset entrypoints are packaged.
 - Python, Rust, and TypeScript expose the finite-set FLIS v2 JCS wire envelope and common error codes; the five modules are not ported across languages.
 - All workflow action references are pinned to full 40-character commit SHAs; release-safety tests enforce this invariant.
 - A read-only SBOM/vulnerability-audit workflow was added. Its final reports and any vulnerability findings must be reviewed before calling the supply-chain gate passed.
 
-The PR remains draft and unmerged. V2 research validity, F-13 uniform derivative-bound certification, S1–S6, administrator branch-protection evidence, and full security review remain open.
+The PR remains draft and unmerged. F-13 is partially closed only for affine-logit binary logistic loss; the general derivative-bound problem remains open. S1–S6 are not passed. Main is confirmed unprotected (`protected=false`, protection enabled false, required checks off). Full independent security and mathematical review remain outstanding.
 
 ## 7. Audit boundary
 
