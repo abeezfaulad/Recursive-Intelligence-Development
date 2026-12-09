@@ -65,6 +65,8 @@ class VersionedKnowledgeStore:
         write invariants (including retention ledgers) cannot lose concurrent
         updates. expected_version makes stale evaluations fail closed.
         """
+        if not isinstance(evaluation, CandidateEvaluation):
+            raise TypeError("evaluation must be a CandidateEvaluation")
         if not evaluation.accepted:
             raise ValueError("cannot apply a candidate that failed evaluation gates")
         if not callable(patch_factory):
