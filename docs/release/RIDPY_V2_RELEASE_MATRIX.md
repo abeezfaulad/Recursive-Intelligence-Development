@@ -221,3 +221,20 @@ PR #125 has been expanded into the principal unified integration candidate. Curr
 The #125 combined head has not yet completed CI. The latest push conformance workflow is queued; the latest PR workflow set was queued/in progress, with the OGB data-access-disabled validation job passing. The final public-API test commit was added after that check set, so only a fresh exact-head run can establish integrated status.
 
 The V2 candidate removes the OGB optional extra and `rid-ogb-molhiv` entry point, removes GOOD-PCBA workflow/entry points, and contains no dataset download/training/upload workflow. No dataset-rights clearance is claimed. Main remains 1.0.0 with its old tag-triggered publisher until an authorized merge of the safety change. No independent review, stable 2.0.0 candidate, merge, tag, GitHub Release, or PyPI publication exists. S1–S6 remain NOT PASSED; F-13 remains open.
+
+
+## 2026-12-09 — Unified PR #125 CI progress
+
+Exact integration head: `36879a154edb317b63737b1aa025af88f0f36085fa39075ed71ecaec7d277667`.
+
+Completed successfully on this exact head:
+- RID Package Build.
+- RID Benchmark and Tests, including the PyTorch backend.
+- RID Optional GCN-GAT Lab.
+- RID OGB MolHIV validation (core-only; no data access).
+- Python FLIS reference fixtures.
+- Rust FLIS core.
+- TypeScript FLIS SDK.
+- Push-triggered RID Five-Module Integration Audit conformance job.
+
+Still running: the same-runner Python/Rust/TypeScript timing comparison. Do not call the combined PR fully green until this job completes. PR #125 remains draft/unmerged and has no independent review.
