@@ -178,3 +178,27 @@ This section supersedes earlier status claims for the PRs listed below.
 PR #128 and PR #134 both contain the same final replacement of `.github/workflows/ogb-molhiv.yml`. This is a deliberate overlap discovered during the parallel-run refresh, not two distinct OGB implementations. Prefer integrating the dedicated OGB safety PR #134 before #128. After #134 is integrated, re-fetch #128's diff against the updated main and confirm the OGB workflow file is no longer a distinct change before considering #128. Do not merge either PR without explicit owner approval and independent review.
 
 All four PRs remain open and draft. Green CI is not merge approval. No PR was merged, no tag was created or moved, and no release or PyPI publication occurred. The stable release decision remains NOT READY: S1–S6 are NOT PASSED, F-13 remains unresolved, no stable 2.0.0 candidate exists, and repository branch/tag protections remain unverified.
+
+
+## 2026-12-09 — Principal remediation exact-head checkpoint
+
+| PR | Exact head | Current check interpretation |
+|---|---|---|
+| #124 | `2d92eb2f2f11d2b7c56ab1a93d57a5ae24a5fb3b18f9c030fafa5b4f729e4fd1` | 7/7 completed success; alpha `2.0.0a1` only |
+| #125 | `e273077df948c5d29ce5f38eba74fa6d7cb2f61cf7a56c12158d4d1c5e202c51` | Latest run set in progress; Python compatibility passed, OGB data access disabled |
+| #126 | `56a9a86c7f262ce8880a462de05b54db7d508763e013cfb5c8297c03b0116b70` | 6/6 completed success; protocols only, S1–S6 NOT PASSED |
+| #127 | `de4c3aefded405793b4fb424acd5a15515e9aa560f0b968402b88d27966d384d` | Python compatibility and multi-language core passed; remaining jobs in progress |
+| #128 | `6d0ba1885f081492f7a44b59e89f8db59316180df8b5f6ae937837b10a4b4f1d` | 7/7 completed success; validation-only release workflow |
+| #129 | `24aa4fd244ba2abe568c99945150a020bef92cd9430d193440aafea0628c5a70` | 6/6 completed success; overlapping implementation retained for review |
+| #130 | `947db5dfb182c1bcc838271e15917a159c16c0f4e2c0e9cc118e6c0f0c09026d` | Fresh exact-head checks in progress; previous failure was a faulty test fixture, corrected on this head |
+| #131 | `288dc211f24f47792a4c273cb25e21a4cefcbe59ce2291abade8e98f5b08df80` | 6/6 completed success on inspected head; documentation only |
+| #132 | `c8846f899586064d138edfa8102cb13dccdcf8197cba4844079513fc458b98fe` | 6/6 completed success; licensing boundary is not dataset clearance |
+| #133 | `4ead5b9c65f95584343475879dc2fa76db27eb146f8baeef94cc304884fe32aa` | 5/5 completed success; GOOD-PCBA workflows/CLI retired in branch |
+| #134 | `41eb5860703d8074ee7b083e0a94afecf0c447babe4b817f7799585bf2a53bf1` | 10/10 completed success; no OGB data path |
+
+### Integration observations
+
+- #125 now includes the atomic LKR transaction tests and uses the exact data-access-disabled OGB workflow from #134/#128.
+- #127's current Python/Rust/TypeScript core job passed, but complete PR CI has not finished at this snapshot.
+- #130's prior CI failures all came from the same invalid test fixture: a zero Taylor bound is correct when the third-derivative bound is zero, so a conservative claim of 42 must not be rejected. The fixture has been corrected to create a true underestimation.
+- The PR branches remain unmerged. No stable 2.0.0 candidate exists; no independent review or authorization for publication is recorded.
