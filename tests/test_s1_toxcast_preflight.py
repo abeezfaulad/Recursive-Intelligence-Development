@@ -48,7 +48,7 @@ def test_preflight_is_deterministic_and_splits_tasks_and_scaffolds(tmp_path):
         "meta_train": 20, "development": 10, "confirmatory": 10
     }
     assert first["allocation"]["compound_scaffold_group_counts"] == {
-        "train": 70, "discovery": 15, "confirmatory": 15
+        "train": 70, "discovery": 10, "validation": 10, "confirmatory": 10
     }
     assert first["leakage_controls"]["only_training_partition_label_values_parsed"]
 
