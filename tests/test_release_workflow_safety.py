@@ -157,3 +157,13 @@ def test_rust_sbom_uses_locked_cargo_metadata_without_building_a_second_toolchai
     assert "cargo install cargo-audit --locked" in workflow
     assert "cargo-cyclonedx" not in workflow
     assert "cargo audit --json" in workflow
+
+
+def test_typescript_engine_floor_matches_jcs_dependency():
+    import json
+
+    package = json.loads((ROOT / "packages" / "rid-ts" / "package.json").read_text(encoding="utf-8"))
+    lock = json.loads((ROOT / "packages" / "rid-ts" / "package-lock.json").read_text(encoding="utf-8"))
+    assert package["engines"]["node"] == ">=22"
+    assert lock["packages"][""]["engines"]["node"] == ">=22"
+    assert lock["packages"]["node_modules/canonicalize"]["engines"]["node"] == ">=22"
