@@ -1,0 +1,66 @@
+name: S1 historical EPA invitrodb v2 source retrieval
+
+on:
+  pull_request:
+    branches:
+      - research/s1-task-feasibility-audit
+    paths:
+      - ".github/workflows/s1-epa-legacy-source.yml"
+      - "docs/research/S1_EPA_CROSSWALK_PROVENANCE.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  retrieve-and-validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Download official October 2015 EPA summary archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE="https://gaftp.epa.gov/COMPTOX/High_Throughput_Screening_Data/Previous_Data/ToxCast_Data_Release_Oct_2015/Summary_Files"
+          mkdir -p epa-v2
+          curl --fail --location --retry 5 --retry-all-errors --connect-timeout 30 --max-time 1800 \
+            "$BASE/INVITRODB_V2_SUMMARY.zip" --output epa-v2/INVITRODB_V2_SUMMARY.zip
+          curl --fail --location --retry 5 --retry-all-errors --connect-timeout 30 --max-time 300 \
+            "$BASE/README_INVITRODB_V2_SUMMARY.pdf" --output epa-v2/README_INVITRODB_V2_SUMMARY.pdf
+          sha256sum epa-v2/* | tee epa-v2/SHA256SUMS
+          unzip -t epa-v2/INVITRODB_V2_SUMMARY.zip
+          unzip -Z1 epa-v2/INVITRODB_V2_SUMMARY.zip | tee epa-v2/archive-file-list.txt
+      - name: Extract historical assay and chemical metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd epa-v2
+          unzip -o INVITRODB_V2_SUMMARY.zip 'Assay_Summary_151020.csv' 'Chemical_Summary_151020.csv' 'oldstyle_ac50_Matrix_151020.csv' 'hitc_Matrix_151020.csv' -d extracted
+          find extracted -type f -print0 | sort -z | xargs -0 -r sha256sum | tee EXTRACTED_SHA256SUMS
+          python - <<'PY'
+          import csv, pathlib, json
+          root = pathlib.Path("extracted")
+          report = {}
+          for p in sorted(root.rglob("*.csv")):
+              with p.open("r", encoding="utf-8-sig", newline="", errors="replace") as f:
+                  reader = csv.reader(f)
+                  header = next(reader, [])
+                  count = sum(1 for _ in reader)
+              report[p.name] = {"columns": len(header), "header": header[:80], "data_rows": count}
+          pathlib.Path("historical_csv_schema.json").write_text(json.dumps(report, indent=2))
+          print(json.dumps(report, indent=2))
+          PY
+      - name: Upload immutable source and extracted metadata
+        uses: actions/upload-artifact@v4
+        with:
+          name: s1-epa-invitrodb-v2-oct2015-source
+          path: |
+            epa-v2/INVITRODB_V2_SUMMARY.zip
+            epa-v2/README_INVITRODB_V2_SUMMARY.pdf
+            epa-v2/SHA256SUMS
+            epa-v2/archive-file-list.txt
+            epa-v2/EXTRACTED_SHA256SUMS
+            epa-v2/extracted/
+            epa-v2/historical_csv_schema.json
+          if-no-files-found: error
+          retention-days: 30
