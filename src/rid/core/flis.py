@@ -64,7 +64,13 @@ def _normalize_coalition_losses(losses, items):
     known = set(items)
     normalized = {}
     for raw_coalition, raw_loss in losses.items():
-        coalition = frozenset(raw_coalition)
+        try:
+            raw_members = tuple(raw_coalition)
+        except TypeError as exc:
+            raise ValueError("coalition keys must be iterable") from exc
+        coalition = frozenset(raw_members)
+        if len(coalition) != len(raw_members):
+            raise ValueError("coalition contains duplicate intervention identifiers")
         if not coalition <= known:
             raise ValueError("loss mapping contains an unknown intervention")
         if coalition in normalized:
@@ -144,7 +150,8 @@ def compute_flis(
     losses = _normalize_coalition_losses(coalition_losses, items)
     baseline = losses[frozenset()]
     improvements = {
-        coalition: baseline - loss for coalition, loss in losses.items()
+        coalition: _finite_number(baseline - loss, "coalition improvement")
+        for coalition, loss in losses.items()
     }
 
     # Encode each coalition as a bit mask, then apply the fast subset Möbius
@@ -158,6 +165,9 @@ def compute_flis(
         )
         subset_values[mask] = improvements[coalition]
     _mobius_transform(subset_values, n_items)
+    subset_values = [
+        _finite_number(value, "FLIS interaction") for value in subset_values
+    ]
     interactions = {
         frozenset(
             items[index] for index in range(n_items) if mask & (1 << index)
@@ -181,7 +191,10 @@ def compute_flis(
             raise ValueError(
                 f"ordered loss mapping is incomplete; {len(missing_orders)} order(s) missing"
             )
-        variance = pvariance(observed.values())
+        try:
+            variance = _finite_number(pvariance(observed.values()), "order variance")
+        except OverflowError as exc:
+            raise ValueError("order variance exceeds finite numeric range") from exc
 
     return FLISResult(
         interventions=items,
