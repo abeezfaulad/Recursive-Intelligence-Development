@@ -135,3 +135,185 @@ export function computeFlis(interventions, coalitionLosses) {
 }
 
 export const flisLimits = Object.freeze({ maxInterventions: MAX_INTERVENTIONS });
+
+
+import canonicalize from "canonicalize";
+
+const V2_ERROR_CODES = new Set([
+  "INVALID_ARGUMENT",
+  "EMPTY_OR_INVALID_IDENTIFIER",
+  "DUPLICATE_INTERVENTION",
+  "UNKNOWN_INTERVENTION",
+  "DUPLICATE_COALITION",
+  "INCOMPLETE_COALITION_TABLE",
+  "NONFINITE_INPUT",
+  "NONFINITE_RESULT",
+  "LIMIT_EXCEEDED",
+]);
+
+export class FlisV2Error extends Error {
+  constructor(code, message) {
+    super(message);
+    this.name = "FlisV2Error";
+    this.code = code;
+  }
+}
+
+function v2Fail(code, message) {
+  throw new FlisV2Error(code, message);
+}
+
+function isRecord(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function validateV2Identifier(value, label) {
+  if (typeof value !== "string" || value.length === 0
+      || isUnicodeWhiteSpaceOnly(value) || !isWellFormedUnicode(value)) {
+    v2Fail("EMPTY_OR_INVALID_IDENTIFIER", label + " must be a non-empty Unicode scalar string");
+  }
+  return value;
+}
+
+function exactKeys(value, expected) {
+  const actual = Object.keys(value).sort();
+  const wanted = [...expected].sort();
+  return actual.length === wanted.length && actual.every((key, index) => key === wanted[index]);
+}
+
+/**
+ * Validate a FLIS v2 request and return its snake_case result envelope.
+ * This performs only the exact finite-set transform over supplied losses.
+ */
+export function computeFlisV2(request) {
+  if (!isRecord(request)
+      || !exactKeys(request, ["spec_version", "operation", "interventions", "coalition_losses"])) {
+    v2Fail("INVALID_ARGUMENT", "request fields do not match the FLIS v2 schema");
+  }
+  if (request.spec_version !== "2.0" || request.operation !== "compute_flis") {
+    v2Fail("INVALID_ARGUMENT", "unsupported FLIS spec version or operation");
+  }
+  if (!Array.isArray(request.interventions)) {
+    v2Fail("INVALID_ARGUMENT", "interventions must be an array");
+  }
+  if (request.interventions.length > MAX_INTERVENTIONS) {
+    v2Fail("LIMIT_EXCEEDED", "interventions must contain at most 20 identifiers");
+  }
+
+  const interventions = request.interventions.map((item) =>
+    validateV2Identifier(item, "intervention identifier"));
+  if (new Set(interventions).size !== interventions.length) {
+    v2Fail("DUPLICATE_INTERVENTION", "intervention identifiers must be unique");
+  }
+
+  if (!Array.isArray(request.coalition_losses)) {
+    v2Fail("INVALID_ARGUMENT", "coalition_losses must be an array");
+  }
+  const known = new Set(interventions);
+  const seen = new Set();
+  for (let index = 0; index < request.coalition_losses.length; index += 1) {
+    const row = request.coalition_losses[index];
+    if (!isRecord(row) || !exactKeys(row, ["coalition", "loss"]) || !Array.isArray(row.coalition)) {
+      v2Fail("INVALID_ARGUMENT", "coalition row " + index + " has an invalid shape");
+    }
+    if (typeof row.loss !== "number") {
+      v2Fail("INVALID_ARGUMENT", "coalition row " + index + " loss must be a JSON number");
+    }
+    if (!Number.isFinite(row.loss)) {
+      v2Fail("NONFINITE_INPUT", "coalition row " + index + " loss must be finite");
+    }
+    const members = row.coalition.map((member) =>
+      validateV2Identifier(member, "coalition member"));
+    if (new Set(members).size !== members.length) {
+      v2Fail("DUPLICATE_COALITION", "coalition row " + index + " contains duplicate members");
+    }
+    for (const member of members) {
+      if (!known.has(member)) {
+        v2Fail("UNKNOWN_INTERVENTION", "coalition row " + index + " contains an unknown intervention");
+      }
+    }
+    const key = coalitionKey(members);
+    if (seen.has(key)) {
+      v2Fail("DUPLICATE_COALITION", "coalition loss table contains duplicate set-valued rows");
+    }
+    seen.add(key);
+  }
+
+  const expectedCount = 2 ** interventions.length;
+  if (seen.size !== expectedCount) {
+    v2Fail(
+      "INCOMPLETE_COALITION_TABLE",
+      "coalition loss table is incomplete; expected " + expectedCount + ", received " + seen.size,
+    );
+  }
+
+  let computed;
+  try {
+    computed = computeFlis(
+      interventions,
+      request.coalition_losses.map((row) => ({
+        coalition: row.coalition,
+        loss: row.loss,
+      })),
+    );
+  } catch (error) {
+    if (error instanceof RangeError || /non-finite result/i.test(String(error?.message))) {
+      v2Fail("NONFINITE_RESULT", "FLIS arithmetic produced a non-finite result");
+    }
+    if (error instanceof TypeError) {
+      v2Fail("INVALID_ARGUMENT", error.message);
+    }
+    throw error;
+  }
+
+  const finite = (value, label) => {
+    if (!Number.isFinite(value)) v2Fail("NONFINITE_RESULT", "FLIS result " + label + " is non-finite");
+    return Object.is(value, -0) ? 0 : value;
+  };
+  return {
+    spec_version: "2.0",
+    operation: "compute_flis",
+    result: {
+      interventions: [...computed.interventions],
+      baseline_loss: finite(computed.baselineLoss, "baseline_loss"),
+      improvements: computed.improvements.map((row) => ({
+        coalition: [...row.coalition],
+        value: finite(row.value, "improvement"),
+      })),
+      interactions: computed.interactions.map((row) => ({
+        coalition: [...row.coalition],
+        value: finite(row.value, "interaction"),
+      })),
+      shapley_values: computed.shapleyValues.map((row) => ({
+        intervention: row.intervention,
+        value: finite(row.value, "Shapley allocation"),
+      })),
+    },
+  };
+}
+
+/** Return the standard FLIS v2 error response object. */
+export function flisV2ErrorEnvelope(error) {
+  if (!(error instanceof FlisV2Error) || !V2_ERROR_CODES.has(error.code)) {
+    throw new TypeError("error must be a supported FlisV2Error");
+  }
+  return {
+    spec_version: "2.0",
+    operation: "compute_flis",
+    error: { code: error.code, message: error.message },
+  };
+}
+
+/** Serialize a validated FLIS v2 request response using RFC 8785 JCS. */
+export function computeFlisV2Json(request) {
+  const text = canonicalize(computeFlisV2(request));
+  if (typeof text !== "string") throw new TypeError("JCS canonicalizer returned no string");
+  return text;
+}
+
+/** Serialize a FLIS v2 error envelope using RFC 8785 JCS. */
+export function serializeFlisV2Error(error) {
+  const text = canonicalize(flisV2ErrorEnvelope(error));
+  if (typeof text !== "string") throw new TypeError("JCS canonicalizer returned no string");
+  return text;
+}
