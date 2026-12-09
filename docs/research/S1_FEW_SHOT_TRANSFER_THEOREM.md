@@ -142,9 +142,52 @@ For \(\beta>0\), \(\alpha\sum_{j=0}^{K-1}(1+\alpha\beta)^j
 
 Substitution proves the claim. \(\square\)
 
+## 4A. Optional graph-distance corollary
+
+The theorem as stated contains the initial parameter discrepancy (d_0) as a separate term. To obtain a bound that depends only on the representation gap (delta_x), an additional assumption is required:
+
+**A0 — Lipschitz initialization.** For the initialization map (Theta_0) on the common representation domain,
+
+[
+|Theta_0(x_c)-Theta_0(x_d)|_2le L_0|x_c-x_d|_2=L_0delta_x,
+]
+
+for a finite (L_0ge0). This is not implied by A1–A3.
+
+Substituting (d_0le L_0delta_x) into the theorem gives, for (eta>0),
+
+[
+oxed{
+|R_c(	heta_K^c)-R_d(	heta_K^d)|
+le
+left[
+L_	hetaleft(
+q^K L_0+rac{kappa}{eta}(q^K-1)
+ight)+L_x
+ight]delta_x.
+}
+]
+
+For (eta=0),
+
+[
+oxed{
+|R_c(	heta_K^c)-R_d(	heta_K^d)|
+le
+left[L_	heta(L_0+Kalphakappa)+L_xight]delta_x.
+}
+]
+
+The proof is direct substitution into the already-proved recurrence bound. The implementation helper
+`few_shot_transfer_bound_from_initialization_lipschitz` evaluates this corollary, but it still treats (L_0) as caller-supplied; it does not certify A0.
+
+**Why A0 is necessary:** without it, (d_0) is unconstrained by (delta_x). In particular, (delta_x=0) does not force (d_0=0), so no bound that vanishes with (delta_x) can follow from A1–A3 alone.
+
 ## 5. What the theorem does and does not say
 
 - It proves *adaptation stability*: close representations and close initial parameters imply bounded divergence after a fixed number of coupled gradient steps, when the constants are valid.
+- Without A0, it does not give a bound solely in graph/representation distance; the initial parameter discrepancy (d_0) remains independent.
+- It does **not** prove meta-training generalization from previously seen tasks to unseen tasks. It compares two representations on the same task with the same support/query sample; uniform assumptions permit averaging this per-task result over a task distribution, but do not establish that the initializations are close on new tasks.
 - It does **not** prove that either learner has low query risk.
 - It does **not** prove that RID beats plain GINE, improves generalization, or learns better representations.
 - It does **not** apply automatically to Adam, momentum, independent stochastic minibatches, changing support sets, or an optimizer with unmodelled internal state. Such algorithms require an augmented-state stability proof or a separate bound.
@@ -162,4 +205,4 @@ Substitution proves the claim. \(\square\)
 
 ## 7. Implementation
 
-`rid.theory.few_shot_transfer.few_shot_transfer_bound` evaluates the recurrence and query-risk bound from supplied constants. It deliberately does not estimate or certify the assumptions. Unit tests check the recurrence, the \(\beta=0\) limit, zero-step behavior, and invalid inputs.
+`rid.theory.few_shot_transfer.few_shot_transfer_bound` evaluates the recurrence and query-risk bound from supplied constants. `few_shot_transfer_bound_from_initialization_lipschitz` evaluates the optional A0 corollary. Neither function estimates or certifies any assumption or constant. Unit tests check the recurrence, the \(\beta=0\) limit, zero-step behavior, and invalid inputs.
