@@ -102,3 +102,90 @@ def test_interval_requires_a_requested_subset():
     )
     with pytest.raises(KeyError):
         result.interval((0, 1))
+
+
+def test_face_local_pair_certificate_is_tighter_and_contains_exact_interaction():
+    # L has third partials d001=0.4 and d011=0.4 on the full two-coordinate face.
+    result = approximate_flis_from_loss_derivatives(
+        loss_gradient=[-2.0, -3.0],
+        loss_hessian=[[2.0, -4.0], [-4.0, 3.0]],
+        third_derivative_bound=1.0,
+        subsets=[(0, 1)],
+        coordinatewise_third_derivative_bounds={
+            (0, 0, 1): 0.4,
+            (0, 1, 1): 0.4,
+        },
+    )
+    key = frozenset({0, 1})
+    exact_pair_improvement = 3.6
+    lower, upper = result.interval((0, 1))
+    assert lower <= exact_pair_improvement <= upper
+    assert result.absolute_error_bounds[key] == pytest.approx(0.4)
+    assert result.absolute_error_bounds[key] < (2.0 + 2.0 ** 1.5) / 6.0
+
+
+def test_face_local_third_order_certificate_recovers_sparse_cubic_bound():
+    # L(x) = 0.002*x0*x1*x2; the exact third-order loss dividend is 0.002.
+    result = approximate_flis_from_loss_derivatives(
+        loss_gradient=[0.0, 0.0, 0.0],
+        loss_hessian=[[0.0] * 3 for _ in range(3)],
+        third_derivative_bound=1.44,
+        subsets=[(0, 1, 2)],
+        coordinatewise_third_derivative_bounds={(0, 1, 2): 0.002},
+    )
+    key = frozenset({0, 1, 2})
+    assert result.interactions[key] == 0.0
+    assert result.absolute_error_bounds[key] == pytest.approx(0.002)
+    assert result.absolute_error_bounds[key] < 1.44 * (
+        3 + 3 * 2 ** 1.5 + 3 ** 1.5
+    ) / 6.0
+
+
+def test_face_local_singleton_certificate_uses_third_derivative_remainder():
+    # L(x) = x^3/6 has a unit third derivative and exact improvement -1/6.
+    result = approximate_flis_from_loss_derivatives(
+        loss_gradient=[0.0],
+        loss_hessian=[[0.0]],
+        third_derivative_bound=1.0,
+        subsets=[(0,)],
+        coordinatewise_third_derivative_bounds={(0, 0, 0): 1.0},
+    )
+    assert result.absolute_error_bounds[frozenset({0})] == pytest.approx(1.0 / 6.0)
+    lower, upper = result.interval((0,))
+    assert lower <= -1.0 / 6.0 <= upper
+
+
+def test_missing_face_local_partials_fall_back_to_global_certificate():
+    global_result = approximate_flis_from_loss_derivatives(
+        [0.0, 0.0],
+        [[0.0, 0.0], [0.0, 0.0]],
+        third_derivative_bound=1.0,
+        subsets=[(0, 1)],
+    )
+    fallback_result = approximate_flis_from_loss_derivatives(
+        [0.0, 0.0],
+        [[0.0, 0.0], [0.0, 0.0]],
+        third_derivative_bound=1.0,
+        subsets=[(0, 1)],
+        coordinatewise_third_derivative_bounds={(0, 0, 1): 0.1},
+    )
+    key = frozenset({0, 1})
+    assert fallback_result.absolute_error_bounds[key] == pytest.approx(
+        global_result.absolute_error_bounds[key]
+    )
+
+
+def test_rejects_invalid_coordinatewise_third_derivative_bounds():
+    base = ([0.0, 0.0], [[0.0, 0.0], [0.0, 0.0]])
+    for bounds, message in [
+        ({(0, 1): 0.1}, "three indices"),
+        ({(0, 1, 2): 0.1}, "out of range"),
+        ({(0, 0, 1): -0.1}, "non-negative"),
+        ({(0, 0, 1): 0.1, (1, 0, 0): 0.2}, "duplicates"),
+    ]:
+        with pytest.raises(ValueError, match=message):
+            approximate_flis_from_loss_derivatives(
+                *base,
+                third_derivative_bound=1.0,
+                coordinatewise_third_derivative_bounds=bounds,
+            )
