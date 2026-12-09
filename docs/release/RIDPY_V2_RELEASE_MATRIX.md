@@ -12,25 +12,30 @@ Legend: `PASS (CI only)` means the exact PR head has the listed completed succes
 | PR | Workstream | Branch | Exact head SHA | Changed files | CI result | Review | Status / next action |
 |---|---|---|---|---:|---|---|---|
 | #128 | Release workflow safety | `fix/rid-v2-release-evidence-immutability` | `2cbe0042fe4c73855eeb54ec5e6948de3f2b53d01439b0ff076d77200758677b` | 2 | 7/7 success | None recorded | First review candidate; verify owner approval and repository protections |
-| #130 | FLIS numerical correctness | `fix/flis-local-certificate-audit` | `0037925ff5dc26c1abd03f0fa9602838df4394b1b3de231a139e35b40d0d26be` | 11 | 4/6 success; 2 pending | Principal review comment posted | Derivative-error propagation/outward widening added; first CI failed on exact-float assertion, fixed with `pytest.approx`; await new exact-head CI. F-13 remains open |
+| #130 | FLIS numerical correctness | `fix/flis-local-certificate-audit` | `0037925ff5dc26c1abd03f0fa9602838df4394b1b3de231a139e35b40d0d26be` | 11 | 6/6 success | Principal review comment posted | Derivative-error propagation/outward widening added; F-13 remains open because caller-supplied third-derivative bounds and formal interval proof are unresolved |
 | #129 | LKR atomic commits | `fix/atomic-retention-commits` | `405b9ff4810235c4133b58ae88e5a14b54451ed91e96e47747e8fd9fa43ef66a` | 5 | 6/6 success | Principal review comment posted | Added defensive commit snapshots and strict expected/rollback version validation; reconcile with #125 before integration |
-| #127 | Cross-language FLIS | `task-7/multilanguage-conformance` | `5d9abf25c9f1d6421d7cd9e39bafcd9576d1bf26bd1d955b029dd4905028c612` | 26 | 7 queued/in progress | Principal review comment posted | Python error codes aligned; Rust/TS now reject Shapley overflow; full five-module ports remain out of scope |
-| #125 | Five-module integration | `audit/rid-five-module-integration-2026-12-09` | `3d64c967b008d1ea9ed16c06f15c893277f90c29225cb66211c29dfb30dcc753` | 13 | 6/6 success | None recorded | Review LKR, API and integration contract changes |
-| #126 | Scientific evidence protocols | `research/s2-s6-scientific-validation-2026-12-09` | `99c3e6185d8c7202dfd5bb32e5904c64c2251cfc0124c7c941731679c61f360c` | 7 | 6 pending | Principal status comment posted | Tracker and S3/S6 docs now mark GOOD-PCBA retired; S1–S6 remain NOT PASSED |
+| #127 | Cross-language FLIS | `task-7/multilanguage-conformance` | `18d82979f0372726c30b4b591072c23b97c1db2ba6254e29c4df40795243527e` | 26 | 2/7 success; 5 pending | Principal review comment posted | Python error mapping corrected after first CI exposed two missed branches; rerun pending. Rust/TS Shapley overflow checks included; full five-module ports remain out of scope |
+| #125 | Five-module integration | `audit/rid-five-module-integration-2026-12-09` | `1b574c9d2a5bb5b09afe241438e43e58d59579d8cf94df9dffa56f40b89e41ce` | 13+ | No exact-head runs returned yet | Principal integration comment posted | Integrated PR #129 transaction semantics; guarded commit transform/retention ledger and stale-evaluation regression added. Await CI and review API overlaps |
+| #126 | Scientific evidence protocols | `research/s2-s6-scientific-validation-2026-12-09` | `99c3e6185d8c7202dfd5bb32e5904c64c2251cfc0124c7c941731679c61f360c` | 7 | 5/6 success; 1 pending | Principal status comment posted | Tracker and S3/S6 docs mark GOOD-PCBA retired; S1–S6 remain NOT PASSED |
+| #131 | Release-control documentation | `integration/ridpy-v2-release-control` | `ca049f9dd52f2680fc27447d1239445cb2e29595c4802bb53ade1e77f594e764` | 4 | 6/6 success | None recorded | Updated matrix, blockers, and completion log; this control PR remains draft |
 | #124 | Package candidate | `release/ridpy-2.0.0a1` | `4d7cd002fedaaf3a94bded6ec5f66bf71d611da3c218c3fccda9168c9310592c` | 12 | 7/7 success | None recorded | Alpha candidate only; do not merge/publish. Create a new stable 2.0.0 candidate after integration |
-| #132 | Software/data licensing boundary | `docs/apache-license-and-dataset-boundary` | `6d469a223b5f6da6622c414d140069f6296ec9f0aea0992b5bdbbaf9b5eb66dd` | 4 | Prior 7/7 failed due obsolete PEP 639 license classifier; fix committed, rerun pending | Principal review comment posted | Clarifies Apache-2.0 software vs data terms; license classifier removed for PEP 639 compatibility |
+| #132 | Software/data licensing boundary | `docs/apache-license-and-dataset-boundary` | `6d469a223b5f6da6622c414d140069f6296ec9f0aea0992b5bdbbaf9b5eb66dd` | 4 | 6/6 success | Principal review comment posted | Clarifies Apache-2.0 software vs data terms; obsolete license classifier removed for PEP 639 compatibility |
 | #133 | GOOD-PCBA operational retirement | `chore/retire-goodpcba-ci-and-cli` | `12d5103c61bea667037b7fd686cbf499a24a9ae12353157a4d0216a865c669dd` | 5 | 5/5 success | None recorded | Deletes active GOOD-PCBA workflows and package CLI entry points; draft, not merged |
 | #67 | Dataset licensing/provenance | `docs/goodpcba-license-audit` | `ff8d953c5ac3ec070f1abf792b171ce074b35bf6852e868bc6512b3b7817df0f` | 2 | Not counted as release CI | None recorded | Historical source-term audit; no permission obtained or claimed. Dataset retired from active pipeline |
 
-### Workflow runs by exact head
+### Current exact-head CI status
 
-- #124: 48275328514, 48275328507, 48275328432, 48275328538, 48275328592, 48275328549, 48275328646.
-- #125: 48273050740, 48273050632, 48273050582, 48273050600, 48273050683, 48273050583.
-- #126: 48293375709, 48293375537, 48293375487, 48293375465, 48293375460, 48293375503.
-- #127: 48273609176, 48273609250, 48273609186, 48273609226, 48273609202, 48273609215, 48273609381.
-- #128: 48290777543, 48290777506, 48290777601, 48290777488, 48290777664, 48290777499, 48290777612.
-- #129: 48291356881, 48291357077, 48291356905, 48291356834, 48291356895, 48291356811.
-- #130: 48293341617, 48293341478, 48293341508, 48293341563, 48293341479, 48293341527.
+- #124: 7/7 successful (alpha candidate; not suitable for stable release).
+- #125: no exact-head workflow runs returned after transaction integration commit; pending.
+- #126: 5/6 successful, 1 pending.
+- #127: 2/7 successful, 5 pending after correcting two error-code assertions.
+- #128: 7/7 successful; validation-only, non-publishing branch.
+- #129: 6/6 successful.
+- #130: 6/6 successful.
+- #131: 6/6 successful at head `ca049f9dd52f2680fc27447d1239445cb2e29595c4802bb53ade1e77f594e764`.
+- #132: 6/6 successful after PEP 639 fix.
+- #133: 5/5 successful; GOOD-PCBA workflow/CLI retirement remains unmerged.
+
 
 ## 2. Confirmed file conflicts
 
@@ -109,4 +114,4 @@ Update this matrix after each exact-head change, review, merge, validation run, 
 - PR #132 — corrected PEP 639 classifier issue; new CI pending.
 - PR #127 — review comment #7550597782 identifies overflow error-category mismatch in the Python adapter. Change requested; not merged.
 
-No independent review has been recorded. PR #131 latest head `d4531411a995e1e07412255b3f560ad1afd23cc009bbc771891568f3e1540400` has 6/6 CI success. PR #132 prior CI failed because the obsolete Apache license classifier is rejected by modern setuptools; commit `6d469a2` removes it and needs a new CI result. PR #133 has 5/5 CI success. Main remains `2db2a9bb1e6d8be157bf7755321cd3497c47bbe850d0e6dc4662e9cca36c551e`; no PRs have been merged. Re-fetch PR heads, comments and checks before continuing.
+No independent review has been recorded. PR #131 head `ca049f9dd52f2680fc27447d1239445cb2e29595c4802bb53ade1e77f594e764` has 6/6 CI success. PR #132 prior CI failed because the obsolete Apache license classifier is rejected by modern setuptools; commit `6d469a2` removes it and needs a new CI result. PR #133 has 5/5 CI success. Main remains `2db2a9bb1e6d8be157bf7755321cd3497c47bbe850d0e6dc4662e9cca36c551e`; no PRs have been merged. Re-fetch PR heads, comments and checks before continuing.
