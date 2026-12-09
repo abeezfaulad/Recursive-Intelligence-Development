@@ -59,7 +59,7 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -e ".[dev,gnn,toxcast]"
       - name: Test ToxCast few-shot cluster summary guards
-        run: pytest -q tests/test_s1_toxcast_fewshot.py
+        run: pytest -q tests/test_s1_toxcast_fewshot.py tests/test_s1_cluster_power_sensitivity.py
       - name: Download exact MoleculeNet ToxCast source bytes
         run: |
           curl --fail --location --retry 3 \
