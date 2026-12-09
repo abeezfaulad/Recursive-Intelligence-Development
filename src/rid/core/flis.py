@@ -14,6 +14,7 @@ from typing import Hashable, Iterable, Mapping, TypeVar
 
 Item = TypeVar("Item", bound=Hashable)
 Coalition = frozenset[Hashable]
+MAX_INTERVENTIONS = 20
 
 
 class _FrozenDict(dict):
@@ -47,7 +48,7 @@ class _FrozenDict(dict):
 def _finite_number(value: float, label: str) -> float:
     try:
         number = float(value)
-    except (TypeError, ValueError) as exc:
+    except (TypeError, ValueError, OverflowError) as exc:
         raise ValueError(f"{label} must be a finite real number") from exc
     if not isfinite(number):
         raise ValueError(f"{label} must be a finite real number")
@@ -64,7 +65,18 @@ def _normalize_coalition_losses(losses, items):
     known = set(items)
     normalized = {}
     for raw_coalition, raw_loss in losses.items():
-        coalition = frozenset(raw_coalition)
+        if isinstance(raw_coalition, (str, bytes)):
+            raise ValueError("coalition keys must be collections, not strings or bytes")
+        try:
+            raw_members = tuple(raw_coalition)
+        except TypeError as exc:
+            raise ValueError("coalition keys must be iterable") from exc
+        try:
+            coalition = frozenset(raw_members)
+        except TypeError as exc:
+            raise ValueError("coalition members must be hashable intervention identifiers") from exc
+        if len(coalition) != len(raw_members):
+            raise ValueError("coalition contains duplicate intervention identifiers")
         if not coalition <= known:
             raise ValueError("loss mapping contains an unknown intervention")
         if coalition in normalized:
@@ -94,6 +106,18 @@ class FLISResult:
         object.__setattr__(self, "interventions", tuple(self.interventions))
         object.__setattr__(self, "improvements", _FrozenDict(self.improvements))
         object.__setattr__(self, "interactions", _FrozenDict(self.interactions))
+
+    @property
+    def shapley_values(self) -> Mapping[Hashable, float]:
+        """Return exact Shapley allocations by distributing each dividend equally."""
+        values = {item: 0.0 for item in self.interventions}
+        for coalition, dividend in self.interactions.items():
+            share = dividend / len(coalition)
+            for item in coalition:
+                values[item] = _finite_number(
+                    values[item] + share, "Shapley allocation"
+                )
+        return _FrozenDict(values)
 
     def reconstructed_improvement(self, coalition: Iterable[Hashable]) -> float:
         """Reconstruct improvement by summing interactions within a coalition."""
@@ -134,17 +158,22 @@ def compute_flis(
     No sampling is performed.
     """
     items = tuple(interventions)
-    if len(set(items)) != len(items):
-        raise ValueError("intervention identifiers must be unique")
+    if len(items) > MAX_INTERVENTIONS:
+        raise ValueError(
+            f"at most {MAX_INTERVENTIONS} interventions are supported by the Python reference"
+        )
     try:
-        hash(items)
+        unique_count = len(set(items))
     except TypeError as exc:
         raise ValueError("intervention identifiers must be hashable") from exc
+    if unique_count != len(items):
+        raise ValueError("intervention identifiers must be unique")
 
     losses = _normalize_coalition_losses(coalition_losses, items)
     baseline = losses[frozenset()]
     improvements = {
-        coalition: baseline - loss for coalition, loss in losses.items()
+        coalition: _finite_number(baseline - loss, "coalition improvement")
+        for coalition, loss in losses.items()
     }
 
     # Encode each coalition as a bit mask, then apply the fast subset Möbius
@@ -158,6 +187,9 @@ def compute_flis(
         )
         subset_values[mask] = improvements[coalition]
     _mobius_transform(subset_values, n_items)
+    subset_values = [
+        _finite_number(value, "FLIS interaction") for value in subset_values
+    ]
     interactions = {
         frozenset(
             items[index] for index in range(n_items) if mask & (1 << index)
@@ -170,7 +202,12 @@ def compute_flis(
         expected_orders = set(permutations(items))
         observed = {}
         for raw_order, raw_loss in ordered_losses.items():
-            order = tuple(raw_order)
+            if isinstance(raw_order, (str, bytes)):
+                raise ValueError("ordered loss keys must be sequences, not strings or bytes")
+            try:
+                order = tuple(raw_order)
+            except TypeError as exc:
+                raise ValueError("ordered loss keys must be iterable sequences") from exc
             if order not in expected_orders:
                 raise ValueError("ordered loss mapping contains an invalid order")
             if order in observed:
@@ -181,7 +218,10 @@ def compute_flis(
             raise ValueError(
                 f"ordered loss mapping is incomplete; {len(missing_orders)} order(s) missing"
             )
-        variance = pvariance(observed.values())
+        try:
+            variance = _finite_number(pvariance(observed.values()), "order variance")
+        except OverflowError as exc:
+            raise ValueError("order variance exceeds finite numeric range") from exc
 
     return FLISResult(
         interventions=items,
@@ -192,4 +232,4 @@ def compute_flis(
     )
 
 
-__all__ = ["FLISResult", "compute_flis"]
+__all__ = ["FLISResult", "MAX_INTERVENTIONS", "compute_flis"]
