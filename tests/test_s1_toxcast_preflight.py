@@ -181,3 +181,41 @@ def test_task_group_mapping_must_cover_exactly_all_tasks(tmp_path):
             expected_sha256=digest,
             task_group_mapping={"assay_00": "family_0"},
         )
+
+
+def test_invalid_smiles_are_excluded_before_any_label_access(tmp_path):
+    pytest.importorskip("rdkit")
+    path = tmp_path / "toxcast-invalid-smiles.csv"
+    task_names = [f"assay_{index:02d}" for index in range(40)]
+    fields = ["compound_id", "smiles", *task_names]
+    rows = []
+    invalid_index = 50
+    for index in range(200):
+        row = {
+            "compound_id": f"compound-{index}",
+            "smiles": "F(F)(F)(F)(F)F" if index == invalid_index else "C" * (index + 1),
+        }
+        for task_index, task in enumerate(task_names):
+            row[task] = (
+                "not-a-label" if index == invalid_index
+                else str((index + task_index) % 2)
+            )
+        rows.append(row)
+    with path.open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.DictWriter(stream, fieldnames=fields)
+        writer.writeheader()
+        writer.writerows(rows)
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+
+    manifest = build_toxcast_preflight(
+        path,
+        expected_sha256=digest,
+        minimum_confirmatory_support_tasks=5,
+    )
+    assert manifest["dataset"]["row_count"] == 200
+    assert manifest["dataset"]["valid_compound_count"] == 199
+    assert manifest["dataset"]["invalid_smiles_exclusion_count"] == 1
+    exclusion = manifest["dataset"]["invalid_smiles_exclusions"][0]
+    assert exclusion["csv_row_number"] == invalid_index + 2
+    assert exclusion["compound_id"] == f"compound-{invalid_index}"
+    assert manifest["status"] == "preflight_passed_task_identity_only_not_preregistered"
