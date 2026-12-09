@@ -5,6 +5,7 @@ import pytest
 
 from rid.benchmarks.s1_toxcast_preflight import (
     _allocate_scaffolds,
+    _allocate_tasks,
     build_toxcast_preflight,
 )
 
@@ -220,3 +221,44 @@ def test_invalid_smiles_are_excluded_before_any_label_access(tmp_path):
     assert exclusion["csv_row_number"] == invalid_index + 2
     assert exclusion["compound_id"] == f"compound-{invalid_index}"
     assert manifest["status"] == "preflight_passed_task_identity_only_not_preregistered"
+
+
+
+def test_task_group_allocation_balances_task_counts_without_splitting_groups():
+    group_sizes = [9, 8, 7, 6, 5, 4, 3, 2] + [1] * 12
+    mapping = {}
+    for group_index, size in enumerate(group_sizes):
+        for member_index in range(size):
+            mapping[f"task_{group_index}_{member_index}"] = f"EPA_AID_{group_index}"
+
+    task_roles, group_roles, task_to_group = _allocate_tasks(
+        list(mapping), 20261209, mapping
+    )
+    counts = {
+        role: sum(value == role for value in task_roles.values())
+        for role in ("meta_train", "development", "confirmatory")
+    }
+    assert counts == {
+        "meta_train": 28,
+        "development": 14,
+        "confirmatory": 14,
+    }
+    for group in set(task_to_group.values()):
+        assigned = {
+            task_roles[task]
+            for task, mapped_group in task_to_group.items()
+            if mapped_group == group
+        }
+        assert len(assigned) == 1
+        assert group_roles[group] in assigned
+
+
+def test_task_group_allocation_is_deterministic_for_unequal_groups():
+    mapping = {}
+    sizes = [9, 8, 7, 6, 5, 4, 3, 2] + [1] * 12
+    for group_index, size in enumerate(sizes):
+        for member_index in range(size):
+            mapping[f"task_{group_index}_{member_index}"] = f"EPA_AID_{group_index}"
+    first = _allocate_tasks(list(mapping), 20261209, mapping)
+    second = _allocate_tasks(list(mapping), 20261209, mapping)
+    assert first == second
