@@ -42,6 +42,8 @@ jobs:
           python -m pip install --upgrade pip pytest rdkit
           PYTHONPATH=src pytest -q tests/test_s1_toxcast_preflight.py
       - name: Retrieve pinned DeepChem dataset and official EPA v2 metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
@@ -50,25 +52,20 @@ jobs:
             https://deepchemdata.s3-us-west-1.amazonaws.com/datasets/toxcast_data.csv.gz \
             --output source/toxcast_data.csv.gz
           echo "02c8b96da666884a13746e4891fc10b4f81f51fa14e0060df1db7da0223b46c6  source/toxcast_data.csv.gz" | sha256sum --check
-          BASE="https://gaftp.epa.gov/COMPTOX/High_Throughput_Screening_Data/Previous_Data/ToxCast_Data_Release_Oct_2015/Summary_Files"
-          curl --fail --location --retry 4 --connect-timeout 30 --max-time 1800 \
-            "$BASE/INVITRODB_V2_SUMMARY.zip" --output epa/INVITRODB_V2_SUMMARY.zip
-          echo "bab1812a1a7a915dcdb824720600264217581446245d3f463c6671c84bdd3449  epa/INVITRODB_V2_SUMMARY.zip" | sha256sum --check
+          gh run download 48253620526 \
+            --repo abeezfaulad/Recursive-Intelligence-Development \
+            --name s1-epa-invitrodb-v2-oct2015-source \
+            --dir epa_artifact
+          cp epa_artifact/extracted/INVITRODB_V2_SUMMARY/Assay_Summary_151020.csv epa/Assay_Summary_151020.csv
           python - <<'PY'
-          import pathlib, zipfile
-          archive = zipfile.ZipFile("epa/INVITRODB_V2_SUMMARY.zip")
-          for suffix, output in [
-              ("Assay_Summary_151020.csv", "epa/Assay_Summary_151020.csv"),
-              ("hitc_Matrix_151020.csv", "epa/hitc_header.csv"),
-          ]:
-              matches = [n for n in archive.namelist() if n.endswith(suffix)]
-              if len(matches) != 1:
-                  raise SystemExit(f"expected one {suffix}, found {len(matches)}")
-              with archive.open(matches[0]) as source:
-                  data = source.readline() if output.endswith("hitc_header.csv") else source.read()
-              pathlib.Path(output).write_bytes(data)
+          import csv, pathlib
+          source = pathlib.Path("epa_artifact/extracted/INVITRODB_V2_SUMMARY/hitc_Matrix_151020.csv")
+          with source.open("r", encoding="latin1", newline="") as stream:
+              header = next(csv.reader(stream))
+          pathlib.Path("epa/hitc_header.csv").write_text(",".join(header[:1]) + "," + ",".join(header[1:]) + "\\n", encoding="latin1")
           PY
           echo "b73cd0e4b30c86dff797b1f1f1616340b5ec7668cae852e0672cec35eda2670d  epa/Assay_Summary_151020.csv" | sha256sum --check
+          cp epa_artifact/SHA256SUMS epa/ORIGINAL_ARCHIVE_SHA256SUMS
           sha256sum epa/Assay_Summary_151020.csv | tee epa/ASSAY_SUMMARY_SHA256
       - name: Build exact 617-task historical crosswalk and candidate group maps
         shell: bash
