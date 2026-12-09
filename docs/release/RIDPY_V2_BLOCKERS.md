@@ -11,7 +11,7 @@
 | B-03 | Release-critical | Main's tag-triggered release workflow can still publish automatically because PR #128 is not merged | Main `.github/workflows/release.yml`; PR #128 updated branch now validation-only and exact-head 7/7 CI passed | Integrate reviewed validation-only workflow; only add a publisher after a protected release environment with required reviewers is independently verified |
 | B-04 | High | Branch/tag protection settings unverified | Rulesets list empty; branch protection endpoint 403 | Obtain admin-visible evidence and configure protections |
 | B-05 | High | LKR and five-module PRs overlap in engine/store files | #125 branch now incorporates #129 atomic transaction contract and adds stale-evaluation tests for memory and SQLite; latest CI pending | Review combined diff and require full exact-head CI pass |
-| B-06 | High | FLIS API changes overlap | #125/#127/#130 shared `src/rid/api.py`; #127/#130 share `core/__init__.py` | Resolve one canonical public API and test compatibility |
+| B-06 | High | **Canonical API reconciled on #125 integration branch; combined CI pending** | #125 now combines the five-module exports with `FLISV2Error`, `compute_flis_v2`, and `MAX_INTERVENTIONS`; specialist #127/#130 changes are carried into the branch | Require exact-head combined Python and package tests plus independent review |
 | B-07 | High | F-13 numerical certification incomplete | PR #130 body; issue #109 | Implement/explicitly scope outward rounding, derivative error and validity domain; independent math review |
 | B-08 | High | Five-module integration not yet reviewed as a whole | PR #125 draft | Combined integration and persistence validation on exact commit |
 | B-09 | High | Full cross-language parity not implemented | PR #127 scope | Keep claim limited to finite-set FLIS kernel; full ports not a software-release prerequisite unless API advertises them |
@@ -49,10 +49,10 @@ A blocker is closed only when its exit condition is evidenced in the repository 
 | B-07 | High | **Partially mitigated; still open** | PR #130 now propagates caller-supplied gradient/Hessian estimation-error bounds and widens interval endpoints/bounds. Exact-head CI rerun pending after a float-equality test correction. Caller-supplied third-derivative bounds remain unverified; no unconditional certificate claim. |
 | B-10 | High | **Operationally retired; retention handling open** | Issue #6 closed as not planned. PR #133 removes three GOOD-PCBA workflows and package CLI entry points; 5/5 CI passed, not merged. Quarantine and delete/retain existing copies/artifacts under an approved data-retention process. |
 | B-16 | High | **Code change committed; CI pending** | PR #127 Python adapter error codes aligned to spec; Rust and TypeScript now reject non-finite Shapley accumulation. Exact-head workflows queued/in progress. |
-| B-17 | High | **Code path reconciled; final review/CI pending** | PR #125 now includes the `KnowledgeStoreProtocol`-based transaction path, expected-version guards, cumulative retention update inside the transaction, and PR #129's added concurrency/SQLite regression tests. PR #129 remains open as overlapping implementation evidence. |
+| B-17 | High | **Code path reconciled; final review/CI pending** | PR #125 includes the `KnowledgeStoreProtocol`-based transaction path, expected-version guards, cumulative retention update inside the transaction, and PR #129's concurrency/SQLite regression tests. PR #129 remains open as overlapping implementation evidence. |
 
 
-| B-18 | High | OGB MolHIV is not an approved replacement; upstream data rights are unverified and historical PRs auto-ran one-epoch smokes | OGB documentation describes MoleculeNet lineage but does not establish source-specific rights; ten small CI output artifacts are recorded in the PR #126 tracker | PR #134 now hard-disables the data-smoke job with `if: false`; it cannot run until an explicit reviewed code change follows source-rights review and S1 preregistration. Delete or allow expiry of historical artifacts under retention policy |
+| B-18 | High | OGB MolHIV is not an approved replacement; upstream data rights are unverified and historical PRs auto-ran one-epoch smokes | OGB documentation describes MoleculeNet lineage but does not establish source-specific rights; ten small CI output artifacts are recorded in the PR #126 tracker | PR #125 integration branch removes the OGB workflow data path, optional extra, and console entry point. Historical artifacts still require owner-side deletion or expiry; S1 remains NOT PASSED. |
 
 
 ## 2026-12-09 — Principal long-run follow-up
@@ -72,3 +72,14 @@ A blocker is closed only when its exit condition is evidenced in the repository 
 - PR #125 and #130 latest exact heads at this refresh: #125 `e273077df948c5d29ce5f38eba74fa6d7cb2f61cf7a56c12158d4d1c5e202c51`; #130 `947db5dfb182c1bcc838271e15917a159c16c0f4e2c0e9cc118e6c0f0c09026d`. PR #127 latest exact head: `de4c3aefded405793b4fb424acd5a15515e9aa560f0b968402b88d27966d384d`.
 - PR #128 and #134 contain identical data-access-disabled OGB workflow files. PR #125 has now been aligned to that same file, eliminating the OGB workflow divergence among those three branches.
 - No PR has been merged, no shared branch force-pushed, no tag/release created, and no publication performed. Main still has the old tag-triggered publisher until a reviewed safety change is integrated. Stable 2.0.0 remains NOT READY.
+
+
+## 2026-12-09 — Combined integration branch refresh
+
+- PR #125 now carries the current #127 FLIS v2 specification, Python adapter, schemas, fixtures, Rust/TypeScript finite-set kernels, Unicode White_Space contract, and multi-language tests.
+- PR #125 now carries the current #130 numerical implementation and audit tests, including strict one-sided certificate validation. PR #130's corrected specialist head has 6/6 workflows successful; F-13 remains open.
+- PR #125 now carries the PR #129 LKR regression coverage, PR #132 licensing/data policy, PR #133 GOOD-PCBA workflow/CLI retirement, PR #134 OGB data-access-disabled workflow, and PR #128 non-publishing release workflow.
+- The combined package candidate omits GOOD-PCBA workflows/entry points and the OGB optional extra/console entry point. OGB/GOOD-PCBA real-data experiments are not part of the release path.
+- PR #127 specialist head `de4c3aefded405793b4fb424acd5a15515e9aa560f0b968402b88d27966d384d`: 7/7 workflows successful. PR #130 specialist head `947db5dfb182c1bcc838271e15917a159c16c0f4e2c0e9cc118e6c0f0c09026d`: 6/6 workflows successful.
+- PR #125 combined head `36879a154edb317b63737b1aa025af88f0f36085fa39075ed71ecaec7d277667`: push conformance workflow queued at last poll; PR workflow runs not yet returned. Do not infer combined success from the green specialist PRs.
+- Main remains package version 1.0.0 with the old tag-triggered publisher until a reviewed integration is authorized. No PR merged, no tag/release created, and no PyPI publication performed.
