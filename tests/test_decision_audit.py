@@ -116,3 +116,23 @@ def test_flis_audit_accepts_valid_face_local_certificates():
     assert report["interactions_checked"] == 3
     assert report["face_local_certificates_checked"] == 3
     assert report["global_certificates_checked"] == 0
+
+
+def test_flis_audit_never_accepts_understated_bound_within_tolerance():
+    from types import MappingProxyType
+
+    approximation = approximate_flis_from_loss_derivatives(
+        [0.1],
+        [[0.2]],
+        third_derivative_bound=1.0,
+    )
+    key = frozenset({0})
+    required = approximation.absolute_error_bounds[key]
+    # This shortfall is smaller than the default audit tolerance. It must
+    # still fail because certificate bounds are one-sided safety claims.
+    understated = replace(
+        approximation,
+        absolute_error_bounds=MappingProxyType({key: required - 5e-10}),
+    )
+    with pytest.raises(ValueError, match="understated Taylor error bound"):
+        audit_flis_approximation(understated)
