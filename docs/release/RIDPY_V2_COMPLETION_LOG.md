@@ -42,3 +42,27 @@ This is the durable execution record for preparing stable `ridpy==2.0.0`. Update
 - Next action: create and review a documentation-only PR containing the initial audit, release matrix, blocker register and this log. Then begin exact-diff review of #128 as first integration dependency.
 - No specialist PR merged by this run.
 - No tags, releases, PyPI publication, issue closures, or scientific label access performed.
+
+ 
+## 2026-12-09 — Control PR and first specialist review
+
+### Documentation PR
+- [x] Created draft PR #131: https://github.com/abeezfaulad/Recursive-Intelligence-Development/pull/131
+- PR head branch: `integration/ridpy-v2-release-control`
+- PR head SHA at creation: `b43e9329459a0d4409b9ac6a3e2dab3fe07f3047afa6efa7cbdd946f5560fc7f`
+- PR #131 contains four release-control documents (initial audit, matrix, blockers, completion log).
+- Its four associated workflows were still in progress at the last check: OGB MolHIV, optional GCN-GAT, Python compatibility, and package build. Do not record as passing until completed.
+- The PR creation response reported mergeable=false; do not merge until checks and review are complete.
+
+### Specialist review actions
+- [x] Reviewed PR #128 exact diff. Confirmed research workflow removes tag mutation/stale artifact download and adds immutable existing-tag validation. Found package release still triggers on `v*` tag push and automatically publishes to PyPI; ancestry check is not explicit release-owner authorization.
+- [x] Posted release-critical change request comment #7550590819 on PR #128. No approval or merge performed.
+- [x] Reviewed PR #127 Python v2 adapter and normative error semantics. Found finite-input arithmetic overflow may be wrapped as `INVALID_REQUEST` by broad ValueError handling, while the spec requires `NONFINITE_RESULT`.
+- [x] Posted conformance change request comment #7550597782 on PR #127. No approval or merge performed.
+
+### Exact execution state
+- Documentation branch: `integration/ridpy-v2-release-control`
+- PR: #131, open draft; latest known head SHA `b43e9329459a0d4409b9ac6a3e2dab3fe07f3047afa6efa7cbdd946f5560fc7f` at creation; re-fetch before next operation.
+- Main remains `2db2a9bb1e6d8be157bf7755321cd3497c47bbe850d0e6dc4662e9cca36c551e`.
+- Next exact actions: (1) re-fetch PR #131 workflow runs and update docs if needed; (2) await specialist responses to #128/#127 review findings; (3) continue line-level review of #130 and #129 before any integration branch assembly.
+- No specialist PR merged. No tags/releases changed. No PyPI publication. No issues closed. No scientific confirmatory labels accessed.
