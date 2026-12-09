@@ -64,14 +64,45 @@ def test_unverified_dataset_entrypoints_and_extras_are_not_packaged():
     assert "rid-goodpcba-smoke =" not in project
 
 
-def test_real_dataset_workflows_do_not_download_or_train_on_data():
-    ogb = (WORKFLOWS / "ogb-molhiv.yml").read_text().lower()
-    assert "workflow_dispatch:" not in ogb
-    assert "data-smoke:" not in ogb
-    assert "ogb-molhiv.py" not in ogb
-    assert not (WORKFLOWS / "goodpcba-adapter.yml").exists()
-    assert not (WORKFLOWS / "goodpcba-preflight.yml").exists()
-    assert not (WORKFLOWS / "goodpcba-smoke.yml").exists()
+def test_retired_dataset_adapters_are_absent_from_runtime_source_tree():
+    retired_paths = (
+        "src/rid/benchmarks/gnn_lab/goodpcba_gnn.py",
+        "src/rid/benchmarks/gnn_lab/goodpcba_loader.py",
+        "src/rid/benchmarks/gnn_lab/goodpcba_preflight.py",
+        "src/rid/benchmarks/gnn_lab/goodpcba_smoke.py",
+        "src/rid/benchmarks/gnn_lab/ogb_molhiv.py",
+        "src/rid/benchmarks/goodpcba_episode.py",
+        "src/rid/benchmarks/goodpcba_interventions.py",
+        "src/rid/benchmarks/goodpcba_study.py",
+    )
+    for relative in retired_paths:
+        assert not (ROOT / relative).exists(), f"{relative} must not be distributed"
+
+    assert not (WORKFLOWS / "ogb-molhiv.yml").exists()
+    assert not (ROOT / "experiments" / "goodpcba" / "trigger-smoke.txt").exists()
+    assert not any((ROOT / "tests").glob("test_goodpcba*.py"))
+    assert not any((ROOT / "tests").glob("test_ogb_molhiv*.py"))
+
+    project = (ROOT / "pyproject.toml").read_text(encoding="utf-8").lower()
+    assert "ogb" not in project
+    assert "goodpcba" not in project
+
+
+def test_retired_dataset_modules_cannot_be_resolved_as_rid_imports():
+    import importlib.util
+
+    module_names = (
+        "rid.benchmarks.gnn_lab.goodpcba_gnn",
+        "rid.benchmarks.gnn_lab.goodpcba_loader",
+        "rid.benchmarks.gnn_lab.goodpcba_preflight",
+        "rid.benchmarks.gnn_lab.goodpcba_smoke",
+        "rid.benchmarks.gnn_lab.ogb_molhiv",
+        "rid.benchmarks.goodpcba_episode",
+        "rid.benchmarks.goodpcba_interventions",
+        "rid.benchmarks.goodpcba_study",
+    )
+    for module_name in module_names:
+        assert importlib.util.find_spec(module_name) is None, module_name
 
 
 def test_pypi_clean_install_does_not_install_retired_ogb_extra():
@@ -104,18 +135,6 @@ def test_release_workflows_have_no_write_permissions():
         assert "packages: write" not in lowered, f"{path.relative_to(ROOT)} grants packages:write"
 
 
-def test_retired_dataset_runners_fail_closed_at_public_entrypoints():
-    from rid.benchmarks.gnn_lab.goodpcba_loader import build_goodpcba_loaders
-    from rid.benchmarks.gnn_lab.goodpcba_preflight import run_preflight
-    from rid.benchmarks.gnn_lab.ogb_molhiv import run_ogb_molhiv
-    import pytest
-
-    with pytest.raises(RuntimeError, match="GOOD-PCBA is retired"):
-        build_goodpcba_loaders(ROOT / "does-not-exist")
-    with pytest.raises(RuntimeError, match="GOOD-PCBA preflight is retired"):
-        run_preflight(ROOT / "does-not-exist.zip")
-    with pytest.raises(RuntimeError, match="OGB MolHIV experiments are disabled"):
-        run_ogb_molhiv()
 
 
 def test_build_system_requires_patched_setuptools():
