@@ -1,5 +1,7 @@
 """Tests for exact-versus-approximate FLIS scaling audits."""
-import pytest\n\nfrom rid.benchmarks.flis_scaling import run_scaling, run_scaling_case
+import pytest
+
+from rid.benchmarks.flis_scaling import run_scaling, run_scaling_case
 
 
 def test_exact_coalition_count_is_exponential_and_approximation_is_certified():
