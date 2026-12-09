@@ -17,7 +17,7 @@ class FLISApproximation:
     """Second-order FLIS estimates and deterministic absolute-error bounds.
 
     Keys are non-empty frozensets of zero-based intervention coordinates.
-    interval(subset) returns the certified interval implied by the supplied
+    interval(subset) returns the certified interval implied by the
     supplied deterministic derivative certificates. The intervals are
     deterministic, not statistical.
     """
