@@ -44,7 +44,7 @@ fn rust_wire_error_uses_the_shared_canonical_envelope() {
 
 
 const INVALID_FIXTURES: &str =
-    include_str!("../../../spec/v2/fixtures/flis-invalid-cases.json");
+    include_str!("../../../spec/v2/invalid/flis-invalid-cases.json");
 
 #[test]
 fn rust_wire_adapter_matches_shared_invalid_request_error_corpus() {
