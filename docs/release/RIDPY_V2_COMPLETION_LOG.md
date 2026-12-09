@@ -178,3 +178,14 @@ This is the durable execution record for preparing stable `ridpy==2.0.0`. Update
 - [x] PR #132: 6/6 exact-head workflows passed.
 - [x] PR #133: 5/5 exact-head workflows passed.
 - [x] PR #131: 6/6 exact-head workflows passed on head `9f2cc2769dba90d4c82a7c3292f21fb02cf92b995dac3b7f71f2503a82d63855`; matrix/blocker refresh commits now require a new exact-head run.
+
+
+## 2026-12-09 — Latest exact-head CI checkpoint
+
+- PR #125 five-module branch: head `0e2955a7c21b8e2447622a4420846ea6d6287927486143150e8f8d26b2ad527d`; 4/6 workflows successful, 2 pending. Package build, GOOD-PCBA adapter unit tests, optional GCN-GAT, and OGB validation passed. The OGB data-smoke job was skipped for pull_request.
+- PR #129 LKR branch: head `9c3e812d3484b874a0da05c810e649b10dd2fd8b3f966a641d869d240a43dd36`; 3/6 successful, 3 pending. Initial-state mapping checks, evaluation type checks, patch Mapping checks, unique candidate IDs, defensive snapshots, and strict version checks are included.
+- PR #126 research branch: head `c25bde0bb44216ecf9d2dfae279fbb2c808a6ee872421a5c49eda1eccb386f10`; 3/6 successful, 3 pending. OGB smoke is manual-only in this branch; S1–S6 remain NOT PASSED.
+- PR #131 control docs branch: head `5d4098d9b2817a06b5a63be728b10049985d49e118ab0faaddad55e16255871f`; 2/6 successful, 4 pending. Matrix and blocker docs are being refreshed again.
+- PR #134 OGB workflow gate: 6/6 successful on `491a4f243a8d208290f0f928fd825ce68ccff50afe7660643f60c3924528379b`. The validation job passed and the data-smoke job was skipped; no OGB experiment was run on this PR.
+- PR #127: 7/7 successful. PR #130: 6/6 successful (F-13 still open). PR #132: 6/6 successful. PR #133: 5/5 successful. PR #128: 7/7 successful.
+- Current main remains unchanged at `2db2a9bb1e6d8be157bf7755321cd3497c47bbe850d0e6dc4662e9cca36c551e`. All PRs remain unmerged; no stable candidate or publication exists.
