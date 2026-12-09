@@ -91,26 +91,32 @@ All three audit-exit-code files in the artifact contain `0`. This is a scan of t
 
 ### F-13: proved model-specific logistic-loss subcase
 
-The remediation branch now exposes `binary_logistic_affine_third_derivative_bound(A)` in the public Python API. For
-\\[\nL(x)=\frac1m\sum_{r=1}^m
+The remediation branch exposes binary_logistic_affine_third_derivative_bound(A) in the public Python API. For
+\[
+L(x)=\frac1m\sum_{r=1}^m
 \left[\log(1+e^{b_r+a_r^\top x})-y_r(b_r+a_r^\top x)\right],
 \qquad y_r\in[0,1],
-\\]\nthe third derivative tensor is
-\\[\nD^3L(x)=\frac1m\sum_{r=1}^m
+\]
+the third derivative tensor is
+\[
+D^3L(x)=\frac1m\sum_{r=1}^m
 p_r(1-p_r)(1-2p_r)\,a_r\otimes a_r\otimes a_r,
 \qquad p_r=\sigma(b_r+a_r^\top x).
-\\]\nSince `max |p(1-p)(1-2p)| = 1/(6√3) < 0.1`, and
-\\[\n|a_r^\top u|,|a_r^\top v|,|a_r^\top w|
+\]
+Since \(\sup_{p\in[0,1]}|p(1-p)(1-2p)| = 1/(6\sqrt3) < 0.1\), and
+\[
+|a_r^\top u|\,|a_r^\top v|\,|a_r^\top w|
 \le \|a_r\|_2^3\le\|a_r\|_1^3
-\\]\nfor unit Euclidean directions \\(u,v,w\\), a global bound is
-[
+\]
+for unit Euclidean directions \(u,v,w\), a global bound is
+\[
 \boxed{M_3=\frac1{10m}\sum_{r=1}^{m}\|a_r\|_1^3.}
-\\]\nIt is uniform over all (x\in\mathbb R^d), hence over the full Boolean intervention cube. The implementation treats finite input floats as exact binary64 values, accumulates positive terms with Decimal ceiling rounding, and rounds the final float upward. Invalid/ragged/overflowing inputs fail closed.
+\]
+It is uniform over all \(x\in\mathbb R^d\), hence over the full Boolean intervention cube. The implementation treats finite input floats as exact binary64 values, accumulates positive terms with Decimal ceiling rounding, and rounds the final float upward. Invalid, ragged, non-finite, or overflowing inputs fail closed.
 
-Tests cover the scalar coefficient maximum, outward rounding, zero design, invalid input, large-integer conversion overflow, and direct third-tensor contractions over multiple intervention points and unit directions. The conformance job passed at commit `02d79bef624fa40125214c931bdc52b2a77893bd1979dd635461dfa5a6c32e5c` in [run 48389800464](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48389800464), before the last additional contraction/overflow tests were added.
+Tests cover the scalar coefficient maximum, outward rounding, zero design, invalid input, large-integer conversion overflow, and direct third-tensor contractions over multiple intervention points and unit directions. A full conformance job passed before the last quarantine updates; the latest head has its own rerun recorded below.
 
 **Limitations:** this result only certifies the specified affine-logit binary logistic objective. It does not certify nonlinear intervention-to-logit mappings, arbitrary neural networks/GNNs, ReLU behavior across activation boundaries, multiclass softmax losses, or other objectives. The FLIS approximation still receives baseline gradient and Hessian values from the caller; their estimation/numerical errors must be independently bounded or derived. Thus general F-13 is not closed, and independent mathematical review of even this subcase remains required.
-
 
 ### Latest source-tree-quarantine head
 
