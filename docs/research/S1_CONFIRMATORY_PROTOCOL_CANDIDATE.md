@@ -161,7 +161,22 @@ After independent family review, power analysis, code validation, and preregistr
 5. Do not selectively rerun, retune, or revise the primary estimand after seeing confirmatory outcomes.
 6. If the primary interval does not meet the predeclared superiority and practical-effect criteria, report the claim as not demonstrated.
 
-## 11. Blocking decisions and gates
+## 11. Development-only pilot result (not confirmatory)
+
+The validation workflow [#640](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48246084546) completed a 10-task development smoke using 5 provisional groups, one seed (2026), one training epoch, 512 training graphs, batch size 64, and hidden width 64.
+
+- Primary parameter count: 68,284 for learned RID and 68,284 for its matched adapter control; exact match passed.
+- Confirmatory query labels accessed: false.
+- Learned RID minus matched adapter control:
+  - task-weighted mean paired class-balanced query log-loss difference: -0.000755;
+  - equal-family-weighted mean: -0.000486;
+  - descriptive equal-family cluster-bootstrap 95% interval: [-0.001543, +0.000578].
+- The interval includes zero. This tiny one-seed/one-epoch smoke is only an execution and debugging check. It is not a powered development study, not a confirmatory result, and not evidence that RID improves future-task learning.
+- Other fixed/learned comparisons were also generated; they are exploratory and must not be used to select a confirmatory claim after inspecting them.
+
+The exact development artifact is available from the workflow run. Preserve its manifest and output hashes in the final run record. Do not tune against confirmatory query outcomes.
+
+## 12. Blocking decisions and gates
 
 | Gate | State | Evidence needed |
 |---|---|---|
