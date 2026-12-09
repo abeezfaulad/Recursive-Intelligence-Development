@@ -25,7 +25,7 @@ The command `rid-s1-toxcast-preflight` takes a local CSV/CSV.GZ and requires the
 5. The confirmatory task identities and confirmatory compound-scaffold groups are frozen in the manifest. Query label values in discovery, validation, and confirmatory partitions are not inspected by this preflight.
 6. No GOOD-PCBA task identities or outcomes are reused.
 
-The default minimum of 80 support-feasible confirmatory assay tasks is an operational feasibility floor only. It is not a power calculation. Even after family grouping, task dependence within the confirmatory population requires cluster-aware inference and a documented effective-sample-size/power analysis.
+The exact MoleculeNet/DeepChem source bytes downloaded in the initial CI retrieval have SHA-256 `02c8b96da666884a13746e4891fc10b4f81f51fa14e0060df1db7da0223b46c6`; the CI workflow now fails closed if the upstream file differs. The first run exposed an invalid RDKit SMILES at CSV row 1041. The preflight now excludes RDKit parse/sanitization failures before label access and records the original row, compound ID, and SMILES hash in the manifest. This is a label-blind featurization eligibility filter; its exact exclusions must be reviewed before preregistration.\n\nThe default minimum of 80 support-feasible confirmatory assay tasks is an operational feasibility floor only. It is not a power calculation. Even after family grouping, task dependence within the confirmatory population requires cluster-aware inference and a documented effective-sample-size/power analysis.
 
 ## Run
 
