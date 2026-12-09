@@ -39,9 +39,18 @@ on held-out tasks without damaging previously learned capabilities.
 | LKR | Lifelong Knowledge Reorganization | In-memory and checksummed SQLite WAL version stores with guarded updates and rollback |
 | CKEE | Counterfactual Knowledge Evolution Engine | Descriptive comparison of labelled scenarios |
 
-These are minimal functional research components, not autonomous agents. FLIS
-(Future Learning Interaction Signature) provides exact finite-set interaction
-analysis through Möbius inversion and optional order-variance computation.
+These are minimal functional research components, not autonomous agents.
+Their names describe the intended research direction, not capabilities already
+demonstrated by the current implementation: ASSE ranks caller-supplied
+evaluations; SDPE stores evidence-reference strings and human review decisions
+but does not authenticate or verify evidence; SFS evaluates caller-supplied
+samples and does not simulate future tasks; LKR provides local versioned state
+and rollback rather than a complete lifelong-learning algorithm; and CKEE
+compares labelled scenario utilities descriptively, not causally. The integrated
+pipeline is an evaluator-driven research workflow, not an autonomous learning
+architecture. FLIS (Future Learning Interaction Signature) provides exact
+finite-set interaction analysis through Möbius inversion and optional
+order-variance computation.
 
 ## Integrated API
 
