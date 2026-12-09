@@ -3,6 +3,9 @@
 Use this directory for literature reviews, originality audits, research questions, and technical reports. Each claim should cite relevant prior work and state whether it is established, derived under assumptions, conjectural, or experimentally observed.
 
 - [M1–M6 execution status](M1_M6_EXECUTION_STATUS.md): current implementation, evidence, and remaining scientific/release gates.
+- [S1 EPA assay crosswalk provenance](S1_EPA_CROSSWALK_PROVENANCE.md): official v4.3 annotation source metadata, version-compatibility constraints, and unresolved 617-task mapping.
+- [S1 independent-unit and power audit](S1_INDEPENDENT_UNITS_AND_POWER_AUDIT.md): provisional cluster-size audit, unequal-cluster design-effect sensitivity, and reproducible power-sensitivity script.
+- [S1 confirmatory protocol candidate](S1_CONFIRMATORY_PROTOCOL_CANDIDATE.md): candidate future-task estimand, model arms, leakage controls, inference plan, and confirmatory gates; not preregistered.
 - [Post-review proof and inference status](M3_INFERENCE_STATUS_ADDENDUM.md): seeded proof stress tests, bounded Hoeffding mode, cluster-bootstrap calibration warning, originality audit, and remaining scientific gates.
 - [Second graph-level dataset assessment](second-dataset-assessment.md): GOOD-PCBA scaffold/covariate dataset and provenance.
 - [GOOD-PCBA metadata preflight](goodpcba-preflight.md): pinned archive verification and scaffold-group integrity workflow; preflight and CPU smoke have passed.
