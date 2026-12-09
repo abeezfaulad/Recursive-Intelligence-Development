@@ -49,7 +49,7 @@ Legend: `PASS (CI only)` means the exact PR head has the listed completed succes
 | #127 + #130 | `src/rid/api.py`, `src/rid/core/__init__.py` | Reconcile FLIS v2 adapter and numerical audit exports |
 | #124 + #132 | `README.md` | Replace alpha-candidate wording with stable release status while retaining the Apache/data licensing boundary |
 | #124 + #133 | `pyproject.toml`, `.github/workflows/package.yml` | Preserve stable packaging metadata while removing retired GOOD-PCBA CLI checks |
-| #124/#125/#126/#129/#131/#134 | `.github/workflows/ogb-molhiv.yml` | Keep the manual-only OGB data-smoke gate; no automatic real-data training on PRs |
+| #124/#125/#126/#127/#128/#129/#130/#131/#132/#133/#134 | `.github/workflows/ogb-molhiv.yml` | Keep the manual-only OGB data-smoke gate; no automatic real-data training on PRs |
 
 No PR in the matrix is approved for merge merely because its CI is green. Recompute conflicts after each integration commit.
 
