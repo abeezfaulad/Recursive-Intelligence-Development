@@ -160,3 +160,21 @@ The #128 release-validation workflow's CFF parser regex was corrected in its lat
 
 - PR #134: exact head `41eb5860703d8074ee7b083e0a94afecf0c447babe4b817f7799585bf2a53bf1` now has **10/10 checks successful**, mergeable=true. Its workflow contains no OGB data job.
 - PR #128: exact head `6d0ba1885f081492f7a44b59e89f8db59316180df8b5f6ae937837b10a4b4f1d` has 1/11 checks successful and 10 pending at this poll, with no failures; mergeable=true. Do not treat as passed until all exact-head checks finish.
+
+
+## 2026-12-09 — Parallel-run exact-head refresh
+
+This section supersedes earlier status claims for the PRs listed below.
+
+| PR | Exact head | Latest associated PR workflow runs | Current interpretation |
+|---|---|---|---|
+| #128 | `6d0ba1885f081492f7a44b59e89f8db59316180df8b5f6ae937837b10a4b4f1d` | 7/7 completed successfully | Release workflows are validation-only/non-publishing. The branch also removes the OGB data path from `.github/workflows/ogb-molhiv.yml`; this overlaps with PR #134. |
+| #131 | `60435efe39190afdf415effd28bb7129ad4c2469e8bb17ee27f6e778a9e8a152` | 6/6 completed successfully | Documentation/control PR only; its historical tables remain snapshots and this refresh supersedes old head/check counts for #128, #131, #133 and #134. |
+| #133 | `4ead5b9c65f95584343475879dc2fa76db27eb146f8baeef94cc304884fe32aa` | 5/5 completed successfully | GOOD-PCBA workflows and package CLI entry points retired in this branch. This does not delete old local copies or historical Actions artifacts and does not establish source rights. |
+| #134 | `41eb5860703d8074ee7b083e0a94afecf0c447babe4b817f7799585bf2a53bf1` | 7/7 completed successfully | OGB workflow has core tests only; no dispatch input, OGB data download, training, or data artifact upload. PR title/body corrected to match actual implementation. |
+
+### Duplicate workflow path and safe integration order
+
+PR #128 and PR #134 both contain the same final replacement of `.github/workflows/ogb-molhiv.yml`. This is a deliberate overlap discovered during the parallel-run refresh, not two distinct OGB implementations. Prefer integrating the dedicated OGB safety PR #134 before #128. After #134 is integrated, re-fetch #128's diff against the updated main and confirm the OGB workflow file is no longer a distinct change before considering #128. Do not merge either PR without explicit owner approval and independent review.
+
+All four PRs remain open and draft. Green CI is not merge approval. No PR was merged, no tag was created or moved, and no release or PyPI publication occurred. The stable release decision remains NOT READY: S1–S6 are NOT PASSED, F-13 remains unresolved, no stable 2.0.0 candidate exists, and repository branch/tag protections remain unverified.
