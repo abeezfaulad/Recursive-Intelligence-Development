@@ -95,7 +95,7 @@ jobs:
             --batch-size 64 \
             --hidden-channels 64 \
             --max-training-graphs 512 \
-            --max-development-tasks 2
+            --max-development-tasks 10
       - name: Upload preflight and development smoke artifacts
         if: always()
         uses: actions/upload-artifact@v4
