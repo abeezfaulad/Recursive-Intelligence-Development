@@ -69,6 +69,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - name: Install TypeScript package dependencies
+        run: npm install --prefix packages/rid-ts --no-audit --no-fund --ignore-scripts
       - name: Run shared fixture and unit tests
         run: npm test --prefix packages/rid-ts
       - name: Verify package archive
