@@ -17,6 +17,8 @@ on:
       - "tests/test_s1_toxcast_preflight.py"
       - "tests/test_s1_cluster_power_sensitivity.py"
       - "docs/research/RID_EVIDENCE_PROGRAM.md"
+      - "scripts/__init__.py"
+      - "scripts/research/__init__.py"
       - "scripts/research/audit_fsmol_metadata.py"
       - "tests/test_s1_fsmol_metadata_audit.py"
 
