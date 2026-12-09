@@ -66,3 +66,14 @@ This is the durable execution record for preparing stable `ridpy==2.0.0`. Update
 - Main remains `2db2a9bb1e6d8be157bf7755321cd3497c47bbe850d0e6dc4662e9cca36c551e`.
 - Next exact actions: (1) re-fetch PR #131 workflow runs and update docs if needed; (2) await specialist responses to #128/#127 review findings; (3) continue line-level review of #130 and #129 before any integration branch assembly.
 - No specialist PR merged. No tags/releases changed. No PyPI publication. No issues closed. No scientific confirmatory labels accessed.
+
+
+## Resume checkpoint — latest verified state
+
+- PR #131 latest inspected head: `5c4c129c41d6d369abebda41f5e5396ac0de242d8ffacec897760f44b43ef760`; PR remains open/draft and mergeable=true at last metadata read.
+- PR #131 exact-head workflows: run 48299303501 (Optional GCN-GAT) in progress; 48299303431 (Benchmark and Tests) queued; 48299303564 (Python compatibility) queued. Earlier runs on the prior PR head were in progress and are superseded by this newer head.
+- PR #128 remains at `2cbe0042fe4c73855eeb54ec5e6948de3f2b53d01439b0ff076d77200758677b`; all 7 associated PR workflow runs completed successfully. Release-critical comment #7550590819 is outstanding; no maintainer response observed.
+- PR #127 remains at `419f7949d14de2cd1fff8d6910d2cd2e9664292064931c8aada45e8a11767176`; all 7 associated PR workflow runs completed successfully. FLIS error-category comment #7550597782 is outstanding; no maintainer response observed.
+- Main remains at `2db2a9bb1e6d8be157bf7755321cd3497c47bbe850d0e6dc4662e9cca36c551e`; five exact-main push workflows passed.
+- No independent reviews, specialist merges, issue closures, release tags, or package publications occurred.
+- Resume from these exact SHAs and pending workflow IDs; re-fetch state before taking action.
