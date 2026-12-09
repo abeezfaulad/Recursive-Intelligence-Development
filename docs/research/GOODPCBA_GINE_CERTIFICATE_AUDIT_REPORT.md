@@ -8,7 +8,7 @@
 
 ## Executive result
 
-<badge>Exploratory audit only</badge>
+**Status: exploratory audit only.**
 
 The GINE certificate upper-bounded the observed logit drift in all 256 tested graph pairs, but it was **not informative** on this sample. Its upper bound was substantially larger than both the observed drift and the pairwise triangle bound. It was never tighter than that elementary comparison.
 
