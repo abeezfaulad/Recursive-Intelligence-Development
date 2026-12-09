@@ -8,7 +8,7 @@ A prespecified FLIS-guided structural-interaction selection policy improves a ta
 
 ## Dataset and unit
 
-Candidate first domain: molecular graphs using an independently verified, legally usable source and a training/discovery/validation split grouped by scaffold/source entity. Do not assume the existing GOOD-PCBA smoke is a confirmatory dataset. The official OOD test and any previously accessed confirmatory task identities are unavailable for reuse. A fresh dataset release/source or independently held-out source is required.
+Candidate first domain: molecular graphs using a replacement source with independently verified, legally usable terms and a training/discovery/validation split grouped by scaffold/source entity. GOOD-PCBA is retired from RID's active pipeline and must not be downloaded, executed, trained on, or used for new results. Its historical preflight/smoke outputs are engineering diagnostics only. A fresh dataset release/source or independently held-out source is required before molecular-graph S3 work resumes.
 
 Before outcomes, freeze:
 - source URL/version/access date, licence/provenance review, archive SHA-256 and extracted-file hashes;
@@ -46,4 +46,4 @@ For the factorial mechanism claim, estimate the preregistered interaction contra
 
 ## Evidence separation and blockers
 
-Synthetic attribution and Hessian-interval recovery are mechanism checks only. The existing intervention executor and GOOD-PCBA adapter are editing bridges, not a trained real-data intervention experiment. The paired episode callbacks still rely on caller-owned task populations, valid edits, and leakage-free callbacks. No real-data S3 pass is supported. Blocked on fresh legal data provenance, a chemically/semantically valid intervention catalogue, preregistration, and independent review.
+Synthetic attribution and Hessian-interval recovery are mechanism checks only. The existing intervention executor is a generic editing bridge, not a trained real-data intervention experiment. The GOOD-PCBA adapter is historical/retired and is not an eligible data path. The paired episode callbacks still rely on caller-owned task populations, valid edits, and leakage-free callbacks. No real-data S3 pass is supported. Blocked on fresh legal data provenance, a chemically/semantically valid intervention catalogue, preregistration, and independent review.
