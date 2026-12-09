@@ -21,7 +21,7 @@ Legend: `PASS (CI only)` means the exact PR head has the listed completed succes
 | #124 | Package candidate | `release/ridpy-2.0.0a1` | `4d7cd002fedaaf3a94bded6ec5f66bf71d611da3c218c3fccda9168c9310592c` | 12 | 7/7 success | None recorded | Alpha candidate only; do not merge/publish. Create a new stable 2.0.0 candidate after integration |
 | #132 | Software/data licensing boundary | `docs/apache-license-and-dataset-boundary` | `4cb68b57ce056375a2942908102a484350f156659f442385b61cd41ee73df1e2` | 4 | 0/6 completed; 6 pending | Principal review comment posted | Clarifies Apache-2.0 software vs data terms; obsolete license classifier removed for PEP 639 compatibility |
 | #133 | GOOD-PCBA operational retirement | `chore/retire-goodpcba-ci-and-cli` | `d175e9a54871a3111112237da54ab1f029e1e0d7eb57e7295c298efddd4b0e24` | 6 | 0/5 completed; 5 pending | None recorded | Deletes active GOOD-PCBA workflows and package CLI entry points; draft, not merged |
-| #134 | S1 experiment workflow safety | `research/gate-automatic-ogb-data-smoke` | `0ef95a29409813c563c89376fc80ddbfd27737ef3aa21c14d384265de971440e` | 1 | 4/6 success; 2 pending | Principal comment posted | PR runs core tests only; OGB data smoke requires explicit manual dispatch and successful validation; data-smoke job skipped on PR |
+| #134 | S1 experiment workflow safety | `research/gate-automatic-ogb-data-smoke` | `0ef95a29409813c563c89376fc80ddbfd27737ef3aa21c14d384265de971440e` | 1 | 4/6 success; 2 pending | Principal comment posted | PR runs core tests only; OGB data-smoke job is hard-disabled with `if: false` pending source-rights review and S1 preregistration |
 | #67 | Dataset licensing/provenance | `docs/goodpcba-license-audit` | `ff8d953c5ac3ec070f1abf792b171ce074b35bf6852e868bc6512b3b7817df0f` | 2 | Not counted as release CI | None recorded | Historical source-term audit; no permission obtained or claimed. Dataset retired from active pipeline |
 
 ### Current exact-head CI status
@@ -49,7 +49,7 @@ Legend: `PASS (CI only)` means the exact PR head has the listed completed succes
 | #127 + #130 | `src/rid/api.py`, `src/rid/core/__init__.py` | Reconcile FLIS v2 adapter and numerical audit exports |
 | #124 + #132 | `README.md` | Replace alpha-candidate wording with stable release status while retaining the Apache/data licensing boundary |
 | #124 + #133 | `pyproject.toml`, `.github/workflows/package.yml` | Preserve stable packaging metadata while removing retired GOOD-PCBA CLI checks |
-| #124/#125/#126/#127/#128/#129/#130/#131/#132/#133/#134 | `.github/workflows/ogb-molhiv.yml` | Keep the manual-only OGB data-smoke gate; no automatic real-data training on PRs |
+| #124/#125/#126/#127/#128/#129/#130/#131/#132/#133/#134 | `.github/workflows/ogb-molhiv.yml` | Keep OGB data-smoke hard-disabled; re-enable only after source-rights review and S1 preregistration |
 
 No PR in the matrix is approved for merge merely because its CI is green. Recompute conflicts after each integration commit.
 
@@ -120,4 +120,4 @@ Update this matrix after each exact-head change, review, merge, validation run, 
 - PR #132 — corrected PEP 639 classifier issue; prior exact-head CI 6/6 passed; latest checks pending after OGB rights gate propagation.
 - PR #127 — review comment #7550597782 identifies overflow error-category mismatch in the Python adapter. Change requested; not merged.
 
-No independent review has been recorded. PR #131 latest head `db842ddbcc4a0ef9439ff2e1734d059bb70ed5de17152fcdcef7212e4c8b63af` has five checks pending. PR #132 head `6d469a2` has 6/6 CI success. PR #133 has 5/5 CI success. PR #134 gates the OGB real-data smoke behind explicit manual dispatch; exact-head CI 6/6 passed, with data-smoke skipped on PR. Main remains `2db2a9bb1e6d8be157bf7755321cd3497c47bbe850d0e6dc4662e9cca36c551e`; no PRs have been merged. Re-fetch PR heads, comments and checks before continuing.
+No independent review has been recorded. PR #131 latest head `db842ddbcc4a0ef9439ff2e1734d059bb70ed5de17152fcdcef7212e4c8b63af` has five checks pending. PR #132 head `6d469a2` has 6/6 CI success. PR #133 has 5/5 CI success. PR #134 hard-disables OGB data smoke pending rights and S1 preregistration; prior PR CI passed validation and skipped the data-smoke job. Main remains `2db2a9bb1e6d8be157bf7755321cd3497c47bbe850d0e6dc4662e9cca36c551e`; no PRs have been merged. Re-fetch PR heads, comments and checks before continuing.
