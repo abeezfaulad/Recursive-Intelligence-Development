@@ -31,7 +31,6 @@ Changelog = "https://github.com/abeezfaulad/Recursive-Intelligence-Development/b
 dev = ["pytest>=8", "ruff>=0.5", "numpy>=1.26", "build>=1.2", "twine>=5"]
 structural = ["numpy>=1.26"]
 gnn = ["numpy>=1.26", "torch>=2.2", "torch-geometric>=2.5", "scikit-learn>=1.3"]
-ogb = ["numpy>=1.26", "torch>=2.2,<2.6", "torch-geometric>=2.5", "ogb>=1.3.6"]
 nn = ["numpy>=1.26"]
 torch = ["numpy>=1.26", "torch>=2.2"]
 
@@ -40,7 +39,6 @@ rid-benchmark = "rid.benchmarks.synthetic:main"
 rid-freeze-protocol = "rid.benchmarks.preregistration:main"
 rid-record-run = "rid.benchmarks.reproducibility:main"
 rid-gnn-lab = "rid.benchmarks.gnn_lab.synthetic:main"
-rid-ogb-molhiv = "rid.benchmarks.gnn_lab.ogb_molhiv:main"
 rid-structural-transfer = "rid.benchmarks.structural_transfer:main"
 rid-flis-scaling = "rid.benchmarks.flis_scaling:main"
 rid-neural-benchmark-v2 = "rid.benchmarks.synthetic_v2_neural:main"
