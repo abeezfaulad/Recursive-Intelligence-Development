@@ -8,7 +8,7 @@
 
 | Open item | Evidence found or created | Strength now | Remaining gap |
 |---|---|---|---|
-| 1. GINE/MLP stability | Published GIN/GNN structural-stability work; derived and implemented a layerwise certificate for this repository's GINE block; added a pinned GOOD-PCBA discovery-only real-scaffold audit workflow | Formal conditional result + toy-graph regression tests; real-scaffold audit queued in CI | Await the real-scaffold artifact; assess bound informativeness; no global training-trajectory guarantee |
+| 1. GINE/MLP stability | Derived and implemented a layerwise certificate; tested against actual GINE logits on toy graphs and 256 real GOOD-PCBA discovery molecules across 225 scaffold groups | 256/256 observed drifts covered; zero coverage violations | **Not informative:** 0/256 bounds beat the pairwise triangle bound; median bound/drift ratio 2.43e13. Tighter certificate required; no global training-trajectory guarantee |
 | 2. Neural Hessian certification | Published SmoothHess method; implemented Gaussian-smoothed Hessian estimator from gradients; quadratic and ReLU calibration tests | Working estimator + numerical calibration tests; lightweight CI passed | Preregister smoothing scale and MC budget for RID models; compare against exact coalition dividends on held-out interventions |
 | 3. Real-task FLIS estimation | Existing GOOD-PCBA archive hash and scaffold splits; added bounded cluster-level Hoeffding interval, clipped-BCE metric, and range/alignment tests | Executable finite-sample inference and bounded metric; lightweight CI passed | Run on pinned real archive; justify independent scaffold sampling; freeze clipping bound and candidate family before outcomes |
 | 4. Independent mathematical review | External published results used for adversarial comparison; proof-obligation checklist below | Literature triangulation, not independent peer review | A mathematically qualified person outside the RID authoring process must review the proofs and implementation |
@@ -248,3 +248,21 @@ The real-scaffold audit is exploratory and does not constitute the frozen five-a
 5. Gany et al., **On the Informativeness of Structural Stability Bounds for GNNs: GINs versus GATs**, [arXiv:2611.25603](https://arxiv.org/abs/2611.25603), 2026 preprint. Directly motivates comparison against a perturbation-independent output-diameter/triangle bound; treat as a preprint, not peer-reviewed evidence.
 
 These references are comparators, not endorsements of RID novelty. The reviewer must identify any closer prior art and challenge the scope of every claimed distinction.
+
+
+### 1.4 Real-scaffold audit result
+
+The pinned GOOD-PCBA discovery-only audit completed successfully: [workflow run 48227627775](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48227627775). See [the full report](GOODPCBA_GINE_CERTIFICATE_AUDIT_REPORT.md).
+
+- 256 graph perturbation pairs across 225 discovery scaffold groups; 5,000 training molecules, one epoch, seed 2026.
+- The official OOD-test archive member was not extracted or inspected.
+- The certificate covered all observed logit drifts (0/256 violations).
+- Median observed logit drift was 0.00743; median certified bound was 1.7352e11.
+- Median bound-to-observed ratio was 2.43e13.
+- **0 of 256 certificates were tighter than the pairwise triangle bound.**
+
+Conclusion: the current bound is a valid-looking conservative upper bound under its assumptions, but empirically vacuous at this scale. The main suspected looseness is the global LayerNorm Lipschitz factor, amplified through repeated message passing and RID product interactions. This is a negative result, not a reason to claim stability is useful. A tighter proof is needed before using the certificate as practical evidence.
+
+## 7. External review packet
+
+The complete mathematical foundation, implementation/evidence dossier, and reviewer instructions are indexed by `RID_EXTERNAL_AI_REVIEW_PROTOCOL.md`. It contains five independent reviewer roles, role-specific prompts, a required report format, severity rules, and a synthesis process. AI agreement is not proof or independent peer review.
