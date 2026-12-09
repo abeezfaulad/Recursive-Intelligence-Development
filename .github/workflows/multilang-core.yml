@@ -9,19 +9,22 @@ on:
       - "spec/v2/**"
       - "tests/test_flis_v2_shared_fixture.py"
       - "tests/test_flis_v2_adapter.py"
+      - "tests/test_flis_v2_jcs.py"
       - "src/rid/core/flis_v2.py"
       - "src/rid/core/__init__.py"
       - "src/rid/api.py"
       - "benchmarks/multilang/**"
       - ".github/workflows/multilang-core.yml"
   push:
-    branches: [main, release/rid-research-v2-candidate, task-7/multilanguage-conformance]
+    branches: [main, release/rid-research-v2-candidate, task-7/multilanguage-conformance, remediation/ridpy-v2-blockers]
     paths:
       - "Cargo.toml"
       - "crates/**"
       - "packages/rid-ts/**"
       - "spec/v2/**"
       - "tests/test_flis_v2_shared_fixture.py"
+      - "tests/test_flis_v2_adapter.py"
+      - "tests/test_flis_v2_jcs.py"
       - "benchmarks/multilang/**"
       - ".github/workflows/multilang-core.yml"
 
