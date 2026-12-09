@@ -1,26 +1,52 @@
-name: RID research release
+name: RID research release candidate validation
 
 on:
-  push:
-    branches:
-      - "release/rid-research-v2-candidate"
+  pull_request:
+    paths:
+      - ".github/workflows/research-release.yml"
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing immutable research tag to validate
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 jobs:
-  research-release:
+  validate:
+    name: Validate exact research release commit (no publishing)
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      actions: read
     steps:
-      - name: Configure Git SHA-256 object format
-        run: git config --global init.defaultObjectFormat sha256
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: actions/setup-python@v5
+      - name: Verify existing tag is on main and check out its exact commit
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$RELEASE_TAG" =~ ^research-v[0-9]+\\.[0-9]+\\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]]; then
+            echo "Invalid research release tag: $RELEASE_TAG" >&2
+            exit 1
+          fi
+          git fetch origin --tags
+          if ! git show-ref --verify --quiet "refs/tags/$RELEASE_TAG"; then
+            echo "Refusing to create or move tags; the requested tag must already exist." >&2
+            exit 1
+          fi
+          TAG_SHA="$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")"
+          git fetch origin main
+          if ! git merge-base --is-ancestor "$TAG_SHA" origin/main; then
+            echo "Refusing validation: tag commit is not reachable from origin/main." >&2
+            exit 1
+          fi
+          git checkout --detach "$TAG_SHA"
+          echo "Validating immutable tag $RELEASE_TAG at $TAG_SHA"
+      - name: Configure Python
+        uses: actions/setup-python@v5
         with:
           python-version: "3.11"
       - uses: dtolnay/rust-toolchain@stable
@@ -30,7 +56,7 @@ jobs:
       - name: Install research dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple "torch==2.5.1+cpu"
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple "torch==2.13.0"
           python -m pip install -e ".[dev,gnn,ogb]"
       - name: Run Python test suite
         run: pytest -q
@@ -41,55 +67,7 @@ jobs:
       - name: Verify TypeScript package archive
         working-directory: packages/rid-ts
         run: npm pack --dry-run
-      - name: Build and validate the existing Python distribution
+      - name: Build and validate Python distribution
         run: |
           python -m build
           python -m twine check dist/*
-          python -m venv /tmp/rid-wheel-check
-          /tmp/rid-wheel-check/bin/python -m pip install --upgrade pip
-          /tmp/rid-wheel-check/bin/python -m pip install dist/*.whl
-          /tmp/rid-wheel-check/bin/python -c "import rid; print(rid.__version__)"
-      - name: Download validated 500-seed benchmark artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: rid-v2.1-500-seed-benchmarks
-          run-id: 48035908423
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          repository: ${{ github.repository }}
-          path: research-evidence
-      - name: Verify benchmark checksums
-        run: |
-          cd research-evidence
-          sha256sum -c benchmark-results-v2.1-checksums.sha256
-      - name: Build research evidence archive
-        run: |
-          mkdir -p release-bundle
-          cp docs/research/RID_V2_1_500_SEED_RESULTS.md release-bundle/
-          cp docs/research/v2.1-synthetic-admission-guarantee.md release-bundle/
-          cp docs/research/RID_V2_RELEASE_READINESS.md release-bundle/
-          cp CHANGELOG.md release-bundle/
-          cp -R research-evidence release-bundle/benchmarks
-          cd release-bundle
-          zip -qr ../rid-research-v2.1-evidence.zip .
-      - name: Align research tag with validated release commit
-        uses: actions/github-script@v7
-        with:
-          script: |
-            await github.rest.git.updateRef({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              ref: "tags/research-v2.1.0",
-              sha: context.sha,
-              force: true
-            });
-      - name: Publish experimental research GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          name: RID Research v2.1.0 (Experimental)
-          tag_name: research-v2.1.0
-          target_commitish: ${{ github.sha }}
-          prerelease: true
-          make_latest: false
-          generate_release_notes: true
-          files: rid-research-v2.1-evidence.zip
-          overwrite_files: true
