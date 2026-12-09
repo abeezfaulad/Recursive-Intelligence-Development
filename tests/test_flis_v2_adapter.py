@@ -114,3 +114,26 @@ def test_v2_adapter_uses_normative_error_categories():
         with pytest.raises(FLISV2Error) as error:
             compute_flis_v2(request)
         assert error.value.code == expected_code
+
+
+@pytest.mark.parametrize("whitespace", ["\u0085", "\u00a0", "\u3000"])
+def test_v2_adapter_rejects_unicode_white_space_only_identifiers(whitespace):
+    request = {
+        "spec_version": "2.0", "operation": "compute_flis",
+        "interventions": [whitespace], "coalition_losses": [],
+    }
+    with pytest.raises(FLISV2Error) as error:
+        compute_flis_v2(request)
+    assert error.value.code == "EMPTY_OR_INVALID_IDENTIFIER"
+
+
+def test_v2_adapter_does_not_use_python_specific_isspace_membership():
+    request = {
+        "spec_version": "2.0", "operation": "compute_flis",
+        "interventions": ["\u001c"],
+        "coalition_losses": [
+            {"coalition": [], "loss": 1.0},
+            {"coalition": ["\u001c"], "loss": 0.5},
+        ],
+    }
+    assert compute_flis_v2(request)["result"]["interventions"] == ["\u001c"]
