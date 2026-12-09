@@ -153,8 +153,10 @@ upper bounds exceed the configured budget. This is conditional on every
 upper bound being valid and measured against the same fixed old-task
 reference. The normal-approximation evaluator is asymptotic; the optional
 Hoeffding evaluator requires independent, identically distributed outcomes
-inside valid deterministic ranges. Neither mode provides time-uniform
-statistical coverage across repeated adaptive rounds. See [bounded inference](docs/research/BOUNDED_INFERENCE.md).
+inside valid deterministic ranges. The one-shot `RIDFramework` modes do not provide time-uniform statistical
+coverage across repeated adaptive rounds. A separate `sequential_hoeffding_bounds`
+helper provides alpha-spending coverage only for frozen pre-round candidates
+and fresh conditionally independent sampling units inside valid declared ranges. See [bounded inference](docs/research/BOUNDED_INFERENCE.md).
 
 The `rid-record-run` command creates write-once manifests of the code
 revision, seed, configuration/data hashes, and software environment.
