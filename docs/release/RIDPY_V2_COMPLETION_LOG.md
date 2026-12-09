@@ -231,3 +231,25 @@ This is the durable execution record for preparing stable `ridpy==2.0.0`. Update
 - GOOD-PCBA local copies and historical artifacts still require owner-side quarantine/deletion or expiry; no source-rights clearance is claimed.
 - OGB MolHIV remains unapproved and is not run by the updated PR #134 workflow.
 - F-13, S1–S6, full five-module review, exact stable package build, and release authorization remain open.
+
+
+## 2026-12-09 — Parallel-account coordination checkpoint
+
+### Current changes in this run
+- [x] Re-fetched PR metadata for #128, #131, #133 and #134.
+- [x] Re-fetched exact-head PR workflow runs: #128 7/7 successful; #133 5/5 successful; #134 7/7 successful; #131 prior inspected head 6/6 successful.
+- [x] Corrected PR #134 title and body to state that all OGB data access, manual dispatch, training and artifact upload are removed from its workflow.
+- [x] Inspected #128 and #134 patches and confirmed both currently contain the same final `.github/workflows/ogb-molhiv.yml` replacement. Recommended integration order: #134 first, then re-fetch #128's diff against updated main before considering #128.
+- [x] Appended the exact-head status refresh and duplicate-path integration order to `docs/release/RIDPY_V2_RELEASE_MATRIX.md`.
+- [x] Matrix refresh commit: `a226ab86a7e4a6576684970926297bfeed36c52431f85e762f0296a3ccf8c08d`.
+
+### New pending verification
+- PR #131 now points to `a226ab86a7e4a6576684970926297bfeed36c52431f85e762f0296a3ccf8c08d`. No workflow runs were returned yet for this exact head. GitHub metadata currently reports `mergeable=false`; re-fetch metadata and checks before any further change or integration. Do not interpret this as a confirmed merge conflict until GitHub provides a stable comparison/result.
+- PR #134's corrected title/body are metadata-only; its code head remains `41eb5860703d8074ee7b083e0a94afecf0c447babe4b817f7799585bf2a53bf1`.
+- PR #128 code head remains `6d0ba1885f081492f7a44b59e89f8db59316180df8b5f6ae937837b10a4b4f1d`.
+- PR #133 code head remains `4ead5b9c65f95584343475879dc2fa76db27eb146f8baeef94cc304884fe32aa`.
+
+### Safety and release decision
+- No PR merged or closed; no tags moved or created; no GitHub Release or PyPI publication.
+- CI success is not independent review, dataset-rights clearance, or scientific validation.
+- S1–S6 remain NOT PASSED; F-13 remains unresolved; no stable `2.0.0` candidate exists; repository branch/tag protections remain unverified.
