@@ -29,6 +29,8 @@ jobs:
     name: Python FLIS reference fixtures
     runs-on: ubuntu-latest
     steps:
+      - name: Configure Git SHA-256 object format
+        run: git config --global init.defaultObjectFormat sha256
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
