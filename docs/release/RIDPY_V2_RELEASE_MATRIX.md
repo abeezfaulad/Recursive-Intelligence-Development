@@ -251,3 +251,17 @@ PR #125 latest exact head is `b47257bba746a8aa041dd32b91a15961534847e187402fcc34
 - The full prior code-equivalent head `36879a154edb317b63737b1aa025af88f0f36085fa39075ed71ecaec7d277667` passed package, benchmark/core, optional GCN/GAT, OGB-disabled validation, Rust, TypeScript, Python fixtures, same-runner timing, and push conformance. Its Python 3.10–3.13 matrix also passed. The newer head still needs its own exact-head CI completion.
 
 No independent review is recorded. Main remains at 1.0.0 with the tag-triggered publisher; the V2 integration remains unmerged and unreleased. S1–S6 NOT PASSED; F-13 open; no dataset rights clearance.
+
+
+## 2026-12-09 — Exact-head combined CI complete
+
+PR #125 exact head `b47257bba746a8aa041dd32b91a15961534847e187402fcc34b7547bfb38eac1` now has all six pull-request workflow runs completed successfully:
+
+- [x] RID Package Build — source and wheel built; metadata checked; wheel installed in isolated environment; wheel installed with GNN extras in a clean CPU environment.
+- [x] RID Benchmark and Tests — automated tests, synthetic benchmark, few-shot structural transfer simulation, and exact-vs-approximate FLIS scaling audit completed; PyTorch backend install and tests passed.
+- [x] RID Python compatibility — Python 3.10, 3.11, 3.12, 3.13 all passed.
+- [x] RID Optional GCN-GAT Lab — optional dependency install, tests, and synthetic lab passed.
+- [x] RID OGB MolHIV validation (data access disabled) — core-only validation passed; no OGB dataset access.
+- [x] RID multi-language core — Python fixtures, Rust core, TypeScript SDK, same-runner timing comparison all passed.
+
+GitHub reports PR #125 open, draft, unmerged, and mergeable=true. No reviews are recorded. These are engineering/CI results only; they do not establish dataset rights, scientific superiority, S1–S6 success, or closure of F-13. The integration is not approved for stable release.
