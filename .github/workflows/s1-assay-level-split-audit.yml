@@ -93,8 +93,12 @@ jobs:
                   r = metadata[task]
                   writer.writerow({"deepchem_task_index":i,"task_name":task,**{k:r.get(k,"") for k in fields}})
           group_maps = {}
-          for key in ["acid","aid","asid"]:
-              mapping = {task:f"EPA2015_{key.upper()}_{metadata[task][key]}" for task in tasks}
+          grouping_fields = ["acid","aid","asid","intended_target_family","intended_target_family_sub"]
+          for key in grouping_fields:
+              mapping = {
+                  task: f"EPA2015_{key.upper()}_{(metadata[task].get(key) or '').strip() or 'UNANNOTATED'}"
+                  for task in tasks
+              }
               group_maps[key] = mapping
               (out / f"task_group_map_{key}.json").write_text(json.dumps(mapping, indent=2, sort_keys=True) + "\n")
           report = {
@@ -106,7 +110,7 @@ jobs:
               "missing":missing,
               "candidate_groups":{}
           }
-          for key in ["acid","aid","asid"]:
+          for key in grouping_fields:
               groups=collections.defaultdict(list)
               for task in tasks: groups[metadata[task][key]].append(task)
               sizes=[len(v) for v in groups.values()]
@@ -121,7 +125,7 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install rdkit
           mkdir -p results/preflight
-          for level in acid aid; do
+          for level in acid aid intended_target_family intended_target_family_sub; do
             python s1_toxcast_preflight.py \
               --csv source/toxcast_data.csv.gz \
               --expected-sha256 02c8b96da666884a13746e4891fc10b4f81f51fa14e0060df1db7da0223b46c6 \
@@ -132,7 +136,7 @@ jobs:
           python - <<'PY'
           import json, pathlib
           summary={}
-          for level in ["acid","aid"]:
+          for level in ["acid","aid","intended_target_family","intended_target_family_sub"]:
               p=pathlib.Path(f"results/preflight/manifest_{level}.json")
               d=json.loads(p.read_text())
               summary[level]={
