@@ -92,10 +92,12 @@ jobs:
           rustc --version >> supply-chain-artifacts/tool-versions.txt
           cargo --version >> supply-chain-artifacts/tool-versions.txt
           git rev-parse HEAD > supply-chain-artifacts/audited-commit.txt
+          python -m pip freeze --all > supply-chain-artifacts/python-environment-freeze.txt
           cp pyproject.toml supply-chain-artifacts/
           cp packages/rid-ts/package.json supply-chain-artifacts/
+          if [[ -f packages/rid-ts/package-lock.json ]]; then cp packages/rid-ts/package-lock.json supply-chain-artifacts/; fi
           cp Cargo.toml supply-chain-artifacts/
-          cp Cargo.lock supply-chain-artifacts/
+          if [[ -f Cargo.lock ]]; then cp Cargo.lock supply-chain-artifacts/; fi
 
       - name: Upload SBOMs and vulnerability reports
         if: always()
