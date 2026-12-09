@@ -1,7 +1,8 @@
 """Core FLIS, evaluation, audit, and retention APIs."""
 from .decision_audit import audit_flis_approximation, explain_candidate_evaluation
 from .evaluation import Candidate, CandidateEvaluation, evaluate_candidate
-from .flis import FLISResult, compute_flis
+from .flis import FLISResult, MAX_INTERVENTIONS, compute_flis
+from .flis_v2 import FLISV2Error, compute_flis_v2
 from .flis_approx import FLISApproximation, approximate_flis_from_loss_derivatives
 from .sequential import sequential_empirical_bernstein_bounds, sequential_hoeffding_bounds
 from .retention import (
@@ -13,9 +14,9 @@ from .retention import (
 
 __all__ = [
     "Candidate", "CandidateEvaluation", "FLISApproximation", "FLISResult",
-    "LEDGER_KEY", "RetentionBudgetExceeded", "append_retention_record",
+    "LEDGER_KEY", "MAX_INTERVENTIONS", "RetentionBudgetExceeded", "append_retention_record",
     "approximate_flis_from_loss_derivatives", "audit_flis_approximation",
-    "compute_flis", "evaluate_candidate", "explain_candidate_evaluation",
+    "compute_flis", "compute_flis_v2", "FLISV2Error", "evaluate_candidate", "explain_candidate_evaluation",
     "sequential_hoeffding_bounds", "sequential_empirical_bernstein_bounds",
     "validate_retention_ledger",
 ]
