@@ -160,3 +160,35 @@ No milestone may be marked passed solely because code, CI, synthetic tests, or a
 6. Run a release-candidate audit and publish only the scope actually supported by evidence.
 
 **Rule Book:** reserved for user-supplied rules. Do not draft or populate it until its contents are provided.
+
+
+## 8. Verified engineering progress snapshot (2026-12-09)
+
+This section records repository evidence checked against the open pull requests and workflow results. It does not change any scientific milestone to PASSED.
+
+| Objective | Work verified in repository | Remaining blocker / honest status |
+|---|---|---|
+| 1. S1 few-shot transfer | PR #104 contains fail-closed validation of the frozen nested `model.primary_contrast` schema and regression tests. Its latest isolated focused workflow reports 6 tests passed. | Runner repair is engineering progress only. The prior 31-task holdout is consumed; a fresh independent task population, a valid intervention, a frozen protocol and a valid confirmatory run are still required. **S1 NOT PASSED.** |
+| 2. Mathematical foundation | PR #107 contains conditional few-shot transfer, FLIS selection-regret, interaction-improvement and higher-order remainder material, plus focused numerical checks. | The GINE stability certificate is uninformative at the tested scale (0/256 better than the pairwise bound). Neural implementation assumptions and originality remain independently unreviewed. **Mathematics draft, not independently certified.** |
+| 3. S2 retention | Conditional smoothness retention bound and exploratory work are documented in PR #101/#105. | No confirmatory sequential-task evidence; prior exploratory results are mixed. **NOT PASSED; blocked behind S1.** |
+| 4. S3 FLIS attribution | Synthetic mechanism tests and a real-data intervention preregistration exist in PR #102/#103. | Real-data factorial intervention and independent confirmation have not been completed. **NOT PASSED; blocked behind S1 and S2.** |
+| 5. S4 efficiency | Fixed-quality synthetic pilot and resource measurements are documented in PR #106. | No preregistered, practically meaningful matched-budget advantage; runtime evidence is inconclusive and memory allocation increased in the reported pilot. **NOT PASSED.** |
+| 6. S5 uncertainty and harmful-update control | Local SQLite concurrency/integrity tests and admission-policy experiments exist. | Storage correctness is not calibration. Useful-coverage and harmful-admission confidence gates have not been demonstrated. **NOT PASSED.** |
+| 7. S6 generalization and replication | Cross-domain protocol requirements are documented. | No completed independent multi-domain validation or external end-to-end replication. **NOT PASSED.** |
+| 8. V2 package and release | PR #93 candidate includes Python 3.10–3.13, Rust, TypeScript, package, PyTorch, GNN/OGB smoke and benchmark CI jobs; recorded candidate checks succeeded. Rust/TypeScript shared finite-set FLIS fixture tests and package dry-run are included. | PR #93 remains a draft. Rust/TypeScript are kernel prototypes, not five-module ports. The 500-seed report is exploratory synthetic validation and includes low/zero coverage in stationary scenarios; preserve this limitation. Final clean artifact audit, security/license/SBOM review, docs/API compatibility and release approval remain. **Experimental candidate only; no validated V2 release.** |
+
+### Verified results that must remain visible
+
+The v2.1 500-seed synthetic report records 500 held-out test seeds per scenario, but the result is not a real-world transfer experiment. On five stationary/no-shift scenarios, adaptive FLIS and the RID interaction-net abstained on all cases (0% coverage). On partial and major shift, the risk-adjusted-single baseline had higher mean utility and coverage than adaptive FLIS and the interaction net in the reported table. These are important negative or limiting observations, not evidence to hide or average away.
+
+The S1 runner schema repair is isolated and has a focused six-test pass recorded. Do not run the old confirmatory command against the consumed task identities. A fresh confirmatory study must be a separate, newly frozen protocol and independent test population.
+
+### Immediate next actions, ordered by dependency
+
+1. Review and merge PR #104's isolated runner guard only after checking its base/branch relationship; do not merge the consumed-data workflow or execute it.
+2. Use a fresh, independently sourced assay/task population for S1. If that cannot be secured, stop and report the feasibility limitation rather than substitute a synthetic or recycled holdout.
+3. Obtain independent mathematical review of PR #107, with special attention to uniformity of constants, the nonconvex contraction assumption, the FLIS approximation remainder, and the vacuous GINE certificate.
+4. Keep S2–S6 exploratory only until the sequential gate opens; complete their protocols and harnesses without claiming milestone passage.
+5. Finish the experimental package audit for the actual artifacts in PR #93, then decide whether to publish a clearly labelled **experimental** V2 software release. Do not label it validated research or production.
+
+**Completion statement:** as of this snapshot, engineering documentation and parts of the test infrastructure have advanced, but none of the six scientific milestones is established as passed. The eight objectives are therefore not all complete. A scientifically validated RID V2 cannot honestly be declared finished on this evidence.
