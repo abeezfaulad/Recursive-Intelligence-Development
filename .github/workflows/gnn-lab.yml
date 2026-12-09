@@ -57,7 +57,7 @@ jobs:
       - name: Install RID and RDKit
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -e ".[toxcast]"
+          python -m pip install -e ".[gnn,toxcast]"
       - name: Download exact MoleculeNet ToxCast source bytes
         run: |
           curl --fail --location --retry 3 \
@@ -78,13 +78,34 @@ jobs:
             --task-group-map data/protocols/toxcast_task_group_map.provisional.json \
             --output s1-toxcast-preflight/manifest.json
           cp toxcast_data.sha256 s1-toxcast-preflight/
-      - name: Upload manifest and checksum only
+      - name: Run development-only ToxCast GNN smoke
+        id: development-smoke
+        if: steps.preflight.outcome == 'success'
+        continue-on-error: true
+        run: |
+          rid-s1-toxcast-fewshot \
+            --csv toxcast_data.csv.gz \
+            --manifest s1-toxcast-preflight/manifest.json \
+            --task-group-map data/protocols/toxcast_task_group_map.provisional.json \
+            --output-dir s1-toxcast-development \
+            --seeds 2026 \
+            --epochs 1 \
+            --batch-size 64 \
+            --hidden-channels 16 \
+            --max-training-graphs 512 \
+            --max-development-tasks 2
+      - name: Upload preflight and development smoke artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: rid-s1-toxcast-preflight
-          path: s1-toxcast-preflight/
+          name: rid-s1-toxcast-preflight-and-development-smoke
+          path: |
+            s1-toxcast-preflight/
+            s1-toxcast-development/
           if-no-files-found: warn
       - name: Enforce preflight feasibility gate
         if: steps.preflight.outcome == 'failure'
+        run: exit 1
+      - name: Enforce development smoke gate
+        if: steps.development-smoke.outcome == 'failure'
         run: exit 1
