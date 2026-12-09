@@ -30,12 +30,8 @@ def test_stratified_partition_rejects_oversized_or_invalid_requests():
         stratified_partition(np.zeros(10), [2], seed=1)
 
 
-def test_ogb_experiment_never_reads_or_evaluates_official_test_split():
-    import inspect
-    from rid.benchmarks.gnn_lab import ogb_molhiv
+def test_ogb_experiment_runner_fails_closed_without_dataset_approval():
+    from rid.benchmarks.gnn_lab.ogb_molhiv import run_ogb_molhiv
 
-    source = inspect.getsource(ogb_molhiv.run_ogb_molhiv)
-    assert 'split["test"]' not in source
-    assert "official_test" not in source
-    assert "official_valid" in source
-    assert "official_valid_roc_auc_difference" in source
+    with pytest.raises(RuntimeError, match="OGB MolHIV experiments are disabled"):
+        run_ogb_molhiv()
