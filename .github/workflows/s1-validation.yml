@@ -12,6 +12,7 @@ on:
     paths:
       - ".github/workflows/s1-validation.yml"
       - "src/rid/benchmarks/s1_toxcast_fewshot.py"
+      - "src/rid/benchmarks/fsmol_metadata_audit.py"
       - "tests/test_s1_toxcast_family_inference.py"
       - "src/rid/benchmarks/s1_toxcast_preflight.py"
       - "tests/test_s1_toxcast_preflight.py"
