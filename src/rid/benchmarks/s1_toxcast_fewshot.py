@@ -36,11 +36,12 @@ def _family_cluster_bootstrap(
     replicates: int = 2000,
 ) -> dict:
     task_ids = sorted(differences_by_task)
+    if set(task_ids).difference(task_groups_by_id):
+        raise ValueError("task group mapping is missing one or more observed task IDs")
+
     families: dict[str, list[int]] = {}
     for task_id in task_ids:
         families.setdefault(task_groups_by_id[task_id], []).append(task_id)
-    if set(task_ids).difference(task_groups_by_id):
-        raise ValueError("task group mapping is missing one or more observed task IDs")
 
     observed = (
         float(np.mean([differences_by_task[task_id] for task_id in task_ids]))
