@@ -165,10 +165,11 @@ def test_task_group_mapping_keeps_related_assays_in_the_same_role(tmp_path):
     roles = manifest["allocation"]["task_identity_roles"]
     for task in range(0, 40, 2):
         assert roles[f"assay_{task:02d}"] == roles[f"assay_{task + 1:02d}"]
-    assert manifest["allocation"]["task_grouping_policy"] == "curated_assay_family_mapping"
+    assert manifest["allocation"]["task_grouping_policy"] == "provided_task_group_mapping"
     assert manifest["allocation"]["task_group_role_counts"] == {
         "meta_train": 10, "development": 5, "confirmatory": 5
     }
+    assert len(manifest["allocation"]["task_group_mapping_sha256"]) == 64
     assert manifest["status"] == "preflight_passed_task_family_grouped_not_preregistered"
 
 
