@@ -75,6 +75,37 @@ As a planning diagnostic only, consider a two-sided paired mean test at (alpha=0
 
 This table is deliberately assumption-driven. It does not establish that the provisional 95 groups are independent, and it does not estimate the expected effect or variance from confirmatory outcomes. The standardized effect scenarios are not claims about RID performance. The calculation also omits uncertainty in the cluster mapping, missingness, multiplicity, and any reduction in usable clusters after independent review.
 
+## Development-only variance pilot (workflow #645)
+
+A larger development-only pilot was run after the 10-task smoke:
+
+- Workflow: [#645](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48247227139)
+- Artifact ID: `16257960415`
+- Artifact ZIP SHA-256: `2d4f308a0e7b7cb60d5949913520e6b0b1a0aff68432c2eea24563916aef197e`
+- Development output SHA-256: `360f413c9bf4f9c6a9516eec6bd347637af4f0661c2385949e770bde23b19b5d`
+- Manifest SHA-256: `88c40072a1b751dba76dd2f1def42c82275c638f58c40ae0b46cd6f20574f54b`
+- 60 development tasks, 39 provisional groups (20 singleton, 17 doubleton, 2 triple groups).
+- Three seeds (2026, 2027, 2028), averaged within task; 3 epochs; 512 training graphs; hidden width 64; batch size 64.
+- Confirmatory query labels accessed: false; primary parameter match passed.
+
+For the candidate primary contrast (learned RID relational GINE minus learned matched adapter control), after averaging seeds within task and tasks within each provisional family:
+
+- Equal-family-weighted mean: (-0.00006969) class-balanced query log-loss units.
+- Sample standard deviation of family means: (0.00394202).
+- Standard error: (0.00063123).
+- Descriptive family bootstrap 95% interval: ([-0.00123060,; +0.00119438]), which includes zero.
+
+Illustrative raw-effect power sensitivity using this development-only family SD, a two-sided paired (t)-test with (alpha=0.05), and 39 provisional clusters:
+
+| Assumed absolute raw improvement (delta) | Standardized effect (delta/s) | Approx. power at 39 clusters | Approx. clusters for 80% power |
+|---:|---:|---:|---:|
+| 0.0005 | 0.127 | 0.121 | 490 |
+| 0.0010 | 0.254 | 0.339 | 124 |
+| 0.0020 | 0.507 | 0.870 | 33 |
+| 0.0030 | 0.761 | 0.996 | 16 |
+
+The (delta) values are illustrative scenarios, not selected practical-effect thresholds. This pilot's 512-graph/3-epoch training budget is deliberately reduced, and its 39 clusters are still name-based. Therefore this variance estimate is a planning input only, not a formal power analysis or evidence of RID benefit. A final power analysis must use the independently reviewed unit hierarchy, the final development-only training configuration, and a scientifically justified (delta).
+
 ## Candidate estimand choices that must be distinguished
 
 For each task (t), the runner forms a paired difference in class-balanced query log loss:
