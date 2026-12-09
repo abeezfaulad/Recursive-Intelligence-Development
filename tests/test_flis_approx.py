@@ -235,3 +235,42 @@ def test_interval_rejects_overflowing_endpoints():
     )
     with pytest.raises(ValueError, match="interval exceeds"):
         forged.interval((0,))
+
+
+def test_derivative_estimation_uncertainty_is_propagated_to_singleton_and_pair():
+    result = approximate_flis_from_loss_derivatives(
+        [0.0, 0.0],
+        [[0.0, 0.0], [0.0, 0.0]],
+        third_derivative_bound=0.0,
+        subsets=[(0,), (0, 1)],
+        gradient_error_bounds=[0.03, 0.04],
+        hessian_error_bounds=[[0.02, 0.05], [0.05, 0.06]],
+    )
+    assert result.absolute_error_bounds[frozenset({0})] >= 0.03 + 0.5 * 0.02
+    assert result.absolute_error_bounds[frozenset({0, 1})] >= 0.05
+    from rid.core import audit_flis_approximation
+    report = audit_flis_approximation(result)
+    assert report["interactions_checked"] == 2
+
+
+def test_interval_rounds_endpoints_outwards():
+    result = approximate_flis_from_loss_derivatives(
+        [0.0], [[0.0]], third_derivative_bound=0.1
+    )
+    key = frozenset({0})
+    lower, upper = result.interval((0,))
+    assert lower < result.interactions[key] - result.absolute_error_bounds[key]
+    assert upper > result.interactions[key] + result.absolute_error_bounds[key]
+
+
+def test_rejects_invalid_derivative_estimation_error_bounds():
+    with pytest.raises(ValueError, match="gradient_error_bounds"):
+        approximate_flis_from_loss_derivatives(
+            [0.0], [[0.0]], third_derivative_bound=1.0,
+            gradient_error_bounds=[-0.1],
+        )
+    with pytest.raises(ValueError, match="hessian_error_bounds"):
+        approximate_flis_from_loss_derivatives(
+            [0.0], [[0.0]], third_derivative_bound=1.0,
+            hessian_error_bounds=[[0.0, 0.1]],
+        )
