@@ -70,23 +70,47 @@ def run_scaling_case(dimension: int) -> dict:
         for subset in itertools.combinations(range(dimension), order)
     ]
     third_derivative_bound = 6.0 * abs(cubic) * math.comb(dimension, 3) if dimension >= 3 else 0.0
-    approximate = approximate_flis_from_loss_derivatives(
+    global_approximate = approximate_flis_from_loss_derivatives(
         gradient,
         hessian,
         third_derivative_bound=third_derivative_bound,
         subsets=requested,
     )
+    # The constructed objective has no repeated-coordinate third partials,
+    # and each distinct-coordinate third partial is exactly cubic.
+    # These are face-uniform analytic bounds, not sampled derivative estimates.
+    coordinatewise_bounds = {
+        (index, index, index): 0.0 for index in range(dimension)
+    }
+    for left, right in itertools.combinations(range(dimension), 2):
+        coordinatewise_bounds[(left, left, right)] = 0.0
+        coordinatewise_bounds[(left, right, right)] = 0.0
+    for triple in itertools.combinations(range(dimension), 3):
+        coordinatewise_bounds[triple] = abs(cubic)
+
+    approximate = approximate_flis_from_loss_derivatives(
+        gradient,
+        hessian,
+        third_derivative_bound=third_derivative_bound,
+        subsets=requested,
+        coordinatewise_third_derivative_bounds=coordinatewise_bounds,
+    )
     errors = []
     bounds = []
+    global_bounds = []
     for subset, estimate in approximate.interactions.items():
         named = frozenset(identifiers[index] for index in subset)
         errors.append(abs(exact.interactions[named] - estimate))
         bounds.append(approximate.absolute_error_bounds[subset])
+        global_bounds.append(global_approximate.absolute_error_bounds[subset])
 
     maximum_error = max(errors, default=0.0)
     maximum_bound = max(bounds, default=0.0)
+    maximum_global_bound = max(global_bounds, default=0.0)
     if maximum_error > maximum_bound + 1e-12:
-        raise AssertionError("observed approximation error exceeded its analytic bound")
+        raise AssertionError("observed approximation error exceeded its local analytic bound")
+    if maximum_error > maximum_global_bound + 1e-12:
+        raise AssertionError("observed approximation error exceeded its global analytic bound")
     return {
         "interventions": dimension,
         "coalition_evaluations": 2 ** dimension,
@@ -94,7 +118,9 @@ def run_scaling_case(dimension: int) -> dict:
         "requested_approximation_interactions": len(requested),
         "max_abs_error": maximum_error,
         "max_certified_error_bound": maximum_bound,
-        "bound_verified": True,
+        "max_global_certified_error_bound": maximum_global_bound,
+        "local_bound_verified": True,
+        "global_bound_verified": True,
     }
 
 
@@ -133,12 +159,13 @@ def main(argv=None):
     args = parser.parse_args(argv)
     rows = run_scaling(args.max_interventions)
     paths = write_results(rows, args.output_dir)
-    print("k | exact coalitions | exact seconds | max error | certified bound")
+    print("k | exact coalitions | exact seconds | max error | local bound | global bound")
     for row in rows:
         print(
             f"{row['interventions']} | {row['coalition_evaluations']} | "
             f"{row['exact_wall_seconds']:.6f} | {row['max_abs_error']:.6g} | "
-            f"{row['max_certified_error_bound']:.6g}"
+            f"{row['max_certified_error_bound']:.6g} | "
+            f"{row['max_global_certified_error_bound']:.6g}"
         )
     print("Artifacts:")
     for path in paths:
