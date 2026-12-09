@@ -154,3 +154,9 @@ The #128 release-validation workflow's CFF parser regex was corrected in its lat
 - PR #134 latest head `41eb5860703d8074ee7b083e0a94afecf0c447babe4b817f7799585bf2a53bf1` removes the OGB dispatch and data-smoke path entirely. Its 10-check suite had 9 completed successes and 1 PyTorch backend check still in progress at the last refresh; no failure was recorded.
 - The prior PR #134 check run on the preceding commit completed with core tests successful and the data-smoke job skipped. The current commit has no OGB data-smoke job at all.
 - These are code/CI safety improvements only. They do not change the release decision: NOT READY, no merge, no tag, no publication. Main's old tag-triggered publisher remains until PR #128 is reviewed and integrated.
+
+
+## Final live poll — 2026-12-09
+
+- PR #134: exact head `41eb5860703d8074ee7b083e0a94afecf0c447babe4b817f7799585bf2a53bf1` now has **10/10 checks successful**, mergeable=true. Its workflow contains no OGB data job.
+- PR #128: exact head `6d0ba1885f081492f7a44b59e89f8db59316180df8b5f6ae937837b10a4b4f1d` has 1/11 checks successful and 10 pending at this poll, with no failures; mergeable=true. Do not treat as passed until all exact-head checks finish.
