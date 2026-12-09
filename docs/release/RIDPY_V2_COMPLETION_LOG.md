@@ -127,3 +127,28 @@ This is the durable execution record for preparing stable `ridpy==2.0.0`. Update
 - No GitHub Release or PyPI publication.
 - No scientific confirmatory labels accessed.
 - No claim that S1–S6 passed, FLIS F-13 is closed, or RID outperforms existing systems.
+
+
+## 2026-12-09 — CI feedback and five-module transaction integration
+
+### Five-module integration (#125)
+- [x] Ported the atomic LKR store contract from #129 into the #125 branch, retaining initial-state mapping validation.
+- [x] Extended `KnowledgeStoreProtocol` with `apply_transaction(..., expected_version=...)`.
+- [x] Updated `RIDFramework` so candidate transforms and cumulative-retention ledger updates are generated from the store-provided locked snapshot and committed inside one transaction.
+- [x] Captured the expected store version before evaluation; stale concurrent evaluations now fail closed.
+- [x] Added an integration regression test interleaving a concurrent store commit with an engine evaluation.
+- [ ] Exact-head CI not yet returned for #125 head `1b574c9d2a5bb5b09afe241438e43e58d59579d8cf94df9dffa56f40b89e41ce`. Review public API overlap with #127/#130 and run combined tests.
+
+### FLIS v2 cross-language feedback (#127)
+- [x] First updated-head CI exposed two remaining Python error mapping branches and an old assertion expecting the pre-spec bool-loss code.
+- [x] Corrected remaining `INVALID_REQUEST` branches, assigned `LIMIT_EXCEEDED` and `DUPLICATE_INTERVENTION`, corrected malformed identifier code, and updated bool-type assertion to `INVALID_ARGUMENT`.
+- [ ] Exact-head CI pending on head `18d82979f0372726c30b4b591072c23b97c1db2ba6254e29c4df40795243527e`.
+
+### Other exact-head validation
+- [x] PR #130 FLIS branch: 6/6 workflows passed on head `0037925ff5dc26c1abd03f0fa9602838df4394b1b3de231a139e35b40d0d26be`. F-13 remains open despite CI success.
+- [x] PR #129 LKR branch: 6/6 workflows passed on head `405b9ff4810235c4133b58ae88e5a14b54451ed91e96e47747e8fd9fa43ef66a`.
+- [x] PR #132 licensing/data boundary: removed obsolete PEP 639 license classifier; 6/6 workflows passed on head `6d469a223b5f6da6622c414d140069f6296ec9f0aea0992b5bdbbaf9b5eb66dd`.
+- [x] PR #133 GOOD-PCBA retirement: 5/5 workflows passed on head `12d5103c61bea667037b7fd686cbf499a24a9ae12353157a4d0216a865c669dd`; not merged.
+- [x] PR #126 evidence tracker: 5/6 workflows passed, one pending; S1–S6 remain NOT PASSED.
+- [x] PR #131 release-control documentation: 6/6 workflows passed at head `ca049f9dd52f2680fc27447d1239445cb2e29595c4802bb53ade1e77f594e764`; matrix refresh commit now creates a new head and requires a new exact-head check.
+
