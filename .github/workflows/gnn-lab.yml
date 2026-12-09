@@ -79,9 +79,18 @@ jobs:
             local file_id="$1"
             local filename="$2"
             local expected="$3"
-            if curl --fail --location --retry 3 --max-time 90 \
+            local downloaded=false
+            for url in \
+              "https://clowder.edap-cluster.com/clowder/api/files/$file_id/download" \
               "https://clowder.edap-cluster.com/api/files/$file_id/download" \
-              --output "epa-crosswalk/$filename"; then
+              "https://clowder.edap-cluster.com/files/$file_id/download"; do
+              if curl --fail --location --retry 2 --max-time 90 "$url" --output "epa-crosswalk/$filename"; then
+                downloaded=true
+                printf 'download_url=%s\n' "$url" >> epa-crosswalk/retrieval-status.txt
+                break
+              fi
+            done
+            if [ "$downloaded" = true ]; then
               local actual
               actual="$(sha256sum "epa-crosswalk/$filename" | cut -d ' ' -f 1)"
               printf '%s  %s\n' "$actual" "$filename" >> epa-crosswalk/SHA256SUMS.actual
@@ -91,7 +100,7 @@ jobs:
                 printf '%s: checksum_mismatch expected=%s actual=%s\n' "$filename" "$expected" "$actual" >> epa-crosswalk/retrieval-status.txt
               fi
             else
-              printf '%s: download_failed\n' "$filename" >> epa-crosswalk/retrieval-status.txt
+              printf '%s: download_failed_all_known_routes\n' "$filename" >> epa-crosswalk/retrieval-status.txt
             fi
           }
           fetch_and_check \
@@ -137,6 +146,7 @@ jobs:
           path: |
             s1-toxcast-preflight/
             s1-toxcast-development/
+            epa-crosswalk/
           if-no-files-found: warn
       - name: Enforce preflight feasibility gate
         if: steps.preflight.outcome == 'failure'
