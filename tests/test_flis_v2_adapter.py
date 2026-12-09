@@ -137,3 +137,14 @@ def test_v2_adapter_does_not_use_python_specific_isspace_membership():
         ],
     }
     assert compute_flis_v2(request)["result"]["interventions"] == ["\u001c"]
+
+
+def test_v2_adapter_is_available_from_canonical_public_facade():
+    import rid
+    from rid.api import FLISV2Error as PublicFLISV2Error
+    from rid.api import MAX_INTERVENTIONS as PublicMaxInterventions
+    from rid.api import compute_flis_v2 as public_compute_flis_v2
+
+    assert rid.compute_flis_v2 is public_compute_flis_v2
+    assert rid.FLISV2Error is PublicFLISV2Error
+    assert PublicMaxInterventions == 20
