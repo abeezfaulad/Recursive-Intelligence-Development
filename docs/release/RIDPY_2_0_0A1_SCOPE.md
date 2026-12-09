@@ -7,7 +7,8 @@
 ## Dependency compatibility and security
 
 - Optional GNN/OGB/PyTorch extras target PyTorch `>=2.10,<2.13` and PyG `>=2.8,<2.9` pending broader compatibility testing. This avoids the known affected PyTorch ranges in GHSA-53q9-r3pm-6pq6 and GHSA-63cw-57p8-fm3p while remaining within the PyG 2.8 supported matrix.
-- The release workflow audits the installed dependency set and fails when the vulnerability audit reports a finding. RIDPy itself is not a PyPI dependency and is not audited by pip-audit as an upstream package.
+- The release workflow audits the installed dependency set and separately audits normalized upstream `torch==2.10.0`, because the PyPI vulnerability service does not recognize the CPU wheel's local `+cpu` version suffix. It fails if either audit reports a vulnerability or if the normalized PyTorch record is absent/skipped.
+- RIDPy itself is not a PyPI dependency and is not audited by pip-audit as an upstream package.
 
 ## What this prerelease contains
 
