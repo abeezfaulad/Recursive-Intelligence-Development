@@ -138,7 +138,10 @@ def test_release_workflows_have_no_write_permissions():
 
 
 def test_build_system_requires_patched_setuptools():
-    import tomllib
+    try:
+        import tomllib
+    except ModuleNotFoundError:  # Python 3.10
+        import tomli as tomllib
 
     config = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     requirements = config["build-system"]["requires"]
@@ -148,7 +151,10 @@ def test_build_system_requires_patched_setuptools():
 
 def test_cross_language_package_manifests_have_committed_lockfiles():
     import json
-    import tomllib
+    try:
+        import tomllib
+    except ModuleNotFoundError:  # Python 3.10
+        import tomli as tomllib
 
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     assert "rfc8785==0.1.4" in project["project"]["dependencies"]
