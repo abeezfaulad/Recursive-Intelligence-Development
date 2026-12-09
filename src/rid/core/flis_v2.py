@@ -245,14 +245,10 @@ def compute_flis_v2_json(raw_request: str | bytes | bytearray) -> bytes:
         raise FLISV2Error("NONFINITE_RESULT", "result cannot be represented as JCS") from exc
 
 
-def __all__():
-    return [
-        "FLISV2Error",
-        "compute_flis_v2",
-        "compute_flis_v2_json",
-        "flis_v2_error_envelope",
-        "serialize_flis_v2_error",
-    ]
-
-
-__all__ = __all__()
+__all__ = [
+    "FLISV2Error",
+    "compute_flis_v2",
+    "compute_flis_v2_json",
+    "flis_v2_error_envelope",
+    "serialize_flis_v2_error",
+]
