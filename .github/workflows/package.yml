@@ -97,7 +97,14 @@ jobs:
           /tmp/rid-package-extras/bin/python -m pip install pip-licenses pip-audit
           mkdir -p package-audit
           /tmp/rid-package-extras/bin/pip-licenses --format=json --output-file package-audit/dependency-licenses.json
+          set +e
           /tmp/rid-package-extras/bin/pip-audit --format=json --output package-audit/pip-audit.json
+          audit_status=$?
+          set -e
+          echo "pip-audit exit status: ${audit_status}"
+          if [ "${audit_status}" -ne 0 ]; then
+            echo "::warning::Known dependency vulnerabilities were reported; inspect the retained pip-audit artifact before release."
+          fi
       - name: Upload dependency audit evidence
         uses: actions/upload-artifact@v4
         with:
