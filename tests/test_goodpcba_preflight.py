@@ -15,9 +15,8 @@ def test_scaffold_group_splits_must_be_disjoint():
     counts = validate_group_disjointness({
         "train": [1, 1, 2, 3],
         "ood_validation": [4, 5],
-        "ood_test": [6, 7],
     })
-    assert counts == {"train": 3, "ood_validation": 2, "ood_test": 2}
+    assert counts == {"train": 3, "ood_validation": 2}
 
 
 def test_scaffold_group_overlap_is_rejected():
@@ -78,3 +77,11 @@ def test_label_summary_allows_graphs_with_no_observed_tasks():
 def test_label_summary_rejects_non_binary_observed_values():
     with pytest.raises(ValueError, match="must be binary"):
         _summarize_labels(np.asarray([[0.0, 2.0]]), 1, "fixture.pt")
+
+
+def test_official_ood_test_archive_member_is_not_selected_or_inspected():
+    from rid.benchmarks.gnn_lab.goodpcba_preflight import SELECTED_MEMBERS
+
+    assert "GOODPCBA/scaffold/processed/covariate_train.pt" in SELECTED_MEMBERS
+    assert "GOODPCBA/scaffold/processed/covariate_val.pt" in SELECTED_MEMBERS
+    assert "GOODPCBA/scaffold/processed/covariate_test.pt" not in SELECTED_MEMBERS
