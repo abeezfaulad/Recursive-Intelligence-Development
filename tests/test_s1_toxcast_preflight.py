@@ -46,7 +46,7 @@ def test_preflight_is_deterministic_and_splits_tasks_and_scaffolds(tmp_path):
     first = build_toxcast_preflight(path, expected_sha256=digest, minimum_confirmatory_support_tasks=5)
     second = build_toxcast_preflight(path, expected_sha256=digest, minimum_confirmatory_support_tasks=5)
     assert first == second
-    assert first["status"] == "preflight_passed_not_preregistered"
+    assert first["status"] == "preflight_passed_task_identity_only_not_preregistered"
     assert first["allocation"]["task_role_counts"] == {
         "meta_train": 20, "development": 10, "confirmatory": 10
     }
@@ -147,3 +147,37 @@ def test_invalid_training_label_is_rejected(tmp_path):
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
     with pytest.raises(ValueError, match="must be 0 or 1"):
         build_toxcast_preflight(path, expected_sha256=digest)
+
+
+def test_task_group_mapping_keeps_related_assays_in_the_same_role(tmp_path):
+    path = tmp_path / "toxcast.csv"
+    digest = _write_fixture(path)
+    mapping = {
+        f"assay_{task:02d}": f"family_{task // 2:02d}"
+        for task in range(40)
+    }
+    manifest = build_toxcast_preflight(
+        path,
+        expected_sha256=digest,
+        task_group_mapping=mapping,
+        minimum_confirmatory_support_tasks=5,
+    )
+    roles = manifest["allocation"]["task_identity_roles"]
+    for task in range(0, 40, 2):
+        assert roles[f"assay_{task:02d}"] == roles[f"assay_{task + 1:02d}"]
+    assert manifest["allocation"]["task_grouping_policy"] == "curated_assay_family_mapping"
+    assert manifest["allocation"]["task_group_role_counts"] == {
+        "meta_train": 10, "development": 5, "confirmatory": 5
+    }
+    assert manifest["status"] == "preflight_passed_task_family_grouped_not_preregistered"
+
+
+def test_task_group_mapping_must_cover_exactly_all_tasks(tmp_path):
+    path = tmp_path / "toxcast.csv"
+    digest = _write_fixture(path)
+    with pytest.raises(ValueError, match="cover exactly"):
+        build_toxcast_preflight(
+            path,
+            expected_sha256=digest,
+            task_group_mapping={"assay_00": "family_0"},
+        )
