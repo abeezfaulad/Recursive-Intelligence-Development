@@ -297,7 +297,7 @@ def build_toxcast_preflight(
     }
     compound_counts = {
         split: sum(scaffold_split[scaffold] == split for scaffold in scaffolds)
-        for split in ("train", "discovery", "confirmatory")
+        for split in ("train", "discovery", "validation", "confirmatory")
     }
     pipeline_sha = sha256_file(Path(__file__))
     minimum_passed = len(eligible_confirmatory) >= minimum_confirmatory_support_tasks
