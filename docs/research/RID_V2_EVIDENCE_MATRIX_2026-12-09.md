@@ -28,6 +28,7 @@ This document distinguishes implementation/CI completion from scientific evidenc
 - Regression tests cover empty/single-cluster cases, unequal cluster sizes, deterministic bootstrap, missing mappings, and invalid replicate counts.
 - Validation commit `b3ab235ae9facf4e54de92227b7aba7d949558c51b28f232a33454e1881c0177` passed seven workflow families, including Python 3.10–3.13, package, benchmark/tests, PyTorch, optional GCN/GAT, ToxCast preflight/smoke, OGB, and GOOD-PCBA.
 - 10-task, 5-provisional-family development smoke completed; primary parameter count 68,284 per arm; confirmatory query labels not accessed. Equal-family-weighted primary difference -0.0004865, descriptive interval [-0.0015435, +0.0005775], including zero. This is not efficacy evidence.
+- A larger 60-task development variance pilot (3 seeds, 3 epochs, 512 training graphs) completed across 39 provisional groups. Primary equal-family-weighted difference -0.00006969; family SD 0.00394202; descriptive 95% interval [-0.00123060, +0.00119438], including zero. No confirmatory query labels accessed. This provides a preliminary variance input, not a formal power analysis or efficacy claim.
 
 ### Scientific blockers
 - Official source-version crosswalk not complete. EPA v4.3 annotation workbook metadata is located, as are historical v1/v2 archives and the v3.5 annotation archive. Workbook bytes have not been verified locally.
