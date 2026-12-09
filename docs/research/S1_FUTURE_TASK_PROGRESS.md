@@ -236,7 +236,7 @@ Added `src/rid/benchmarks/s1_toxcast_preflight.py` and the command `rid-s1-toxca
 - Exact development and confirmatory support identities, all task/scaffold assignments, the dataset SHA-256, and the pipeline SHA-256 are written to a machine-readable manifest.
 - The CLI requires an explicit expected SHA-256 and fails closed on a mismatch. Raw dataset files are not uploaded as CI artifacts.
 
-The default 80 support-feasible confirmatory-task threshold is an operational preflight floor, **not** a statistical power calculation. The real source download and manifest audit are still pending. The source URL is documented, but its exact bytes/release and licensing/provenance record must be independently reviewed before preregistration.
+The default 80 support-feasible confirmatory-task threshold is an operational preflight floor, **not** a statistical power calculation. The task allocator now accepts a curated task-to-assay-family map and keeps all assays in a family in the same role. Without that map it explicitly marks the manifest as individual-assay-identity-only and exploratory; family-level separation is required before confirmatory use. The real source download and manifest audit are still pending. The source URL is documented, but its exact bytes/release and licensing/provenance record must be independently reviewed before preregistration.
 
 ### General few-shot adaptation-stability theorem
 
