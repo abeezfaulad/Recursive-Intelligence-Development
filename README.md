@@ -21,7 +21,7 @@ RID is an experimental research framework exploring whether structured knowledge
 representations can be evaluated and reorganized to improve learning on future,
 previously unseen tasks while controlling retention risk, uncertainty, and cost.
 
-> **Current status: RIDPy 1.0.0 software release.** The `v1.0.0` GitHub Release is published with wheel and source distribution, and the tag-triggered workflow completed its build, test, optional-extra, and PyPI Trusted Publishing jobs successfully. A post-merge clean-environment verification against public PyPI has also passed for the core package and the GNN and OGB optional install paths. RID remains an experimental research framework: it is not a production autonomous intelligence system and has not been shown to outperform established AI frameworks.
+> **Current package candidate: RIDPy 2.0.0a1 (experimental prerelease; not yet published).** The stable `ridpy==1.0.0` release remains available on PyPI. The 2.0.0a1 candidate integrates the experimental RID research-v2.1 code, conditional FLIS certificates, a shared finite-set FLIS contract, and Rust/TypeScript FLIS kernel prototypes. It is not a validated research release: S1–S6 remain NOT PASSED, the Rust and TypeScript packages are not full five-module ports, and no superiority over established AI frameworks has been demonstrated. See the [V2 release-readiness audit](docs/release/RID_V2_RELEASE_READINESS.md).
 
 ## Research objective
 
