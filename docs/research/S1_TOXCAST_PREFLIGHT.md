@@ -25,7 +25,7 @@ The command `rid-s1-toxcast-preflight` takes a local CSV/CSV.GZ and requires the
 5. The confirmatory task identities and confirmatory compound-scaffold groups are frozen in the manifest. Query label values in discovery, validation, and confirmatory partitions are not inspected by this preflight.
 6. No GOOD-PCBA task identities or outcomes are reused.
 
-The exact MoleculeNet/DeepChem source bytes downloaded in the initial CI retrieval have SHA-256 `02c8b96da666884a13746e4891fc10b4f81f51fa14e0060df1db7da0223b46c6`; the CI workflow now fails closed if the upstream file differs. The first run exposed an invalid RDKit SMILES at CSV row 1041. The preflight now excludes RDKit parse/sanitization failures before label access and records the original row, compound ID, and SMILES hash in the manifest. This is a label-blind featurization eligibility filter; its exact exclusions must be reviewed before preregistration.\n\nThe default minimum of 80 support-feasible confirmatory assay tasks is an operational feasibility floor only. It is not a power calculation. Even after family grouping, task dependence within the confirmatory population requires cluster-aware inference and a documented effective-sample-size/power analysis.
+The exact MoleculeNet/DeepChem source bytes have SHA-256 `02c8b96da666884a13746e4891fc10b4f81f51fa14e0060df1db7da0223b46c6` (404,948 bytes); the CI workflow now fails closed if the upstream file differs. The first run exposed invalid RDKit SMILES. The completed label-blind preflight excluded 18 parse/sanitization failures, records their original CSV rows and SMILES hashes, and preserves the raw row count in the manifest. These exclusions must be independently reviewed before preregistration.\n\nThe default minimum of 80 support-feasible confirmatory assay tasks is an operational feasibility floor only. It is not a power calculation. Even after family grouping, task dependence within the confirmatory population requires cluster-aware inference and a documented effective-sample-size/power analysis.
 
 ## Run
 
@@ -58,3 +58,24 @@ The generated manifest contains the dataset checksum, task roles and family role
 5. Validate the complete adaptation-map assumptions needed by the few-shot transfer theorem; graph similarity alone is not sufficient.
 6. Publish the exact protocol and code revision before opening confirmatory task/compound query labels.
 7. Run the confirmatory comparison once. If it fails, report NOT DEMONSTRATED; do not retune on the same confirmatory population.
+
+
+## Observed real-data preflight result
+
+The pinned source was successfully downloaded and the preflight completed in [workflow run 48235699392](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48235699392). Manifest/checksum artifact: [rid-s1-toxcast-preflight](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48235699392/artifacts/16252008978).
+
+| Quantity | Observed |
+|---|---:|
+| Raw compounds | 8,597 |
+| RDKit-valid compounds | 8,579 |
+| Invalid SMILES excluded label-blind | 18 |
+| Assay tasks | 617 |
+| Meta-training / development / confirmatory tasks | 308 / 154 / 155 |
+| Support-feasible development tasks | 154 / 154 |
+| Support-feasible confirmatory tasks | 155 / 155 |
+| Train / discovery / validation / confirmatory scaffold groups | 3,126 / 446 / 446 / 448 |
+| Train / discovery / validation / confirmatory compounds | 6,509 / 795 / 607 / 668 |
+
+All 155 identity-level confirmatory tasks have a five-positive/five-negative support set selected from ten distinct training scaffold groups. All 154 development tasks also meet this training-side support feasibility rule. The manifest confirms that query label values in discovery, validation, and confirmatory compound partitions were not parsed.
+
+**Critical limitation:** this run used `individual_assay_identity_only` task allocation because no independently reviewed assay-family mapping was supplied. Related assay endpoints may therefore appear in different task roles. The result is a successful data-feasibility preflight, **not** an independent task-family holdout, preregistration, model comparison, or scientific S1 pass. A curated family map and cluster-aware confirmatory inference plan are still mandatory.
