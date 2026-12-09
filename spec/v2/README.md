@@ -7,7 +7,7 @@ This directory defines the portable, language-neutral deterministic core. In v2.
 - [Input JSON Schema](schema/flis-request.schema.json)
 - [Result JSON Schema](schema/flis-result.schema.json)
 - [Canonical conformance fixtures](fixtures/)
-- [Shared invalid-request error corpus](fixtures/flis-invalid-cases.json)
+- [Shared invalid-request error corpus](invalid/flis-invalid-cases.json)
 
 ## Implementation status
 
