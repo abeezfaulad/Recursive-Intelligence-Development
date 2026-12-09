@@ -35,15 +35,20 @@ class FLISApproximation:
         key = frozenset(subset)
         if key not in self.interactions:
             raise KeyError(f"interaction {sorted(key)!r} was not requested")
-        estimate = self.interactions[key]
-        error = self.absolute_error_bounds[key]
-        return estimate - error, estimate + error
+        estimate = _finite_float(self.interactions[key], "FLIS interaction estimate")
+        error = _finite_float(self.absolute_error_bounds[key], "FLIS interaction error bound")
+        if error < 0:
+            raise ValueError("FLIS interaction error bound must be non-negative")
+        lower, upper = estimate - error, estimate + error
+        if not isfinite(lower) or not isfinite(upper):
+            raise ValueError("FLIS interval exceeds finite numeric range")
+        return lower, upper
 
 
 def _finite_float(value: float, name: str) -> float:
     try:
         result = float(value)
-    except (TypeError, ValueError) as exc:
+    except (TypeError, ValueError, OverflowError) as exc:
         raise ValueError(f"{name} must be a finite real number") from exc
     if not isfinite(result):
         raise ValueError(f"{name} must be a finite real number")
@@ -128,7 +133,7 @@ def _interaction_error_bound(order: int, third_derivative_bound: float) -> float
             comb(order, size) * (size ** 1.5)
             for size in range(1, order + 1)
         )
-        bound = third_derivative_bound * corner_norm_sum / 6.0
+        bound = third_derivative_bound * (corner_norm_sum / 6.0)
     except OverflowError as exc:
         raise ValueError("requested interaction order exceeds finite bound range") from exc
     if not isfinite(bound):
@@ -188,7 +193,7 @@ def _local_interaction_error_bound(
         second = bounds.get((left, right, right))
         if first is None or second is None:
             return None
-        return 0.5 * (first + second)
+        return first / 2.0 + second / 2.0
     if len(members) == 3:
         return bounds.get(members)
     return None
@@ -268,6 +273,7 @@ def approximate_flis_from_loss_derivatives(
         else:
             estimate = 0.0
 
+        estimate = _finite_float(estimate, "FLIS interaction estimate")
         estimates[subset] = estimate
         global_bound = _interaction_error_bound(len(subset), m3)
         local_bound = _local_interaction_error_bound(members, local_bounds)
