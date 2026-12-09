@@ -20,11 +20,11 @@ This record separates repository changes from external proof obligations. A soft
 
 ## Exact-head verification
 
-The remediation conformance workflow completed successfully on commit:
+The remediation conformance workflow completed successfully on the current reviewed candidate commit:
 
-`16bc4f51282dca8b8099babe860663592af1bf817342b611ff73073eeeca42c3`
+`09b04d80eb2c40d877cc9f180ae9d969139c51cf8a6184da71cafb55c920a4eb`
 
-Workflow run: [48381487750](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48381487750)
+Workflow run: [48382030810](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48382030810)
 
 The single conformance job passed:
 - Complete Python test suite.
@@ -43,7 +43,7 @@ This verifies the recorded workflow execution at that exact commit. It does not 
 |---|---|---|
 | RID-02 — FLIS F-13 derivative-bound certification | **OPEN** | Independent model/domain-specific uniform third-derivative bound, or an explicitly limited conditional-certificate claim reviewed by a mathematician. The implementation can check arithmetic consistency but cannot prove a caller-supplied bound is true. |
 | RID-03 — S1–S6 scientific acceptance | **OPEN** | Frozen protocols, rights-cleared datasets, preregistered baselines/ablations, confirmatory experiments, complete results including negative outcomes, reproducibility artifacts, and independent replication. No confirmatory pass is claimed. |
-| RID-05 — V2 package version | **IN PROGRESS** | An unpublished `2.0.0a1` candidate is now aligned across `pyproject.toml`, `rid.__version__`, and `CITATION.cff`; its clean wheel/sdist validation is running in the remediation CI. Stable `2.0.0` remains blocked pending the remaining gates and API compatibility review. |
+| RID-05 — V2 package version | **ALPHA CANDIDATE BUILD PASSED; STABLE RELEASE OPEN** | An unpublished `2.0.0a1` candidate is aligned across `pyproject.toml`, `rid.__version__`, and `CITATION.cff`. The wheel/sdist build, metadata validation, and isolated wheel installation passed in remediation CI. Stable `2.0.0` remains blocked pending the remaining gates and API compatibility review. |
 | RID-09 — cross-language canonical serialization | **OPEN** | Implement and test common canonical JSON/JCS wire adapters and structured error envelopes across Python, Rust, and TypeScript. Current parity is limited to the finite-set FLIS kernel and shared fixtures. |
 | RID-10 — supply-chain hardening | **OPEN** | Immutable SHA-pinned third-party Actions, SBOM generation, dependency review/vulnerability assessment, and release-integrity evidence. |
 | RID-11 — branch protection | **OPEN / ADMIN EVIDENCE REQUIRED** | Repository administrator must provide ruleset/branch-protection evidence for required reviews/checks, force-push restrictions, and bypass policy. |
