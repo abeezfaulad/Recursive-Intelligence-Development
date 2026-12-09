@@ -95,3 +95,24 @@ def test_candidate_explanation_reports_cumulative_retention_block():
     )
     assert report["decision"] == "abstain"
     assert report["checks"]["cumulative_retention_within_budget"] is False
+
+
+def test_flis_audit_accepts_valid_face_local_certificates():
+    approximation = approximate_flis_from_loss_derivatives(
+        [0.1, 0.2],
+        [[0.3, 0.1], [0.1, 0.4]],
+        third_derivative_bound=1.0,
+        coordinatewise_third_derivative_bounds={
+            (0, 0, 0): 0.1,
+            (1, 1, 1): 0.1,
+            (0, 0, 1): 0.1,
+            (0, 1, 1): 0.1,
+        },
+    )
+
+    report = audit_flis_approximation(approximation)
+
+    assert report["valid_internal_structure"] is True
+    assert report["interactions_checked"] == 3
+    assert report["face_local_certificates_checked"] == 3
+    assert report["global_certificates_checked"] == 0
