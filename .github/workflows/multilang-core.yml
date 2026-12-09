@@ -8,6 +8,10 @@ on:
       - "packages/rid-ts/**"
       - "spec/v2/**"
       - "tests/test_flis_v2_shared_fixture.py"
+      - "tests/test_flis_v2_adapter.py"
+      - "src/rid/core/flis_v2.py"
+      - "src/rid/core/__init__.py"
+      - "src/rid/api.py"
       - "benchmarks/multilang/**"
       - ".github/workflows/multilang-core.yml"
   push:
