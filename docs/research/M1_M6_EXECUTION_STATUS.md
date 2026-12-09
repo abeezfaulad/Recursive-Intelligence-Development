@@ -257,3 +257,30 @@ inference helpers exist, but no GOOD-PCBA RID result has been established.
 The separate [structural experiment audit](STRUCTURAL_FUTURE_LEARNING_EXPERIMENT_AUDIT.md)
 records the remaining integration work and the decisions that require owner
 approval. The confirmatory test source remains unopened.
+
+
+## S1 ToxCast few-shot transfer — 2026-12-09 addendum
+
+This S1 study is a new, separate real-data few-shot transfer candidate; it does not replace the earlier GOOD-PCBA and structural-episode studies above.
+
+**Completed engineering and development-only checks**
+- Pinned MoleculeNet/DeepChem ToxCast CSV SHA-256 `02c8b96da666884a13746e4891fc10b4f81f51fa14e0060df1db7da0223b46c6`; 8,597 raw compounds, 8,579 valid SMILES, 18 label-blind exclusions, 617 assay tasks.
+- Provisional name-normalized allocation: 378 groups; meta-train/development/confirmatory 189/94/95 groups and 332/137/148 task identities. The groups are not yet validated biological independent units.
+- Grouped preflight passed. The preflight manifest confirms no discovery, validation, or confirmatory query-label values were parsed.
+- Development runner now has explicit insufficient-cluster behavior and separate task-weighted versus equal-family-weighted estimates. Its bootstrap interval resamples within-family means, matching the equal-family-weighted estimand.
+- Regression tests cover one-family and empty input, unequal family sizes, deterministic bootstrap, missing family mapping, and invalid replicate counts.
+- Validation PR #122 passed all seven CI workflow families on commit `d595fefc365c67fab9db24c20196176e317940993ab3574be356c820ca25ceb0`, including Python 3.10–3.13, package build, benchmark/tests, PyTorch backend, optional GCN/GAT, ToxCast preflight/development smoke, OGB MolHIV, and GOOD-PCBA checks.
+- Ten-task development smoke used five provisional groups, one seed, one epoch, and 512 training graphs. Primary learned RID/control parameter counts matched exactly (68,284 each). Confirmatory query labels were not accessed. Equal-family-weighted primary-contrast point estimate was -0.000486 with descriptive 95% interval [-0.001543, +0.000578], which includes zero. This is a pipeline smoke only, not a powered efficacy result.
+
+**Crosswalk and inference audit**
+- EPA's current invitrodb v4.3 annotation workbook record was located; published SHA-256 is `eecbdac47fe4b4c3db765d412d15526331c269d36c7d79dde938f59ea60461f9`. The workbook bytes have not yet been retrieved and verified locally.
+- The legacy MoleculeNet task names cannot be assumed identical to current v4.3 endpoint IDs. A historically compatible source-version crosswalk remains required.
+- The provisional confirmatory allocation has 148 task columns in 95 name-based groups, including 54 singleton groups. Design-effect and paired-cluster power sensitivity are documented, but no formal power claim is possible until independent units are reviewed and development-only paired variance and a practical effect margin are justified.
+- A protocol candidate has been drafted, but is not frozen or preregistered. The primary estimand, practical effect threshold, final hyperparameters, independent family review, and timestamped preregistration remain open.
+
+**Current S1 verdict: NOT PASSED.** No confirmatory query labels have been accessed. The remaining blockers are official source-version crosswalk retrieval/review, independent unit approval, formal development-only power analysis, protocol freeze/preregistration, and only then a single confirmatory evaluation.
+
+Companion documents:
+- [EPA crosswalk provenance](S1_EPA_CROSSWALK_PROVENANCE.md)
+- [Independent-unit and power audit](S1_INDEPENDENT_UNITS_AND_POWER_AUDIT.md)
+- [Confirmatory protocol candidate](S1_CONFIRMATORY_PROTOCOL_CANDIDATE.md)
