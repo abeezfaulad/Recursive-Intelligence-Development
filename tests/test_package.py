@@ -1,9 +1,12 @@
+from importlib.metadata import version as distribution_version
+
 import rid
 import rid.api
 
 
 def test_package_has_version():
-    assert rid.__version__ == "1.0.0"
+    assert rid.__version__ == distribution_version("ridpy")
+    assert rid.__version__
 
 
 def test_public_api_is_exported():
