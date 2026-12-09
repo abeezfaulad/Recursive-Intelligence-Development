@@ -85,6 +85,7 @@ A name-only match remains provisional. Unmatched and ambiguous rows must remain 
 - The public Clowder file pages are accessible and identify both workbooks as Public and PROCESSED. Their published SHA-256 values match the metadata listed above; the license field is blank.
 - GitHub Actions workflow #647 attempted the three plausible download routes `/clowder/api/files/{id}/download`, `/api/files/{id}/download`, and `/files/{id}/download`; all returned HTTP 404 for both file IDs.
 - Workflow #648 is capturing the raw file-page HTML and references to download/API routes so the actual UI download path can be identified. Until the resulting artifact is inspected, the file bytes remain unavailable and no local checksum verification is claimed.
+- The captured HTML from workflow #648 revealed the actual JavaScript download route: `/files/{id}/blob` (the `downloadFile()` function opens this path). Validation workflow #649 now tries that route first and records the bytes plus checksum verification in its artifact. The workbook remains unverified until that artifact is inspected.
 
 ## Retrieval blocker
 
