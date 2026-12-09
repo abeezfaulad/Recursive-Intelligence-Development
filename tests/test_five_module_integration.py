@@ -161,3 +161,43 @@ def test_ckee_preserves_provenance_and_never_claims_a_causal_effect():
 def test_ckee_rejects_non_real_or_non_finite_utility(value):
     with pytest.raises(ValueError, match="finite real number"):
         ScenarioOutcome("invalid", "invalid utility", value)
+
+
+def test_engine_rejects_stale_evaluation_after_concurrent_commit():
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+
+    store = VersionedKnowledgeStore({"count": 0})
+    framework = RIDFramework({}, knowledge_store=store, retention_budget=0.1)
+    entered = Event()
+    release = Event()
+
+    def evaluator(_candidate):
+        entered.set()
+        assert release.wait(timeout=10)
+        return {"future_gains": [0.8, 0.9], "old_task_damages": [0.0, 0.0]}
+
+    candidate = Candidate("stale-engine-candidate", "stale update")
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        future = pool.submit(framework.evaluate_and_apply, [candidate], evaluator)
+        assert entered.wait(timeout=10)
+        concurrent = evaluate_candidate(
+            Candidate("concurrent-store-candidate", "concurrent update"),
+            [0.8, 0.9],
+            [0.0, 0.0],
+        )
+        store.apply(concurrent, {"count": 1}, expected_version=0)
+        release.set()
+        result = future.result(timeout=10)
+
+    assert result.committed_version is None
+    assert result.selected is None
+    stale_report = next(
+        item for item in result.evaluations
+        if item.candidate.candidate_id == "stale-engine-candidate"
+    )
+    assert stale_report.accepted is False
+    assert "concurrent_knowledge_update" in stale_report.reasons
+    assert store.current.version == 1
+    assert store.current.state["count"] == 1
+    assert len(store.history) == 2
