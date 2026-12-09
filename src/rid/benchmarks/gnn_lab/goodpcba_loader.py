@@ -221,6 +221,6 @@ def build_goodpcba_loaders(
         "scaffold_group_audit": group_audit,
         "official_ood_test_loaded_by_model_loader": False,
         "official_ood_test_used_for_model_training_or_evaluation": False,
-        "preflight_inspected_ood_test_metadata": True,
+        "preflight_inspected_ood_test_metadata": False,
     }
     return loaders, metadata
