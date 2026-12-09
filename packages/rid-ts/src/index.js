@@ -113,6 +113,10 @@ export function computeFlis(interventions, coalitionLosses) {
     return { intervention: id, value };
   });
 
+  if (shapleyValues.some((row) => !Number.isFinite(row.value))) {
+    throw new RangeError("FLIS arithmetic produced a non-finite result");
+  }
+
   return { interventions: [...interventions], baselineLoss, improvements, interactions, shapleyValues };
 }
 
