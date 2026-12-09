@@ -139,8 +139,12 @@ independent. See [integrated pipeline documentation](docs/architecture/PIPELINE.
 RID exposes decision-explanation and FLIS-approximation audit helpers:
 `explain_candidate_evaluation` checks that a recorded decision agrees with
 the supplied per-update policy, while `audit_flis_approximation` recomputes
-the stated Taylor remainder formula. Neither helper certifies statistical
-coverage or the caller-supplied third-derivative bound.
+the stated Taylor remainder formula. The separate
+`binary_logistic_affine_third_derivative_bound` helper derives a uniform bound
+for affine-logit binary logistic loss only. Neither the audit helper nor that
+narrow certificate establishes statistical coverage, certifies caller-supplied
+baseline gradient/Hessian values, or proves bounds for arbitrary neural/GNN or
+multiclass objectives.
 
 An optional fixed-reference cumulative retention ledger can be enabled with
 `cumulative_retention_budget` and `retention_reference_id` on
@@ -160,7 +164,7 @@ and [experiment reproducibility](docs/research/REPRODUCIBILITY.md).
 
 RID provides the canonical `rid` Python import namespace. The public API exposes the names listed in `rid.api.__all__` from the canonical `rid` namespace. The PyPI distribution name is `ridpy`; install it with `pip install ridpy`. See the [v1 API compatibility policy](docs/architecture/API_COMPATIBILITY.md). The previously published `relavect` distribution remains separate and unchanged.
 
-RID is distributed as one package, `ridpy`, with optional `dev` and `gnn` extras. OGB data access is not part of the current supported release path because source-specific data rights and S1 preregistration have not been verified. The five modules share one core framework and should remain version-aligned rather than becoming independently versioned packages. Common components are available from `rid.api`:
+RID is distributed as one package, `ridpy`, with optional `dev`, `structural`, `gnn`, `nn`, and `torch` extras. There is no supported `[ogb]` extra. OGB data access is not part of the current supported release path because source-specific data rights and S1 preregistration have not been verified. The five modules share one core framework and should remain version-aligned rather than becoming independently versioned packages. Common components are available from `rid.api`:
 
 ```python
 from rid.api import (
@@ -305,7 +309,7 @@ self-modification pathways.
 - [x] Formulate FLIS and conditional transfer/retention theorem directions.
 - [x] Implement exact finite-set FLIS analysis.
 - [x] Implement a second-order gradient/Hessian FLIS approximation with deterministic truncation bounds conditional on a caller-supplied uniform third-derivative bound.
-- [ ] Add model-specific derivative extraction and a defensible procedure for obtaining/certifying the third-derivative bound.
+- [x] Derive and implement a uniform third-derivative bound for affine-logit binary logistic loss from its intervention design matrix; general nonlinear/neural/GNN/multiclass objectives and baseline gradient/Hessian numerical-error certification remain open.
 - [x] Implement minimal interfaces for all five modules.
 - [x] Integrate an evaluator-driven RID research loop.
 - [x] Add a two-stage discovery/validation API that commits only after the validation gate passes (automated tests verified in CI).
