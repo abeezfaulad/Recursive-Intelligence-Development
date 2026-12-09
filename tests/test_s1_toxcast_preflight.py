@@ -3,7 +3,10 @@ import hashlib
 
 import pytest
 
-from rid.benchmarks.s1_toxcast_preflight import (\n    _allocate_scaffolds,\n    build_toxcast_preflight,\n)
+from rid.benchmarks.s1_toxcast_preflight import (
+    _allocate_scaffolds,
+    build_toxcast_preflight,
+)
 
 
 def _write_fixture(path, *, query_labels=None):
@@ -40,8 +43,8 @@ def _write_fixture(path, *, query_labels=None):
 def test_preflight_is_deterministic_and_splits_tasks_and_scaffolds(tmp_path):
     path = tmp_path / "toxcast.csv"
     digest = _write_fixture(path)
-    first = build_toxcast_preflight(path, expected_sha256=digest)
-    second = build_toxcast_preflight(path, expected_sha256=digest)
+    first = build_toxcast_preflight(path, expected_sha256=digest, minimum_confirmatory_support_tasks=5)
+    second = build_toxcast_preflight(path, expected_sha256=digest, minimum_confirmatory_support_tasks=5)
     assert first == second
     assert first["status"] == "preflight_passed_not_preregistered"
     assert first["allocation"]["task_role_counts"] == {
