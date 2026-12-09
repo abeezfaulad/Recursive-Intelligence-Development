@@ -70,7 +70,10 @@ def _normalize_coalition_losses(losses, items):
             raw_members = tuple(raw_coalition)
         except TypeError as exc:
             raise ValueError("coalition keys must be iterable") from exc
-        coalition = frozenset(raw_members)
+        try:
+            coalition = frozenset(raw_members)
+        except TypeError as exc:
+            raise ValueError("coalition members must be hashable intervention identifiers") from exc
         if len(coalition) != len(raw_members):
             raise ValueError("coalition contains duplicate intervention identifiers")
         if not coalition <= known:
@@ -142,12 +145,12 @@ def compute_flis(
     No sampling is performed.
     """
     items = tuple(interventions)
-    if len(set(items)) != len(items):
-        raise ValueError("intervention identifiers must be unique")
     try:
-        hash(items)
+        unique_count = len(set(items))
     except TypeError as exc:
         raise ValueError("intervention identifiers must be hashable") from exc
+    if unique_count != len(items):
+        raise ValueError("intervention identifiers must be unique")
 
     losses = _normalize_coalition_losses(coalition_losses, items)
     baseline = losses[frozenset()]
@@ -182,7 +185,12 @@ def compute_flis(
         expected_orders = set(permutations(items))
         observed = {}
         for raw_order, raw_loss in ordered_losses.items():
-            order = tuple(raw_order)
+            if isinstance(raw_order, (str, bytes)):
+                raise ValueError("ordered loss keys must be sequences, not strings or bytes")
+            try:
+                order = tuple(raw_order)
+            except TypeError as exc:
+                raise ValueError("ordered loss keys must be iterable sequences") from exc
             if order not in expected_orders:
                 raise ValueError("ordered loss mapping contains an invalid order")
             if order in observed:
