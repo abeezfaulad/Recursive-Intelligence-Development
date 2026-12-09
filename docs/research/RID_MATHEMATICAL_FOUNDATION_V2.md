@@ -73,6 +73,77 @@ For nonconvex neural networks this contraction is not automatic and must be prov
 
 **Interpretation.** The theorem bounds discrepancy between two adapted systems; it does not show either has low risk or that RID is better. Graph similarity alone does not imply (T2), and unrelated parameter coordinates cannot be compared by Euclidean distance without an alignment map.
 
+### Model-specific corollary — the implemented ridge few-shot adapter
+
+The abstract contraction assumption is not needed for every learner. RIDPy's
+`RidgeFewShotRegressor` has a closed-form support-set solution, for which a
+direct perturbation bound can be proved. This is a concrete instantiation for
+the ridge adapter only; it is not a bound for the ReLU MLP or GINE models.
+
+Let \(U,V\in\mathbb R^{n\times p}\) be two aligned support-feature matrices
+with the same target vector \(y\). Write \(H=I-\mathbf1\mathbf1^\top/n\),
+\(X=HU\), \(Z=HV\), \(y_c=Hy\), and let \(\bar u,\bar v,\bar y\)
+be their column/target means. For \(\alpha>0\), the ridge slopes are
+\[
+w_U=(X^\top X+\alpha I)^{-1}X^\top y_c,\qquad
+w_V=(Z^\top Z+\alpha I)^{-1}Z^\top y_c,
+\]
+with unregularized intercepts \(b_U=\bar y-\bar u^\top w_U\) and
+\(b_V=\bar y-\bar v^\top w_V\).
+
+Assume
+\[
+\|X\|_2,\|Z\|_2\le M,\quad
+\|U-V\|_2\le\delta,\quad
+\|\bar u\|_2,\|\bar v\|_2\le M_\mu.
+\]
+Then
+\[
+\boxed{\|w_U-w_V\|_2\le C_w\delta,\qquad
+C_w=\frac{\|y_c\|_2}{\alpha}\left(1+\frac{2M^2}{\alpha}\right).}
+\]
+Also,
+\[
+\boxed{|b_U-b_V|\le
+\left(M_\mu C_w+\frac{M\|y_c\|_2}{\alpha\sqrt n}\right)\delta.}
+\]
+
+**Proof.** Put \(A_X=X^\top X+\alpha I\) and
+\(A_Z=Z^\top Z+\alpha I\). Both inverse operator norms are at most
+\(1/\alpha\). Subtract the normal equations and use
+\[
+\|X^\top y_c-Z^\top y_c\|\le\delta\|y_c\|,
+\quad
+\|A_X-A_Z\|\le(\|X\|+\|Z\|)\|X-Z\|\le2M\delta,
+\]
+plus \(\|w_V\|\le M\|y_c\|/\alpha\). This gives the slope bound.
+Since \(\|\bar u-\bar v\|\le\delta/\sqrt n\), subtracting the intercept
+formulas gives the second inequality. \(\square\)
+
+For a common query target \(y_q\), query feature rows \(u_q,v_q\) satisfying
+\(\|u_q\|\le M_q\), \(\|u_q-v_q\|\le\delta_q\), and
+\(|y_q|\le Y\), define
+\[
+D_p=(M_q+M_\mu)C_w\delta+
+\left(\delta_q+\frac{\delta}{\sqrt n}\right)
+\frac{M\|y_c\|}{\alpha},\quad
+P=|\bar y|+(M_q+M_\mu)\frac{M\|y_c\|}{\alpha}.
+\]
+Then the two predictions differ by at most \(D_p\), both predictions have
+absolute value at most \(P\), and their squared query losses differ by at
+most
+\[
+\boxed{2(P+Y)D_p.}
+\]
+If the support-feature and query-feature maps obey
+\(\delta\le L_Sd_G\) and \(\delta_q\le L_Qd_G\), this is an explicit
+few-shot query-risk stability bound proportional to \(d_G\).
+
+This result is useful only when the feature-alignment and operator-norm
+conditions are verified for the chosen representation. It covers the
+implemented ridge adapter with shared support labels and query targets; it
+does not establish these conditions for the current neural/GINE pipeline.
+
 ## 3. Theorem II — FLIS coalition selection regret
 
 Let \(\mathcal A\subseteq2^N\) be a finite, predeclared admissible coalition family. Let \(F(S)\) be the population future-task query-risk improvement of coalition \(S\) over a fixed no-intervention arm, using the same support/query protocol. Suppose an estimate obeys the simultaneous event
