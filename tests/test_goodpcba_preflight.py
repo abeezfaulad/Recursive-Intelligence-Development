@@ -6,6 +6,7 @@ import pytest
 from rid.benchmarks.gnn_lab.goodpcba_preflight import (
     _graph_vector,
     _summarize_labels,
+    run_preflight,
     partition_validation_groups,
     validate_group_disjointness,
 )
@@ -78,3 +79,8 @@ def test_label_summary_allows_graphs_with_no_observed_tasks():
 def test_label_summary_rejects_non_binary_observed_values():
     with pytest.raises(ValueError, match="must be binary"):
         _summarize_labels(np.asarray([[0.0, 2.0]]), 1, "fixture.pt")
+
+
+def test_retired_goodpcba_preflight_fails_closed(tmp_path):
+    with pytest.raises(RuntimeError, match="GOOD-PCBA preflight is retired"):
+        run_preflight(tmp_path / "untrusted.zip")
