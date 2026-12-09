@@ -222,7 +222,9 @@ def test_python_supply_chain_audit_uses_committed_platform_lock():
 
 def test_stable_release_validation_fails_closed_without_main_branch_protection():
     workflow = (WORKFLOWS / "release.yml").read_text(encoding="utf-8")
-    assert "administration: read" in workflow
+    assert "administration: read" not in workflow
+    assert "RID_PROTECTION_AUDIT_TOKEN" in workflow
+    assert "configure RID_PROTECTION_AUDIT_TOKEN" in workflow
     assert 'branches/main/protection' in workflow
     assert ".required_pull_request_reviews.required_approving_review_count >= 1" in workflow
     assert ".required_status_checks.strict == true" in workflow
