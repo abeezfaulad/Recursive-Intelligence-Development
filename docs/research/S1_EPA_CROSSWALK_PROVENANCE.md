@@ -80,6 +80,12 @@ Each of the 617 legacy task columns must have one row with at least:
 
 A name-only match remains provisional. Unmatched and ambiguous rows must remain visible; do not silently drop tasks or force a match.
 
+## Retrieval attempts
+
+- The public Clowder file pages are accessible and identify both workbooks as Public and PROCESSED. Their published SHA-256 values match the metadata listed above; the license field is blank.
+- GitHub Actions workflow #647 attempted the three plausible download routes `/clowder/api/files/{id}/download`, `/api/files/{id}/download`, and `/files/{id}/download`; all returned HTTP 404 for both file IDs.
+- Workflow #648 is capturing the raw file-page HTML and references to download/API routes so the actual UI download path can be identified. Until the resulting artifact is inspected, the file bytes remain unavailable and no local checksum verification is claimed.
+
 ## Retrieval blocker
 
 The official annotation workbook record is public and its checksum is published, but the file bytes were not successfully retrieved by the available download path during this run. The 7.5 GB summary ZIP is unnecessary for the first crosswalk step if the individual 1.1 MB annotation workbook and companion target-mapping workbook can be downloaded directly. Until the workbook bytes are downloaded and the SHA-256 is verified, no parser output or endpoint-level crosswalk can honestly be claimed.
