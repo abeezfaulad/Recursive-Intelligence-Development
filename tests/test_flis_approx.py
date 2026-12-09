@@ -209,3 +209,29 @@ def test_face_local_certificate_never_replaces_a_tighter_global_bound():
     global_bound = (2.0 + 2.0 ** 1.5) / 6.0
     assert result.absolute_error_bounds[key] == pytest.approx(global_bound)
     assert result.bound_methods[key] == "global_operator_norm_taylor"
+
+
+def test_rejects_non_finite_approximation_estimate_from_finite_derivatives():
+    with pytest.raises(ValueError, match="interaction estimate"):
+        approximate_flis_from_loss_derivatives(
+            [-1.7e308],
+            [[-1.7e308]],
+            third_derivative_bound=0.0,
+        )
+
+
+def test_interval_rejects_overflowing_endpoints():
+    result = approximate_flis_from_loss_derivatives(
+        [0.0],
+        [[0.0]],
+        third_derivative_bound=1.0,
+    )
+    key = frozenset({0})
+    from dataclasses import replace
+    forged = replace(
+        result,
+        interactions={key: 1.7e308},
+        absolute_error_bounds={key: 1.7e308},
+    )
+    with pytest.raises(ValueError, match="interval exceeds"):
+        forged.interval((0,))
