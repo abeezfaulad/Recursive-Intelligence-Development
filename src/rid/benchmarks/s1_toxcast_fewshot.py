@@ -35,60 +35,85 @@ def _family_cluster_bootstrap(
     seed: int,
     replicates: int = 2000,
 ) -> dict:
+    """Summarize paired task risks with families as the resampling units.
+
+    The task-weighted mean and equal-family-weighted mean are both reported.
+    The bootstrap interval targets the equal-family-weighted estimand: first
+    average task differences within each family, then resample family means.
+    """
     task_ids = sorted(differences_by_task)
     if set(task_ids).difference(task_groups_by_id):
         raise ValueError("task group mapping is missing one or more observed task IDs")
+    if replicates < 1:
+        raise ValueError("bootstrap replicates must be positive")
 
     families: dict[str, list[int]] = {}
     for task_id in task_ids:
         families.setdefault(task_groups_by_id[task_id], []).append(task_id)
 
-    observed = (
+    task_weighted_mean = (
         float(np.mean([differences_by_task[task_id] for task_id in task_ids]))
         if task_ids else None
     )
-    wins = (
+    task_win_fraction = (
         float(np.mean([differences_by_task[task_id] < 0.0 for task_id in task_ids]))
         if task_ids else None
     )
+    family_means = {
+        family: float(np.mean([differences_by_task[task_id] for task_id in members]))
+        for family, members in families.items()
+    }
+    family_weighted_mean = (
+        float(np.mean(list(family_means.values()))) if family_means else None
+    )
+    family_win_fraction = (
+        float(np.mean([value < 0.0 for value in family_means.values()]))
+        if family_means else None
+    )
+
+    base = {
+        # Backwards-compatible alias; explicitly task-weighted.
+        "mean_candidate_minus_control": task_weighted_mean,
+        "mean_task_weighted_candidate_minus_control": task_weighted_mean,
+        "mean_family_weighted_candidate_minus_control": family_weighted_mean,
+        "candidate_wins_task_fraction": task_win_fraction,
+        "candidate_wins_family_fraction": family_win_fraction,
+        "task_count": len(task_ids),
+        "family_cluster_count": len(families),
+        "bootstrap_replicates": 0,
+    }
     if len(families) < 2:
         return {
+            **base,
             "status": "insufficient_independent_clusters_for_interval",
-            "mean_candidate_minus_control": observed,
             "family_cluster_bootstrap_95pct_interval": None,
-            "candidate_wins_task_fraction": wins,
-            "task_count": len(task_ids),
-            "family_cluster_count": len(families),
-            "bootstrap_replicates": 0,
             "interpretation": (
                 "no interval computed: at least two observed task groups are required; "
                 "a one-group smoke run is a pipeline check, not inferential evidence"
             ),
         }
+
     rng = np.random.default_rng(seed)
-    family_names = sorted(families)
+    family_names = sorted(family_means)
+    observed_family_means = np.asarray(
+        [family_means[name] for name in family_names], dtype=np.float64
+    )
     bootstrap_means = np.empty(replicates, dtype=np.float64)
     for index in range(replicates):
-        sampled = rng.choice(family_names, size=len(family_names), replace=True)
-        sampled_values = [
-            differences_by_task[task_id]
-            for family in sampled
-            for task_id in families[str(family)]
-        ]
-        bootstrap_means[index] = float(np.mean(sampled_values))
+        sampled_indices = rng.integers(0, len(family_names), size=len(family_names))
+        bootstrap_means[index] = float(np.mean(observed_family_means[sampled_indices]))
     lower, upper = np.quantile(bootstrap_means, [0.025, 0.975])
     return {
-        "mean_candidate_minus_control": observed,
+        **base,
+        "status": "descriptive_family_cluster_bootstrap",
         "family_cluster_bootstrap_95pct_interval": [float(lower), float(upper)],
-        "candidate_wins_task_fraction": float(np.mean([
-            differences_by_task[task_id] < 0.0 for task_id in task_ids
-        ])),
-        "task_count": len(task_ids),
-        "family_cluster_count": len(families),
         "bootstrap_replicates": replicates,
-        "interpretation": "development-only descriptive interval; provisional assay families are not validated independent units",
+        "interval_estimand": "equal-weight mean of within-family mean task differences",
+        "interpretation": (
+            "development-only descriptive interval; provisional assay families are "
+            "not validated independent units"
+        ),
     }
-
 
 def _run_one_seed(
     *,
