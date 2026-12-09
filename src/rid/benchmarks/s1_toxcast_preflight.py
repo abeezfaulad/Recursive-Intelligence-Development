@@ -1,0 +1,422 @@
+"""Outcome-blind ToxCast S1 preflight for scaffold-disjoint few-shot transfer.
+
+This module freezes task-identity and compound-scaffold allocations before
+confirmatory query labels are read. Only training-side labels are parsed for
+support feasibility and support-set construction. Query labels are not parsed
+or summarized by this preflight.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import gzip
+import hashlib
+import json
+import math
+from pathlib import Path
+from typing import Iterable
+
+
+DEFAULT_SMILES_COLUMN = "smiles"
+DEFAULT_ID_COLUMN = "compound_id"
+DEFAULT_SCAFFOLD_COLUMN = "scaffold_id"
+DEFAULT_MIN_CONFIRMATORY_SUPPORT_TASKS = 80
+
+
+def sha256_file(path: str | Path) -> str:
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _stable_key(seed: int, namespace: str, value: str) -> str:
+    payload = f"RID-S1-TOXCAST-v1|{seed}|{namespace}|{value}".encode("utf-8")
+    return hashlib.sha256(payload).hexdigest()
+
+
+def _read_csv(path: Path) -> tuple[list[str], list[dict[str, str]]]:
+    opener = gzip.open if path.suffix.lower() == ".gz" else open
+    with opener(path, "rt", encoding="utf-8-sig", newline="") as stream:
+        reader = csv.DictReader(stream)
+        if not reader.fieldnames:
+            raise ValueError("input CSV must have a header")
+        rows = list(reader)
+        if not rows:
+            raise ValueError("input CSV must contain at least one compound")
+        if any(None in row for row in rows):
+            raise ValueError("CSV rows have more fields than the header")
+        return list(reader.fieldnames), rows
+
+
+def _rdkit_scaffolds(smiles_values: Iterable[str]) -> tuple[list[str], list[str]]:
+    try:
+        from rdkit import Chem
+        from rdkit.Chem.Scaffolds import MurckoScaffold
+    except ImportError as exc:
+        raise ImportError(
+            'RDKit is required to derive Bemis-Murcko scaffolds. '
+            'Install with python -m pip install "ridpy[toxcast]". '
+            "Alternatively, provide an audited scaffold column."
+        ) from exc
+
+    canonical: list[str] = []
+    scaffolds: list[str] = []
+    for row_number, smiles in enumerate(smiles_values, start=2):
+        molecule = Chem.MolFromSmiles(smiles)
+        if molecule is None:
+            raise ValueError(f"invalid SMILES at CSV row {row_number}")
+        canonical_smiles = Chem.MolToSmiles(
+            molecule, canonical=True, isomericSmiles=True
+        )
+        scaffold_molecule = MurckoScaffold.GetScaffoldForMol(molecule)
+        scaffold = Chem.MolToSmiles(
+            scaffold_molecule, canonical=True, isomericSmiles=True
+        )
+        # Empty Murcko scaffolds are common for acyclic molecules. Keep each
+        # distinct acyclic structure in its own group rather than one giant group.
+        if not scaffold:
+            scaffold = f"ACYCLIC::{canonical_smiles}"
+        canonical.append(canonical_smiles)
+        scaffolds.append(scaffold)
+    return canonical, scaffolds
+
+
+def _allocate_scaffolds(scaffolds: list[str], seed: int) -> dict[str, str]:
+    unique = sorted(set(scaffolds))
+    if len(unique) < 20:
+        raise ValueError("at least 20 distinct scaffold groups are required")
+    ranked = sorted(unique, key=lambda value: _stable_key(seed, "scaffold", value))
+    n_train = int(math.floor(0.70 * len(ranked)))
+    n_discovery = int(math.floor(0.15 * len(ranked)))
+    if n_train < 1 or n_discovery < 1 or len(ranked) - n_train - n_discovery < 1:
+        raise ValueError("not enough scaffold groups for train/discovery/confirmatory split")
+    return {
+        scaffold: (
+            "train" if index < n_train else
+            "discovery" if index < n_train + n_discovery else
+            "confirmatory"
+        )
+        for index, scaffold in enumerate(ranked)
+    }
+
+
+def _allocate_tasks(task_names: list[str], seed: int) -> dict[str, str]:
+    if len(task_names) < 20:
+        raise ValueError("at least 20 assay tasks are required")
+    if len(set(task_names)) != len(task_names):
+        raise ValueError("assay task names must be unique")
+    ranked = sorted(task_names, key=lambda value: _stable_key(seed, "task", value))
+    n_meta = int(math.floor(0.50 * len(ranked)))
+    n_development = int(math.floor(0.25 * len(ranked)))
+    return {
+        task: (
+            "meta_train" if index < n_meta else
+            "development" if index < n_meta + n_development else
+            "confirmatory"
+        )
+        for index, task in enumerate(ranked)
+    }
+
+
+def _parse_training_label(value: str, *, row_id: str, task: str) -> int | None:
+    normalized = value.strip()
+    if normalized in {"", "NA", "NaN", "nan", "null", "None", "-1"}:
+        return None
+    try:
+        numeric = float(normalized)
+    except ValueError as exc:
+        raise ValueError(
+            f"non-numeric training label for compound {row_id!r}, task {task!r}"
+        ) from exc
+    if numeric not in (0.0, 1.0):
+        raise ValueError(
+            f"observed training label must be 0 or 1 for compound {row_id!r}, "
+            f"task {task!r}; got {normalized!r}"
+        )
+    return int(numeric)
+
+
+def _select_support(
+    rows: list[dict[str, str]],
+    task_names: list[str],
+    row_ids: list[str],
+    scaffolds: list[str],
+    scaffold_split: dict[str, str],
+    seed: int,
+    shots_per_class: int,
+) -> tuple[dict[str, list[str]], dict[str, dict]]:
+    train_indices = [
+        index for index, scaffold in enumerate(scaffolds)
+        if scaffold_split[scaffold] == "train"
+    ]
+    support_sets: dict[str, list[str]] = {}
+    audit: dict[str, dict] = {}
+    for task in task_names:
+        by_class: dict[int, dict[str, list[int]]] = {0: {}, 1: {}}
+        for index in train_indices:
+            label = _parse_training_label(
+                rows[index][task], row_id=row_ids[index], task=task
+            )
+            if label is not None:
+                by_class[label].setdefault(scaffolds[index], []).append(index)
+
+        selected: list[str] = []
+        class_counts: dict[str, int] = {}
+        for label in (1, 0):
+            candidates = sorted(
+                by_class[label],
+                key=lambda scaffold: _stable_key(
+                    seed, f"support:{task}:{label}", scaffold
+                ),
+            )
+            class_counts[str(label)] = len(candidates)
+            if len(candidates) < shots_per_class:
+                continue
+            for scaffold in candidates[:shots_per_class]:
+                indices = sorted(
+                    by_class[label][scaffold],
+                    key=lambda index: _stable_key(
+                        seed, f"support-row:{task}:{label}", row_ids[index]
+                    ),
+                )
+                selected.append(row_ids[indices[0]])
+
+        feasible = (
+            class_counts["1"] >= shots_per_class
+            and class_counts["0"] >= shots_per_class
+            and len(selected) == 2 * shots_per_class
+            and len(set(selected)) == len(selected)
+        )
+        audit[task] = {
+            "training_positive_scaffold_count": class_counts["1"],
+            "training_negative_scaffold_count": class_counts["0"],
+            "support_feasible": bool(feasible),
+        }
+        if feasible and scaffold_split:
+            support_sets[task] = selected
+    return support_sets, audit
+
+
+def build_toxcast_preflight(
+    csv_path: str | Path,
+    *,
+    expected_sha256: str,
+    seed: int = 20261209,
+    smiles_column: str = DEFAULT_SMILES_COLUMN,
+    id_column: str = DEFAULT_ID_COLUMN,
+    scaffold_column: str = DEFAULT_SCAFFOLD_COLUMN,
+    task_columns: list[str] | None = None,
+    shots_per_class: int = 5,
+    minimum_confirmatory_support_tasks: int = DEFAULT_MIN_CONFIRMATORY_SUPPORT_TASKS,
+    output_path: str | Path | None = None,
+) -> dict:
+    """Create a frozen S1 task/scaffold manifest without reading query labels.
+
+    Task IDs are allocated by a seeded hash of assay names before any label
+    values are parsed. Compound scaffolds are allocated independently of labels.
+    Only rows assigned to the training compound partition are label-parsed.
+    """
+    source = Path(csv_path)
+    actual_sha256 = sha256_file(source)
+    if actual_sha256.lower() != expected_sha256.lower():
+        raise ValueError(
+            f"dataset SHA-256 mismatch: expected {expected_sha256}, got {actual_sha256}"
+        )
+    if seed < 0 or shots_per_class < 1 or minimum_confirmatory_support_tasks < 1:
+        raise ValueError("seed must be non-negative and task/support minima positive")
+
+    headers, rows = _read_csv(source)
+    if smiles_column not in headers:
+        raise ValueError(f"missing SMILES column {smiles_column!r}")
+    if task_columns is None:
+        excluded = {smiles_column, id_column, scaffold_column, "cid", "name"}
+        task_columns = [name for name in headers if name not in excluded]
+    if not task_columns or any(name not in headers for name in task_columns):
+        raise ValueError("task_columns must name at least one existing label column")
+    if len(set(task_columns)) != len(task_columns):
+        raise ValueError("task_columns must be unique")
+
+    smiles = [row[smiles_column].strip() for row in rows]
+    if any(not value for value in smiles):
+        raise ValueError("SMILES values must be non-empty")
+
+    if scaffold_column in headers and all(row[scaffold_column].strip() for row in rows):
+        scaffolds = [row[scaffold_column].strip() for row in rows]
+        canonical = None
+    else:
+        canonical, scaffolds = _rdkit_scaffolds(smiles)
+
+    if id_column in headers and all(row[id_column].strip() for row in rows):
+        row_ids = [row[id_column].strip() for row in rows]
+    elif canonical is not None:
+        row_ids = canonical
+    else:
+        row_ids = [f"row:{index}" for index in range(len(rows))]
+    if len(set(row_ids)) != len(row_ids):
+        raise ValueError(
+            "compound identifiers are not unique; deduplicate compounds before splitting"
+        )
+
+    scaffold_split = _allocate_scaffolds(scaffolds, seed)
+    task_roles = _allocate_tasks(task_columns, seed)
+    support_sets, support_audit = _select_support(
+        rows, task_columns, row_ids, scaffolds, scaffold_split,
+        seed, shots_per_class,
+    )
+
+    confirmatory_tasks = [
+        task for task, role in task_roles.items() if role == "confirmatory"
+    ]
+    eligible_confirmatory = [
+        task for task in confirmatory_tasks if support_audit[task]["support_feasible"]
+    ]
+    meta_train_tasks = [
+        task for task, role in task_roles.items() if role == "meta_train"
+    ]
+    development_tasks = [
+        task for task, role in task_roles.items() if role == "development"
+    ]
+    group_counts = {
+        split: sum(role == split for role in scaffold_split.values())
+        for split in ("train", "discovery", "confirmatory")
+    }
+    compound_counts = {
+        split: sum(scaffold_split[scaffold] == split for scaffold in scaffolds)
+        for split in ("train", "discovery", "confirmatory")
+    }
+    pipeline_sha = sha256_file(Path(__file__))
+    minimum_passed = len(eligible_confirmatory) >= minimum_confirmatory_support_tasks
+
+    manifest = {
+        "schema_version": "rid-s1-toxcast-preflight-1",
+        "status": (
+            "preflight_passed_not_preregistered"
+            if minimum_passed else
+            "preflight_failed_insufficient_confirmatory_support_tasks"
+        ),
+        "dataset": {
+            "name": "MoleculeNet ToxCast",
+            "source_file": source.name,
+            "sha256": actual_sha256,
+            "row_count": len(rows),
+            "task_count": len(task_columns),
+            "task_names": task_columns,
+            "smiles_column": smiles_column,
+            "compound_id_policy": (
+                f"column:{id_column}" if id_column in headers else
+                "canonical_isomeric_smiles" if canonical is not None else
+                "row_index_fallback"
+            ),
+            "scaffold_policy": (
+                f"provided_column:{scaffold_column}" if canonical is None else
+                "RDKit_Bemis_Murcko; empty_scaffold=ACYCLIC+canonical_isomeric_smiles"
+            ),
+        },
+        "allocation": {
+            "seed": seed,
+            "task_identity_roles": task_roles,
+            "task_role_counts": {
+                "meta_train": len(meta_train_tasks),
+                "development": len(development_tasks),
+                "confirmatory": len(confirmatory_tasks),
+            },
+            "compound_scaffold_roles": scaffold_split,
+            "compound_scaffold_group_counts": group_counts,
+            "compound_row_counts": compound_counts,
+            "compound_role_definition": {
+                "train": "70% of scaffold groups; supports and encoder training only",
+                "discovery": "15% of scaffold groups; development model selection only",
+                "confirmatory": "remaining 15% of scaffold groups; confirmatory query evaluation only",
+            },
+        },
+        "few_shot": {
+            "positive_shots": shots_per_class,
+            "negative_shots": shots_per_class,
+            "support_scaffolds_are_distinct_across_classes": True,
+            "confirmatory_task_count": len(confirmatory_tasks),
+            "confirmatory_support_feasible_task_count": len(eligible_confirmatory),
+            "minimum_confirmatory_support_feasible_tasks": minimum_confirmatory_support_tasks,
+            "confirmatory_support_sets": {
+                task: support_sets[task]
+                for task in eligible_confirmatory if task in support_sets
+            },
+            "support_audit": support_audit,
+            "support_feasible_development_tasks": [
+                task for task in development_tasks if support_audit[task]["support_feasible"]
+            ],
+        },
+        "leakage_controls": {
+            "task_identity_allocation_precedes_label_parsing": True,
+            "scaffold_allocation_uses_no_labels": True,
+            "only_training_partition_label_values_parsed": True,
+            "discovery_query_label_values_read": False,
+            "confirmatory_query_label_values_read": False,
+            "missing_labels_preserved_as_missing": True,
+            "support_examples_use_distinct_scaffold_groups": True,
+            "compound_scaffold_groups_disjoint_across_roles": True,
+            "good_pcba_confirmatory_task_ids_reused": False,
+        },
+        "implementation": {
+            "pipeline_sha256": pipeline_sha,
+            "seeded_hash_allocation": "SHA-256 namespace-separated",
+        },
+        "limitations": [
+            "This is a data/task feasibility preflight, not a model experiment or a power analysis.",
+            "The 80-task threshold is an operational feasibility floor, not a claim of statistical power.",
+            "Task-level dependence and compound-level clustering require a predeclared confirmatory inference procedure.",
+            "Query label values are intentionally not inspected by this preflight.",
+            "No GOOD-PCBA task identities or outcomes are reused.",
+            "The raw dataset source, release, checksum, featurizer, and licensing record must be independently reviewed before preregistration.",
+        ],
+    }
+    if output_path is not None:
+        target = Path(output_path)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(json.dumps(manifest, indent=2, sort_keys=True), encoding="utf-8")
+    return manifest
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--csv", required=True, help="Pinned MoleculeNet ToxCast CSV or CSV.GZ")
+    parser.add_argument("--expected-sha256", required=True, help="Independently verified source-file SHA-256")
+    parser.add_argument("--output", default="s1-toxcast-preflight/manifest.json")
+    parser.add_argument("--seed", type=int, default=20261209)
+    parser.add_argument("--smiles-column", default=DEFAULT_SMILES_COLUMN)
+    parser.add_argument("--id-column", default=DEFAULT_ID_COLUMN)
+    parser.add_argument("--scaffold-column", default=DEFAULT_SCAFFOLD_COLUMN)
+    parser.add_argument("--shots-per-class", type=int, default=5)
+    parser.add_argument(
+        "--minimum-confirmatory-support-tasks",
+        type=int,
+        default=DEFAULT_MIN_CONFIRMATORY_SUPPORT_TASKS,
+    )
+    args = parser.parse_args()
+    manifest = build_toxcast_preflight(
+        args.csv,
+        expected_sha256=args.expected_sha256,
+        seed=args.seed,
+        smiles_column=args.smiles_column,
+        id_column=args.id_column,
+        scaffold_column=args.scaffold_column,
+        shots_per_class=args.shots_per_class,
+        minimum_confirmatory_support_tasks=args.minimum_confirmatory_support_tasks,
+        output_path=args.output,
+    )
+    print(json.dumps({
+        "status": manifest["status"],
+        "dataset": manifest["dataset"],
+        "task_role_counts": manifest["allocation"]["task_role_counts"],
+        "compound_scaffold_group_counts": manifest["allocation"]["compound_scaffold_group_counts"],
+        "few_shot": {
+            key: value for key, value in manifest["few_shot"].items()
+            if key != "confirmatory_support_sets" and key != "support_audit"
+        },
+        "output": args.output,
+    }, indent=2))
+
+
+if __name__ == "__main__":
+    main()
