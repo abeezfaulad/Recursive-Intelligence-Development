@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from scripts.research.audit_fsmol_metadata import audit_fsmol_metadata
+from rid.benchmarks.fsmol_metadata_audit import audit_fsmol_metadata
 
 
 def _write_inputs(tmp_path, task_lists, rows):
