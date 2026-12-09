@@ -19,13 +19,26 @@ jobs:
   higher-order-flis-remainder:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          # Fetch the advertised branch ref rather than asking Git to fetch
-          # the event SHA as if it were a remote ref.
-          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
+      - name: Download source archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHECKOUT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/zipball/${CHECKOUT_SHA}" \
+            --output rid-source.zip
+          mkdir rid-source
+          unzip -q rid-source.zip -d rid-source
+          source_dir="$(find rid-source -mindepth 1 -maxdepth 1 -type d -print -quit)"
+          test -n "${source_dir}"
+          echo "RID_SOURCE=${GITHUB_WORKSPACE}/${source_dir}" >> "${GITHUB_ENV}"
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
       - run: python -m pip install --upgrade pip pytest numpy
-      - run: python -m pytest -q tests/test_flis_higher_order_remainder.py
+      - name: Run mathematical theorem checks
+        working-directory: ${{ env.RID_SOURCE }}
+        run: python -m pytest -q tests/test_flis_higher_order_remainder.py tests/test_transfer_theorem_sanity.py
