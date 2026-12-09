@@ -19,7 +19,7 @@ This directory defines the portable, language-neutral deterministic core. In v2.
 
 The Python public API is intentionally not changed by this specification task. It is broader in identifier types, has no shared 20-item cap, exposes an optional factorial order-variance calculation, and does not return Shapley values directly. A future wire adapter must map its existing result to v2.0 request/result records without changing its scientific calculations.
 
-All three adapters run the same shared invalid-request corpus and must return the same stable error code for each case; the corpus is in `fixtures/flis-invalid-cases.json`. The Rust and TypeScript packages remain finite-set FLIS kernel implementations, not complete ports of ASSE, SDPE, SFS, LKR, or CKEE. Passing the fixture corpus means only that this deterministic operation conforms on the tested domain. It is not evidence of full RID parity, identical training behavior, identical random streams, or scientific superiority.
+All three adapters run the same shared invalid-request corpus and must return the same stable error code for each case; the corpus is in `invalid/flis-invalid-cases.json`. The Rust and TypeScript packages remain finite-set FLIS kernel implementations, not complete ports of ASSE, SDPE, SFS, LKR, or CKEE. Passing the fixture corpus means only that this deterministic operation conforms on the tested domain. It is not evidence of full RID parity, identical training behavior, identical random streams, or scientific superiority.
 
 ## Change control
 
