@@ -3,7 +3,7 @@ import hashlib
 
 import pytest
 
-from rid.benchmarks.s1_toxcast_preflight import build_toxcast_preflight
+from rid.benchmarks.s1_toxcast_preflight import (\n    _allocate_scaffolds,\n    build_toxcast_preflight,\n)
 
 
 def _write_fixture(path, *, query_labels=None):
@@ -57,18 +57,30 @@ def test_query_label_changes_do_not_change_support_feasibility_or_support_ids(tm
     first_path = tmp_path / "first.csv"
     second_path = tmp_path / "second.csv"
     digest = _write_fixture(first_path)
-    query_groups = {f"scaffold-{i}" for i in range(100)}
-    # The fixture's scaffold allocation is deterministic; query label values
-    # are changed for every scaffold, and the task/support split remains fixed.
+    # Mutate only non-training scaffolds. The labels are deliberately invalid
+    # strings there: parsing any query value must make this regression fail.
+    roles = _allocate_scaffolds([f"scaffold-{i}" for i in range(100)], 20261209)
+    query_groups = {group for group, role in roles.items() if role != "train"}
     changed_digest = _write_fixture(
         second_path,
         query_labels={group: "not-a-label" for group in query_groups},
     )
-    first = build_toxcast_preflight(first_path, expected_sha256=digest)
-    second = build_toxcast_preflight(second_path, expected_sha256=changed_digest)
+    first = build_toxcast_preflight(
+        first_path, expected_sha256=digest, minimum_confirmatory_support_tasks=5
+    )
+    second = build_toxcast_preflight(
+        second_path, expected_sha256=changed_digest, minimum_confirmatory_support_tasks=5
+    )
     assert first["allocation"]["task_identity_roles"] == second["allocation"]["task_identity_roles"]
     assert first["few_shot"]["confirmatory_support_sets"] == second["few_shot"]["confirmatory_support_sets"]
     assert first["few_shot"]["support_audit"] == second["few_shot"]["support_audit"]
+    for audit in first["few_shot"]["support_audit"].values():
+        assert not set(audit["selected_positive_scaffold_ids"]).intersection(
+            audit["selected_negative_scaffold_ids"]
+        )
+        if audit["support_feasible"]:
+            assert len(audit["selected_positive_scaffold_ids"]) == 5
+            assert len(audit["selected_negative_scaffold_ids"]) == 5
 
 
 def test_wrong_dataset_hash_fails_closed(tmp_path):
