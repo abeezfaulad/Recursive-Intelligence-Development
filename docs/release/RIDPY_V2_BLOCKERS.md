@@ -53,3 +53,12 @@ A blocker is closed only when its exit condition is evidenced in the repository 
 
 
 | B-18 | High | OGB MolHIV is not an approved replacement; upstream data rights are unverified and historical PRs auto-ran one-epoch smokes | OGB documentation describes MoleculeNet lineage but does not establish source-specific rights; ten small CI output artifacts are recorded in the PR #126 tracker | PR #134 now hard-disables the data-smoke job with `if: false`; it cannot run until an explicit reviewed code change follows source-rights review and S1 preregistration. Delete or allow expiry of historical artifacts under retention policy |
+
+
+## 2026-12-09 — Principal long-run follow-up
+
+- OGB data access has been removed entirely from the updated PR #134 workflow: no `workflow_dispatch`, no data-smoke job, no OGB download/training step, and no data artifact upload. Its latest commit is `41eb5860703d8074ee7b083e0a94afecf0c447babe4b817f7799585bf2a53bf1`. The preceding head's validation job passed and its data-smoke job was skipped; the new head has not yet produced a CI run.
+- PR #128 stable release validation had a malformed raw-regex escape for parsing `CITATION.cff`; corrected on the branch at commit `1a43b7d38b9276944dee04ba9555c72dca12f9472fbc35a41c2fb5e296ec2ff8`. New exact-head CI has not yet run, and GitHub currently reports the PR as not mergeable. Main still remains exposed to the old tag-triggered publisher until an approved integration occurs.
+- The release-validation workflow expects `2.0.0`, while the inspected main metadata remains `1.0.0`; the alpha branch is `2.0.0a1`. This is a deliberate release blocker, not a reason to change the version prematurely.
+- Exact-head PR CI for #124–#127 and #129–#133 completed successfully on the inspected heads. Their OGB validation workflow's data-smoke job was skipped. PR #128's latest edited head and PR #134's latest edited head require fresh checks.
+- No PR merged, no tag/release created, and no PyPI publication performed. S1–S6 remain NOT PASSED; F-13 remains open; GOOD-PCBA rights remain uncleared and its active research path is retired.
