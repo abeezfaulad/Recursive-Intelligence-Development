@@ -8,7 +8,7 @@
 
 | Open item | Evidence found or created | Strength now | Remaining gap |
 |---|---|---|---|
-| 1. GINE/MLP stability | Published GIN structural-stability theorems; derived and implemented a layerwise perturbation certificate for this repository's GINE block; compared its bound with actual logits on paired toy graphs | Formal conditional result + 30 passing CPU PyTorch/PyG tests on push and PR | Numerically instantiate constants on pinned GOOD-PCBA data; compare bound informativeness on real scaffolds; no global training-trajectory guarantee |
+| 1. GINE/MLP stability | Published GIN/GNN structural-stability work; derived and implemented a layerwise certificate for this repository's GINE block; added a pinned GOOD-PCBA discovery-only real-scaffold audit workflow | Formal conditional result + toy-graph regression tests; real-scaffold audit queued in CI | Await the real-scaffold artifact; assess bound informativeness; no global training-trajectory guarantee |
 | 2. Neural Hessian certification | Published SmoothHess method; implemented Gaussian-smoothed Hessian estimator from gradients; quadratic and ReLU calibration tests | Working estimator + numerical calibration tests; lightweight CI passed | Preregister smoothing scale and MC budget for RID models; compare against exact coalition dividends on held-out interventions |
 | 3. Real-task FLIS estimation | Existing GOOD-PCBA archive hash and scaffold splits; added bounded cluster-level Hoeffding interval, clipped-BCE metric, and range/alignment tests | Executable finite-sample inference and bounded metric; lightweight CI passed | Run on pinned real archive; justify independent scaffold sampling; freeze clipping bound and candidate family before outcomes |
 | 4. Independent mathematical review | External published results used for adversarial comparison; proof-obligation checklist below | Literature triangulation, not independent peer review | A mathematically qualified person outside the RID authoring process must review the proofs and implementation |
@@ -88,7 +88,7 @@ Concatenating these coordinate bounds gives \(\|\phi(p)-\phi(\widehat p)\|_2\le 
 
 This is a conservative, computable **inference-time topology perturbation certificate** for the exact GINE architecture, provided the stated matching, bounded-degree, fixed-parameter and fixed-evaluation-mode conditions hold. It is not a guarantee about SGD training trajectories, support-set adaptation, different node sets, different atom categories, or arbitrary feature changes. If any common edge changes its bond attributes, that difference must be added to the edge-message perturbation term.
 
-**Next measurement:** run this certificate on the pinned GOOD-PCBA discovery scaffold subset for every preregistered intervention pair; log every operator norm, LayerNorm epsilon/affine norm, maximum degree, per-node changed-edge count, embedding bound, predicted logit bound, and observed logit drift. Report bound-to-observed ratio and whether the certificate is informative. Do not report a single ratio without its graph/seed distribution.
+**Real-scaffold audit now added:** `goodpcba_gine_certificate_audit.py` trains a small fixed-budget GINE only on a seeded training subset, then evaluates a deterministic one-bond deletion on discovery molecules drawn from GOOD's OOD-validation scaffold groups. It records per-molecule/scaffold observed logit drift, the certified upper bound, the bound-to-observed ratio, and comparison with the pairwise triangle bound. This is a topology stress test only: the deletion is not claimed to be chemically valid, and no assay labels are used in the certificate comparison. The workflow is configured to download the pinned archive, verify its hash, partition discovery/validation scaffold groups, keep the official OOD-test member sealed, and upload the JSON audit. The result must be inspected before any informativeness claim.
 
 ### 1.3 MLP boundary
 
@@ -138,7 +138,7 @@ The GOOD-PCBA pipeline already contains:
 - a pinned dataset archive SHA-256 and selected processed-file hashes;
 - scaffold-group disjointness checks for train, OOD validation, and OOD test;
 - a group-disjoint discovery/validation partition of OOD validation scaffolds;
-- a loader that deliberately does not load the official OOD test data;
+- a loader and preflight that deliberately do not extract, inspect, load, or score the official OOD test member;
 - paired no-change/candidate adaptation from the same initial model and matched random seeds;
 - per-graph future gains and retention damages reduced to scaffold-cluster means;
 - cluster bootstrap inference, which resamples whole scaffold clusters rather than individual graphs.
@@ -227,3 +227,24 @@ This dossier creates a model-specific mathematical route, an executable bounded 
 - Dedicated CPU PyTorch/PyG workflow on the current branch head: **30 passed** for `tests/test_goodpcba_gine_state_intervention.py` and `tests/test_goodpcba_gnn.py`, on both push and pull-request events.
 - The GINE test suite includes a paired-graph check that compares the computed structural-stability upper bound with the actual logit drift of the implemented GINE model.
 - These are deterministic toy-graph/software checks. They are not a real GOOD-PCBA confirmatory FLIS experiment and do not substitute for external mathematical review.
+
+
+## 5. Reproducibility and current execution boundary
+
+The evidence branch now includes:
+- `goodpcba_gine_certificate_audit.py`: deterministic one-bond topology stress test on real discovery molecules, with a fixed training budget and fixed RID probe structure;
+- `goodpcba-gine-certificate-audit.yml`: CI workflow using the pinned archive and discovery-only evaluation;
+- a preflight correction that no longer extracts or inspects the official OOD-test processed member;
+- tests ensuring the OOD-test member is excluded and perturbation construction is deterministic.
+
+The real-scaffold audit is exploratory and does not constitute the frozen five-arm transfer experiment. The five-arm experiment remains blocked by the absence of a validated graph-local candidate semantics/chemistry-validity path (or an explicitly label-preserving internal-state intervention), as stated in `GOODPCBA_EXPERIMENT_DESIGN.md` and `GOODPCBA_EXECUTABLE_STUDY.md`. Do not reinterpret the topology stress test as evidence of FLIS transfer or molecular validity.
+
+## 6. Primary literature and comparison set
+
+1. Gama, Bruna & Ribeiro, **Stability Properties of Graph Neural Networks**, IEEE Transactions on Signal Processing (2020), DOI: [10.1109/TSP.2020.3026980](https://doi.org/10.1109/TSP.2020.3026980); preprint [arXiv:1905.04497](https://arxiv.org/abs/1905.04497). Relative graph-shift perturbations and integral-Lipschitz graph filters; not a direct proof for this GINE implementation.
+2. Arghal, Lei & Saeedi Bidokhti, **Robust GNNs via Probabilistic Lipschitz Constraints**, PMLR 168 (2022), [Proceedings](https://proceedings.mlr.press/v168/arghal22a.html). Distinguishes graph-structure and graph-signal stability.
+3. Wang, Jia, Cao & Gong, **Certified Robustness of Graph Neural Networks against Adversarial Structural Perturbation**, KDD 2021, DOI: [10.1145/3447548.3467295](https://doi.org/10.1145/3447548.3467295). Randomized-smoothing certificates; different method and estimand.
+4. Torop et al., **SmoothHess: ReLU Network Feature Interactions via Stein's Lemma**, NeurIPS 2023, [Proceedings](https://proceedings.neurips.cc/paper_files/paper/2023/hash/9ef5e965720193681fc8d16372ac4717-Abstract-Conference.html), [arXiv:2311.00858](https://arxiv.org/abs/2311.00858). Gaussian-smoothed Hessian interactions for piecewise-linear ReLU networks.
+5. Gany et al., **On the Informativeness of Structural Stability Bounds for GNNs: GINs versus GATs**, [arXiv:2611.25603](https://arxiv.org/abs/2611.25603), 2026 preprint. Directly motivates comparison against a perturbation-independent output-diameter/triangle bound; treat as a preprint, not peer-reviewed evidence.
+
+These references are comparators, not endorsements of RID novelty. The reviewer must identify any closer prior art and challenge the scope of every claimed distinction.
