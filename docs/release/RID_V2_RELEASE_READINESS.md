@@ -205,8 +205,41 @@ The documentation-only release-readiness branch `release/rid-v2-readiness-audit`
 | RID Package Build | 48229026163 | completed / success | Package build workflow passed. |
 | RID Optional GCN-GAT Lab | 48229025994 | completed / success | Optional GNN workflow passed its configured checks. |
 | RID Benchmark and Tests | 48229026038 | completed / success | Benchmark/test workflow passed. |
-| RID GOOD-PCBA Adapter Tests | 48229026068 | in progress at last poll | Dependency installation was still running; adapter tests had not yet started. No pass is claimed. |
+| RID GOOD-PCBA Adapter Tests | 48229026068 | completed / success | Dependency installation and GOOD-PCBA adapter tests completed successfully. This is adapter test evidence, not a dataset-scale or confirmatory experiment. |
 
 These checks validate the workflows as configured on the documentation branch. They do not validate the scientific claims, do not consume or authorize reuse of the reserved S1 test population, and do not replace independent clean-room reproduction. The GOOD-PCBA workflow must be polled to completion before its status is updated.
 
-**Engineering result:** five of six listed workflows completed successfully; one remained in progress at the last observation. **Scientific result:** S1–S6 remain NOT PASSED.
+**Engineering result:** all six listed workflows subsequently completed successfully, including the GOOD-PCBA adapter test job. **Scientific result:** S1–S6 remain NOT PASSED.
+
+
+## 10. Artifact-level review of the successful workflows (2026-12-09)
+
+The workflow artifacts were downloaded and inspected, rather than treating a green status as a scientific result.
+
+### Package and compatibility
+
+- The package workflow completed its full test suite, version-alignment check, wheel and source-distribution build, optional-extra/CLI metadata check, distribution metadata check, isolated exact-wheel installation, and clean CPU installation with both GNN and OGB extras. It uploaded `ridpy-1.0.0-py3-none-any.whl` and `ridpy-1.0.0.tar.gz`.
+- The Python compatibility workflow passed the core test suite on Python 3.10, 3.11, 3.12, and 3.13.
+- These verify the current 1.0.0 package artifacts and CI configuration. They do not establish that a V2 release artifact has been versioned, built, security-audited, or published.
+
+### Real-data pipeline smoke: OGB MolHIV
+
+Workflow 48229025970 produced a one-seed, one-epoch CPU run on the official scaffold split (32,901 train / 4,113 validation / 4,113 test graphs). The model runner reports the official test split was never indexed, predicted on, or evaluated. Both GCN and GAT selected the unchanged structure (edge keep probability 1.0; RID commit false), so RID and baseline validation ROC-AUC were identical: GCN 0.6286697 and GAT 0.5266326. Internal discovery/validation subsets were random stratified subsets of official training, not scaffold-disjoint. This is a successful execution smoke and a zero-intervention result, not evidence of RID improvement or confirmatory validation.
+
+### Synthetic GNN smoke
+
+Workflow 48229025994 completed a two-seed, three-epoch CPU synthetic graph-classification smoke. GCN and GAT both retained the baseline structure in every recorded run; paired query-accuracy differences were exactly zero. The artifact explicitly labels this synthetic smoke evidence, not real-world validation. It verifies the harness and guarded no-commit behavior only.
+
+### Synthetic relational-transfer mechanism experiment
+
+Workflow 48229026038 produced a 20-seed synthetic mechanism-isolation experiment. On its constructed task generator, exact FLIS selected the planted pair in all 20 seeds and achieved mean validation MSE 0.08303; no-change was 1.40400, greedy-pair 0.62329, all-edges 0.27635, and singleton-only 1.68728. The oracle matched exact FLIS. This supports recovery of a planted interaction under this generator; it does not demonstrate real-world task transfer, robustness to unknown generators, or neural-model superiority. The result is retained as synthetic S3/S1 mechanism evidence only.
+
+### Exact-versus-approximate FLIS scaling audit
+
+The same workflow measured exact coalition evaluations doubling from 2 at one intervention to 1,024 at ten interventions. In the constructed objective, maximum observed approximation error was approximately 0.002 for 3–10 interventions, while the certified bound grew to 4.00354 at ten interventions. The bound was verified but becomes extremely loose relative to observed error; it is not yet a useful practical certificate at this scale. The derivative bound is explicitly valid only for the constructed objective, not arbitrary learned models. This is a concrete tightening target for the FLIS approximation workstream.
+
+### Synthetic policy benchmark
+
+The workflow also completed the configured 20-seed synthetic policy benchmark. Its artifact labels the result synthetic simulation and warns that it is not evidence of real-world AI superiority. Preserve the existing 500-seed report and this smaller CI benchmark as separate evidence records; do not pool their results or describe either as confirmatory.
+
+**Updated engineering status:** all six listed workflows completed successfully. **Updated scientific status:** S1–S6 remain NOT PASSED; the reviewed OGB and synthetic GNN runs made no RID structural commits, and the synthetic FLIS results remain mechanism-specific.
