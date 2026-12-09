@@ -1,6 +1,6 @@
 # S1 EPA assay crosswalk — provenance and compatibility audit
 
-**Status:** official current-release source located and checksummed from published metadata; workbook bytes not yet retrieved or inspected; no endpoint mapping completed.
+**Status:** both official v4.3 workbook bytes retrieved and SHA-256 verified; a 617-row candidate crosswalk was generated; historical source-release identity and 142 task mappings remain unresolved. S1 is not eligible for confirmatory use.
 **Date:** 2026-12-09
 
 ## Pinned S1 dataset
@@ -27,7 +27,7 @@ The US EPA's ToxCast data page identifies invitrodb v4.3, released August 2025, 
 - The v4.3 release includes assay description documentation for 1,647 endpoints.
 - The companion assay target-mapping workbook is listed in the v4.3 summary archive as `assay_target_mappings_invitrodb_v4_3_AUG2024.xlsx`.
 
-EPA's published page states that v4.3 is the most recent release and that previous ToxCast releases remain available for ongoing analyses. The Clowder file record exposes the workbook checksum and size. These metadata establish a traceable official source record, **not** that the workbook contents have been inspected in this work session.
+EPA's published page states that v4.3 is the most recent release and that previous ToxCast releases remain available for ongoing analyses. The Clowder file record exposes the workbook checksum and size. The downloaded workbook bytes were independently hashed in the CI artifact and match both published SHA-256 values. The workbooks were parsed successfully after bypassing an incorrect worksheet dimension (`A1`) in their XML metadata.
 
 ## Historical release candidates identified
 
@@ -41,6 +41,32 @@ The current v4.3 workbook is not the only relevant official source. The EPA arch
 The v3.5 archive is a later release than the 2016 source paper and should be treated as a bridge/candidate source, not automatically the original source version. The historical v1/v2 archive and the v3.5 annotation are candidates to compare against the pinned 617 task names. We must identify the best-supported original release before assigning source-version IDs.
 
 The v4.3 Clowder file page marks the workbook as processed and public, but its license field is blank. Do not redistribute the workbook as part of RID artifacts unless its reuse terms are confirmed; record only the checksum, extracted metadata, and derived crosswalk as permitted.
+
+## v4.3 extraction and candidate crosswalk (2026-12-09)
+
+Validation workflow [#48248779080](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48248779080) completed successfully. Its artifact [rid-s1-toxcast-preflight-and-development-smoke](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48248779080/artifacts/16256579422) contains both workbooks, checksum output, the task manifest, and development-only pilot outputs.
+
+Verified workbook SHA-256 values:
+
+- `assay_annotations_invitrodb_v4_3_AUG2024.xlsx`: `eecbdac47fe4b4c3db765d412d15526331c269d36c7d79dde938f59ea60461f9`.
+- `assay_target_mappings_invitrodb_v4_3_AUG2024.xlsx`: `bf45c47dc383c16aea9c4cf92993f7034a3141a252aa02d9f7aa7216ac84c394`.
+
+The annotation workbook contains four populated sheets: `annotations_combined` (1,647 rows × 63 columns), `assay` (742 data rows × 18 columns), `assay_component` (1,647 data rows × 16 columns), and `assay_component_endpoint` (1,647 data rows × 17 columns). The target-mapping workbook contains 2,187 data rows × 8 columns. The files' XML declares each sheet dimension as `A1` despite populated row data; parsers must reset or infer worksheet dimensions rather than trust that field.
+
+A deterministic candidate comparison of the 617 DeepChem task names against v4.3 endpoint/component names produced:
+
+| Match class | Tasks |
+|---|---:|
+| Exact endpoint-name matches | 241 |
+| Exact component-name-only matches | 0 |
+| Normalized alias candidates | 234 |
+| Unmatched | 142 |
+| Ambiguous under this normalization | 0 |
+| Total candidate matches | 475 |
+
+The normalization only removes terminal `_dn`/`_up` suffixes and normalizes `h`/ `hr` time notation. The 475 candidate task matches map to 400 distinct v4.3 AEIDs. Target metadata is available for these candidates, but it does not establish assay identity or historical continuity. The CSV candidate crosswalk and JSON audit were generated locally from the verified artifact; the original EPA workbooks are not redistributed.
+
+**Critical limitation:** these are name-based current-release candidates, not a validated historical crosswalk. In particular, direction suffixes may encode materially different task labels, and mapping both to a bidirectional EPA endpoint does not prove label equivalence. The DeepChem loader pins the 617 task names and S3 CSV URL but does not establish the exact invitrodb release underlying that processed matrix. The 142 unmatched tasks are concentrated in assay groups such as BSK, with further unresolved APR, Tanguay, TOX21, NCCT, ACEA, ATG, OT, and NHEERL tasks. Do not use this candidate mapping to define independent clusters or to alter the confirmatory split.
 
 ## Compatibility finding
 
@@ -85,20 +111,19 @@ A name-only match remains provisional. Unmatched and ambiguous rows must remain 
 - The public Clowder file pages are accessible and identify both workbooks as Public and PROCESSED. Their published SHA-256 values match the metadata listed above; the license field is blank.
 - GitHub Actions workflow #647 attempted the three plausible download routes `/clowder/api/files/{id}/download`, `/api/files/{id}/download`, and `/files/{id}/download`; all returned HTTP 404 for both file IDs.
 - Workflow #648 is capturing the raw file-page HTML and references to download/API routes so the actual UI download path can be identified. Until the resulting artifact is inspected, the file bytes remain unavailable and no local checksum verification is claimed.
-- The captured HTML from workflow #648 revealed the actual JavaScript download route: `/files/{id}/blob` (the `downloadFile()` function opens this path). Validation workflow #649 now tries that route first and records the bytes plus checksum verification in its artifact. The workbook remains unverified until that artifact is inspected.
+- The captured HTML from workflow #648 revealed the actual JavaScript download route: `/files/{id}/blob` (the `downloadFile()` function opens this path). Validation workflow #649 (run ID `48248779080`) used that route successfully for both workbooks, and the downloaded bytes match the published SHA-256 values. The artifact was downloaded and inspected; the candidate crosswalk statistics are recorded above.
 
-## Retrieval blocker
+## Remaining provenance blocker
 
-The official annotation workbook record is public and its checksum is published, but the file bytes were not successfully retrieved by the available download path during this run. The 7.5 GB summary ZIP is unnecessary for the first crosswalk step if the individual 1.1 MB annotation workbook and companion target-mapping workbook can be downloaded directly. Until the workbook bytes are downloaded and the SHA-256 is verified, no parser output or endpoint-level crosswalk can honestly be claimed.
+Workbook retrieval is no longer blocked. The remaining blocker is historical compatibility: v4.3 is a later database release, and the exact invitrodb version behind the DeepChem/MoleculeNet processed matrix has not been established. The official historical archive must be inspected for the source-version assay identifiers and aliases. Until then, retain the 142 unmatched tasks and all normalized matches as unresolved candidates; do not treat the current 378 task-name groups as verified independent units.
 
 ## Next reproducible action
 
-1. Download the individual annotation workbook from the official EPA-linked Clowder record.
-2. Verify SHA-256 equals `eecbdac47fe4b4c3db765d412d15526331c269d36c7d79dde938f59ea60461f9`.
-3. Inspect workbook sheet names, headers, identifier fields, and row counts; record them in a versioned extraction report.
-4. Locate the historical source-version annotation tables used by the legacy MoleculeNet matrix.
-5. Build a deterministic 617-row crosswalk, retaining ambiguous/unmatched rows.
-6. Have an independent reviewer assess the mapping and the resulting family hierarchy before changing task allocation.
+1. Retrieve the official historical invitrodb v1/v2 annotation release(s) most likely to underlie the processed DeepChem matrix and record checksums.
+2. Compare legacy assay identifiers, names, readouts, cell models, species, timepoints, and directions against the 617 task columns.
+3. Reconcile the 142 unmatched tasks and validate all normalized alias candidates; preserve one-to-many and many-to-one relationships.
+4. Rebuild a version-aware 617-row crosswalk with source-version identifiers and evidence references.
+5. Have an independent reviewer assess the historical mapping and family hierarchy before changing task allocation or freezing the confirmatory protocol.
 
 ## Scientific status
 
