@@ -75,6 +75,7 @@ jobs:
           rid-s1-toxcast-preflight \
             --csv toxcast_data.csv.gz \
             --expected-sha256 "$DATA_SHA" \
+            --task-group-map data/protocols/toxcast_task_group_map.provisional.json \
             --output s1-toxcast-preflight/manifest.json
           cp toxcast_data.sha256 s1-toxcast-preflight/
       - name: Upload manifest and checksum only
