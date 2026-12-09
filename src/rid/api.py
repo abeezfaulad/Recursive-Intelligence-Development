@@ -2,7 +2,7 @@
 from rid.asse import rank_candidates
 from rid.ckee import ScenarioComparison, ScenarioOutcome, compare_scenarios
 from rid.core import (
-    FLISApproximation, FLISResult, approximate_flis_from_loss_derivatives,
+    FLISApproximation, FLISResult, MAX_INTERVENTIONS, approximate_flis_from_loss_derivatives,
     append_retention_record, audit_flis_approximation, compute_flis,
     explain_candidate_evaluation, validate_retention_ledger,
     RetentionBudgetExceeded, sequential_hoeffding_bounds,
@@ -29,7 +29,7 @@ from rid.nn import (
 
 __all__ = [
     "BackendCapabilities", "LayerState", "ModelState", "ParameterTensor", "Candidate", "CandidateEvaluation",
-    "FLISApproximation", "FLISResult", "ModelBackend",
+    "FLISApproximation", "FLISResult", "MAX_INTERVENTIONS", "ModelBackend",
     "RetentionBudgetExceeded", "Hypothesis", "HypothesisRegistry", "RIDTorchModel",
     "KnowledgeVersion", "PipelineRun", "RIDFramework", "RIDModel",
     "RIDPipeline", "RIDRun", "RegisteredProposal", "SQLiteKnowledgeStore",
