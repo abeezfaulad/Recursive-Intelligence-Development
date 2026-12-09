@@ -185,6 +185,52 @@ The AID split still shares 8 of 12 assay sources and 22 of 23 target families ac
 
 The old power calculations based on 39 provisional name-based groups are superseded. Recompute power only after the AID-level development pilot; do not open confirmatory query labels until the protocol and independent-unit decision are frozen.
 
+
+
+## Full-budget AID development pilot and power analysis — 2026-12-09
+
+The AID-level development pilot completed successfully in workflow run `48257976146` (artifact `16260784159`, digest `b55aff105788c84e5e83f6ca2b6ed0acc38c7dabd8baf693c0c512ddb9e7e1a9`). It used five seeds (2026–2030), five epochs, batch size 128, hidden width 64, CPU execution, and the full 6,509-compound training partition (no training-graph cap). Exact primary parameter matching passed.
+
+The development loader retained 133 of 154 development tasks across 44 AID clusters. The other 21 tasks were excluded by the pre-specified query-feasibility rule: 16 failed validation-query feasibility, 4 failed discovery-query feasibility, and 1 failed both. All 154 still had feasible 5-positive/5-negative support sets. The confirmatory support preflight remains 155/155; confirmatory query labels have not been accessed.
+
+Primary development contrast: learned RID minus matched adapter control (positive means higher/worse query loss for RID):
+
+- Equal-AID-weighted mean: +0.00083143.
+- Task-weighted mean: +0.00170407.
+- 95% AID-cluster bootstrap interval from the runner (2,000 resamples): [−0.00241921, +0.00391158].
+- Independent 10,000-resample AID bootstrap interval: [−0.00261595, +0.00395633].
+- AID-cluster t interval: [−0.00255838, +0.00422124].
+- AID clusters favouring RID: 36.4%; tasks favouring RID: 46.6%.
+
+The low-budget three-seed/512-graph pilot had a negative point estimate, but the full-budget five-seed/full-training run moved the primary estimate slightly against RID. The low-budget result is therefore superseded for power planning. The full-budget interval includes zero; this is not evidence of an advantage or a definitive disadvantage.
+
+The full development power analysis was generated in workflow run `48258892163` (artifact `16262001580`, digest `a88dd7c4f7dc44c0fdad3804b44cdab13a816f8e6f7cea28574185777c531a1e`). The power output SHA-256 is `8f9a525e15284d9dc1c9d21f5ba6f93f9c0580d72a75aa5f03af2d00f1a75ad3`. It uses 44 development AID means to estimate a cluster SD of 0.01114967 and SE 0.00168088. With 55 confirmatory AID clusters and two-sided alpha 0.05:
+
+| Absolute effect in class-balanced query loss | Power at 55 confirmatory AIDs | Approx. AIDs required for 80% power |
+|---:|---:|---:|
+| 0.001 | 0.100 | 978 |
+| 0.002 | 0.257 | 246 |
+| 0.003 | 0.500 | 111 |
+| 0.004 | 0.743 | 63 |
+| 0.005 | 0.904 | 41 |
+
+The 80%-power minimum detectable absolute effect at 55 AIDs is 0.00428874. The observed development effect magnitude (about 0.00083) is far smaller. At an effect magnitude of 0.002, the current confirmatory design has only about 26% power; approximately 246 independent AIDs would be required under the pilot variance estimate, more than the 219 AIDs available in this dataset. This dataset cannot deliver a well-powered confirmatory superiority test for an effect of that size while retaining meta-training and development partitions.
+
+Alternative development aggregation sensitivities all have intervals containing zero:
+
+| Cluster unit | Clusters | Equal-cluster mean | 95% bootstrap interval |
+|---|---:|---:|---:|
+| AID | 44 | +0.000831 | [−0.002630, +0.003913] |
+| Assay source (ASID) | 8 | +0.000195 | [−0.002369, +0.002418] |
+| Intended target family | 21 | +0.001087 | [−0.002489, +0.004499] |
+| Intended target subfamily | 42 | +0.001150 | [−0.001876, +0.004067] |
+| Source × target family | 32 | +0.000648 | [−0.002356, +0.003608] |
+
+These are sensitivity summaries, not interchangeable primary estimands. Source and target-family clusters are few and remain shared across partitions. The result direction is consistently non-negative for learned RID across these aggregations, but every interval includes zero.
+
+**Design consequence:** the current 55-AID confirmatory split is suitable for a one-time estimation exercise, but it is underpowered for small effects around 0.002. Do not label a null result as proof of equivalence. Either add a second independently sourced dataset before claiming a powered superiority test, or freeze S1 as an estimation-focused study with an explicit inconclusive outcome category. No confirmatory query labels were used for this power analysis.
+
+
 ## Reproducibility
 
 ## Reproducible analysis script
