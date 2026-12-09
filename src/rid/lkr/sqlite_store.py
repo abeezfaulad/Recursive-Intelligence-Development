@@ -45,6 +45,8 @@ class SQLiteKnowledgeStore:
             or max_state_bytes < 1
         ):
             raise ValueError("max_state_bytes must be a positive integer or None")
+        if initial_state is not None and not isinstance(initial_state, Mapping):
+            raise TypeError("initial_state must be a mapping")
         self.max_state_bytes=max_state_bytes
         self.path=str(path)
         Path(self.path).parent.mkdir(parents=True,exist_ok=True)
@@ -106,6 +108,10 @@ class SQLiteKnowledgeStore:
         return tuple(items)
 
     def apply(self,evaluation:CandidateEvaluation,patch:Mapping[str,Any]):
+        if not isinstance(evaluation, CandidateEvaluation):
+            raise TypeError("evaluation must be a CandidateEvaluation")
+        if not isinstance(patch, Mapping):
+            raise TypeError("patch must be a mapping")
         if not evaluation.accepted: raise ValueError("cannot apply a candidate that failed evaluation gates")
         self._db.execute("BEGIN IMMEDIATE")
         try:
@@ -129,6 +135,8 @@ class SQLiteKnowledgeStore:
         return self.current
 
     def rollback(self,version:int):
+        if isinstance(version, bool) or not isinstance(version, int):
+            raise ValueError("version must be an integer")
         self._db.execute("BEGIN IMMEDIATE")
         try:
             row=self._db.execute("SELECT state_json,checksum FROM versions WHERE version=?",(version,)).fetchone()

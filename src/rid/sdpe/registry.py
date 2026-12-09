@@ -1,4 +1,5 @@
 """SDPE: evidence-linked hypothesis registry; no automatic truth claims."""
+from collections.abc import Sequence
 from copy import deepcopy
 from dataclasses import dataclass, field
 
@@ -27,6 +28,10 @@ class HypothesisRegistry:
             raise ValueError("hypothesis statement is required")
         if hypothesis.status != "proposed":
             raise ValueError("new hypotheses must start in proposed status")
+        if isinstance(hypothesis.evidence_refs, (str, bytes)) or not isinstance(
+            hypothesis.evidence_refs, Sequence
+        ):
+            raise ValueError("evidence_refs must be a sequence of reference strings")
         if hypothesis.hypothesis_id in self._items:
             raise ValueError("hypothesis id already exists")
         refs = tuple(hypothesis.evidence_refs)
@@ -40,6 +45,8 @@ class HypothesisRegistry:
         if not isinstance(reference, str) or not reference.strip():
             raise ValueError("evidence reference cannot be empty")
         hypothesis = self._get(hypothesis_id)
+        if hypothesis.status != "proposed":
+            raise ValueError("evidence cannot be changed after hypothesis review")
         normalized = reference.strip()
         if normalized not in hypothesis.evidence_refs:
             hypothesis.evidence_refs.append(normalized)

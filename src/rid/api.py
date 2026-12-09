@@ -10,7 +10,7 @@ from rid.core import (
 )
 from rid.core.evaluation import Candidate, CandidateEvaluation, evaluate_candidate
 from rid.engine import RIDFramework, RIDRun
-from rid.lkr import KnowledgeVersion, SQLiteKnowledgeStore, VersionedKnowledgeStore
+from rid.lkr import KnowledgeStoreProtocol, KnowledgeVersion, SQLiteKnowledgeStore, VersionedKnowledgeStore
 from rid.pipeline import PipelineRun, RegisteredProposal, RIDPipeline
 from rid.sdpe import Hypothesis, HypothesisRegistry
 from rid.sfs import evaluate_candidate as evaluate_structural_candidate
@@ -31,7 +31,7 @@ __all__ = [
     "BackendCapabilities", "LayerState", "ModelState", "ParameterTensor", "Candidate", "CandidateEvaluation",
     "FLISApproximation", "FLISResult", "ModelBackend",
     "RetentionBudgetExceeded", "Hypothesis", "HypothesisRegistry", "RIDTorchModel",
-    "KnowledgeVersion", "PipelineRun", "RIDFramework", "RIDModel",
+    "KnowledgeStoreProtocol", "KnowledgeVersion", "PipelineRun", "RIDFramework", "RIDModel",
     "RIDPipeline", "RIDRun", "RegisteredProposal", "SQLiteKnowledgeStore",
     "ScenarioComparison", "ScenarioOutcome", "VersionedKnowledgeStore",
     "append_retention_record", "approximate_flis_from_loss_derivatives",

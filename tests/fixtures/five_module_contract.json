@@ -1,0 +1,39 @@
+{
+  "schema": "rid-five-module-evaluation-v1",
+  "candidate": {
+    "candidate_id": "candidate-edge-a-b",
+    "description": "test a proposed structural relation",
+    "cost": 0.0,
+    "payload": "edge:a-b"
+  },
+  "evidence_refs": [
+    "dataset:future-task-fixture-v1",
+    "protocol:paired-evaluation-fixture-v1"
+  ],
+  "discovery": {
+    "future_gains": [0.80, 0.84, 0.82, 0.83],
+    "old_task_damages": [0.00, 0.01, 0.00, 0.01]
+  },
+  "validation": {
+    "future_gains": [0.79, 0.83, 0.81, 0.82],
+    "old_task_damages": [0.00, 0.01, 0.01, 0.00]
+  },
+  "rejected": {
+    "future_gains": [-0.20, -0.15, -0.18, -0.17],
+    "old_task_damages": [0.00, 0.01, 0.00, 0.01]
+  },
+  "scenarios": {
+    "baseline": {
+      "scenario_id": "baseline-v1",
+      "description": "observed baseline",
+      "measured_utility": 0.25,
+      "is_observed": true
+    },
+    "alternative": {
+      "scenario_id": "alternative-sim-v1",
+      "description": "simulated alternative",
+      "measured_utility": 0.31,
+      "is_observed": false
+    }
+  }
+}

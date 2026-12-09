@@ -6,7 +6,8 @@ from math import isfinite
 from statistics import NormalDist
 
 from rid.asse.selection import rank_candidates
-from rid.core.evaluation import CandidateEvaluation, evaluate_candidate
+from rid.sfs import CandidateEvaluation, evaluate_candidate
+from rid.lkr.protocol import KnowledgeStoreProtocol
 from rid.lkr.store import VersionedKnowledgeStore
 from rid.core.retention import (
     LEDGER_KEY,
@@ -51,7 +52,7 @@ class RIDFramework:
         confidence_method="normal",
         future_gain_bounds=None,
         old_task_damage_bounds=None,
-        knowledge_store=None,
+        knowledge_store: KnowledgeStoreProtocol | None = None,
         cumulative_retention_budget=None,
         retention_reference_id=None,
         candidate_commit_transform=None,
