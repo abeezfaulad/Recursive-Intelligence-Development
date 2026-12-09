@@ -20,22 +20,14 @@ This record separates repository changes from external proof obligations. A soft
 
 ## Exact-head verification
 
-The remediation conformance workflow completed successfully on the current reviewed candidate commit:
+The remediation branch has had successful conformance runs at prior commits, including:
 
-`09b04d80eb2c40d877cc9f180ae9d969139c51cf8a6184da71cafb55c920a4eb`
+- `09b04d80eb2c40d877cc9f180ae9d969139c51cf8a6184da71cafb55c920a4eb` — full Python/Rust/TypeScript, package build, clean-wheel install, and integration-overhead benchmark.
+- `d06be0fbfe3e74015cc21661091f3053e38aa20aad1358871634c5ff18685460` — full conformance plus the multi-language Python/Rust/TypeScript kernel test and benchmark workflow. Both passed.
 
-Workflow run: [48382030810](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48382030810)
+Newer commits add JCS wire adapters, immutable action-pin enforcement, and a first SBOM/vulnerability audit workflow. Their exact-head runs are being executed separately; prior green runs do not certify these later changes. This record must be refreshed with the exact SHA, run URLs, and audit outcomes before any release decision.
 
-The single conformance job passed:
-- Complete Python test suite.
-- Rust FLIS tests.
-- TypeScript FLIS tests.
-- TypeScript package archive dry run.
-- Python wheel and source-distribution build and metadata validation.
-- Clean isolated wheel installation.
-- Five-module integration-overhead benchmark and artifact upload.
-
-This verifies the recorded workflow execution at that exact commit. It does not independently certify mathematical assumptions, research outcomes, legal rights, or security beyond the checks performed.
+A successful conformance workflow does not certify mathematical assumptions, research outcomes, legal rights, or security beyond the checks performed.
 
 ## Open blockers — not honestly closable by documentation or CI
 
@@ -44,8 +36,8 @@ This verifies the recorded workflow execution at that exact commit. It does not 
 | RID-02 — FLIS F-13 derivative-bound certification | **OPEN** | Independent model/domain-specific uniform third-derivative bound, or an explicitly limited conditional-certificate claim reviewed by a mathematician. The implementation can check arithmetic consistency but cannot prove a caller-supplied bound is true. |
 | RID-03 — S1–S6 scientific acceptance | **OPEN** | Frozen protocols, rights-cleared datasets, preregistered baselines/ablations, confirmatory experiments, complete results including negative outcomes, reproducibility artifacts, and independent replication. No confirmatory pass is claimed. |
 | RID-05 — V2 package version | **ALPHA CANDIDATE BUILD PASSED; STABLE RELEASE OPEN** | An unpublished `2.0.0a1` candidate is aligned across `pyproject.toml`, `rid.__version__`, and `CITATION.cff`. The wheel/sdist build, metadata validation, and isolated wheel installation passed in remediation CI. Stable `2.0.0` remains blocked pending the remaining gates and API compatibility review. |
-| RID-09 — cross-language canonical serialization | **OPEN** | Implement and test common canonical JSON/JCS wire adapters and structured error envelopes across Python, Rust, and TypeScript. Current parity is limited to the finite-set FLIS kernel and shared fixtures. |
-| RID-10 — supply-chain hardening | **OPEN** | Immutable SHA-pinned third-party Actions, SBOM generation, dependency review/vulnerability assessment, and release-integrity evidence. |
+| RID-09 — cross-language canonical serialization | **IMPLEMENTED FOR THE FINITE-SET FLIS V2 WIRE PROFILE; FULL LANGUAGE PARITY STILL OPEN** | Python, Rust, and TypeScript now expose the same snake_case result envelope, JCS response serialization, stable error codes, a common error schema, and byte-for-byte pair fixture tests. The TypeScript API accepts an already-parsed object; raw duplicate-key rejection is performed by the Python and Rust JSON-text adapters, and TS callers must reject duplicate keys before object construction. This is not five-module parity or a bit-identical floating-point guarantee. Exact latest-head workflow results are pending. |
+| RID-10 — supply-chain hardening | **PARTIALLY IMPLEMENTED; AUDIT RUN PENDING** | All action references in the 14 workflow files were changed to immutable 40-character commit SHAs; a regression test now rejects mutable tags and write-scoped permissions. A read-only CycloneDX SBOM and vulnerability-audit workflow was added for Python, npm, and Rust. The first audit run must complete and its reports must be reviewed; dependency lockfile coverage and independent supply-chain assessment remain open. |
 | RID-11 — branch protection | **OPEN / ADMIN EVIDENCE REQUIRED** | Repository administrator must provide ruleset/branch-protection evidence for required reviews/checks, force-push restrictions, and bypass policy. |
 
 ## Release decision
