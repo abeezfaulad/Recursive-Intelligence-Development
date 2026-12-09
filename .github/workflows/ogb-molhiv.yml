@@ -39,7 +39,8 @@ jobs:
 
   data-smoke:
     needs: validation
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_data_smoke == true && inputs.data_rights_reviewed == true && vars.RID_OGB_DATA_RIGHTS_VERIFIED == 'true' }}
+    # Intentionally disabled until upstream dataset rights and S1 preregistration are verified.
+    if: ${{ false }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
