@@ -13,7 +13,7 @@
 | Math | Exact subset Möbius transform; optional permutation/order-variance calculation | Exact subset Möbius transform | Exact subset Möbius transform |
 | Result | Mapping-based improvements and interactions; no direct Shapley result | Ordered improvement and interaction rows; Shapley tuples | Ordered improvement and interaction rows; Shapley objects |
 | Limits | No common 20-item cap; generic hashable IDs | Defensive cap of 20 | Defensive cap of 20 |
-| Validation | Complete table and finite input coercion; currently no explicit post-transform finite-result guard; Mapping input cannot represent duplicate source rows after construction | Checks duplicate/unknown members, completeness and finite arithmetic | Checks duplicate/unknown members, completeness and finite arithmetic |
+| Validation | Legacy Mapping API remains unchanged; new v2 wire adapter validates duplicate rows before Mapping construction and rejects non-finite arithmetic results | Checks duplicate/unknown members, completeness and finite arithmetic | Checks duplicate/unknown members, completeness and finite arithmetic |
 | Serialization | No v2 wire serializer | No v2 wire serializer | No v2 wire serializer |
 | Main difference | Broader legacy API, optional factorial order variance | Typed Rust API, string identifiers | Node ESM API; Unicode sort now follows the shared scalar ordering |
 
@@ -24,7 +24,7 @@
 3. Before this task, the Rust tests duplicated the pair example in source rather than loading the repository's JSON fixture. The original one-case corpus was too small to expose several ordering and boundary conditions.
 4. JavaScript's default Array.sort() orders UTF-16 code units. That differs from Unicode scalar order for some supplementary-plane and BMP characters. The new comparator and Unicode fixture exercise this exact case.
 5. The original multi-language CI ran Rust and TypeScript jobs but did not have a dedicated Python shared-fixture job. This change adds one.
-6. Python's public implementation is intentionally unchanged. It remains the scientific reference; the conformance test adapts fixture inputs to its current API and derives Shapley values from the returned Möbius dividends. The audit also found that Python validates input values as finite but does not explicitly reject overflow-created non-finite improvements or dividends after the transform. The v2 adapter must detect and report NONFINITE_RESULT without silently changing the legacy calculation path; raw JSON adapters must detect duplicate set-valued rows before constructing a Python Mapping.
+6. Python's legacy public implementation remains unchanged. The new `compute_flis_v2` adapter validates list-form coalition rows before constructing a Mapping, rejects duplicate set-valued rows, enforces the portable string-ID and 20-intervention profile, checks finite binary64 outputs after the transform and Shapley allocation, and reports stable `FLISV2Error.code` values. The adapter is exported from `rid.core` and the stable `rid` API. Dedicated tests cover every shared fixture, duplicate rows, surrogate code points, boolean losses, and overflow-created non-finite results.
 
 ## 2. Stable language-independent core
 
