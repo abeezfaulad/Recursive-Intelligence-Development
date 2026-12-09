@@ -286,3 +286,8 @@ def test_sqlite_expected_version_rejects_non_integer_or_negative_values(tmp_path
                 lambda state, _version: state,
                 expected_version=bad_version,
             )
+
+
+def test_sqlite_store_rejects_non_mapping_initial_state(tmp_path):
+    with pytest.raises(TypeError, match="initial_state must be a mapping"):
+        SQLiteKnowledgeStore(tmp_path / "bad-initial.sqlite", [("not", "a mapping")])
