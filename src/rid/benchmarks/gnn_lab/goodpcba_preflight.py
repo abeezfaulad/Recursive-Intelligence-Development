@@ -24,7 +24,6 @@ ARCHIVE_SHA256 = "fea58cf7450da618768bb739c381acd2d059aa49285257deecaa739800b0e2
 SELECTED_MEMBERS = {
     "GOODPCBA/scaffold/processed/covariate_train.pt": (1_307_682_677, "488151ea"),
     "GOODPCBA/scaffold/processed/covariate_val.pt": (195_808_571, "5ca71d42"),
-    "GOODPCBA/scaffold/processed/covariate_test.pt": (172_277_819, "ba769739"),
 }
 
 
@@ -222,7 +221,7 @@ def run_preflight(
     output_dir: str | Path = "goodpcba-preflight-results",
     seed: int = 2026,
 ) -> dict:
-    """Verify the archive and prove the upstream scaffold split is disjoint."""
+    """Verify train/validation metadata without opening the official OOD test split."""
     archive_path = Path(archive)
     output = Path(output_dir)
     output.mkdir(parents=True, exist_ok=True)
@@ -234,16 +233,14 @@ def run_preflight(
     }
     train_name = "GOODPCBA/scaffold/processed/covariate_train.pt"
     validation_name = "GOODPCBA/scaffold/processed/covariate_val.pt"
-    test_name = "GOODPCBA/scaffold/processed/covariate_test.pt"
 
     group_counts = validate_group_disjointness({
         "train": inspected[train_name]["group_ids"],
         "ood_validation": inspected[validation_name]["group_ids"],
-        "ood_test": inspected[test_name]["group_ids"],
     })
     task_counts = {
         inspected[name]["label_task_count"]
-        for name in (train_name, validation_name, test_name)
+        for name in (train_name, validation_name)
     }
     if len(task_counts) != 1:
         raise ValueError("label task dimensions differ across the official splits")
@@ -298,8 +295,8 @@ def run_preflight(
         "limitations": [
             "This validates the pinned processed metadata and split integrity only.",
             "No model was trained and no RID performance was measured.",
-            "The discovery/validation partition is a deterministic split of GOOD's OOD validation groups; the official OOD test split remains untouched.",
-            "The official ID validation/test subsets are not claimed to be scaffold-disjoint from the training pool.",
+            "The discovery/validation partition is a deterministic split of GOOD's OOD validation groups; the official OOD test archive member is not extracted or inspected.",
+            "No claim is made about OOD-test group disjointness because the official OOD test is intentionally not opened.",
             "GOOD-PCBA is a molecular graph dataset and does not establish cross-domain graph generalization.",
         ],
     }
