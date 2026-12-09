@@ -54,3 +54,18 @@ for (const fixtureName of fixtureNames) {
 test("the shared fixture corpus is not empty", () => {
   assert.ok(fixtureNames.length > 0);
 });
+
+
+test("rejects Shapley overflow from finite coalition losses", () => {
+  const interventions = ["a", "b"];
+  const losses = [
+    { coalition: [], loss: 0 },
+    { coalition: ["a"], loss: -1.7e308 },
+    { coalition: ["b"], loss: 1.7e308 },
+    { coalition: ["a", "b"], loss: -1.7e308 },
+  ];
+  assert.throws(
+    () => computeFlis(interventions, losses),
+    { name: "RangeError", message: "FLIS arithmetic produced a non-finite result" },
+  );
+});
