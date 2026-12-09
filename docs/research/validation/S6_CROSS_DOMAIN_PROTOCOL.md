@@ -32,4 +32,4 @@ Minimum design target: at least three independent sources spanning at least two 
 
 ## Current gaps
 
-The planned GOOD-PCBA/PCBA data path is one molecular family and has unresolved provenance/licensing questions. No independent source audit or cross-domain replication is complete. S6 remains NOT PASSED.
+GOOD-PCBA/PCBA is retired from RID's active research path and is not a candidate source for S6. A replacement molecular source must have independently verified rights and provenance before use. No independent source audit or cross-domain replication is complete. S6 remains NOT PASSED.
