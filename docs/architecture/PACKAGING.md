@@ -33,12 +33,12 @@ Upgrade an existing installation to the latest stable release:
 pip install --upgrade ridpy
 ```
 
-Optional graph-learning dependencies are not included in the lightweight core
-install. Install them only when needed:
+Optional GNN dependencies are not included in the lightweight core
+install. Install them only when needed. The OGB extra is not distributed in
+the V2 candidate because source-specific data rights are unverified:
 
 ```bash
 pip install "ridpy[gnn]"
-(The OGB extra is not included in the V2 candidate; source-specific data rights are unverified.)
 ```
 
 Pip normally selects the latest stable release and excludes pre-releases unless
@@ -64,7 +64,6 @@ Graph-learning research from a source checkout:
 
 ```bash
 python -m pip install ".[gnn]"
-(Do not install or run OGB data experiments in the current release candidate.)
 ```
 
 ## Public imports
