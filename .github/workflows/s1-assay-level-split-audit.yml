@@ -16,13 +16,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - name: Configure Git SHA-256 object format
-        run: git config --global init.defaultObjectFormat sha256
-      - name: Check out the active S1 protocol branch
-        uses: actions/checkout@v4
-        with:
-          ref: research/s1-toxcast-protocol
-          path: rid
+      - name: Retrieve pinned preflight implementation
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 --connect-timeout 30 --max-time 120 \
+            https://raw.githubusercontent.com/abeezfaulad/Recursive-Intelligence-Development/21eec9f9cd0df88b1d0d126d30b700c7225aceeb2786206a08bf1754162ef0c3/src/rid/benchmarks/s1_toxcast_preflight.py \
+            --output s1_toxcast_preflight.py
+          sha256sum s1_toxcast_preflight.py | tee source/PREFLIGHT_IMPLEMENTATION_SHA256
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -54,6 +55,7 @@ jobs:
                   data = source.readline() if output.endswith("hitc_header.csv") else source.read()
               pathlib.Path(output).write_bytes(data)
           PY
+          echo "b73cd0e4b30c86dff797b1f1f1616340b5ec7668cae852e0672cec35eda2670d  epa/Assay_Summary_151020.csv" | sha256sum --check
           sha256sum epa/Assay_Summary_151020.csv | tee epa/ASSAY_SUMMARY_SHA256
       - name: Build exact 617-task historical crosswalk and candidate group maps
         shell: bash
@@ -115,7 +117,7 @@ jobs:
           python -m pip install rdkit
           mkdir -p results/preflight
           for level in acid aid asid; do
-            python rid/src/rid/benchmarks/s1_toxcast_preflight.py \
+            python s1_toxcast_preflight.py \
               --csv source/toxcast_data.csv.gz \
               --expected-sha256 02c8b96da666884a13746e4891fc10b4f81f51fa14e0060df1db7da0223b46c6 \
               --task-group-map "results/task_group_map_${level}.json" \
@@ -147,5 +149,6 @@ jobs:
           path: |
             results/
             epa/ASSAY_SUMMARY_SHA256
+            source/PREFLIGHT_IMPLEMENTATION_SHA256
           if-no-files-found: error
           retention-days: 30
