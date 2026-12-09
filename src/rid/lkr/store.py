@@ -70,6 +70,11 @@ class VersionedKnowledgeStore:
         if not callable(patch_factory):
             raise TypeError("patch_factory must be callable")
 
+        if expected_version is not None and (
+            isinstance(expected_version, bool) or not isinstance(expected_version, int) or expected_version < 0
+        ):
+            raise ValueError("expected_version must be a non-negative integer or None")
+
         with self._lock:
             if expected_version is not None and self._current != expected_version:
                 raise ConcurrentKnowledgeUpdate(
@@ -98,7 +103,12 @@ class VersionedKnowledgeStore:
             )
             self._versions.append(version)
             self._current = next_version
-            return version
+            return KnowledgeVersion(
+                version.version,
+                deepcopy(dict(version.state)),
+                version.parent_version,
+                version.change_id,
+            )
 
     def apply(
         self,
@@ -115,6 +125,8 @@ class VersionedKnowledgeStore:
         )
 
     def rollback(self, version):
+        if isinstance(version, bool) or not isinstance(version, int) or version < 0:
+            raise ValueError("version must be a non-negative integer")
         with self._lock:
             if version < 0 or version >= len(self._versions):
                 raise ValueError("unknown knowledge version")
