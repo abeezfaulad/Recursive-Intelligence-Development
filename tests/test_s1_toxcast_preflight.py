@@ -128,7 +128,14 @@ def test_invalid_training_label_is_rejected(tmp_path):
     path = tmp_path / "toxcast.csv"
     digest = _write_fixture(path)
     rows = list(csv.DictReader(path.open()))
-    rows[0]["assay_00"] = "0.5"
+    roles = _allocate_scaffolds(
+        [f"scaffold-{i}" for i in range(100)], 20261209
+    )
+    train_scaffold = next(
+        group for group, role in roles.items() if role == "train"
+    )
+    target_row = next(row for row in rows if row["scaffold_id"] == train_scaffold)
+    target_row["assay_00"] = "0.5"
     with path.open("w", newline="", encoding="utf-8") as stream:
         writer = csv.DictWriter(stream, fieldnames=rows[0].keys())
         writer.writeheader()
