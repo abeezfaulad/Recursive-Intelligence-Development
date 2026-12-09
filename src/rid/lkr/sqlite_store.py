@@ -117,6 +117,10 @@ class SQLiteKnowledgeStore:
             raise ValueError("cannot apply a candidate that failed evaluation gates")
         if not callable(patch_factory):
             raise TypeError("patch_factory must be callable")
+        if expected_version is not None and (
+            isinstance(expected_version, bool) or not isinstance(expected_version, int) or expected_version < 0
+        ):
+            raise ValueError("expected_version must be a non-negative integer or None")
         self._db.execute("BEGIN IMMEDIATE")
         try:
             row = self._db.execute(
@@ -193,6 +197,8 @@ class SQLiteKnowledgeStore:
         )
 
     def rollback(self,version:int):
+        if isinstance(version, bool) or not isinstance(version, int) or version < 0:
+            raise ValueError("version must be a non-negative integer")
         self._db.execute("BEGIN IMMEDIATE")
         try:
             row=self._db.execute("SELECT state_json,checksum FROM versions WHERE version=?",(version,)).fetchone()
