@@ -59,11 +59,12 @@ signal, not evidence that ChEMBL data is included in the GOOD-PCBA payload; do
 not copy ChEMBL annotations into RID without separately observing their
 attribution and share-alike requirements.
 
-**Current disposition:** no GOOD-PCBA assay, SID, structure, extracted graph,
-or dataset-derived tensor is cleared for redistribution or public release.
-The project also does not treat local research use as legally cleared. Pause
-further GOOD-PCBA experiments until the dataset licence text and source terms
-are obtained or the project formally retires this benchmark.
+**Final project disposition (2026-12-09): GOOD-PCBA is retired from RID's
+active research and release-validation pipeline.** The project will not seek
+permissions or rely on obtaining them. No GOOD-PCBA assay, SID, structure,
+extracted graph, or dataset-derived tensor is approved for further experiments,
+redistribution, or publication by RID. This is a conservative project decision,
+not a legal finding that all use is prohibited.
 
 Primary records to consult:
 
@@ -81,37 +82,47 @@ The detailed preliminary audit and AID inventory are tracked in
 [the GOOD-PCBA licensing audit PR](https://github.com/abeezfaulad/Recursive-Intelligence-Development/pull/67).
 That audit remains preliminary.
 
-## 4. Current operational restrictions
+## 4. Retirement and operational restrictions
 
-Until the upstream terms and attribution are resolved:
+GOOD-PCBA is no longer an active RID benchmark. The previous technical
+preflight and CPU smoke remain historical engineering checks only; they are
+not scientific validation and must not be used as evidence for RID performance,
+OOD generalization, or release readiness.
+
+Effective immediately:
 
 1. Do not bundle GOOD-PCBA archives in RIDPy wheels or source distributions.
 2. Do not commit the archive, extracted graph records, or dataset-derived
    tensors to the repository.
 3. Do not upload those materials as public CI artifacts or publish a mirror.
-4. Pause further GOOD-PCBA experiments and do not treat existing local copies
-   as legally cleared. Keep any retained copy quarantined and access-restricted
-   while the project decides whether to delete it or obtain written permission.
-5. Do not redistribute dataset-derived artifacts unless a separate review
-   establishes that the relevant source terms permit it.
-6. Preserve the pinned dataset snapshot, checksum, retrieval details, and
-   provenance notes in experiment manifests.
-7. Cite GOOD and MoleculeNet in research outputs, and add source-level
-   attribution when the assay/source register establishes it.
-8. Recheck terms before commercial use, public release, or redistribution.
+4. Do not run new experiments, train models, tune methods, or report new
+   results using GOOD-PCBA in RID.
+5. Quarantine any retained local archive, extracted records, structures,
+   tensors, and derived artifacts; restrict access and do not sync, upload,
+   share, or publish them. Arrange deletion of retained data copies under the
+   project's data-retention process. Preserve only non-data audit metadata
+   (such as identifiers, checksums, retrieval notes, and this decision).
+6. Do not redistribute dataset-derived artifacts or include them in releases,
+   packages, repository commits, or public CI artifacts.
+7. Keep historical smoke-test metrics clearly labelled as non-confirmatory
+   engineering diagnostics; do not use them as model-performance evidence.
+8. If the benchmark is ever reconsidered, treat that as a new approval decision
+   requiring independently verified terms and provenance before any use.
 
 These are conservative project controls. They do not assert that every form of
 local use is legally permitted, nor do they substitute for legal advice.
 
-## 5. Required clearance evidence
+## 5. Reconsideration is out of scope
 
-The dataset gate may be reconsidered only after the project records:
+No permission request or clearance work is planned. Reconsidering GOOD-PCBA
+would require a new explicit project decision and a fresh legal/provenance
+review before any data access or experiments. The current release path must
+not depend on GOOD-PCBA.
 
 - the exact linked GOOD dataset-license text and its version/source;
 - a source/depositor and licence/terms disposition for each of the 128 AIDs;
-- written confirmation from GOOD maintainers and NCATS (or the relevant
-  rights holders) covering the intended research, redistribution, and
-  publication uses, or a recorded decision to retire GOOD-PCBA;
+- written confirmation from GOOD maintainers, NCATS, and any other relevant
+  rights holders covering the intended uses;
 - provenance and applicable terms for molecular structures/tested substances;
 - required attribution and citation text;
 - a record of unresolved/ambiguous sources and the decision for each;
@@ -133,6 +144,7 @@ Before each RIDPy release:
 - Keep dataset clearance separate from software package release readiness.
 
 **Current decision:** RIDPy software remains Apache-2.0. GOOD-PCBA is
-**quarantined / not approved for further experiments or redistribution** until
-written terms and source-level provenance are verified, or the benchmark is
-formally retired. No dataset is included in the package.
+**retired from active RID research and release validation**. Retained copies
+and derived data are quarantined pending deletion; no GOOD-PCBA data or
+derived artifact may be used in new RID experiments, redistributed, or
+packaged. No dataset is included in RIDPy.
