@@ -9,7 +9,7 @@ jobs:
   toxcast-preflight-tests:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Configure Git SHA-256 object format\n        run: git config --global init.defaultObjectFormat sha256\n      - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -25,7 +25,7 @@ jobs:
   real-toxcast-preflight:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Configure Git SHA-256 object format\n        run: git config --global init.defaultObjectFormat sha256\n      - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
