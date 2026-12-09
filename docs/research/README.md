@@ -12,8 +12,8 @@ Use this directory for literature reviews, originality audits, research question
 - [S5 operational risk protocol](validation/S5_OPERATIONAL_RISK_PROTOCOL.md): fault injection, recovery invariants, calibrated harmful-admission risk, and useful coverage.
 - [S6 cross-domain protocol](validation/S6_CROSS_DOMAIN_PROTOCOL.md): four-family source audit, leakage controls, family-specific harm limits, and independent replication.
 - [Post-review proof and inference status](M3_INFERENCE_STATUS_ADDENDUM.md): seeded proof stress tests, bounded Hoeffding mode, cluster-bootstrap calibration warning, originality audit, and remaining scientific gates.
-- [Second graph-level dataset assessment](second-dataset-assessment.md): GOOD-PCBA scaffold/covariate dataset and provenance.
-- [GOOD-PCBA metadata preflight](goodpcba-preflight.md): pinned archive verification and scaffold-group integrity workflow; preflight and CPU smoke have passed.
+- [Second graph-level dataset assessment](second-dataset-assessment.md): historical GOOD-PCBA scaffold/covariate assessment; benchmark retired from active RID research.
+- [GOOD-PCBA metadata preflight](goodpcba-preflight.md): historical engineering preflight record only; GOOD-PCBA is retired and the workflow must not be rerun.
 - [Decision audit and cumulative retention](DECISION_AUDIT_AND_RETENTION.md): interpretable gate checks, FLIS bound auditing, and fixed-reference cumulative retention accounting.
 - [Cluster-aware inference](CLUSTER_AWARE_INFERENCE.md): paired cluster bootstrap with observation-weighted and equal-cluster-weighted estimands.
 - [Bootstrap calibration](BOOTSTRAP_CALIBRATION.md): simulation-based coverage, type-I error, and power diagnostics under a documented hierarchical generator.
@@ -23,8 +23,8 @@ Use this directory for literature reviews, originality audits, research question
 - [Structural experiment integration audit](STRUCTURAL_FUTURE_LEARNING_EXPERIMENT_AUDIT.md): identifies the missing bridge between RID decisions and real graph interventions.
 - [Matched structural episode runner](STRUCTURAL_EPISODE_RUNNER.md): experimental no-change/random/greedy/RID orchestration with callback and leakage limitations.
 - [Structural intervention executor](STRUCTURAL_INTERVENTION_EXECUTOR.md): immutable, reversible graph edits with canonical hashes and validation.
-- [GOOD-PCBA intervention adapter](GOODPCBA_INTERVENTION_ADAPTER.md): PyG clone-based molecular graph editing bridge; not yet a trained matched experiment.
-- [GOOD-PCBA paired episode callbacks](GOODPCBA_PAIRED_EPISODE_CALLBACKS.md): same-initial-model, seeded baseline/candidate adaptation callbacks for the matched episode runner; caller-owned study design remains open.
+- [GOOD-PCBA intervention adapter](GOODPCBA_INTERVENTION_ADAPTER.md): archived adapter design for a retired benchmark; not an active or supported RID data path.
+- [GOOD-PCBA paired episode callbacks](GOODPCBA_PAIRED_EPISODE_CALLBACKS.md): historical callbacks for a retired benchmark; do not execute or treat as current evidence.
 - [Multi-seed structural episode aggregation](STRUCTURAL_EPISODE_AGGREGATION.md): seed-averaged paired outcomes, equal-cluster and observation-weighted estimands, abstention coverage, and descriptive cluster-bootstrap intervals.
 - [Independent mathematical review packet](../mathematics/INDEPENDENT_REVIEW_PACKET.md): conditional proof checkpoints, counterexamples, and a preliminary non-exhaustive literature overlap map.
 - [Internal adversarial proof review](../mathematics/INTERNAL_PROOF_REVIEW_2026-12-06.md): M1–M6 proof dispositions, two material findings, the validation fix, and remaining statistical assumptions.
