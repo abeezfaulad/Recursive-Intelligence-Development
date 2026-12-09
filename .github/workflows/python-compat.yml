@@ -2,7 +2,7 @@ name: RID Python compatibility
 
 on:
   push:
-    branches: [main]
+    branches: [main, audit/rid-five-module-integration-2026-12-09]
   pull_request:
     branches: [main]
 

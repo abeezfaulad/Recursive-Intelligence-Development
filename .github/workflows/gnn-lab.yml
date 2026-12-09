@@ -1,6 +1,8 @@
 name: RID Optional GCN-GAT Lab
 
 on:
+  push:
+    branches: [main, audit/rid-five-module-integration-2026-12-09]
   pull_request:
     branches: [main]
   workflow_dispatch:

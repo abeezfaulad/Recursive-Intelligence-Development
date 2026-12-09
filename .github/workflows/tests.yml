@@ -2,7 +2,7 @@ name: RID Benchmark and Tests
 
 on:
   push:
-    branches: [main, research/v2.1-damage-audit, release/rid-research-v2-candidate]
+    branches: [main, audit/rid-five-module-integration-2026-12-09, research/v2.1-damage-audit, release/rid-research-v2-candidate]
   pull_request:
     branches: [main, release/rid-research-v2-candidate]
 

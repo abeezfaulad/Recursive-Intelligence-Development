@@ -16,7 +16,7 @@ on:
       - "benchmarks/multilang/**"
       - ".github/workflows/multilang-core.yml"
   push:
-    branches: [main, release/rid-research-v2-candidate, task-7/multilanguage-conformance, remediation/ridpy-v2-blockers]
+    branches: [main, audit/rid-five-module-integration-2026-12-09, release/rid-research-v2-candidate, task-7/multilanguage-conformance, remediation/ridpy-v2-blockers]
     paths:
       - "Cargo.toml"
       - "crates/**"
