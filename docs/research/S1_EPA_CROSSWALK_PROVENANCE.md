@@ -113,35 +113,35 @@ A name-only match remains provisional. Unmatched and ambiguous rows must remain 
 - Workflow #648 is capturing the raw file-page HTML and references to download/API routes so the actual UI download path can be identified. Until the resulting artifact is inspected, the file bytes remain unavailable and no local checksum verification is claimed.
 - The captured HTML from workflow #648 revealed the actual JavaScript download route: `/files/{id}/blob` (the `downloadFile()` function opens this path). Validation workflow #649 (run ID `48248779080`) used that route successfully for both workbooks, and the downloaded bytes match the published SHA-256 values. The artifact was downloaded and inspected; the candidate crosswalk statistics are recorded above.
 
-## Historical release candidate identified — 2026-12-09
+## Historical EPA v2 source retrieved and exact crosswalk verified — 2026-12-09
 
-The strongest historical candidate is now the **October 2015 invitrodb_v2 release**, not v4.3:
+The official October 2015 `invitrodb_v2` archive has now been retrieved, checksum-verified, ZIP-tested, and extracted through GitHub Actions run `48253620526` (artifact `16259234529`).
 
-- EPA's archived 2017 data page identifies the October 2015 release as `invitrodb_v2` and reports 821 assay endpoints. [EPA historical release page](https://19january2017snapshot.epa.gov/chemical-research/toxicity-forecaster-toxcasttm-data_.html).
-- EPA's October 2015 summary archive index exposes `INVITRODB_V2_SUMMARY.zip` (88 MB) and `README_INVITRODB_V2_SUMMARY.pdf`. The README lists `Assay_Summary_151020.csv`, `Chemical_Summary_151020.csv`, and the result matrices. [EPA October 2015 summary archive](https://gaftp.epa.gov/COMPTOX/High_Throughput_Screening_Data/Previous_Data/ToxCast_Data_Release_Oct_2015/Summary_Files/).
-- The EPA README identifies the 2015 assay summary as containing all annotations and quality statistics for the released assay set. The 2014 EPA annotation guide explains that endpoint names encode assay/component/analysis and that analysis direction and signal direction are distinct fields. [EPA ToxCast assay annotation guide](https://www.epa.gov/sites/default/files/2015-08/documents/toxcast_assay_annotation_data_users_guide_20141021.pdf).
-- The DeepChem loader's 617 task names and S3 matrix URL are explicit, and its cited paper is Richard et al. (2016), but the loader itself does not identify the source invitrodb release or a source-file checksum. The 617 tasks may be a filtered subset of the 821 endpoints, but this has not yet been tested against the original `Assay_Summary_151020.csv`.
+Pinned source hashes:
 
-A third-party parser schema for the 2015 file places `assay_component_endpoint_name` at column 38, `analysis_direction` at 44, `signal_direction` at 47, and `intended_target_family` at 50. This is a useful independent description of the file layout, not a substitute for the original file. [Parser schema](https://github.com/DouglasConnect/opentox-toxcast/blob/004f7fbb3535971ff08371210e11aca47b3598bc/importer/releases/2015-10-20/parser-schema.yaml).
+- `INVITRODB_V2_SUMMARY.zip`: `bab1812a1a7a915dcdb824720600264217581446245d3f463c6671c84bdd3449`
+- `Assay_Summary_151020.csv`: `b73cd0e4b30c86dff797b1f1f1616340b5ec7668cae852e0672cec35eda2670d`
+- `hitc_Matrix_151020.csv`: `051047621cd287a7bc1ee9e11e91697ffd33f49f1f8c8bc663ca835c80304b86`
+- `README_INVITRODB_V2_SUMMARY.pdf`: `1566ad6c72a6587d92e8d258e0c3ad16962c6aea6df1a00df2996739fd2b7fb4`
 
-**Current limitation:** the 88 MB 2015 ZIP and its assay-information companion were identified but not retrieved in this run. Therefore, do not yet promote the v2 candidate to verified source provenance. The next step is to obtain `Assay_Summary_151020.csv` (or the official 2015 assay-information archive), verify its checksum and row/column structure, and compare the 617 task names against the exact endpoint-name field before using its family/direction annotations.
+The original assay summary contains 1,192 rows and 86 columns. The DeepChem ToxCast dataset's 617 task names have now been compared against the exact v2 `assay_component_endpoint_name` field and the official `hitc_Matrix_151020.csv` header:
 
-## Remaining provenance blocker
+- 617/617 exact endpoint-name matches.
+- 617/617 exact hit-call matrix column matches.
+- 617 unique AEIDs; no missing or duplicate endpoint identity.
+- No normalization, suffix stripping, or name-only aliasing was needed.
 
-Workbook retrieval is no longer blocked. The remaining blocker is historical compatibility: October 2015 invitrodb_v2 is the strongest source-release candidate, but the original Assay_Summary_151020.csv has not yet been retrieved or matched. v4.3 remains a later-release bridge only. Until then, retain the 142 unmatched tasks and all normalized matches as unresolved candidates; do not treat the current 378 task-name groups as verified independent units.
+The exact historical crosswalk includes AEID, ACID, AID, ASID, assay source/name/component, timepoint, analysis direction, signal direction, target family/subfamily, tissue, and cell model. The generated local crosswalk SHA-256 is `956c66344f3ffaaae54e3aef4d75e756c52a95422119e5f526591da104a20781`.
 
-## Next reproducible action
+EPA's archived data page identifies the October 2015 release as `invitrodb_v2` and describes the summary files; the original README lists the assay summary and hit-call matrix as part of that release. [EPA historical release page](https://19january2017snapshot.epa.gov/chemical-research/toxicity-forecaster-toxcasttm-data_.html) [EPA October 2015 summary archive](https://gaftp.epa.gov/COMPTOX/High_Throughput_Screening_Data/Previous_Data/ToxCast_Data_Release_Oct_2015/Summary_Files/).
 
-1. Retrieve the October 2015 invitrodb_v2 assay-information archive and extract the original Assay_Summary_151020.csv; record file and archive checksums.
-2. Compare the 617 task names against the exact v2 assay_component_endpoint_name column, retaining direction, intended target family, assay source, cell model, organism, timepoint, and AEID.
-3. Reconcile unmatched and duplicate/alias cases; preserve one-to-many and many-to-one relationships.
-4. Compare the v2 result to the v4.3 bridge crosswalk and document additions, removals, and renames.
-5. Have an independent reviewer assess the historical mapping and family hierarchy before changing task allocation or freezing the confirmatory protocol.
+## Historical hierarchy audit and split implications
 
-## Scientific status
+The v2 metadata supplies a nested identity hierarchy: assay source (`asid`), assay (`aid`), assay component (`acid`), and endpoint (`aeid`). The current name-heuristic split keeps all 511 observed ACIDs together, but it does **not** keep all 219 AIDs together: 18 AIDs cross meta-train, development, and confirmatory roles, affecting 333 tasks. Source IDs are much broader (12 ASIDs), with 9 crossing the current roles.
 
-The current 378-group map remains a task-name heuristic. It is not an EPA-curated assay ontology and does not establish independent biological families. The 95 provisional confirmatory groups are suitable for design sensitivity calculations only; they are not yet approved confirmatory resampling units. S1 remains **NOT PASSED**.
+Therefore the earlier 378 name-heuristic groups are not an acceptable final independent-unit definition. A candidate assay-level split must keep each AID intact. ACID-level grouping is too fine if multiple components from the same assay are correlated; ASID-level grouping is a much stricter source-held-out sensitivity with only 12 source clusters. Intended target families and subfamilies also cross the existing split and must be treated as separate biological-family sensitivity dimensions, not silently described as unseen.
 
+The next validation is to rebuild the task split at AID level, retain ACID and ASID alternatives for sensitivity, rerun the blind support-feasibility preflight against the pinned DeepChem bytes, and independently review whether AID is the appropriate confirmatory cluster unit. The confirmatory query labels remain unaccessed.
 
 ## Secondary metadata cross-check (not the historical source of record)
 
