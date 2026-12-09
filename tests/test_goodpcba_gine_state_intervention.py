@@ -153,6 +153,68 @@ def test_gine_state_transform_wires_into_matched_callbacks_without_graph_edits()
     assert retention == ("old-a", "old-b")
 
 
+
+def test_gine_edge_perturbation_certificate_bounds_actual_logits():
+    torch = pytest.importorskip("torch")
+    pyg = pytest.importorskip("torch_geometric")
+    from torch_geometric.data import Batch, Data
+    from rid.benchmarks.gnn_lab.goodpcba_gnn import (
+        goodpcba_gine_edge_stability_bound,
+    )
+
+    structure = RIDStructure(
+        tuple(f"h{i}" for i in range(8)),
+        (
+            Relationship("h0", "h1", "r0", 0.7),
+            Relationship("h2", "h3", "r1", 1.1),
+        ),
+    )
+    model = GoodPCBAGNN(
+        atom_feature_cardinalities=(6, 5),
+        bond_feature_cardinalities=(5, 4),
+        num_tasks=2,
+        hidden_channels=8,
+        dropout=0.0,
+        rid_structure=structure,
+        rid_relationship_gates=(0.8, 1.2),
+        include_relationship_interactions=True,
+    )
+    model.eval()
+
+    common_edges = [[0, 1], [1, 0], [2, 3], [3, 2]]
+    removed_edges = [[1, 2], [2, 1]]
+    edge_a = common_edges + removed_edges
+    edge_b = common_edges
+    common_attr = [[1, 1], [1, 1], [2, 1], [2, 1]]
+    removed_attr = [[3, 2], [3, 2]]
+
+    def make_batch(edges, attrs):
+        edge_index = torch.tensor(edges, dtype=torch.long).T.contiguous()
+        edge_attr = torch.tensor(attrs, dtype=torch.long)
+        data = Data(
+            x=torch.tensor(
+                [[1, 1], [2, 1], [3, 2], [4, 2]], dtype=torch.long
+            ),
+            edge_index=edge_index,
+            edge_attr=edge_attr,
+        )
+        return Batch.from_data_list([data])
+
+    graph_a = make_batch(edge_a, common_attr + removed_attr)
+    graph_b = make_batch(edge_b, common_attr)
+    certificate = goodpcba_gine_edge_stability_bound(
+        model, graph_a, graph_b
+    )
+    with torch.no_grad():
+        logits_a = model(graph_a)
+        logits_b = model(graph_b)
+        observed = float(torch.linalg.vector_norm(logits_a - logits_b).cpu())
+    assert observed <= certificate["logit_l2_difference_bound"] + 1e-6
+    assert certificate["changed_directed_edges"] == 2
+    assert certificate["max_changed_in_edges_per_node"] == 1
+    assert len(certificate["layer_certificates"]) == 2
+    assert certificate["logit_l2_difference_bound"] >= 0.0
+
 def test_gine_state_intervention_runs_through_real_gine_forward_and_coalition():
     torch = pytest.importorskip("torch")
     pyg = pytest.importorskip("torch_geometric")
