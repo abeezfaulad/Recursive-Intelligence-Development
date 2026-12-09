@@ -1,65 +1,31 @@
-import json
-
 import pytest
 
 
-def test_loader_requires_a_recognized_pinned_preflight(tmp_path):
-    pytest.importorskip("torch")
-    pytest.importorskip("torch_geometric")
+def test_retired_goodpcba_loader_fails_closed(tmp_path):
     from rid.benchmarks.gnn_lab.goodpcba_loader import build_goodpcba_loaders
 
-    (tmp_path / "preflight-summary.json").write_text(json.dumps({
-        "status": "metadata_preflight_passed_not_an_experiment",
-        "archive_sha256": "wrong",
-        "selected_processed_files": {},
-    }))
-    (tmp_path / "discovery-validation-groups.json").write_text(json.dumps({
-        "source_split": "GOODPCBA scaffold covariate OOD validation",
-        "discovery_graph_indices": [0],
-        "validation_graph_indices": [1],
-    }))
-    with pytest.raises(ValueError, match="pinned dataset"):
+    with pytest.raises(RuntimeError, match="GOOD-PCBA is retired"):
         build_goodpcba_loaders(tmp_path)
 
 
-def test_loader_rejects_overlapping_discovery_and_validation_indices(tmp_path):
-    pytest.importorskip("torch")
-    pytest.importorskip("torch_geometric")
-    from rid.benchmarks.gnn_lab.goodpcba_loader import build_goodpcba_loaders
-    from rid.benchmarks.gnn_lab.goodpcba_preflight import ARCHIVE_SHA256
+def test_collated_loader_never_uses_unrestricted_pickle(monkeypatch, tmp_path):
+    import rid.benchmarks.gnn_lab.goodpcba_loader as loader
 
-    (tmp_path / "preflight-summary.json").write_text(json.dumps({
-        "status": "metadata_preflight_passed_not_an_experiment",
-        "archive_sha256": ARCHIVE_SHA256,
-        "selected_processed_files": {},
-    }))
-    (tmp_path / "discovery-validation-groups.json").write_text(json.dumps({
-        "source_split": "GOODPCBA scaffold covariate OOD validation",
-        "discovery_graph_indices": [0, 1],
-        "validation_graph_indices": [1, 2],
-    }))
-    with pytest.raises(ValueError, match="overlap"):
-        build_goodpcba_loaders(tmp_path)
+    calls = {}
 
+    class RestrictedTorch:
+        @staticmethod
+        def load(path, **kwargs):
+            calls.update(kwargs)
+            raise RuntimeError("restricted deserialization rejected payload")
 
-def test_collated_loader_wraps_pyg_dataset_correctly(tmp_path):
-    torch = pytest.importorskip("torch")
-    from torch_geometric.data import Data, InMemoryDataset
-    from rid.benchmarks.gnn_lab.goodpcba_loader import _load_collated_dataset
+    monkeypatch.setattr(
+        loader, "_torch_stack", lambda: (RestrictedTorch, object, None, None)
+    )
+    with pytest.raises(RuntimeError, match="restricted deserialization"):
+        loader._load_collated_dataset(tmp_path / "untrusted.pt")
 
-    items = [
-        Data(x=torch.ones((2, 3)), edge_index=torch.tensor([[0, 1], [1, 0]]),
-             y=torch.tensor([[1.0, 0.0]])),
-        Data(x=torch.ones((3, 3)), edge_index=torch.tensor([[0, 1], [1, 2]]),
-             y=torch.tensor([[0.0, 1.0]])),
-    ]
-    data, slices = InMemoryDataset.collate(items)
-    path = tmp_path / "tiny.pt"
-    torch.save((data, slices), path)
-    dataset = _load_collated_dataset(path)
-    assert len(dataset) == 2
-    assert dataset[0].x.shape == (2, 3)
-    assert dataset[1].x.shape == (3, 3)
+    assert calls == {"map_location": "cpu", "weights_only": True}
 
 
 def test_loader_rechecks_scaffold_group_separation():
