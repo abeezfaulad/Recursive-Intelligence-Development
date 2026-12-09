@@ -246,3 +246,123 @@ def test_fewshot_adaptation_supports_deterministic_minibatches():
     losses = goodpcba_per_graph_losses(model, graphs)
     assert losses.shape == (4,)
     assert np.isfinite(losses).all()
+
+
+def test_nonrelational_quadratic_control_matches_rid_parameter_count_and_shape():
+    torch = pytest.importorskip("torch")
+    pytest.importorskip("torch_geometric")
+    from torch_geometric.data import Batch, Data
+    from rid.structure import RIDStructure, Relationship
+    from rid.benchmarks.gnn_lab.goodpcba_gnn import GoodPCBAGNN
+
+    structure = RIDStructure(
+        nodes=tuple(f"h{i}" for i in range(8)),
+        relationships=(
+            Relationship("h0", "h1", relation_type="latent_pair"),
+            Relationship("h2", "h3", relation_type="latent_pair"),
+        ),
+    )
+    rid_model = GoodPCBAGNN(
+        [4, 5], [3, 4], num_tasks=3, hidden_channels=8,
+        dropout=0.0, rid_structure=structure,
+        include_relationship_interactions=True,
+    )
+    # Two relation channels plus one pairwise relation interaction = 3 added features.
+    control_model = GoodPCBAGNN(
+        [4, 5], [3, 4], num_tasks=3, hidden_channels=8,
+        dropout=0.0, nonrelational_quadratic_features=3,
+    )
+    assert rid_model.head.in_features == control_model.head.in_features == 11
+    assert sum(p.numel() for p in rid_model.parameters()) == sum(
+        p.numel() for p in control_model.parameters()
+    )
+
+    graph = Data(
+        x=torch.tensor([[0, 1], [2, 3]], dtype=torch.float32),
+        edge_index=torch.tensor([[0, 1], [1, 0]], dtype=torch.long),
+        edge_attr=torch.tensor([[0, 1], [0, 1]], dtype=torch.long),
+        y=torch.tensor([[1.0, 0.0, 1.0]]),
+    )
+    batch = Batch.from_data_list([graph])
+    assert rid_model(batch).shape == control_model(batch).shape == (1, 3)
+    assert torch.isfinite(rid_model(batch)).all()
+    assert torch.isfinite(control_model(batch)).all()
+
+
+def test_nonrelational_quadratic_control_rejects_invalid_dimensions_and_rid_mix():
+    pytest.importorskip("torch")
+    pytest.importorskip("torch_geometric")
+    from rid.structure import RIDStructure, Relationship
+    from rid.benchmarks.gnn_lab.goodpcba_gnn import GoodPCBAGNN
+
+    with pytest.raises(ValueError, match="between 0 and hidden_channels"):
+        GoodPCBAGNN([4], [3], num_tasks=1, hidden_channels=8,
+                    nonrelational_quadratic_features=9)
+    structure = RIDStructure(
+        nodes=tuple(f"h{i}" for i in range(8)),
+        relationships=(Relationship("h0", "h1", relation_type="latent_pair"),),
+    )
+    with pytest.raises(ValueError, match="mutually exclusive"):
+        GoodPCBAGNN([4], [3], num_tasks=1, hidden_channels=8,
+                    rid_structure=structure, nonrelational_quadratic_features=1)
+
+
+
+def test_learned_relation_dictionary_matches_low_rank_nonrelational_control():
+    torch = pytest.importorskip("torch")
+    pytest.importorskip("torch_geometric")
+    from torch_geometric.data import Batch, Data
+    from rid.benchmarks.gnn_lab.goodpcba_gnn import GoodPCBAGNN
+
+    kwargs = dict(
+        atom_feature_cardinalities=[5, 6],
+        bond_feature_cardinalities=[4, 5],
+        num_tasks=3,
+        hidden_channels=64,
+        dropout=0.0,
+    )
+    learned = GoodPCBAGNN(**kwargs, learned_relation_channels=8)
+    control = GoodPCBAGNN(
+        **kwargs,
+        nonrelational_quadratic_features=36,
+        nonrelational_adapter_rank=4,
+    )
+    assert learned.rid_structural_feature_dim == control.rid_structural_feature_dim == 100
+    assert sum(p.numel() for p in learned.parameters()) == sum(
+        p.numel() for p in control.parameters()
+    )
+    assert learned.learned_relation_projection.weight.shape == (8, 64)
+    assert control.control_adapter_down.weight.shape == (4, 64)
+    assert control.control_adapter_up.weight.shape == (64, 4)
+
+    graph = Data(
+        x=torch.tensor([[0, 1], [2, 3]], dtype=torch.float32),
+        edge_index=torch.tensor([[0, 1], [1, 0]], dtype=torch.long),
+        edge_attr=torch.tensor([[0, 1], [0, 1]], dtype=torch.long),
+        y=torch.tensor([[1.0, 0.0, 1.0]]),
+    )
+    batch = Batch.from_data_list([graph])
+    output = learned(batch)
+    assert output.shape == (1, 3)
+    output.sum().backward()
+    assert learned.learned_relation_projection.weight.grad is not None
+    assert torch.isfinite(learned.learned_relation_projection.weight.grad).all()
+
+
+def test_learned_relation_configuration_rejects_conflicting_controls():
+    torch = pytest.importorskip("torch")
+    pytest.importorskip("torch_geometric")
+    from rid.benchmarks.gnn_lab.goodpcba_gnn import GoodPCBAGNN
+
+    with pytest.raises(ValueError, match="between 0 and hidden_channels"):
+        GoodPCBAGNN(
+            [4], [3], num_tasks=1, hidden_channels=8,
+            nonrelational_adapter_rank=9,
+        )
+    with pytest.raises(ValueError, match="mutually exclusive"):
+        GoodPCBAGNN(
+            [4], [3], num_tasks=1, hidden_channels=8,
+            learned_relation_channels=4,
+            nonrelational_adapter_rank=2,
+            nonrelational_quadratic_features=4,
+        )
