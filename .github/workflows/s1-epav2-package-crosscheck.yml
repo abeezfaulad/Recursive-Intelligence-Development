@@ -1,4 +1,4 @@
-name: S1 EPA v2 assay metadata cross-check
+name: S1 historical EPA v2 metadata cross-check
 
 on:
   push:
@@ -16,16 +16,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: Retrieve USGS toxEval source data snapshot
+      - name: Retrieve historical USGS toxEval metadata snapshot
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p epav2-crosscheck
           curl --fail --location --retry 3 --connect-timeout 30 --max-time 300 \
-            https://raw.githubusercontent.com/DOI-USGS/toxEval/main/R/sysdata.rda \
-            --output epav2-crosscheck/toxEval_sysdata.rda
-          sha256sum epav2-crosscheck/toxEval_sysdata.rda | tee epav2-crosscheck/SHA256SUMS
-      - name: Extract embedded endpoint metadata with base R
+            https://raw.githubusercontent.com/DOI-USGS/toxEval/a34c089ecfa717be77422548518088c26f9f17f3/R/sysdata.rda \
+            --output epav2-crosscheck/toxEval_sysdata_2016.rda
+          sha256sum epav2-crosscheck/toxEval_sysdata_2016.rda | tee epav2-crosscheck/SHA256SUMS
+      - name: Extract October 2015 endpoint metadata
         shell: bash
         run: |
           set -euo pipefail
@@ -33,26 +33,23 @@ jobs:
           sudo apt-get install -y r-base-core
           Rscript - <<'RS'
           env <- new.env(parent = emptyenv())
-          loaded <- load("epav2-crosscheck/toxEval_sysdata.rda", envir = env)
+          loaded <- load("epav2-crosscheck/toxEval_sysdata_2016.rda", envir = env)
           report <- character()
           for (nm in loaded) {
             obj <- get(nm, envir = env)
             if (is.data.frame(obj)) {
               report <- c(report, paste0(nm, ": ", nrow(obj), " rows x ", ncol(obj), " columns"))
-              cols <- names(obj)
-              if ("assay_component_endpoint_name" %in% cols) {
-                write.csv(obj, file = paste0("epav2-crosscheck/", nm, "_endpoint_metadata.csv"), row.names = FALSE, na = "")
-              }
+              write.csv(obj, file = paste0("epav2-crosscheck/", nm, ".csv"), row.names = FALSE, na = "")
             }
           }
           writeLines(c(paste("objects:", paste(loaded, collapse = ", ")), report), "epav2-crosscheck/metadata_report.txt")
           cat(paste(report, collapse = "\n"), "\n")
-          if (length(report) == 0) stop("No data-frame objects found in package metadata")
+          if (!any(grepl("endPointInfo", loaded, fixed = TRUE))) stop("Historical endPointInfo object missing")
           RS
-      - name: Upload cross-check metadata
+      - name: Upload historical metadata cross-check
         uses: actions/upload-artifact@v4
         with:
-          name: s1-epav2-toxeval-metadata-crosscheck
+          name: s1-historical-epav2-toxeval-metadata
           path: epav2-crosscheck/
           if-no-files-found: error
           retention-days: 30
