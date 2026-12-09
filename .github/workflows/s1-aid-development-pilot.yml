@@ -40,10 +40,10 @@ jobs:
           echo "02c8b96da666884a13746e4891fc10b4f81f51fa14e0060df1db7da0223b46c6  source/toxcast_data.csv.gz" | sha256sum --check
           gh run download 48256701692 \
             --repo abeezfaulad/Recursive-Intelligence-Development \
-            --name s1-historical-assay-level-split-audit \
+            --name s1-historical-aid-acid-split-audit \
             --dir results
-          test -f results/results/preflight/manifest_aid.json
-          test -f results/results/task_group_map_aid.json
+          test -f results/s1-historical-aid-acid-split-audit/results/preflight/manifest_aid.json
+          test -f results/s1-historical-aid-acid-split-audit/results/task_group_map_aid.json
       - name: Install CPU graph dependencies
         working-directory: rid
         env:
@@ -57,8 +57,8 @@ jobs:
         run: |
           python -m rid.benchmarks.s1_toxcast_fewshot \
             --csv ../source/toxcast_data.csv.gz \
-            --manifest ../results/results/preflight/manifest_aid.json \
-            --task-group-map ../results/results/task_group_map_aid.json \
+            --manifest ../results/s1-historical-aid-acid-split-audit/results/preflight/manifest_aid.json \
+            --task-group-map ../results/s1-historical-aid-acid-split-audit/results/task_group_map_aid.json \
             --output-dir ../results/aid-development-pilot \
             --seeds 2026 2027 2028 \
             --epochs 3 \
@@ -72,8 +72,8 @@ jobs:
         with:
           name: s1-epa-v2-aid-development-pilot
           path: |
-            results/results/preflight/manifest_aid.json
-            results/results/task_group_map_aid.json
+            results/s1-historical-aid-acid-split-audit/results/preflight/manifest_aid.json
+            results/s1-historical-aid-acid-split-audit/results/task_group_map_aid.json
             results/aid-development-pilot/
             source/
           if-no-files-found: warn
