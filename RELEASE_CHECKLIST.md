@@ -4,17 +4,17 @@ For the current V2 scope and release decision, see [RID V2 release-readiness aud
 
 ## RIDPy V2 stable-release gate — current status (2026-12-09)
 
-**NOT READY — STOP.** This section supersedes the older 0.3.x and V1 release notes below for any V2 decision. Those entries are historical records, not current V2 authorization.
+**NOT READY — STOP.** Updated 2026-12-10. This section supersedes the older 0.3.x and V1 release notes below for any V2 decision. Those entries are historical records, not current V2 authorization.
 
 - **Target:** `ridpy==2.0.0`; main still reports `1.0.0`. No stable V2 tag, release, or exact `2.0.0` wheel/sdist exists.
 - **Integration:** draft PR #125 carries the five-module runtime, LKR atomicity, FLIS v2 spec/adapter, Rust and TypeScript finite-set kernels, numerical audit, licensing boundary, dataset retirement, and non-publishing release workflow. Its exact-head combined CI is still running; green specialist PRs are not a substitute.
 - **Publication safety:** main still has the old tag-triggered publisher until the safety change is integrated. The PR #125 branch replaces it with manual validation-only behavior. Do not create or push a V2 tag.
 - **Dataset boundary:** GOOD-PCBA is retired; 128 PubChem assay source terms remain unresolved. OGB MolHIV rights are not cleared. The V2 candidate removes both dataset workflows and package entry points/extras where applicable. Do not run or redistribute either dataset.
 - **Scientific evidence:** S1–S6 remain NOT PASSED. Synthetic results and historical OGB/GOOD-PCBA smoke runs do not prove real-data transfer or superiority.
-- **Numerical proof:** FLIS F-13 remains open. The audit checks internal consistency and rejects understated bounds, but the caller-supplied third-derivative bound is not independently established uniformly over the intervention domain; the implementation is not machine-checked interval arithmetic.
+- **Numerical proof:** General FLIS F-13 remains open. A uniform, design-derived third-derivative bound is now proved and implemented for affine-logit binary logistic loss only. The approximation API still accepts caller-supplied baseline gradient/Hessian values, whose numerical/estimation errors are not certified; nonlinear logits, neural/GNN models, multiclass losses, and independent mathematical review remain open. The implementation is not a general machine-checked interval-arithmetic certificate.
 - **Cross-language scope:** Rust and TypeScript currently implement the finite-set FLIS kernel only, not all five RID modules.
 - **Independent review:** no independent review of the final combined integration has been recorded.
-- **Repository controls:** branch/tag protections remain unverified because the integration cannot read the administrative settings.
+- **Repository controls:** `main` is confirmed unprotected (`protected=false`, protection disabled, required-status-check enforcement off; no rulesets were returned). The integration cannot write repository administration settings. A repository administrator must configure and independently verify branch/tag protections; the current integration branch is also unprotected.
 - **Authorization:** no merge, stable tag, GitHub Release, or PyPI publication has been authorized or performed by this run.
 
 Proceed only after the exact combined PR #125 head passes all CI, an independent reviewer approves the integrated diff, scientific and numerical blockers are explicitly accepted or closed with evidence, repository protections are verified, a clean exact-commit `2.0.0` candidate is built and hashed, and the owner explicitly authorizes release.
@@ -83,3 +83,13 @@ GOOD-PCBA source-specific licensing and attribution remain unresolved. Do not re
 - [ ] Install from public PyPI in a clean environment and run core import and CLI checks.
 - [ ] Verify optional extras from the published distribution.
 - [ ] Archive release artifacts, checksums, CI runs, commit SHA, and known limitations.
+
+
+## Current integration-branch checkpoint — 2026-12-10
+
+- Remediation PR #135 was merged into `audit/rid-five-module-integration-2026-12-09` at `cd5ddf495f505923800775af66b63545553546ce67dbc9c2fb905c77671a7a61`. This advanced parent PR #125 only; it did not merge into `main`.
+- The principal integration branch has since advanced with CI fixes and documentation reconciliation. The Python 3.10 `tomllib` failure on an older commit was fixed with a `tomli` fallback and the conditional development dependency; the exact-head Python 3.10 job passed.
+- On the preceding integration head, Python compatibility, multi-language FLIS, remediation conformance, package build, and optional GCN/GAT checks passed. The PyTorch-backend/package-extra and supply-chain audit jobs were still running at that checkpoint.
+- Documentation changes to the LKR transaction contract, v1-versus-V2 compatibility boundary, and remediation merge state have been committed to the integration branch. A fresh Actions wave was queued for those exact changes. Always use the newest Actions run associated with the current PR head; never substitute a green run from an earlier SHA.
+- Parent PR #125 remains open and draft. PR #128 remains open and draft; its release-safety change is present in the integration branch, but `main` still has the legacy tag-triggered publisher until an authorized change is merged into `main`.
+- No branch-protection mutation, merge into `main`, stable tag, GitHub Release, TestPyPI upload, or PyPI publication was performed.
