@@ -176,23 +176,47 @@ def _allocate_tasks(
                 raise ValueError(f"task group for {task!r} must be non-empty")
             task_to_group[task] = normalized
 
-    unique_groups = sorted(set(task_to_group.values()))
+    group_members: dict[str, list[str]] = {}
+    for task, group in task_to_group.items():
+        group_members.setdefault(group, []).append(task)
+    unique_groups = sorted(group_members)
     if len(unique_groups) < 20:
         raise ValueError("at least 20 independent task groups are required")
+
+    # Balance by task count rather than by number of groups. A single assay
+    # identity can contain many endpoint columns; group-count allocation can
+    # accidentally place a large assay in one split and starve another split.
+    target_proportions = {
+        "meta_train": 0.50,
+        "development": 0.25,
+        "confirmatory": 0.25,
+    }
+    total_tasks = len(task_names)
+    target_counts = {
+        role: total_tasks * proportion
+        for role, proportion in target_proportions.items()
+    }
+    assigned_counts = {role: 0 for role in target_proportions}
     ranked_groups = sorted(
         unique_groups,
-        key=lambda value: _stable_key(seed, "task-group", value),
+        key=lambda group: (
+            -len(group_members[group]),
+            _stable_key(seed, "task-group", group),
+        ),
     )
-    n_meta = int(math.floor(0.50 * len(ranked_groups)))
-    n_development = int(math.floor(0.25 * len(ranked_groups)))
-    group_roles = {
-        group: (
-            "meta_train" if index < n_meta else
-            "development" if index < n_meta + n_development else
-            "confirmatory"
-        )
-        for index, group in enumerate(ranked_groups)
-    }
+    group_roles: dict[str, str] = {}
+    for group in ranked_groups:
+        # Place each intact group in the split with the largest relative
+        # remaining task-count deficit. Hash tie-breaks make the allocation
+        # deterministic and independent of all label values.
+        def role_key(role: str) -> tuple[float, str]:
+            deficit = (target_counts[role] - assigned_counts[role]) / target_counts[role]
+            return (-deficit, _stable_key(seed, "task-role", f"{group}|{role}"))
+
+        selected_role = min(target_proportions, key=role_key)
+        group_roles[group] = selected_role
+        assigned_counts[selected_role] += len(group_members[group])
+
     task_roles = {
         task: group_roles[task_to_group[task]] for task in task_names
     }
@@ -303,8 +327,9 @@ def build_toxcast_preflight(
 ) -> dict:
     """Create a frozen S1 task/scaffold manifest without reading query labels.
 
-    Task IDs are allocated by a seeded hash of assay names before any label
-    values are parsed. Compound scaffolds are allocated independently of labels.
+    Task groups are allocated intact by deterministic task-count balancing,
+    with SHA-256 tie-breaks, before any label values are parsed. Compound
+    scaffolds are allocated independently of labels.
     Only rows assigned to the training compound partition are label-parsed.
     """
     source = Path(csv_path)
@@ -471,6 +496,12 @@ def build_toxcast_preflight(
                 ).hexdigest()
                 if task_group_mapping is not None else None
             ),
+            "task_allocation_policy": "largest_group_first_task_count_balance_v1",
+            "task_target_proportions": {
+                "meta_train": 0.50,
+                "development": 0.25,
+                "confirmatory": 0.25,
+            },
             "task_group_role_counts": {
                 "meta_train": sum(role == "meta_train" for role in task_group_roles.values()),
                 "development": sum(role == "development" for role in task_group_roles.values()),
