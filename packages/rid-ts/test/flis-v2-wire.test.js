@@ -111,7 +111,7 @@ test("TypeScript FLIS v2 rejects duplicate coalition rows and non-finite results
 
 test("TypeScript adapter matches the shared invalid-request error corpus", () => {
   const invalidUrl = new URL(
-    "../../../spec/v2/fixtures/flis-invalid-cases.json",
+    "../../../spec/v2/invalid/flis-invalid-cases.json",
     import.meta.url,
   );
   const invalidFixture = JSON.parse(readFileSync(invalidUrl, "utf8"));
