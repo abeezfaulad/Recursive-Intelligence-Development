@@ -87,7 +87,11 @@ That audit remains preliminary.
 GOOD-PCBA is no longer an active RID benchmark. The previous technical
 preflight and CPU smoke remain historical engineering checks only; they are
 not scientific validation and must not be used as evidence for RID performance,
-OOD generalization, or release readiness.
+OOD generalization, or release readiness. All GOOD-PCBA and OGB adapter modules,
+the OGB workflow, dataset-specific tests, and the obsolete smoke-trigger file
+have now been removed from the active source and test trees. Their old source
+remains recoverable from repository history, but is not importable from the V2
+package tree and must not be restored without a new data-rights decision.
 
 Effective immediately:
 
