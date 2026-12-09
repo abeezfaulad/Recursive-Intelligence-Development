@@ -21,6 +21,8 @@ class KnowledgeVersion:
 
 class VersionedKnowledgeStore:
     def __init__(self, initial_state):
+        if not isinstance(initial_state, Mapping):
+            raise TypeError("initial_state must be a mapping")
         self._lock = RLock()
         self._versions = [
             KnowledgeVersion(0, deepcopy(dict(initial_state)), None, "initial")
