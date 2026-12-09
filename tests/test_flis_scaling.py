@@ -28,7 +28,7 @@ def test_exact_coalition_count_is_exponential_and_approximation_is_certified():
         row["max_abs_error"] <= row["max_global_certified_error_bound"] + 1e-12
         for row in rows
     )
-    assert rows[-1]["max_certified_error_bound"] == 0.002
+    assert rows[-1]["max_certified_error_bound"] == pytest.approx(0.002)
     expected_global = (
         0.002 * (6 * 20) ** 0.5
         * (3 + 3 * 2 ** 1.5 + 3 ** 1.5) / 6
