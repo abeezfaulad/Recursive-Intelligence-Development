@@ -128,3 +128,14 @@ At the current head, the following exact-head runs have been started:
 - Supply-chain audit: [48392723305](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48392723305)
 
 The default branch remains unprotected. Direct branch metadata for `main` returns `protected: false`, `protection.enabled: false`, and required-status-check enforcement `off`; the repository rulesets API returns an empty list. The non-publishing stable validation workflow therefore fails closed unless a repository administrator both enables the required protection settings and configures the Actions secret `RID_PROTECTION_AUDIT_TOKEN` with read-only repository-administration access. The workflow uses that separate token only to query branch protection; it does not grant write access. No branch-protection change has been made because no repository administration write tool is available.
+
+
+### Exact-head CI refresh — commit 524d35d
+
+At current PR #135 head `524d35d32a6d725c66284c80a00235799753dfc6cfc988769638cf9968639309`:
+
+- Full remediation conformance passed in [run 48392998729](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48392998729): complete Python tests, Rust `--locked` tests, TypeScript tests, package archive check, Python wheel/sdist build, clean alpha-wheel install/version check, and module integration benchmark.
+- Cross-language FLIS conformance passed in [run 48393012943](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48393012943): Python/Rust/TypeScript shared wire/invalid-input fixtures and same-runner timing.
+- Locked supply-chain audit [run 48392998926](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48392998926) is still in progress. It installs the committed 103-entry Python 3.11 Linux lock, generates SBOMs, and audits Python/npm/Rust. Do not mark the latest-head supply audit passed until artifacts are uploaded and inspected.
+
+The stable-release preflight is intentionally blocked until `RID_PROTECTION_AUDIT_TOKEN` is configured with read-only repository administration access and main's protection rules satisfy the policy. This secret is not present in the repository by default; no token has been created or inserted by this remediation run. Main itself remains unprotected, so the default-branch publisher risk is still real until the dedicated safety PR #128 is authorized and merged.
