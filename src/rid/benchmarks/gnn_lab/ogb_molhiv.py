@@ -178,6 +178,23 @@ def _evaluate(kind, candidate, support, future, retention, atom_dims, bond_dims,
     return future_loss, retention_loss
 
 
+def _load_ogb_dataset(dataset_class, *, torch, root):
+    """Load OGB's locally processed PyG dataset with a narrow safe-global allowlist.
+
+    PyTorch >=2.6 defaults torch.load to weights_only=True. OGB 1.3.6 reloads
+    a locally processed PyG InMemoryDataset containing DataEdgeAttr instances;
+    allowlist only that inert PyG metadata class rather than disabling the
+    weights-only protection for the whole checkpoint.
+    """
+    safe_globals = getattr(torch.serialization, "safe_globals", None)
+    if safe_globals is None:
+        return dataset_class(name="ogbg-molhiv", root=root)
+    from torch_geometric.data.data import DataEdgeAttr
+
+    with safe_globals([DataEdgeAttr]):
+        return dataset_class(name="ogbg-molhiv", root=root)
+
+
 def run_ogb_molhiv(*, seeds=2, epochs=20, root="data/ogb", output_dir="ogb-molhiv-results",
                    device=None, support_size=256, discovery_size=256,
                    validation_size=256, retention_size=256):
@@ -195,7 +212,7 @@ def run_ogb_molhiv(*, seeds=2, epochs=20, root="data/ogb", output_dir="ogb-molhi
     if device.type == "cuda" and not torch.cuda.is_available():
         raise ValueError("CUDA requested but unavailable")
 
-    dataset = Dataset(name="ogbg-molhiv", root=root)
+    dataset = _load_ogb_dataset(Dataset, torch=torch, root=root)
     split = dataset.get_idx_split()
     train_idx = np.asarray(split["train"], dtype=np.int64)
     official_valid = [dataset[int(i)] for i in split["valid"].tolist()]
