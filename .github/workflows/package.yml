@@ -61,7 +61,11 @@ jobs:
               "Provides-Extra: nn",
               'Requires-Dist: numpy>=1.26; extra == "nn"',
               "Provides-Extra: torch",
-              'Requires-Dist: torch>=2.2; extra == "torch"',
+              'Requires-Dist: torch<2.13,>=2.10; extra == "torch"',
+              'Requires-Dist: torch<2.13,>=2.10; extra == "gnn"',
+              'Requires-Dist: torch<2.13,>=2.10; extra == "ogb"',
+              'Requires-Dist: torch-geometric<2.9,>=2.8; extra == "gnn"',
+              'Requires-Dist: torch-geometric<2.9,>=2.8; extra == "ogb"',
           ]
           for item in required_metadata:
               assert item in metadata, f"missing wheel metadata: {item}"
@@ -85,7 +89,7 @@ jobs:
         run: |
           python -m venv /tmp/rid-package-extras
           /tmp/rid-package-extras/bin/python -m pip install --upgrade pip "setuptools>=84.1.0"
-          /tmp/rid-package-extras/bin/python -m pip install --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple "torch==2.5.1+cpu"
+          /tmp/rid-package-extras/bin/python -m pip install --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple "torch==2.10.0"
           WHEEL="$(echo dist/*.whl)"
           /tmp/rid-package-extras/bin/python -m pip install "${WHEEL}[gnn,ogb,structural]"
           /tmp/rid-package-extras/bin/python -c "import rid, torch, torch_geometric, sklearn, ogb; print(rid.__version__, torch.__version__, torch_geometric.__version__, sklearn.__version__, ogb.__version__)"
@@ -102,6 +106,7 @@ jobs:
           /tmp/rid-package-extras/bin/pip-audit --format=json --output package-audit/pip-audit.json
           audit_status=$?
           set -e
+          echo "${audit_status}" > package-audit/pip-audit.exit
           echo "pip-audit exit status: ${audit_status}"
           if [ "${audit_status}" -ne 0 ]; then
             echo "::warning::Known dependency vulnerabilities were reported; inspect the retained pip-audit artifact before release."
@@ -118,3 +123,5 @@ jobs:
           name: ridpy-package-build
           path: dist/
           if-no-files-found: error
+      - name: Enforce dependency vulnerability audit
+        run: test "$(cat package-audit/pip-audit.exit)" -eq 0
