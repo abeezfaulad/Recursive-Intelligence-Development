@@ -57,7 +57,7 @@ jobs:
       - name: Record compiler version
         run: rustc --version && cargo --version
       - name: Test workspace, including shared JSON fixtures
-        run: cargo test --workspace
+        run: cargo test --workspace --locked
 
   typescript:
     name: TypeScript FLIS SDK
@@ -70,7 +70,7 @@ jobs:
         with:
           node-version: "22"
       - name: Install TypeScript package dependencies
-        run: npm install --prefix packages/rid-ts --no-audit --no-fund --ignore-scripts
+        run: npm ci --prefix packages/rid-ts --no-audit --no-fund --ignore-scripts
       - name: Run shared fixture and unit tests
         run: npm test --prefix packages/rid-ts
       - name: Verify package archive
@@ -94,7 +94,7 @@ jobs:
       - name: Record runtime versions
         run: python --version && rustc --version && cargo --version && node --version
       - name: Install TypeScript package dependencies
-        run: npm install --prefix packages/rid-ts --no-audit --no-fund --ignore-scripts
+        run: npm ci --prefix packages/rid-ts --no-audit --no-fund --ignore-scripts
       - name: Install Python reference
         run: |
           python -m pip install --upgrade pip
@@ -104,7 +104,7 @@ jobs:
       - name: Benchmark Python
         run: python benchmarks/multilang/flis_bench.py --max-n 12 --iterations 11 --warmups 3 --output multilang-benchmarks/python.json
       - name: Benchmark Rust
-        run: cargo run --release -p rid-core --example flis_bench -- --max-n 12 --iterations 11 --warmups 3 > multilang-benchmarks/rust.json
+        run: cargo run --release --locked -p rid-core --example flis_bench -- --max-n 12 --iterations 11 --warmups 3 > multilang-benchmarks/rust.json
       - name: Benchmark TypeScript
         run: node packages/rid-ts/bench/flis-bench.js --max-n 12 --iterations 11 --warmups 3 > multilang-benchmarks/typescript.json
       - name: Compare runtimes and publish job summary
