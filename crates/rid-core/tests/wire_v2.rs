@@ -41,3 +41,25 @@ fn rust_wire_error_uses_the_shared_canonical_envelope() {
         r#"{"error":{"code":"DUPLICATE_INTERVENTION","message":"duplicate intervention identifiers are invalid"},"operation":"compute_flis","spec_version":"2.0"}"#
     );
 }
+
+
+const INVALID_FIXTURES: &str =
+    include_str!("../../../spec/v2/fixtures/flis-invalid-cases.json");
+
+#[test]
+fn rust_wire_adapter_matches_shared_invalid_request_error_corpus() {
+    let fixture: Value = serde_json::from_str(INVALID_FIXTURES).unwrap();
+    assert_eq!(fixture["spec_version"], "2.0");
+    assert_eq!(fixture["operation"], "compute_flis");
+
+    for case in fixture["cases"].as_array().unwrap() {
+        let raw = serde_json::to_string(&case["request"]).unwrap();
+        let error = compute_flis_v2_json(&raw).unwrap_err();
+        assert_eq!(
+            error.code,
+            case["expected_error_code"].as_str().unwrap(),
+            "shared invalid fixture {}",
+            case["id"].as_str().unwrap(),
+        );
+    }
+}
