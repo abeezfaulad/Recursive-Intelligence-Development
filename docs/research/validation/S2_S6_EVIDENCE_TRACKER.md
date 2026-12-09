@@ -70,4 +70,4 @@ Known output artifacts (small workflow output bundles; contents have not been in
 | 48324217507 | 16296241191 | 2027-03-09T14:28:17Z |
 | 48323071730 | 16294840991 | 2027-03-09T14:22:37Z |
 
-The GitHub connection can inspect artifact metadata but does not expose artifact deletion. These artifacts have not been deleted. Repository owner must delete them manually in Actions → run → Artifacts, or allow expiry, according to retention policy. The manual smoke job now additionally requires both a dispatch acknowledgement and repository variable `RID_OGB_DATA_RIGHTS_VERIFIED=true`; that variable is not set by this work.
+The GitHub connection can inspect artifact metadata but does not expose artifact deletion. These artifacts have not been deleted. Repository owner must delete them manually in Actions → run → Artifacts, or allow expiry, according to retention policy. The OGB data-smoke job is now hard-disabled with `if: false` across the open PR branches until upstream source rights and S1 preregistration are verified. Re-enabling it requires an explicit code change and review; no repository variable can silently enable it.
