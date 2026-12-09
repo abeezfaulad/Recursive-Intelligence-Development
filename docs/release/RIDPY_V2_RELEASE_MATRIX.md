@@ -12,13 +12,15 @@ Legend: `PASS (CI only)` means the exact PR head has the listed completed succes
 | PR | Workstream | Branch | Exact head SHA | Changed files | CI result | Review | Status / next action |
 |---|---|---|---|---:|---|---|---|
 | #128 | Release workflow safety | `fix/rid-v2-release-evidence-immutability` | `2cbe0042fe4c73855eeb54ec5e6948de3f2b53d01439b0ff076d77200758677b` | 2 | 7/7 success | None recorded | First review candidate; verify owner approval and repository protections |
-| #130 | FLIS numerical correctness | `fix/flis-local-certificate-audit` | `c4aa38d46fc477595536be76b4065da35a96fca6c1a438a95360bdab58c319ee` | 10 | 6/6 success | None recorded | Review exact/approx behavior; F-13 incomplete |
-| #129 | LKR atomic commits | `fix/atomic-retention-commits` | `b66626f4736a0f904801eeef0bf7fe4ac83fe085a7ce34127eef14315c20dd02` | 5 | 6/6 success | None recorded | Review with #125 overlapping store/engine changes |
-| #127 | Cross-language FLIS | `task-7/multilanguage-conformance` | `419f7949d14de2cd1fff8d6910d2cd2e9664292064931c8aada45e8a11767176` | 26 | 7/7 success | None recorded | Review fixtures, schema and Python API overlap |
+| #130 | FLIS numerical correctness | `fix/flis-local-certificate-audit` | `0037925ff5dc26c1abd03f0fa9602838df4394b1b3de231a139e35b40d0d26be` | 11 | 4/6 success; 2 pending | Principal review comment posted | Derivative-error propagation/outward widening added; first CI failed on exact-float assertion, fixed with `pytest.approx`; await new exact-head CI. F-13 remains open |
+| #129 | LKR atomic commits | `fix/atomic-retention-commits` | `405b9ff4810235c4133b58ae88e5a14b54451ed91e96e47747e8fd9fa43ef66a` | 5 | 6/6 success | Principal review comment posted | Added defensive commit snapshots and strict expected/rollback version validation; reconcile with #125 before integration |
+| #127 | Cross-language FLIS | `task-7/multilanguage-conformance` | `5d9abf25c9f1d6421d7cd9e39bafcd9576d1bf26bd1d955b029dd4905028c612` | 26 | 7 queued/in progress | Principal review comment posted | Python error codes aligned; Rust/TS now reject Shapley overflow; full five-module ports remain out of scope |
 | #125 | Five-module integration | `audit/rid-five-module-integration-2026-12-09` | `3d64c967b008d1ea9ed16c06f15c893277f90c29225cb66211c29dfb30dcc753` | 13 | 6/6 success | None recorded | Review LKR, API and integration contract changes |
-| #126 | Scientific evidence protocols | `research/s2-s6-scientific-validation-2026-12-09` | `65e4e0afac758842e11ddae90ffb9dda5e822eff9eabe048bec63e486a8106a3` | 7 | 6/6 success | None recorded | Review protocol integrity; S2-S6 remain NOT PASSED |
-| #124 | Package candidate | `release/ridpy-2.0.0a1` | `4d7cd002fedaaf3a94bded6ec5f66bf71d611da3c218c3fccda9168c9310592c` | 12 | 7/7 success | None recorded | Reject as-is for stable target; replace alpha with stable 2.0.0 after integration |
-| #67 | Dataset licensing/provenance | `docs/goodpcba-license-audit` | `ff8d953c5ac3ec070f1abf792b171ce074b35bf6852e868bc6512b3b7817df0f` | 2 | Not counted as release CI | None recorded | Relevant external blocker; source terms unresolved |
+| #126 | Scientific evidence protocols | `research/s2-s6-scientific-validation-2026-12-09` | `99c3e6185d8c7202dfd5bb32e5904c64c2251cfc0124c7c941731679c61f360c` | 7 | 6 pending | Principal status comment posted | Tracker and S3/S6 docs now mark GOOD-PCBA retired; S1–S6 remain NOT PASSED |
+| #124 | Package candidate | `release/ridpy-2.0.0a1` | `4d7cd002fedaaf3a94bded6ec5f66bf71d611da3c218c3fccda9168c9310592c` | 12 | 7/7 success | None recorded | Alpha candidate only; do not merge/publish. Create a new stable 2.0.0 candidate after integration |
+| #132 | Software/data licensing boundary | `docs/apache-license-and-dataset-boundary` | `6d469a223b5f6da6622c414d140069f6296ec9f0aea0992b5bdbbaf9b5eb66dd` | 4 | Prior 7/7 failed due obsolete PEP 639 license classifier; fix committed, rerun pending | Principal review comment posted | Clarifies Apache-2.0 software vs data terms; license classifier removed for PEP 639 compatibility |
+| #133 | GOOD-PCBA operational retirement | `chore/retire-goodpcba-ci-and-cli` | `12d5103c61bea667037b7fd686cbf499a24a9ae12353157a4d0216a865c669dd` | 5 | 5/5 success | None recorded | Deletes active GOOD-PCBA workflows and package CLI entry points; draft, not merged |
+| #67 | Dataset licensing/provenance | `docs/goodpcba-license-audit` | `ff8d953c5ac3ec070f1abf792b171ce074b35bf6852e868bc6512b3b7817df0f` | 2 | Not counted as release CI | None recorded | Historical source-term audit; no permission obtained or claimed. Dataset retired from active pipeline |
 
 ### Workflow runs by exact head
 
@@ -51,7 +53,7 @@ No PR in the matrix is approved for merge merely because its CI is green. Recomp
 | G4 Numerical | Exact FLIS correct; approximation claims bounded | BLOCKED | #130 pending review; F-13 incomplete |
 | G5 Compatibility | Supported Python and optional dependencies | PARTIAL | PR heads have compatibility CI; exact stable candidate absent |
 | G6 Cross-language | Shared finite-set fixtures pass | PARTIAL | #127 kernel fixtures pass; no full module parity |
-| G7 Security | Dependency/workflow audit and accepted residual risks | PARTIAL | PR #128 and #124 evidence need independent audit; repo protections unverified |
+| G7 Security | Dependency/workflow audit and accepted residual risks | PARTIAL | PR #128 branch is now non-publishing and exact-head CI passed, but main still has the old tag-triggered publisher until the PR is integrated; repository/environment protections unverified |
 | G8 Reproducibility | Exact-commit reproducible validation | BLOCKED | No final stable commit |
 | G9 Documentation | Accurate docs and migration guide | BLOCKED | Stable 2.0.0 documentation not prepared |
 | G10 Artifacts | Exact stable wheel/sdist, clean install, hashes | BLOCKED | Existing artifact evidence is for 2.0.0a1, not stable 2.0.0 |
@@ -69,7 +71,7 @@ No PR in the matrix is approved for merge merely because its CI is green. Recomp
 
 ## 5. Dataset, license and distribution boundary
 
-GOOD-PCBA's exact source-specific assay terms remain unresolved (128 sources reported in the licensing audit). Do not include the archive, extracted data or derived tensors in source/wheel/sdist or release bundles until redistribution rights and attribution are independently cleared.
+GOOD-PCBA is retired from active RID research and release validation. Do not run new experiments or redistribute, package, or publish its archive/extracted/derived data. Source-specific terms were not cleared; historical copies/artifacts must remain quarantined pending deletion/retention handling. PR #133 removes its active CI workflows and package CLI entry points but is not merged.
 
 ## 6. Release identity and publication controls
 
@@ -77,13 +79,13 @@ GOOD-PCBA's exact source-specific assay terms remain unresolved (128 sources rep
 - PR #124's candidate version is `2.0.0a1`, which is prohibited for this mission.
 - Target version is exactly `2.0.0`.
 - Existing tags/releases `v1.0.0` and `research-v2.1.0` must not be moved or overwritten.
-- Main's tag-triggered release workflow can publish to PyPI. PR #128's ancestry check does not by itself implement explicit owner authorization.
+- Main's tag-triggered release workflow can still publish to PyPI because PR #128 has not been merged. Its updated branch removes the auto-publisher and provides validation-only behavior; no publishing job is re-enabled until protected environment settings are independently verified.
 - Repository rulesets list was empty; branch protection read was forbidden (403). Both branch and tag protection remain unverified.
 - Never push a `v2.0.0` tag or trigger publication before all gates and explicit authorization.
 
 ## 7. Integration order
 
-1. #128 release workflow safety.
+1. #128 release workflow safety (branch hardened; main still needs integration).
 2. #130 FLIS numerical correctness.
 3. #129 LKR atomicity.
 4. #127 language-neutral FLIS contract.
@@ -99,7 +101,12 @@ Update this matrix after each exact-head change, review, merge, validation run, 
 ## 8. Principal integration review log
 
 - PR #131 — documentation-only control PR created on `integration/ridpy-v2-release-control`; exact head at creation `b43e9329459a0d4409b9ac6a3e2dab3fe07f3047afa6efa7cbdd946f5560fc7f`. Four associated workflows were in progress at last inspection. Not merged.
-- PR #128 — review comment #7550590819 identifies that the tag-triggered package workflow still automatically publishes; ancestry guard alone does not meet explicit authorization. Change requested; not merged.
+- PR #128 — amended to validation-only; removed automatic tag-triggered publishing. Exact-head 7/7 CI passed. No publisher is re-enabled; environment/repository protection settings remain unverified.
+- PR #130 — added derivative-estimation uncertainty propagation and outward interval widening. First CI exposed an exact-float assertion; fixed and rerun pending. F-13 remains open.
+- PR #129 — added defensive in-memory commit snapshots and strict version argument validation; exact-head 6/6 CI passed.
+- PR #127 — aligned Python v2 error codes and added Rust/TypeScript Shapley overflow rejection; exact-head CI pending.
+- PR #133 — added GOOD-PCBA workflow/CLI retirement; exact-head 5/5 CI passed. Not merged.
+- PR #132 — corrected PEP 639 classifier issue; new CI pending.
 - PR #127 — review comment #7550597782 identifies overflow error-category mismatch in the Python adapter. Change requested; not merged.
 
-No independent review has been recorded. Re-fetch PR heads, comments and checks before continuing.
+No independent review has been recorded. PR #131 latest head `d4531411a995e1e07412255b3f560ad1afd23cc009bbc771891568f3e1540400` has 6/6 CI success. PR #132 prior CI failed because the obsolete Apache license classifier is rejected by modern setuptools; commit `6d469a2` removes it and needs a new CI result. PR #133 has 5/5 CI success. Main remains `2db2a9bb1e6d8be157bf7755321cd3497c47bbe850d0e6dc4662e9cca36c551e`; no PRs have been merged. Re-fetch PR heads, comments and checks before continuing.
