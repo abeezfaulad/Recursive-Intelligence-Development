@@ -1,7 +1,9 @@
-"""Second-order Taylor approximation to finite-set FLIS interactions.
+"""Conditional second-order Taylor approximation to finite-set FLIS interactions.
 
-Certificates use a global third-derivative operator bound or tighter
-face-local coordinatewise third-partial bounds for interactions of order 1–3.
+The deterministic intervals are valid only if the caller-supplied uniform
+third-derivative and derivative-estimation bounds are valid on their stated
+domains. This module checks arithmetic consistency, not the truth of those
+mathematical assumptions.
 """
 from __future__ import annotations
 
@@ -14,12 +16,13 @@ from typing import Iterable, Mapping, Sequence
 
 @dataclass(frozen=True)
 class FLISApproximation:
-    """Second-order FLIS estimates and deterministic absolute-error bounds.
+    """Second-order FLIS estimates and conditional deterministic error bounds.
 
     Keys are non-empty frozensets of zero-based intervention coordinates.
-    interval(subset) returns the certified interval implied by the
-    supplied deterministic derivative certificates. The intervals are
-    deterministic, not statistical.
+    interval(subset) returns the interval implied by the caller-supplied
+    derivative bounds. The interval is mathematically valid only when every
+    supplied bound is valid over its stated domain. The implementation cannot
+    certify that assumption. These are deterministic, not statistical, bounds.
     """
 
     dimension: int
@@ -33,7 +36,7 @@ class FLISApproximation:
     hessian_error_bounds: tuple[tuple[float, ...], ...] = ()
 
     def interval(self, subset: Iterable[int]) -> tuple[float, float]:
-        """Return estimate plus/minus its deterministic truncation-error bound."""
+        """Return the conditional estimate ± remainder-bound interval."""
         key = frozenset(subset)
         if key not in self.interactions:
             raise KeyError(f"interaction {sorted(key)!r} was not requested")
@@ -165,7 +168,7 @@ def _normalize_coordinatewise_third_derivative_bounds(
     bounds: Mapping[tuple[int, int, int], float] | None,
     dimension: int,
 ) -> Mapping[tuple[int, int, int], float]:
-    """Normalize certified coordinatewise third-partial bounds.
+    """Normalize caller-supplied coordinatewise third-partial bounds.
 
     A key is a multiset of three intervention indices. Its value must bound
     the absolute mixed partial uniformly on the face spanned by those indices.
@@ -203,7 +206,7 @@ def _local_interaction_error_bound(
     members: tuple[int, ...],
     bounds: Mapping[tuple[int, int, int], float],
 ) -> float | None:
-    """Return a face-local bound when all required partial bounds are supplied."""
+    """Return a conditional face-local bound when partial bounds are supplied."""
     if len(members) == 1:
         value = bounds.get((members[0],) * 3)
         return None if value is None else _up(value / 6.0)
@@ -231,7 +234,7 @@ def approximate_flis_from_loss_derivatives(
     gradient_error_bounds: Sequence[float] | None = None,
     hessian_error_bounds: Sequence[Sequence[float]] | None = None,
 ) -> FLISApproximation:
-    """Approximate loss-based FLIS interactions with a certified Taylor bound.
+    """Approximate loss-based FLIS interactions with a conditional Taylor bound.
 
     Derivatives are evaluated at the no-intervention baseline x=0. Each
     intervention is represented by a binary coordinate x_i in {0, 1}.
