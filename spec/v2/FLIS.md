@@ -15,6 +15,8 @@ A request has four logical fields:
 
 For this portable profile, identifiers are non-empty, well-formed Unicode scalar strings. A whitespace-only identifier is invalid. Equality is exact code-point equality: implementations must not silently trim, case-fold, or Unicode-normalize identifiers. The 20-intervention cap is an operational limit for the shared portable profile, not a mathematical limit. Python's existing research API may accept a broader input domain; fixture conformance is assessed on the shared profile.
 
+A whitespace-only identifier is a string consisting entirely of characters in the Unicode 15.1 White_Space set: U+0009–U+000D, U+0020, U+0085, U+00A0, U+1680, U+2000–U+200A, U+2028–U+2029, U+202F, U+205F, and U+3000. Implementations must use this exact set, not runtime-specific whitespace predicates (such as Python str.isspace, Rust char::is_whitespace, or JavaScript String.trim), whose memberships differ.
+
 A coalition is a set. The order of members in a supplied coalition row is ignored, but duplicate members are invalid. Unknown identifiers, duplicate coalition keys (including keys whose member order differs), missing subsets, non-finite losses, and non-finite arithmetic results are invalid.
 
 The input JSON shape is specified in schema/flis-request.schema.json. JSON Schema validation is necessary but not sufficient: completeness of the power set and duplicate set-valued coalition keys require semantic validation.
