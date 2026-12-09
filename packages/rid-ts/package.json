@@ -19,5 +19,8 @@
   "files": [
     "src",
     "README.md"
-  ]
+  ],
+  "dependencies": {
+    "canonicalize": "5.1.0"
+  }
 }
