@@ -8,7 +8,7 @@ This document reconciles the repository's current implementation and evidence wi
 
 ## 1. Release identity and claims
 
-RID is an experimental research framework exploring structural interventions for future-task learning. The current Python distribution is RIDPy 1.0.0. The published `research-v2.1.0` tag is a research-generation prerelease; it does not mean that `ridpy==2.0.0` has been published, nor that the five modules have complete implementations in every language.
+RID is an experimental research framework exploring structural interventions for future-task learning. The stable Python distribution is RIDPy 1.0.0; branch `release/ridpy-2.0.0a1` prepares an experimental `ridpy==2.0.0a1` prerelease candidate, which is not yet published. The published `research-v2.1.0` tag is a research-generation bundle, not a Python package version. Neither artifact means that the five modules have complete implementations in every language.
 
 V2 must use one of these explicit labels:
 
