@@ -21,12 +21,14 @@ L(x)=g^\top x+\tfrac12 x^\top Hx+
 \qquad x\in\{0,1\}^k.
 ]
 
-The third derivative is constant. A conservative valid Euclidean operator
-norm bound is
+The third derivative is constant. For each distinct triple, the
+symmetric tensor has six entries of magnitude (|\beta|). Its Frobenius norm
+is a valid upper bound on the trilinear Euclidean operator norm, and is the
+bound used by the benchmark:
 
-[
-M_3=6|\beta|\binom{k}{3}.
-]
+\[
+M_3=|\beta|\sqrt{6\binom{k}{3}}.
+\]
 
 The benchmark passes this analytically known bound to
 `approximate_flis_from_loss_derivatives`. It does **not** estimate (M_3)
