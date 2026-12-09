@@ -1,0 +1,13 @@
+[package]
+name = "rid-core"
+version = "0.1.0"
+edition = "2021"
+description = "Deterministic finite-set FLIS core for RID"
+license = "Apache-2.0"
+repository = "https://github.com/abeezfaulad/Recursive-Intelligence-Development"
+
+[lib]
+name = "rid_core"
+path = "src/lib.rs"
+
+[dependencies]

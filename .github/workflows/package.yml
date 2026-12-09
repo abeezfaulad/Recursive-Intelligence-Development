@@ -2,7 +2,7 @@ name: RID Package Build
 
 on:
   push:
-    branches: [main]
+    branches: [main, release/rid-research-v2-candidate]
   pull_request:
     branches: [main]
 

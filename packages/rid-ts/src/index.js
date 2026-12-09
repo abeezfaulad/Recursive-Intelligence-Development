@@ -1,0 +1,87 @@
+const MAX_INTERVENTIONS = 20;
+
+function canonicalCoalition(coalition) {
+  return [...coalition].sort();
+}
+
+function coalitionKey(coalition) {
+  return JSON.stringify(canonicalCoalition(coalition));
+}
+
+/**
+ * Compute exact finite-set FLIS from a complete table of coalition losses.
+ * Each row is { coalition: string[], loss: number }; include the empty set.
+ * No sampling or model training is performed.
+ */
+export function computeFlis(interventions, coalitionLosses) {
+  if (!Array.isArray(interventions) || !Array.isArray(coalitionLosses)) {
+    throw new TypeError("interventions and coalitionLosses must be arrays");
+  }
+  const n = interventions.length;
+  if (n > MAX_INTERVENTIONS) throw new RangeError(`exact FLIS is limited to ${MAX_INTERVENTIONS} interventions`);
+  const known = new Set();
+  for (const id of interventions) {
+    if (typeof id !== "string" || id.trim().length === 0) throw new TypeError("intervention identifiers must be non-empty strings");
+    if (known.has(id)) throw new TypeError(`duplicate intervention: ${id}`);
+    known.add(id);
+  }
+
+  const losses = new Map();
+  for (const row of coalitionLosses) {
+    if (!row || !Array.isArray(row.coalition) || typeof row.loss !== "number" || !Number.isFinite(row.loss)) {
+      throw new TypeError("each coalition row must contain coalition:string[] and finite loss:number");
+    }
+    const members = new Set();
+    for (const id of row.coalition) {
+      if (!known.has(id)) throw new TypeError(`unknown intervention: ${id}`);
+      if (members.has(id)) throw new TypeError("coalition contains duplicate intervention identifiers");
+      members.add(id);
+    }
+    const key = coalitionKey(row.coalition);
+    if (losses.has(key)) throw new TypeError("duplicate coalition key");
+    losses.set(key, row.loss);
+  }
+
+  const total = 2 ** n;
+  if (losses.size !== total) throw new TypeError(`coalition loss table is incomplete; expected ${total}, received ${losses.size}`);
+  const baselineLoss = losses.get("[]");
+  if (baselineLoss === undefined) throw new TypeError("empty-coalition loss is required");
+
+  const coalitions = new Array(total);
+  const values = new Array(total);
+  for (let mask = 0; mask < total; mask += 1) {
+    const coalition = [];
+    for (let bit = 0; bit < n; bit += 1) if ((mask & (1 << bit)) !== 0) coalition.push(interventions[bit]);
+    const loss = losses.get(coalitionKey(coalition));
+    if (loss === undefined) throw new TypeError("coalition loss table is incomplete");
+    coalitions[mask] = coalition;
+    values[mask] = baselineLoss - loss;
+  }
+
+  // In-place subset Möbius transform: O(n * 2^n).
+  for (let bit = 0; bit < n; bit += 1) {
+    const bitMask = 1 << bit;
+    for (let mask = 0; mask < total; mask += 1) {
+      if ((mask & bitMask) !== 0) values[mask] -= values[mask ^ bitMask];
+    }
+  }
+  if (values.some((value) => !Number.isFinite(value))) throw new RangeError("FLIS arithmetic produced a non-finite result");
+
+  const improvements = coalitions.map((coalition) => ({
+    coalition: canonicalCoalition(coalition),
+    value: baselineLoss - losses.get(coalitionKey(coalition)),
+  }));
+  const interactions = coalitions.slice(1).map((coalition, index) => ({
+    coalition: canonicalCoalition(coalition),
+    value: values[index + 1],
+  }));
+  const shapleyValues = interventions.map((id) => {
+    let value = 0;
+    for (const row of interactions) if (row.coalition.includes(id)) value += row.value / row.coalition.length;
+    return { intervention: id, value };
+  });
+
+  return { interventions: [...interventions], baselineLoss, improvements, interactions, shapleyValues };
+}
+
+export const flisLimits = Object.freeze({ maxInterventions: MAX_INTERVENTIONS });

@@ -228,6 +228,28 @@ Pip selects the latest stable release by default; a version pin or `--pre` is no
 The benchmark writes `runs.csv`, `summary.csv`, and `results.json` into
 `benchmark-results/`.
 
+The corrected exploratory policy simulator is available separately as
+`python -m rid.benchmarks.synthetic_v2 --seeds 100`; it writes to
+`benchmark-results-v2/`. The adaptive-FLIS update adds observable cost
+estimates and a singleton-plus-pair policy. A separate optional PyTorch
+experiment trains a DeepSets-style interaction scorer on disjoint synthetic
+training episodes and evaluates on held-out test seeds:
+
+```bash
+python -m pip install -e ".[torch]"
+python -m rid.benchmarks.synthetic_v2_neural --train-seeds 100 --validation-seeds 40 --test-seeds 100
+```
+
+This neural experiment is synthetic research, not evidence of real-world
+transfer or superiority. See
+[adaptive FLIS and neural scorer](docs/research/ADAPTIVE_FLIS_AND_NEURAL_SCORER.md)
+and the [v2 protocol](docs/research/SYNTHETIC_BENCHMARK_V2_PROTOCOL.md).
+
+
+The simulator matches target support/validation/query distributions, estimates
+retention and cost from independent noisy observations, and reports coverage
+plus conditional false-admission. It is exploratory, not confirmatory.
+
 ## Benchmark status
 
 The v1.0.0 tag workflow passed the required test suite, package build, exact-wheel base/extra installation checks, and Trusted Publishing upload. The optional GCN/GAT and OGB MolHIV workflows are software/pipeline checks; the OGB run is a one-seed/one-epoch pipeline smoke test, not confirmatory evidence. The official OGB test split is not a future confirmatory holdout.
@@ -237,7 +259,7 @@ continuous and discrete graph propagation under balanced teacher-task modes. Its
 results show that performance depends on the task generator; neither representation
 wins universally. Results are retained as a workflow artifact.
 
-Read [the synthetic policy benchmark report](docs/research/benchmark-report.md), [the few-shot GNN benchmark report](docs/research/gnn-fewshot-report.md), [the few-shot transfer theorem audit](docs/research/few-shot-transfer-theorem.md), and [the validation and release gates](docs/research/VALIDATION_AND_RELEASE_GATES.md). The current
+Read [the synthetic policy benchmark report](docs/research/benchmark-report.md), [the few-shot GNN benchmark report](docs/research/gnn-fewshot-report.md), [the few-shot transfer theorem audit](docs/research/few-shot-transfer-theorem.md), [the conditional transfer/FLIS guarantees](docs/research/RID_FEWSHOT_TRANSFER_GUARANTEE.md), [the interaction-based conditional improvement theorem](docs/research/RID_INTERACTION_IMPROVEMENT_THEOREM.md), and [the validation and release gates](docs/research/VALIDATION_AND_RELEASE_GATES.md). The current
 conservative policy abstains frequently and did not outperform the no-change
 baseline on average. The published 0.3.1a1 GNN extra predates the scikit-learn dependency required by the current adapter; the 1.0.0 candidate includes the corrected metadata and is undergoing exact-wheel extra-install checks. This negative result is part of the research record, not
 something to hide. The benchmark is synthetic and is not a comparison with
@@ -359,3 +381,18 @@ The reported across-task standard error is descriptive, not a confidence
 certificate. Correct task sampling and support/query separation remain the
 caller's responsibility. See
 [the few-shot adaptation guide](docs/architecture/FEW_SHOT_ADAPTATION.md).
+
+
+## RID research v2.1 (experimental research release)
+
+**Published:** [RID Research v2.1.0 — Experimental](https://github.com/abeezfaulad/Recursive-Intelligence-Development/releases/tag/research-v2.1.0). The release includes the reproducibility evidence archive and is explicitly a prerelease.
+
+The corrected v2.1 synthetic benchmark completed 500-seed classical and neural runs across seven scenarios. Raw CSV/JSON outputs, checksums, negative findings, and the conditional admission theorem are documented in the [v2.1 500-seed results report](docs/research/RID_V2_1_500_SEED_RESULTS.md). See the [release-readiness record](docs/research/RID_V2_RELEASE_READINESS.md).
+
+The results do **not** show RID superiority: risk-adjusted-single has higher mean utility and coverage in the two shifted scenarios, while adaptive FLIS has lower coverage and often abstains entirely in stationary scenarios. The neural scorer uses privileged synthetic supervision and its predicted spread is not a calibrated confidence interval. These experiments do not prove real-world transfer or general safety.
+
+**Versioning:** “RID research v2.1.0” labels the research protocol/results generation. The Python distribution remains `ridpy==1.0.0`; no `ridpy==2.0.0` package is implied or published.
+
+## Multi-language direction
+
+Python remains the research reference. Rust `rid-core` and TypeScript `@rid-ai/core` are 0.1.0 finite-set FLIS kernel prototypes. Their shared-fixture tests and package dry-run pass, but they are not full ports of all five RID modules or the neural training stack. See the [multi-language implementation plan](docs/architecture/MULTI_LANGUAGE_IMPLEMENTATION_PLAN.md).

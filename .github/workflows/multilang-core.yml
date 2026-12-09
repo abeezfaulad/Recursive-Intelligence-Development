@@ -1,0 +1,53 @@
+name: RID multi-language core
+
+on:
+  pull_request:
+    paths:
+      - "Cargo.toml"
+      - "crates/**"
+      - "packages/rid-ts/**"
+      - "spec/v2/**"
+      - ".github/workflows/multilang-core.yml"
+  push:
+    branches: [main, release/rid-research-v2-candidate]
+    paths:
+      - "Cargo.toml"
+      - "crates/**"
+      - "packages/rid-ts/**"
+      - "spec/v2/**"
+      - ".github/workflows/multilang-core.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    name: Rust FLIS core
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configure Git SHA-256 object format
+        run: git config --global init.defaultObjectFormat sha256
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref || github.ref }}
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Test workspace
+        run: cargo test --workspace
+
+  typescript:
+    name: TypeScript FLIS SDK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configure Git SHA-256 object format
+        run: git config --global init.defaultObjectFormat sha256
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref || github.ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run conformance tests
+        run: npm test --prefix packages/rid-ts
+      - name: Verify package archive
+        working-directory: packages/rid-ts
+        run: npm pack --dry-run
