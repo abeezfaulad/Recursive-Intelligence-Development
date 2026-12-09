@@ -349,6 +349,11 @@ def build_toxcast_preflight(
             "confirmatory_task_count": len(confirmatory_tasks),
             "confirmatory_support_feasible_task_count": len(eligible_confirmatory),
             "minimum_confirmatory_support_feasible_tasks": minimum_confirmatory_support_tasks,
+            "development_support_sets": {
+                task: support_sets[task]
+                for task in development_tasks
+                if task in support_sets and support_audit[task]["support_feasible"]
+            },
             "confirmatory_support_sets": {
                 task: support_sets[task]
                 for task in eligible_confirmatory if task in support_sets
