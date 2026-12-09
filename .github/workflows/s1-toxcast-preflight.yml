@@ -1,5 +1,7 @@
 name: RID S1 ToxCast Preflight
 on:
+  push:
+    branches: [research/s1-toxcast-protocol]
   pull_request:
     branches: [main, research/s1-task-feasibility-audit]
   workflow_dispatch:
