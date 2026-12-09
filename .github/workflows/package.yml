@@ -65,6 +65,10 @@ jobs:
               assert item in metadata, f"missing wheel metadata: {item}"
           for script in ["rid-freeze-protocol", "rid-record-run", "rid-structural-transfer", "rid-flis-scaling"]:
               assert script in entry_points, f"missing console script: {script}"
+          for forbidden in ["rid-ogb-molhiv", "rid-goodpcba-preflight", "rid-goodpcba-smoke"]:
+              assert forbidden not in entry_points, f"retired dataset console script present: {forbidden}"
+          for forbidden in ["Provides-Extra: ogb"]:
+              assert forbidden not in metadata, f"unapproved dataset extra present: {forbidden}"
           print("Optional dependency and console-script metadata verified.")
           PY
       - name: Check distribution metadata
