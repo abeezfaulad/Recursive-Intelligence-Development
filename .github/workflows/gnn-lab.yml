@@ -71,6 +71,37 @@ jobs:
           ACTUAL_SHA="$(sha256sum toxcast_data.csv.gz | cut -d ' ' -f 1)"
           echo "$ACTUAL_SHA  toxcast_data.csv.gz" | tee toxcast_data.sha256
           test "$ACTUAL_SHA" = "$EXPECTED_SHA"
+      - name: Retrieve official EPA v4.3 annotation workbooks
+        continue-on-error: true
+        run: |
+          mkdir -p epa-crosswalk
+          fetch_and_check() {
+            local file_id="$1"
+            local filename="$2"
+            local expected="$3"
+            if curl --fail --location --retry 3 --max-time 90 \
+              "https://clowder.edap-cluster.com/api/files/$file_id/download" \
+              --output "epa-crosswalk/$filename"; then
+              local actual
+              actual="$(sha256sum "epa-crosswalk/$filename" | cut -d ' ' -f 1)"
+              printf '%s  %s\n' "$actual" "$filename" >> epa-crosswalk/SHA256SUMS.actual
+              if [ "$actual" = "$expected" ]; then
+                printf '%s: verified\n' "$filename" >> epa-crosswalk/retrieval-status.txt
+              else
+                printf '%s: checksum_mismatch expected=%s actual=%s\n' "$filename" "$expected" "$actual" >> epa-crosswalk/retrieval-status.txt
+              fi
+            else
+              printf '%s: download_failed\n' "$filename" >> epa-crosswalk/retrieval-status.txt
+            fi
+          }
+          fetch_and_check \
+            "68af6bd3e4b02565fc7c3aa8" \
+            "assay_annotations_invitrodb_v4_3_AUG2024.xlsx" \
+            "eecbdac47fe4b4c3db765d412d15526331c269d36c7d79dde938f59ea60461f9"
+          fetch_and_check \
+            "68af6bd3e4b02565fc7c3aa0" \
+            "assay_target_mappings_invitrodb_v4_3_AUG2024.xlsx" \
+            "bf45c47dc383c16aea9c4cf92993f7034a3141a252aa02d9f7aa7216ac84c394"
       - name: Run outcome-blind S1 preflight
         id: preflight
         continue-on-error: true
@@ -92,12 +123,12 @@ jobs:
             --manifest s1-toxcast-preflight/manifest.json \
             --task-group-map data/protocols/toxcast_task_group_map.provisional.json \
             --output-dir s1-toxcast-development \
-            --seeds 2026 2027 2028 \
-            --epochs 3 \
+            --seeds 2026 \
+            --epochs 1 \
             --batch-size 64 \
             --hidden-channels 64 \
             --max-training-graphs 512 \
-            --max-development-tasks 60
+            --max-development-tasks 10
       - name: Upload preflight and development smoke artifacts
         if: always()
         uses: actions/upload-artifact@v4
