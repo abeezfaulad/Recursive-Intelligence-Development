@@ -278,10 +278,9 @@ def build_toxcast_preflight(
     if seed < 0 or shots_per_class < 1 or minimum_confirmatory_support_tasks < 1:
         raise ValueError("seed must be non-negative and task/support minima positive")
 
-    metadata_columns = [
-        name for name in (smiles_column, id_column, scaffold_column)
-        if name in {"smiles", id_column, scaffold_column} or name == smiles_column
-    ]
+    metadata_columns = list(dict.fromkeys(
+        (smiles_column, id_column, scaffold_column)
+    ))
     headers, rows = _read_metadata(source, metadata_columns)
     if smiles_column not in headers:
         raise ValueError(f"missing SMILES column {smiles_column!r}")
