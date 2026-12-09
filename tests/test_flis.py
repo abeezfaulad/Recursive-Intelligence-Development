@@ -161,6 +161,10 @@ def test_shapley_allocation_of_mobius_dividends_matches_permutation_definition()
         assert dividend_allocation == pytest.approx(
             sum(permutation_marginals) / len(permutation_marginals)
         )
+        assert result.shapley_values[item] == pytest.approx(dividend_allocation)
+    assert sum(result.shapley_values.values()) == pytest.approx(
+        result.improvements[frozenset(items)]
+    )
 
 
 @pytest.mark.parametrize("n_items", range(7))
@@ -187,3 +191,90 @@ def test_fast_mobius_transform_matches_defining_alternating_sum(n_items):
             sign = -1.0 if (len(coalition) - len(subset)) % 2 else 1.0
             expected += sign * (baseline - losses[subset])
         assert result.interactions[coalition] == pytest.approx(expected, abs=1e-10)
+
+
+def test_duplicate_members_in_raw_coalition_key_are_rejected():
+    with pytest.raises(ValueError, match="duplicate intervention"):
+        compute_flis(
+            {
+                (): 10.0,
+                ("A",): 8.0,
+                ("A", "A"): 7.0,
+            },
+            ["A"],
+        )
+
+
+def test_finite_losses_that_overflow_improvement_are_rejected():
+    with pytest.raises(ValueError, match="coalition improvement"):
+        compute_flis(
+            {
+                (): 1.7e308,
+                ("A",): -1.7e308,
+            },
+            ["A"],
+        )
+
+
+def test_finite_improvements_that_overflow_mobius_transform_are_rejected():
+    with pytest.raises(ValueError, match="FLIS interaction"):
+        compute_flis(
+            {
+                (): 0.0,
+                ("A",): 1.7e308,
+                ("B",): 1.7e308,
+                ("A", "B"): -1.7e308,
+            },
+            ["A", "B"],
+        )
+
+
+def test_string_coalition_keys_are_rejected_instead_of_split_into_characters():
+    with pytest.raises(ValueError, match="not strings"):
+        compute_flis({"ab": 1.0}, ["a", "b"])
+
+
+def test_unhashable_intervention_identifier_has_documented_value_error():
+    with pytest.raises(ValueError, match="must be hashable"):
+        compute_flis({}, [["A"]])
+
+
+def test_unhashable_coalition_member_has_documented_value_error():
+    class MalformedLossMapping:
+        def items(self):
+            # A normal dict cannot contain this tuple as a key because it is
+            # itself unhashable; this mapping exposes malformed input directly.
+            return [((), 1.0), ((["A"],), 0.0)]
+
+    with pytest.raises(ValueError, match="members must be hashable"):
+        compute_flis(MalformedLossMapping(), ["A"])
+
+
+def test_string_order_keys_are_rejected_instead_of_split():
+    with pytest.raises(ValueError, match="not strings"):
+        compute_flis(
+            {(): 2.0, ("A",): 1.0},
+            ["A"],
+            ordered_losses={"A": 1.0},
+        )
+
+
+def test_python_flis_enforces_shared_intervention_cap():
+    with pytest.raises(ValueError, match="at most 20"):
+        compute_flis({}, tuple(range(21)))
+
+
+def test_python_flis_shapley_mapping_is_immutable():
+    result = compute_flis(
+        {
+            frozenset(): 10.0,
+            frozenset({"A"}): 8.0,
+            frozenset({"B"}): 9.0,
+            frozenset({"A", "B"}): 6.0,
+        },
+        ["A", "B"],
+    )
+    assert result.shapley_values["A"] == pytest.approx(2.5)
+    assert result.shapley_values["B"] == pytest.approx(1.5)
+    with pytest.raises(TypeError, match="immutable"):
+        result.shapley_values["A"] = 0.0

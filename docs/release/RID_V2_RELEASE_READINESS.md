@@ -8,7 +8,7 @@ This document reconciles the repository's current implementation and evidence wi
 
 ## 1. Release identity and claims
 
-RID is an experimental research framework exploring structural interventions for future-task learning. The current Python distribution is RIDPy 1.0.0. The published `research-v2.1.0` tag is a research-generation prerelease; it does not mean that `ridpy==2.0.0` has been published, nor that the five modules have complete implementations in every language.
+RID is an experimental research framework exploring structural interventions for future-task learning. The published default-branch distribution is RIDPy 1.0.0; the principal V2 integration branch carries an unpublished RIDPy 2.0.0a1 alpha candidate. Neither that alpha nor the published `research-v2.1.0` research-generation tag is a stable `ridpy==2.0.0` release, and neither means that the five modules have complete implementations in every language.
 
 V2 must use one of these explicit labels:
 
@@ -296,3 +296,47 @@ The reproducible audit artifact from S1 CI run [48264397938](https://github.com/
 ### Current S1 decision
 
 The ToxCast AID-level pilot is inconclusive and underpowered for small effects; FS-Mol requires source-level reconciliation and molecular-overlap checks before admission. Neither dataset currently supports a confirmatory superiority claim. Keep confirmatory query labels sealed until the protocol, independent units, power, exclusions, estimand, code revision, and analysis are frozen and independently reviewed.
+
+
+## 13. RIDPy V2 remediation branch update (2026-12-10)
+
+Draft remediation PR [#135](https://github.com/abeezfaulad/Recursive-Intelligence-Development/pull/135) was merged into the principal integration branch `audit/rid-five-module-integration-2026-12-09` at `cd5ddf495f505923800775af66b63545553546ce67dbc9c2fb905c77671a7a61`; this did not merge parent PR #125 into `main`.
+
+### Engineering remediations
+
+- The research-release workflow is manual, read-only, and non-publishing. The TestPyPI workflow is build-only. The stale OGB-extra job was removed from PyPI clean-install validation.
+- The release safety regression test now scans all repository workflows for release publishers, forced tag updates, mutable action references, and write-scoped contents/packages permissions.
+- GOOD-PCBA and OGB runtime adapters, data-loading/preflight modules, dataset-specific tests, and the OGB workflow have been removed from the V2 source/test/workflow trees. Historical source remains recoverable from Git history; no dataset use is approved.
+- README/architecture documentation now accurately describes the five modules as evaluator-driven, registry, local persistence, and descriptive-comparison components rather than implying autonomous task simulation, causal discovery, or full lifelong learning.
+- An unpublished `ridpy==2.0.0a1` candidate is aligned across `pyproject.toml`, `rid.__version__`, and `CITATION.cff`. It is not a stable 2.0.0 release and has not been published.
+- Python, Rust, and TypeScript now implement finite-set FLIS v2 JCS result and error envelopes with shared stable error codes. Byte-for-byte pair fixture checks were added across all three languages. This is kernel-level conformance only, not full five-module language parity.
+- All 14 workflow files were scanned and every external action reference is a full 40-character commit SHA. A test now enforces that policy.
+- A read-only CycloneDX SBOM and vulnerability-audit workflow was added for Python, npm, and Rust. Earlier attempts failed during SHA-256 checkout setup before the audits started; a correction configured Git SHA-256 before checkout. Do not treat those checkout failures as vulnerability findings. The current workflow execution must finish and the generated artifacts/findings must be reviewed.
+
+### Exact CI evidence
+
+The multi-language conformance workflow passed at commit `34af12232e5777fff2a91b0647316b440e34d4f3a934d6e3060da6e51fa6c900` (run [48384463692](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48384463692)). It passed Python, Rust, TypeScript, and the cross-language timing job. The remediation conformance workflow also passed at commit `05d74c23ae75abe21835720e066bf393a6d3b5d36bfea4bd13bbccad1ec850e7` (run [48384561005](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48384561005)), including the added immutable-action-reference test. Later updates to the supply-chain workflow, the JCS dependency pin, and documentation need their own exact-head completion evidence.
+
+### Remaining blockers
+
+- **F-13 is PARTIALLY CLOSED for affine-logit binary logistic loss only.** A proved global third-derivative operator-norm bound is now computed from the intervention design matrix and outward-rounded. General F-13 remains OPEN for nonlinear logits, arbitrary neural/GNN models, multiclass/other losses, and baseline gradient/Hessian numerical error bounds. Independent mathematical review remains required.
+- **S1–S6 remain NOT PASSED.** No fresh, rights-cleared, preregistered confirmatory experiment and independent replication are available. Historical synthetic and one-epoch pipeline results remain exploratory, including recorded negative outcomes.
+- **Full five-module cross-language parity remains OPEN.** Rust and TypeScript are FLIS finite-set kernels only.
+- **Supply-chain vulnerability scan PASSED for the recorded Python `[dev,gnn]`, npm, and Rust dependency snapshots:** all three tools exited 0 and reports contained zero known vulnerabilities. Full Python lockfile reproducibility and independent supply-chain review remain open.
+- **Main branch protection is a CONFIRMED BLOCKER.** GitHub branch metadata reports `main.protected=false`, `protection.enabled=false`, and status-check enforcement off; the repository rulesets API returns an empty list. A repository administrator must configure required checks/reviews, force-push restrictions, and bypass policy.
+- **Independent security review remains OPEN.** The workflow audit and package scanner are not a penetration test, threat model review, or full secret scan.
+
+**Current release decision:** the engineering remediation is materially advanced, but RIDPy V2 stable release and any validated-research/superiority claim remain NOT READY. No merge, stable tag, GitHub Release, TestPyPI publication, or PyPI publication has been performed.
+
+
+## 14. RIDPy V2 remediation update — source quarantine and F-13 subcase (2026-12-10)
+
+Remediation PR [#135](https://github.com/abeezfaulad/Recursive-Intelligence-Development/pull/135) has been merged into the parent integration branch, not into `main`. Parent integration PR #125 remains open and draft.
+
+- **Dataset quarantine is now source removal.** The recursive V2 source tree has no GOOD-PCBA/OGB runtime adapters under `src/rid`; the dataset-specific GOOD-PCBA tests and OGB workflow have also been removed. This prevents accidental dataset use through V2 imports, but does not settle the third-party licenses or grant redistribution rights.
+- **Logistic derivative certificate.** For mean binary logistic loss with affine intervention logits (z_r(x)=b_r+a_r^\top x), the global bound (M_3(A)=\frac1{10m}\sum_r\|a_r\|_1^3) follows from (\sup_{p\in[0,1]}|p(1-p)(1-2p)|=1/(6\sqrt3)<0.1) and the trilinear Cauchy–Schwarz bound. The public helper computes this from the design matrix with outward rounding. Regression tests additionally exercise third-tensor contractions across multiple cube points and directions and reject large-integer float overflow. This closes only the third-derivative-bound subproblem for that objective family; baseline gradient/Hessian inputs and their numerical error bounds remain caller obligations. It does not close general F-13.
+- **Branch protection:** verified through the branch metadata endpoint: `main` has `protected=false`, `protection.enabled=false`, and required-status-check enforcement off. The repository rulesets API returned an empty list. This administrative blocker cannot be fixed with the available repository write capability.
+- **Supply chain:** completed run [48387906943](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48387906943) was inspected: Python pip-audit, npm audit and Rust cargo audit all exited 0; CycloneDX reports contained zero known vulnerability records. Python dev/GNN environment lock reproduction remains partial because no complete committed Python lockfile exists.
+- **Main release workflow:** PR [#128](https://github.com/abeezfaulad/Recursive-Intelligence-Development/pull/128) is still draft/unmerged. The legacy tag-triggered publisher remains active on `main` until that safety PR or an equivalent authorized change is merged.
+
+The source-tree-quarantine remediation was merged into the parent integration branch. Exact-head checks must always be read from the latest parent-branch commit; earlier green runs are not substitutes for checks on a newer head. Parent PR #125 remains open/draft and unmerged into `main`. The release decision remains **NOT READY** while the scientific, mathematical, administrative-protection, and independent-review blockers remain open.

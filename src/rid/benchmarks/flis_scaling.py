@@ -69,7 +69,12 @@ def run_scaling_case(dimension: int) -> dict:
         for order in range(1, min(3, dimension) + 1)
         for subset in itertools.combinations(range(dimension), order)
     ]
-    third_derivative_bound = 6.0 * abs(cubic) * math.comb(dimension, 3) if dimension >= 3 else 0.0
+    # D^3 L has 6 * C(d,3) nonzero entries, each equal to cubic.
+    # Its Frobenius norm is a valid upper bound on the trilinear operator norm.
+    third_derivative_bound = (
+        math.sqrt(6 * math.comb(dimension, 3)) * abs(cubic)
+        if dimension >= 3 else 0.0
+    )
     global_approximate = approximate_flis_from_loss_derivatives(
         gradient,
         hessian,
@@ -100,17 +105,25 @@ def run_scaling_case(dimension: int) -> dict:
     global_bounds = []
     for subset, estimate in approximate.interactions.items():
         named = frozenset(identifiers[index] for index in subset)
-        errors.append(abs(exact.interactions[named] - estimate))
-        bounds.append(approximate.absolute_error_bounds[subset])
-        global_bounds.append(global_approximate.absolute_error_bounds[subset])
+        error = abs(exact.interactions[named] - estimate)
+        local_bound = approximate.absolute_error_bounds[subset]
+        global_bound = global_approximate.absolute_error_bounds[subset]
+        # Verify each requested interaction against its own certificate.
+        if error > local_bound + 1e-12:
+            raise AssertionError(
+                f"interaction {sorted(subset)} exceeded its face-local analytic bound"
+            )
+        if error > global_bound + 1e-12:
+            raise AssertionError(
+                f"interaction {sorted(subset)} exceeded its global analytic bound"
+            )
+        errors.append(error)
+        bounds.append(local_bound)
+        global_bounds.append(global_bound)
 
     maximum_error = max(errors, default=0.0)
     maximum_bound = max(bounds, default=0.0)
     maximum_global_bound = max(global_bounds, default=0.0)
-    if maximum_error > maximum_bound + 1e-12:
-        raise AssertionError("observed approximation error exceeded its local analytic bound")
-    if maximum_error > maximum_global_bound + 1e-12:
-        raise AssertionError("observed approximation error exceeded its global analytic bound")
     return {
         "interventions": dimension,
         "coalition_evaluations": 2 ** dimension,
@@ -119,9 +132,7 @@ def run_scaling_case(dimension: int) -> dict:
         "max_abs_error": maximum_error,
         "max_certified_error_bound": maximum_bound,
         "max_global_certified_error_bound": maximum_global_bound,
-        "bound_verified": True,
-        "local_bound_verified": True,
-        "global_bound_verified": True,
+        "certified_interactions_checked": len(errors),
     }
 
 

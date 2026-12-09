@@ -2,9 +2,26 @@
 
 For the current V2 scope and release decision, see [RID V2 release-readiness audit](docs/release/RID_V2_RELEASE_READINESS.md). This is a separate V2 plan; it does not change the published RIDPy 1.0.0 release status below.
 
+## RIDPy V2 stable-release gate — current status (2026-12-09)
+
+**NOT READY — STOP.** Updated 2026-12-10. This section supersedes the older 0.3.x and V1 release notes below for any V2 decision. Those entries are historical records, not current V2 authorization.
+
+- **Target:** `ridpy==2.0.0`; main still reports `1.0.0`. No stable V2 tag, release, or exact `2.0.0` wheel/sdist exists.
+- **Integration:** draft PR #125 carries the five-module runtime, LKR atomicity, FLIS v2 spec/adapter, Rust and TypeScript finite-set kernels, numerical audit, licensing boundary, dataset retirement, and non-publishing release workflow. Its exact-head combined CI is still running; green specialist PRs are not a substitute.
+- **Publication safety:** main still has the old tag-triggered publisher until the safety change is integrated. The PR #125 branch replaces it with manual validation-only behavior. Do not create or push a V2 tag.
+- **Dataset boundary:** GOOD-PCBA is retired; 128 PubChem assay source terms remain unresolved. OGB MolHIV rights are not cleared. The V2 candidate removes both dataset workflows and package entry points/extras where applicable. Do not run or redistribute either dataset.
+- **Scientific evidence:** S1–S6 remain NOT PASSED. Synthetic results and historical OGB/GOOD-PCBA smoke runs do not prove real-data transfer or superiority.
+- **Numerical proof:** General FLIS F-13 remains open. A uniform, design-derived third-derivative bound is now proved and implemented for affine-logit binary logistic loss only. The approximation API still accepts caller-supplied baseline gradient/Hessian values, whose numerical/estimation errors are not certified; nonlinear logits, neural/GNN models, multiclass losses, and independent mathematical review remain open. The implementation is not a general machine-checked interval-arithmetic certificate.
+- **Cross-language scope:** Rust and TypeScript currently implement the finite-set FLIS kernel only, not all five RID modules.
+- **Independent review:** no independent review of the final combined integration has been recorded.
+- **Repository controls:** `main` is confirmed unprotected (`protected=false`, protection disabled, required-status-check enforcement off; no rulesets were returned). The integration cannot write repository administration settings. A repository administrator must configure and independently verify branch/tag protections; the current integration branch is also unprotected.
+- **Authorization:** no merge, stable tag, GitHub Release, or PyPI publication has been authorized or performed by this run.
+
+Proceed only after the exact combined PR #125 head passes all CI, an independent reviewer approves the integrated diff, scientific and numerical blockers are explicitly accepted or closed with evidence, repository protections are verified, a clean exact-commit `2.0.0` candidate is built and hashed, and the owner explicitly authorizes release.
+
 ## RIDPy 1.0.0 software release
 
-**Status: released as experimental research software.** The `v1.0.0` tag and GitHub Release exist. The tag-triggered workflow completed successfully, including package tests, version alignment, wheel/sdist build, Twine validation, exact-wheel clean installation, combined optional-extra installation/CLI checks, GitHub Release creation, and PyPI Trusted Publishing upload.
+**Historical V1 status: released as experimental research software.** The `v1.0.0` tag and GitHub Release exist. The tag-triggered workflow completed successfully, including package tests, version alignment, wheel/sdist build, Twine validation, exact-wheel clean installation, combined optional-extra installation/CLI checks, GitHub Release creation, and PyPI Trusted Publishing upload.
 
 ### Completed software-release evidence
 
@@ -66,3 +83,38 @@ GOOD-PCBA source-specific licensing and attribution remain unresolved. Do not re
 - [ ] Install from public PyPI in a clean environment and run core import and CLI checks.
 - [ ] Verify optional extras from the published distribution.
 - [ ] Archive release artifacts, checksums, CI runs, commit SHA, and known limitations.
+
+
+## Current integration-branch checkpoint — 2026-12-10
+
+- Remediation PR #135 was merged into `audit/rid-five-module-integration-2026-12-09` at `cd5ddf495f505923800775af66b63545553546ce67dbc9c2fb905c77671a7a61`. This advanced parent PR #125 only; it did not merge into `main`.
+- The principal integration branch has since advanced with CI fixes and documentation reconciliation. The Python 3.10 `tomllib` failure on an older commit was fixed with a `tomli` fallback and the conditional development dependency; the exact-head Python 3.10 job passed.
+- On integration commit `af9b1a562e1ff9574c4f6b4959d4fc45d9e485ba08e5ec0c758530fdba7b31a`, all six push workflows subsequently completed successfully: Python compatibility, multi-language FLIS, remediation conformance, package build, benchmark/tests (including PyTorch backend), and optional GCN/GAT. The matching pull-request checks also completed successfully.
+- Documentation changes to the LKR transaction contract, v1-versus-V2 compatibility boundary, and remediation merge state have been committed to the integration branch. A fresh Actions wave was queued for those exact changes. Always use the newest Actions run associated with the current PR head; never substitute a green run from an earlier SHA.
+- Parent PR #125 remains open and draft. PR #128 remains open and draft; its release-safety change is present in the integration branch, but `main` still has the legacy tag-triggered publisher until an authorized change is merged into `main`.
+- No branch-protection mutation, merge into `main`, stable tag, GitHub Release, TestPyPI upload, or PyPI publication was performed.
+
+
+### Inspected exact-head artifacts (commit `af9b1a5...`)
+
+**Unpublished package candidate — build artifact inspected**
+
+- Package workflow: [run 48395150483](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48395150483); artifact `ridpy-package-build` (ID `16328549557`, archive SHA-256 `66244f39db34af9ee87ae6d156cd2024ea67fd90bec9e36d8b9f3113dba92d37`).
+- Wheel: `ridpy-2.0.0a1-py3-none-any.whl`, 141,690 bytes, SHA-256 `47b8707b1dd4ebe020d28b2252c33add3251bc01bcc8fe5977c4a35c8441c1f8`.
+- Source distribution: `ridpy-2.0.0a1.tar.gz`, 394,040 bytes, SHA-256 `b1fdeac0fdcaf66fd73f31357375c3ad6325f74a4eab10591f87ea754ed203a6`.
+- Inspected wheel metadata: name/version `ridpy==2.0.0a1`, Python `>=3.10`, exact `rfc8785==0.1.4`; extras are `dev`, `structural`, `gnn`, `nn`, and `torch`. No `ogb` extra exists.
+- The wheel has 63 members, includes FLIS v2 and LKR, and contains no GOOD-PCBA/OGB adapter modules. The sdist contains historical research documentation only for those retired dataset names; no dataset adapter modules or data archives were found. CI passed isolated wheel installation and clean CPU installation with GNN extras.
+
+**Supply-chain audit — reports inspected**
+
+- Audit workflow: [run 48395150172](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48395150172); artifact `rid-v2-supply-chain-audit` (ID `16331845199`, archive SHA-256 `45649082ae12139b063277c3e11af2a89324df99c729ccd75387b1f43349871f`).
+- Python: pip-audit exit code 0; CycloneDX SBOM has 103 components and zero vulnerability records.
+- TypeScript/npm: npm audit exit code 0; zero info/low/moderate/high/critical findings; SBOM has one direct component.
+- Rust: cargo audit exit code 0; 14 locked dependencies and zero known advisories.
+- This is a clean scan of the recorded CPython 3.11/Linux, npm, and Rust dependency snapshots. It is not a full cross-platform/all-Python-version lock, penetration test, or guarantee against unknown/future vulnerabilities.
+
+**Benchmark artifacts — interpretation retained**
+
+- Benchmark workflow: [run 48395150147](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48395150147). The structural-transfer artifact is a 20-seed synthetic mechanism-isolation experiment: exact FLIS mean validation MSE 0.08303 and planted-pair selection 100%, versus no-change MSE 1.40400. This supports recovery only under the constructed generator; it is not real-world transfer evidence.
+- The 20-seed policy benchmark retains negative results: conservative RID often abstains; FLIS has negative mean net utility in most tested synthetic scenarios; no-change is better in stationary/noisy scenarios, while gradient-proxy/random policies can outperform in some shifts. Do not summarize this as a universal RID gain.
+- The latest 10-intervention FLIS scaling artifact checks 1,024 exact coalitions and 175 requested low-order interactions. Maximum observed error is 0.002; the constructed face-local bound is 0.002 and the global fallback is 0.1492033. These are analytically certified for the synthetic polynomial only, not arbitrary neural models.

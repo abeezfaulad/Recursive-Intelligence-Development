@@ -2,8 +2,8 @@ import pytest
 from rid.core.evaluation import Candidate,evaluate_candidate
 from rid.lkr.sqlite_store import SQLiteKnowledgeStore
 
-def _accepted():
-    return evaluate_candidate(Candidate("add","add"),[.5,.6],[0,0])
+def _accepted(candidate_id="add"):
+    return evaluate_candidate(Candidate(candidate_id,candidate_id),[.5,.6],[0,0])
 
 def test_sqlite_store_persists_versions_and_reopens(tmp_path):
     path=tmp_path/"rid.sqlite"
@@ -68,7 +68,7 @@ def test_sqlite_store_serializes_concurrent_writers(tmp_path):
         with SQLiteKnowledgeStore(path) as store:
             barrier.wait(timeout=10)
             version = store.apply(
-                _accepted(),
+                _accepted(f"add-{index}"),
                 {f"writer_{index}": True},
             )
             return version.version, version.parent_version
@@ -268,3 +268,26 @@ def test_sqlite_store_can_disable_state_size_limit(tmp_path):
         tmp_path / "unlimited.sqlite", {"payload": "x" * 100}, max_state_bytes=None
     ) as store:
         assert store.current.state["payload"] == "x" * 100
+
+
+@pytest.mark.parametrize("bad_version", [True, -1, 1.0, "1"])
+def test_sqlite_rollback_rejects_non_integer_or_negative_versions(tmp_path, bad_version):
+    with SQLiteKnowledgeStore(tmp_path / "bad-rollback.sqlite", {"value": 0}) as store:
+        with pytest.raises(ValueError, match="non-negative integer"):
+            store.rollback(bad_version)
+
+
+@pytest.mark.parametrize("bad_version", [True, -1, 1.0, "1"])
+def test_sqlite_expected_version_rejects_non_integer_or_negative_values(tmp_path, bad_version):
+    with SQLiteKnowledgeStore(tmp_path / "bad-expected.sqlite", {"value": 0}) as store:
+        with pytest.raises(ValueError, match="expected_version"):
+            store.apply_transaction(
+                _accepted("bad-version"),
+                lambda state, _version: state,
+                expected_version=bad_version,
+            )
+
+
+def test_sqlite_store_rejects_non_mapping_initial_state(tmp_path):
+    with pytest.raises(TypeError, match="initial_state must be a mapping"):
+        SQLiteKnowledgeStore(tmp_path / "bad-initial.sqlite", [("not", "a mapping")])

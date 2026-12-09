@@ -45,6 +45,8 @@ class SQLiteKnowledgeStore:
             or max_state_bytes < 1
         ):
             raise ValueError("max_state_bytes must be a positive integer or None")
+        if initial_state is not None and not isinstance(initial_state, Mapping):
+            raise TypeError("initial_state must be a mapping")
         self.max_state_bytes=max_state_bytes
         self.path=str(path)
         Path(self.path).parent.mkdir(parents=True,exist_ok=True)
@@ -105,30 +107,104 @@ class SQLiteKnowledgeStore:
             items.append(KnowledgeVersion(version,json.loads(payload),parent,change_id))
         return tuple(items)
 
-    def apply(self,evaluation:CandidateEvaluation,patch:Mapping[str,Any]):
-        if not evaluation.accepted: raise ValueError("cannot apply a candidate that failed evaluation gates")
+    def apply_transaction(
+        self,
+        evaluation: CandidateEvaluation,
+        patch_factory,
+        *,
+        expected_version: int | None = None,
+    ):
+        """Build and persist a derived patch inside one SQLite transaction."""
+        if not isinstance(evaluation, CandidateEvaluation):
+            raise TypeError("evaluation must be a CandidateEvaluation")
+        if not evaluation.accepted:
+            raise ValueError("cannot apply a candidate that failed evaluation gates")
+        if not callable(patch_factory):
+            raise TypeError("patch_factory must be callable")
+        if expected_version is not None and (
+            isinstance(expected_version, bool) or not isinstance(expected_version, int) or expected_version < 0
+        ):
+            raise ValueError("expected_version must be a non-negative integer or None")
         self._db.execute("BEGIN IMMEDIATE")
         try:
-            row=self._db.execute("SELECT value FROM metadata WHERE key='current_version'").fetchone()
-            if row is None: raise RuntimeError("current version metadata is missing")
-            current=int(row[0])
-            state_row=self._db.execute("SELECT state_json,checksum FROM versions WHERE version=?",(current,)).fetchone()
-            if state_row is None: raise RuntimeError("current version is missing")
-            state_payload,state_digest=state_row
-            if _checksum(state_payload)!=state_digest: raise RuntimeError(f"checksum mismatch for current version {current}")
-            state=json.loads(state_payload)
-            if not isinstance(state,dict): raise RuntimeError(f"state for current version {current} is not a JSON object")
-            state.update(dict(patch)); payload=_canonical(state)
+            row = self._db.execute(
+                "SELECT value FROM metadata WHERE key='current_version'"
+            ).fetchone()
+            if row is None:
+                raise RuntimeError("current version metadata is missing")
+            current = int(row[0])
+            if expected_version is not None and current != expected_version:
+                from .store import ConcurrentKnowledgeUpdate
+                raise ConcurrentKnowledgeUpdate(
+                    f"knowledge changed during evaluation: expected version "
+                    f"{expected_version}, current version {current}"
+                )
+
+            candidate_id = evaluation.candidate.candidate_id
+            duplicate = self._db.execute(
+                "SELECT 1 FROM versions WHERE change_id=? AND version<>0 LIMIT 1",
+                (candidate_id,),
+            ).fetchone()
+            if duplicate is not None:
+                raise ValueError(f"candidate {candidate_id!r} has already been committed")
+
+            state_row = self._db.execute(
+                "SELECT state_json,checksum FROM versions WHERE version=?",
+                (current,),
+            ).fetchone()
+            if state_row is None:
+                raise RuntimeError("current version is missing")
+            state_payload, state_digest = state_row
+            if _checksum(state_payload) != state_digest:
+                raise RuntimeError(f"checksum mismatch for current version {current}")
+            state = json.loads(state_payload)
+            if not isinstance(state, dict):
+                raise RuntimeError(f"state for current version {current} is not a JSON object")
+
+            next_version = self._db.execute(
+                "SELECT COALESCE(MAX(version),-1)+1 FROM versions"
+            ).fetchone()[0]
+            patch = patch_factory(dict(state), next_version)
+            if not isinstance(patch, Mapping):
+                raise TypeError("patch_factory must return a mapping")
+            if any(not isinstance(key, str) for key in patch):
+                raise ValueError("commit patch keys must be strings")
+            state.update(dict(patch))
+            payload = _canonical(state)
             self._check_payload_size(payload)
-            next_version=self._db.execute("SELECT COALESCE(MAX(version),-1)+1 FROM versions").fetchone()[0]
-            self._db.execute("INSERT INTO versions VALUES(?,?,?,?,?)",(next_version,current,evaluation.candidate.candidate_id,payload,_checksum(payload)))
-            self._db.execute("UPDATE metadata SET value=? WHERE key='current_version'",(str(next_version),))
+            self._db.execute(
+                "INSERT INTO versions VALUES(?,?,?,?,?)",
+                (next_version, current, candidate_id, payload, _checksum(payload)),
+            )
+            self._db.execute(
+                "UPDATE metadata SET value=? WHERE key='current_version'",
+                (str(next_version),),
+            )
             self._db.execute("COMMIT")
         except Exception:
-            self._db.execute("ROLLBACK"); raise
-        return self.current
+            self._db.execute("ROLLBACK")
+            raise
+        return KnowledgeVersion(next_version, json.loads(payload), current, candidate_id)
+
+    def apply(
+        self,
+        evaluation: CandidateEvaluation,
+        patch: Mapping[str, Any],
+        *,
+        expected_version: int | None = None,
+    ):
+        """Apply a fixed patch atomically, optionally enforcing an expected version."""
+        if not isinstance(patch, Mapping):
+            raise TypeError("patch must be a mapping")
+        return self.apply_transaction(
+            evaluation,
+            lambda _state, _next_version: patch,
+            expected_version=expected_version,
+        )
 
     def rollback(self,version:int):
+        if isinstance(version, bool) or not isinstance(version, int) or version < 0:
+            raise ValueError("version must be a non-negative integer")
         self._db.execute("BEGIN IMMEDIATE")
         try:
             row=self._db.execute("SELECT state_json,checksum FROM versions WHERE version=?",(version,)).fetchone()

@@ -35,7 +35,11 @@ The following remain experimental and may change without a 1.x compatibility
 guarantee:
 
 - implementation details and private names in specialist module packages;
-- GCN/GAT, OGB, GOOD-PCBA, and other benchmark adapters and result schemas;
+- the synthetic GCN/GAT laboratory and other research-only benchmark helpers;
+- OGB and GOOD-PCBA dataset adapters, which were removed from the current V2
+  candidate source tree because source-specific dataset rights are unresolved;
+  historical Git objects are not supported interfaces and must not be restored
+  without a new rights and protocol decision;
 - research-only approximation methods and protocol-specific helpers not
   explicitly listed in `rid.api.__all__`;
 - internal SQLite schema and serialized state representation.
@@ -53,9 +57,10 @@ The installed command names are part of the supported interface:
 - `rid-freeze-protocol`
 - `rid-record-run`
 - `rid-gnn-lab` (requires `[gnn]`)
-- `rid-ogb-molhiv` (requires `[ogb]`)
-- `rid-goodpcba-preflight` (requires `[gnn]`)
-- `rid-goodpcba-smoke` (requires `[gnn]`)
+
+The OGB and GOOD-PCBA commands are not part of the current supported package
+surface. Historical source and research records are not authorization to run
+those retired dataset workflows.
 
 Documented options are supported for the 1.x series. New optional flags may
 be added; removal or incompatible reinterpretation requires a major version
@@ -65,9 +70,10 @@ unless a security or data-integrity fix requires otherwise.
 
 - Python: 3.10 or newer; CI is required on Python 3.10, 3.11, 3.12, and 3.13.
 - Core import must not require PyTorch, PyTorch Geometric, or OGB.
-- Install graph learning with `ridpy[gnn]`; install OGB experiments with
-  `ridpy[ogb]`.
-- The OGB extra currently constrains the supported PyTorch range to below 2.6.
+- Install the synthetic graph-learning laboratory with `ridpy[gnn]`.
+- There is no supported `[ogb]` extra. OGB and GOOD-PCBA adapters and their
+  dataset-specific experiment workflows have been removed from the V2 candidate;
+  they must not be restored without a new rights and protocol decision.
 
 ## Persistence and upgrade safety
 
@@ -89,3 +95,15 @@ This policy does not imply production certification, autonomous learning,
 scientific novelty, or demonstrated superiority. RID remains an experimental
 research framework, and all theorem assumptions and empirical limitations
 remain in the research documentation.
+
+
+## RIDPy V2 candidate boundary
+
+This document remains the compatibility policy for the published RIDPy 1.0.0
+release and its 1.x API. It does not grant a compatibility promise to the V2
+candidate. The principal V2 integration branch currently carries an unpublished
+`2.0.0a1` alpha candidate; its public API, persistence contract, and packaging
+remain subject to exact-head review. Do not describe the alpha candidate as a
+stable `2.0.0` release or infer a V2 compatibility guarantee from this 1.x
+policy. A separate V2 compatibility policy must be approved before stable
+publication.

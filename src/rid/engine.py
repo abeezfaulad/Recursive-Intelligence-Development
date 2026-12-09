@@ -6,8 +6,9 @@ from math import isfinite
 from statistics import NormalDist
 
 from rid.asse.selection import rank_candidates
-from rid.core.evaluation import CandidateEvaluation, evaluate_candidate
-from rid.lkr.store import VersionedKnowledgeStore
+from rid.sfs import CandidateEvaluation, evaluate_candidate
+from rid.lkr.protocol import KnowledgeStoreProtocol
+from rid.lkr.store import ConcurrentKnowledgeUpdate, VersionedKnowledgeStore
 from rid.core.retention import (
     LEDGER_KEY,
     RetentionBudgetExceeded,
@@ -37,7 +38,9 @@ class RIDFramework:
     and gate multiplicity, but does not provide sequential error control
     across repeated calls. An optional candidate_commit_transform callback can
     materialize a selected candidate into the versioned state after acceptance;
-    by default the engine stores candidate metadata only.
+    by default the engine stores candidate metadata only. The transform runs
+    inside the store transaction against a defensive snapshot and must be
+    side-effect-free: external effects cannot be rolled back with the store.
     """
 
     def __init__(
@@ -51,7 +54,7 @@ class RIDFramework:
         confidence_method="normal",
         future_gain_bounds=None,
         old_task_damage_bounds=None,
-        knowledge_store=None,
+        knowledge_store: KnowledgeStoreProtocol | None = None,
         cumulative_retention_budget=None,
         retention_reference_id=None,
         candidate_commit_transform=None,
@@ -120,15 +123,14 @@ class RIDFramework:
             )
         return tuple(rank_candidates(reports))
 
-    def _patch_for(self, evaluation):
-        """Build a commit patch; optional executor runs only after gate acceptance."""
+    def _patch_for(self, evaluation, current_state):
+        """Build a commit patch against the locked store snapshot."""
         patch = {"last_applied_candidate": evaluation.candidate.candidate_id}
         if evaluation.candidate.payload:
             patch["last_candidate_payload"] = evaluation.candidate.payload
         if self.candidate_commit_transform is not None:
-            current_state = deepcopy(dict(self.knowledge.current.state))
             transformed = self.candidate_commit_transform(
-                evaluation.candidate, current_state
+                evaluation.candidate, deepcopy(dict(current_state))
             )
             if not isinstance(transformed, Mapping):
                 raise TypeError("candidate_commit_transform must return a mapping")
@@ -145,37 +147,48 @@ class RIDFramework:
             patch.update(deepcopy(dict(transformed)))
         return patch
 
-    def _commit(self, evaluation):
-        """Commit one accepted evaluation, enforcing the optional cumulative ledger."""
-        patch = self._patch_for(evaluation)
-        if self.cumulative_retention_budget is not None:
-            next_version = max(item.version for item in self.knowledge.history) + 1
-            try:
+    def _commit(self, evaluation, expected_version):
+        """Build and commit all state changes inside the store transaction."""
+        def build_patch(current_state, next_version):
+            patch = self._patch_for(evaluation, current_state)
+            if self.cumulative_retention_budget is not None:
                 updated_state = append_retention_record(
-                    self.knowledge.current.state,
+                    current_state,
                     candidate_id=evaluation.candidate.candidate_id,
                     damage_upper_bound=evaluation.old_task_damage_ucb,
                     reference_id=self.retention_reference_id,
                     budget=self.cumulative_retention_budget,
                     committed_version=next_version,
                 )
-            except RetentionBudgetExceeded:
-                return replace(
-                    evaluation,
-                    accepted=False,
-                    reasons=(*evaluation.reasons, "cumulative_retention_budget_exceeded"),
-                ), None
-            patch[LEDGER_KEY] = updated_state[LEDGER_KEY]
-        version = self.knowledge.apply(evaluation, patch).version
+                patch[LEDGER_KEY] = updated_state[LEDGER_KEY]
+            return patch
+
+        try:
+            version = self.knowledge.apply_transaction(
+                evaluation, build_patch, expected_version=expected_version
+            ).version
+        except RetentionBudgetExceeded:
+            return replace(
+                evaluation,
+                accepted=False,
+                reasons=(*evaluation.reasons, "cumulative_retention_budget_exceeded"),
+            ), None
+        except ConcurrentKnowledgeUpdate:
+            return replace(
+                evaluation,
+                accepted=False,
+                reasons=(*evaluation.reasons, "concurrent_knowledge_update"),
+            ), None
         return evaluation, version
 
     def evaluate_and_apply(self, candidates, evaluator):
         """One-stage exploratory selection; not independent confirmation."""
+        expected_version = self.knowledge.current.version
         reports = self._evaluate(candidates, evaluator)
         selected = next((item for item in reports if item.accepted), None)
         version = None
         if selected is not None:
-            selected, version = self._commit(selected)
+            selected, version = self._commit(selected, expected_version)
             if version is None:
                 reports = tuple(
                     selected if item.candidate.candidate_id == selected.candidate.candidate_id else item
@@ -200,6 +213,7 @@ class RIDFramework:
         query labels are not used for proposal generation, and validation was
         not used for tuning. This method cannot verify those design properties.
         """
+        expected_version = self.knowledge.current.version
         discovery_reports = self._evaluate(candidates, discovery_evaluator)
         proposed = next(
             (item for item in discovery_reports if item.accepted), None
@@ -231,7 +245,7 @@ class RIDFramework:
         if not validation.accepted:
             return RIDRun(reports, None, None)
 
-        validation, version = self._commit(validation)
+        validation, version = self._commit(validation, expected_version)
         if version is None:
             reports = discovery_reports + (validation,)
             return RIDRun(reports, None, None)

@@ -1,0 +1,70 @@
+name: RID V2 remediation conformance audit
+
+on:
+  push:
+    branches:
+      - audit/rid-five-module-integration-2026-12-09
+      - remediation/ridpy-v2-blockers
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  conformance:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Configure Git SHA-256 object format
+        run: git config --global init.defaultObjectFormat sha256
+      - name: Check out exact triggering commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.11"
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+      - name: Install Python package and test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+          python -m pip install build twine
+      - name: Run complete Python test suite
+        run: pytest -q
+      - name: Run Rust FLIS tests
+        run: cargo test --workspace --locked
+      - name: Install TypeScript package dependencies
+        run: npm ci --prefix packages/rid-ts --no-audit --no-fund --ignore-scripts
+      - name: Run TypeScript FLIS tests
+        run: npm test --prefix packages/rid-ts
+      - name: Verify TypeScript package archive
+        working-directory: packages/rid-ts
+        run: npm pack --dry-run
+      - name: Build and validate Python distributions
+        run: |
+          python -m build
+          python -m twine check dist/*
+      - name: Install built wheel in a clean environment
+        run: |
+          python -m venv /tmp/rid-remediation-wheel
+          /tmp/rid-remediation-wheel/bin/python -m pip install --upgrade pip
+          /tmp/rid-remediation-wheel/bin/python -m pip install dist/*.whl
+          /tmp/rid-remediation-wheel/bin/python -c "from importlib.metadata import version; import rid; assert version('ridpy') == rid.__version__; assert rid.__version__ == '2.0.0a1'; print('installed rid:', rid.__version__)"
+      - name: Measure module integration overhead
+        run: |
+          python benchmarks/five_module_integration.py \
+            --warmup 20 \
+            --iterations 300 \
+            --output audit-results/five-module-overhead.json
+      - name: Upload integration audit measurements
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: rid-v2-remediation-conformance
+          path: audit-results/
+          if-no-files-found: error

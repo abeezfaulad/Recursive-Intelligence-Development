@@ -1,0 +1,30 @@
+{
+  "spec_version": "2.0",
+  "operation": "compute_flis",
+  "interventions": ["𐀀", ""],
+  "coalition_losses": [
+    { "coalition": [], "loss": 10.0 },
+    { "coalition": ["𐀀"], "loss": 9.0 },
+    { "coalition": [""], "loss": 8.0 },
+    { "coalition": ["𐀀", ""], "loss": 6.0 }
+  ],
+  "expected": {
+    "baseline_loss": 10.0,
+    "improvements": [
+      { "coalition": [], "value": 0.0 },
+      { "coalition": ["𐀀"], "value": 1.0 },
+      { "coalition": [""], "value": 2.0 },
+      { "coalition": ["", "𐀀"], "value": 4.0 }
+    ],
+    "interactions": [
+      { "coalition": ["𐀀"], "value": 1.0 },
+      { "coalition": [""], "value": 2.0 },
+      { "coalition": ["", "𐀀"], "value": 1.0 }
+    ],
+    "shapley_values": [
+      { "intervention": "𐀀", "value": 1.5 },
+      { "intervention": "", "value": 2.5 }
+    ]
+  },
+  "comparison_tolerance": { "absolute": 1e-12, "relative": 1e-12 }
+}

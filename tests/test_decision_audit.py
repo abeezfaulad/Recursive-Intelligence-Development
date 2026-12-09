@@ -64,10 +64,10 @@ def test_flis_audit_rejects_forged_error_bound():
     forged = FLISApproximation(
         dimension=1,
         interactions=MappingProxyType({frozenset({0}): 1.0}),
-        absolute_error_bounds=MappingProxyType({frozenset({0}): 42.0}),
-        third_derivative_bound=0.0,
+        absolute_error_bounds=MappingProxyType({frozenset({0}): 0.0}),
+        third_derivative_bound=1.0,
     )
-    with pytest.raises(ValueError, match="incorrect Taylor error bound"):
+    with pytest.raises(ValueError, match="understated Taylor error bound"):
         audit_flis_approximation(forged)
 
 
@@ -95,3 +95,44 @@ def test_candidate_explanation_reports_cumulative_retention_block():
     )
     assert report["decision"] == "abstain"
     assert report["checks"]["cumulative_retention_within_budget"] is False
+
+
+def test_flis_audit_accepts_valid_face_local_certificates():
+    approximation = approximate_flis_from_loss_derivatives(
+        [0.1, 0.2],
+        [[0.3, 0.1], [0.1, 0.4]],
+        third_derivative_bound=1.0,
+        coordinatewise_third_derivative_bounds={
+            (0, 0, 0): 0.1,
+            (1, 1, 1): 0.1,
+            (0, 0, 1): 0.1,
+            (0, 1, 1): 0.1,
+        },
+    )
+
+    report = audit_flis_approximation(approximation)
+
+    assert report["valid_internal_structure"] is True
+    assert report["interactions_checked"] == 3
+    assert report["face_local_certificates_checked"] == 3
+    assert report["global_certificates_checked"] == 0
+
+
+def test_flis_audit_never_accepts_understated_bound_within_tolerance():
+    from types import MappingProxyType
+
+    approximation = approximate_flis_from_loss_derivatives(
+        [0.1],
+        [[0.2]],
+        third_derivative_bound=1.0,
+    )
+    key = frozenset({0})
+    required = approximation.absolute_error_bounds[key]
+    # This shortfall is smaller than the default audit tolerance. It must
+    # still fail because certificate bounds are one-sided safety claims.
+    understated = replace(
+        approximation,
+        absolute_error_bounds=MappingProxyType({key: required - 5e-10}),
+    )
+    with pytest.raises(ValueError, match="understated Taylor error bound"):
+        audit_flis_approximation(understated)

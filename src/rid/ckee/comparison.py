@@ -1,6 +1,7 @@
 """CKEE: descriptive comparison of alternative histories."""
 from dataclasses import dataclass
 from math import isfinite
+from numbers import Real
 
 
 @dataclass(frozen=True)
@@ -15,8 +16,12 @@ class ScenarioOutcome:
             raise ValueError("scenario_id is required")
         if not isinstance(self.description, str) or not self.description.strip():
             raise ValueError("scenario description is required")
-        if not isfinite(self.measured_utility):
-            raise ValueError("scenario utility must be finite")
+        if isinstance(self.measured_utility, bool) or not isinstance(self.measured_utility, Real):
+            raise ValueError("scenario utility must be a finite real number")
+        utility = float(self.measured_utility)
+        if not isfinite(utility):
+            raise ValueError("scenario utility must be a finite real number")
+        object.__setattr__(self, "measured_utility", utility)
         if not isinstance(self.is_observed, bool):
             raise ValueError("is_observed must be a boolean")
 

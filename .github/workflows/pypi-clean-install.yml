@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: ${{ inputs.python-version || '3.11' }}
 
@@ -46,7 +46,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: ${{ inputs.python-version || '3.11' }}
       - name: Create isolated environment and install CPU PyTorch
@@ -60,22 +60,3 @@ jobs:
         run: |
           /tmp/rid-pypi-gnn/bin/python -c "from importlib.metadata import version; import rid, torch, torch_geometric, sklearn; installed=version('ridpy'); assert installed == rid.__version__, (installed, rid.__version__); assert int(installed.split('.', 1)[0]) >= 1, installed; print(installed, torch.__version__, torch_geometric.__version__, sklearn.__version__)"
           /tmp/rid-pypi-gnn/bin/rid-gnn-lab --help
-
-  clean-ogb-extra:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: ${{ inputs.python-version || '3.11' }}
-      - name: Create isolated environment and install CPU PyTorch
-        run: |
-          python -m venv /tmp/rid-pypi-ogb
-          /tmp/rid-pypi-ogb/bin/python -m pip install --upgrade pip
-          /tmp/rid-pypi-ogb/bin/python -m pip install --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple "torch==2.5.1+cpu"
-      - name: Install published OGB extra from public PyPI
-        run: /tmp/rid-pypi-ogb/bin/python -m pip install --no-cache-dir "ridpy[ogb]"
-      - name: Verify OGB dependencies and CLI
-        run: |
-          /tmp/rid-pypi-ogb/bin/python -c "from importlib.metadata import version; import rid, torch, torch_geometric, ogb; installed=version('ridpy'); assert installed == rid.__version__, (installed, rid.__version__); assert int(installed.split('.', 1)[0]) >= 1, installed; print(installed, torch.__version__, torch_geometric.__version__, ogb.__version__)"
-          /tmp/rid-pypi-ogb/bin/rid-ogb-molhiv --help

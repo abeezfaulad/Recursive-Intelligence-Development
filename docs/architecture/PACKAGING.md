@@ -15,7 +15,6 @@ Optional capabilities are installed through extras:
 | none | Core engine, ASSE, SDPE, SFS, LKR, CKEE, FLIS | Lightweight framework |
 | `[dev]` | Tests, linting, build and release tools | Contributors |
 | `[gnn]` | PyTorch and PyTorch Geometric | GCN/GAT research lab |
-| `[ogb]` | Compatible PyTorch, PyG and OGB | OGB graph benchmarks |
 
 The core package must not import PyTorch, PyTorch Geometric, OGB, or other
 optional research dependencies during a normal `import rid`.
@@ -34,12 +33,12 @@ Upgrade an existing installation to the latest stable release:
 pip install --upgrade ridpy
 ```
 
-Optional graph-learning dependencies are not included in the lightweight core
-install. Install them only when needed:
+Optional GNN dependencies are not included in the lightweight core
+install. Install them only when needed. The OGB extra is not distributed in
+the V2 candidate because source-specific data rights are unverified:
 
 ```bash
 pip install "ridpy[gnn]"
-pip install "ridpy[ogb]"
 ```
 
 Pip normally selects the latest stable release and excludes pre-releases unless
@@ -65,7 +64,6 @@ Graph-learning research from a source checkout:
 
 ```bash
 python -m pip install ".[gnn]"
-python -m pip install ".[ogb]"
 ```
 
 ## Public imports
@@ -94,7 +92,7 @@ for the supported surface and compatibility guarantees.
 
 - `rid`: canonical public import namespace backed by the framework implementation.
 - `rid.benchmarks`: synthetic benchmark and paired inference utilities.
-- `rid.benchmarks.gnn_lab`: optional GNN and OGB experiment adapters.
+- `rid.benchmarks.gnn_lab`: optional synthetic GNN research code; OGB/GOOD-PCBA real-data workflows are retired or disabled.
 - Dataset downloads and experiment outputs do not belong in the wheel.
 - The previously published `relavect` distribution remains separate and unchanged.
 - The wheel and source distribution must be inspected before each release.
@@ -112,3 +110,34 @@ RIDPy 1.0.0 has a successful GitHub tag workflow, including the Trusted
 Publishing upload step. The public PyPI project page and its release files
 should be checked independently before declaring public installation verified.
 See [the release checklist](../../RELEASE_CHECKLIST.md).
+
+
+## Software license and third-party datasets
+
+The RIDPy distribution's own source code is licensed under Apache-2.0,
+declared by the SPDX license expression and the repository's root LICENSE
+file. The package metadata must retain that declaration and include the
+license file in built distributions.
+
+That declaration applies to RID's own software; it does not grant rights in
+datasets, model weights, papers, or other third-party materials. Dataset
+downloads, extracted records, graph tensors, and experiment outputs are not
+package contents. Do not add GOOD-PCBA archives or extracted dataset files to
+the wheel, source distribution, repository, or public CI artifacts.
+
+See the [licensing and dataset-use policy](../LICENSING_AND_DATA_POLICY.md)
+for the current GOOD-PCBA boundary and required provenance checks. Inspect
+both the wheel and source distribution before every release to confirm that
+no local dataset or generated data artifact has entered the package.
+
+
+## Dataset restrictions for the V2 candidate
+
+GOOD-PCBA is retired from active research and release validation because 128
+PubChem assay source terms remain unresolved and the linked dataset licence
+text could not be independently inspected. OGB MolHIV data rights are also
+not cleared for RID use. The V2 candidate therefore exposes no OGB package
+extra or `rid-ogb-molhiv` console entry point, and automated workflows do not
+download, train on, or upload either dataset. Historical adapter code and
+engineering smoke results are not permission, confirmatory evidence, or a
+supported data-use path.
