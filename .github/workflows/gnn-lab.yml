@@ -111,6 +111,16 @@ jobs:
             "68af6bd3e4b02565fc7c3aa0" \
             "assay_target_mappings_invitrodb_v4_3_AUG2024.xlsx" \
             "bf45c47dc383c16aea9c4cf92993f7034a3141a252aa02d9f7aa7216ac84c394"
+          for file_id in "68af6bd3e4b02565fc7c3aa8" "68af6bd3e4b02565fc7c3aa0"; do
+            if curl --fail --location --max-time 60 \
+              "https://clowder.edap-cluster.com/files/$file_id" \
+              --output "epa-crosswalk/file-page-$file_id.html"; then
+              grep -niE 'download|api/files|/files/' "epa-crosswalk/file-page-$file_id.html" \
+                > "epa-crosswalk/file-page-$file_id-links.txt" || true
+            else
+              printf 'file page unavailable: %s\\n' "$file_id" >> epa-crosswalk/retrieval-status.txt
+            fi
+          done
       - name: Run outcome-blind S1 preflight
         id: preflight
         continue-on-error: true
