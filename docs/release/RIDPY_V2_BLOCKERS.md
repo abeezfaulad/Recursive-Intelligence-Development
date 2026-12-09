@@ -8,14 +8,14 @@
 |---|---|---|---|---|
 | B-01 | Release-critical | No stable 2.0.0 integrated commit; main remains 1.0.0 and #124 is alpha | Main metadata and PR #124 | Build a new exact 2.0.0 candidate after integration |
 | B-02 | Release-critical | No independent PR review | GitHub review submissions empty for #67 and #124-#130 | Independent reviewer reviews exact final diffs |
-| B-03 | Release-critical | Tag-triggered release workflow can publish automatically | Main `.github/workflows/release.yml` | Require explicit approval through protected release environment/manual authorization; verify actual environment settings |
+| B-03 | Release-critical | Main's tag-triggered release workflow can still publish automatically because PR #128 is not merged | Main `.github/workflows/release.yml`; PR #128 updated branch now validation-only and exact-head 7/7 CI passed | Integrate reviewed validation-only workflow; only add a publisher after a protected release environment with required reviewers is independently verified |
 | B-04 | High | Branch/tag protection settings unverified | Rulesets list empty; branch protection endpoint 403 | Obtain admin-visible evidence and configure protections |
 | B-05 | High | LKR and five-module PRs overlap in engine/store files | #125/#129 changed-file intersection | Integrate in order, add combined concurrency/rollback tests |
 | B-06 | High | FLIS API changes overlap | #125/#127/#130 shared `src/rid/api.py`; #127/#130 share `core/__init__.py` | Resolve one canonical public API and test compatibility |
 | B-07 | High | F-13 numerical certification incomplete | PR #130 body; issue #109 | Implement/explicitly scope outward rounding, derivative error and validity domain; independent math review |
 | B-08 | High | Five-module integration not yet reviewed as a whole | PR #125 draft | Combined integration and persistence validation on exact commit |
 | B-09 | High | Full cross-language parity not implemented | PR #127 scope | Keep claim limited to finite-set FLIS kernel; full ports not a software-release prerequisite unless API advertises them |
-| B-10 | High | GOOD-PCBA source-specific licensing unresolved | PR #67; issue #6; 128 assay source terms | Independent source-term and redistribution clearance; keep data out of distributions meanwhile |
+| B-10 | High | GOOD-PCBA is retired; historical source-specific terms remain uncleared | Issue #6 closed as not planned; PR #133 deletes active workflows and CLI entry points (5/5 CI, not merged) | Keep copies/artifacts quarantined; complete retention/deletion handling; do not reuse historical results |
 | B-11 | High | S1 scientific evidence not passed | Issue #97 | Preserve NOT PASSED; no superiority claims |
 | B-12 | Medium | S2-S6 are protocols, not passed experiments | PR #126 | Keep all status labels NOT PASSED; do not represent protocols as results |
 | B-13 | Medium | ToxCast confirmatory protocol/power and label-access restrictions | Issue #123 and release-readiness report | Freeze independent-unit choice, power, exclusions, estimand and protocol before label access |
@@ -38,4 +38,16 @@ A blocker is closed only when its exit condition is evidenced in the repository 
 
 | ID | Severity | Blocker | Evidence | Exit condition |
 |---|---|---|---|---|
-| B-16 | High | Python FLIS v2 adapter may misclassify finite-input arithmetic overflow as `INVALID_REQUEST` instead of `NONFINITE_RESULT` | PR #127 `src/rid/core/flis_v2.py` broad exception conversion versus `spec/v2/FLIS.md` error table; review comment #7550597782 | Preserve arithmetic-stage error category and add a regression test asserting the exact stable error code |
+| B-16 | High | Python FLIS v2 error-category mismatch was patched; cross-language exact-head CI pending | PR #127 commit `eb301b0` maps arithmetic-stage overflow to `NONFINITE_RESULT`; added normative-category tests. Rust/TS Shapley-overflow checks added in subsequent commits | Require exact-head CI pass and review full Rust/TS numeric edge cases |
+
+
+## Current execution update — 2026-12-09
+
+| ID | Severity | Current disposition | Evidence / next step |
+|---|---|---|---|
+| B-03 | Release-critical | **Partially mitigated on PR #128 branch; main remains exposed** | Updated branch is validation-only and 7/7 CI passed. Do not merge until exact diff review; repository/environment protections still require administrator verification. |
+| B-07 | High | **Partially mitigated; still open** | PR #130 now propagates caller-supplied gradient/Hessian estimation-error bounds and widens interval endpoints/bounds. Exact-head CI rerun pending after a float-equality test correction. Caller-supplied third-derivative bounds remain unverified; no unconditional certificate claim. |
+| B-10 | High | **Operationally retired; retention handling open** | Issue #6 closed as not planned. PR #133 removes three GOOD-PCBA workflows and package CLI entry points; 5/5 CI passed, not merged. Quarantine and delete/retain existing copies/artifacts under an approved data-retention process. |
+| B-16 | High | **Code change committed; CI pending** | PR #127 Python adapter error codes aligned to spec; Rust and TypeScript now reject non-finite Shapley accumulation. Exact-head workflows queued/in progress. |
+| B-17 | High | **Integration dependency** | PR #125 currently reads state before applying patches; must be reconciled with PR #129 `apply_transaction(expected_version=...)` so transforms and cumulative retention updates happen under the store lock/SQLite transaction. |
+
