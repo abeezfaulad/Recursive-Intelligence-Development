@@ -395,4 +395,4 @@ The results do **not** show RID superiority: risk-adjusted-single has higher mea
 
 ## Multi-language direction
 
-Python remains the research reference. Rust `rid-core` and TypeScript `@rid-ai/core` are 0.1.0 finite-set FLIS kernel prototypes. Their shared-fixture tests and package dry-run pass, but they are not full ports of all five RID modules or the neural training stack. See the [multi-language implementation plan](docs/architecture/MULTI_LANGUAGE_IMPLEMENTATION_PLAN.md).
+Python remains the research reference. Rust `rid-core` and TypeScript `@rid-ai/core` are 0.1.0 finite-set FLIS kernel prototypes. The V2 remediation branch adds common RFC 8785 JCS result/error wire adapters and byte-for-byte shared-fixture tests across Python, Rust, and TypeScript. This is finite-set FLIS interoperability only: these packages are not full ports of ASSE, SDPE, SFS, LKR, CKEE, or the neural training stack. See the [multi-language implementation plan](docs/architecture/MULTI_LANGUAGE_IMPLEMENTATION_PLAN.md).
