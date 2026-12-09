@@ -461,9 +461,15 @@ def build_toxcast_preflight(
             "task_to_group": task_to_group,
             "task_group_roles": task_group_roles,
             "task_grouping_policy": (
-                "curated_assay_family_mapping"
+                "provided_task_group_mapping"
                 if task_group_mapping is not None else
                 "individual_assay_identity_only"
+            ),
+            "task_group_mapping_sha256": (
+                hashlib.sha256(
+                    json.dumps(task_to_group, sort_keys=True, separators=(",", ":")).encode("utf-8")
+                ).hexdigest()
+                if task_group_mapping is not None else None
             ),
             "task_group_role_counts": {
                 "meta_train": sum(role == "meta_train" for role in task_group_roles.values()),
