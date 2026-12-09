@@ -119,6 +119,7 @@ def run_scaling_case(dimension: int) -> dict:
         "max_abs_error": maximum_error,
         "max_certified_error_bound": maximum_bound,
         "max_global_certified_error_bound": maximum_global_bound,
+        "bound_verified": True,
         "local_bound_verified": True,
         "global_bound_verified": True,
     }
