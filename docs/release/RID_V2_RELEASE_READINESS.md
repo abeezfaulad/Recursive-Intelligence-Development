@@ -192,3 +192,21 @@ The S1 runner schema repair is isolated and has a focused six-test pass recorded
 5. Finish the experimental package audit for the actual artifacts in PR #93, then decide whether to publish a clearly labelled **experimental** V2 software release. Do not label it validated research or production.
 
 **Completion statement:** as of this snapshot, engineering documentation and parts of the test infrastructure have advanced, but none of the six scientific milestones is established as passed. The eight objectives are therefore not all complete. A scientifically validated RID V2 cannot honestly be declared finished on this evidence.
+
+
+## 9. V2 branch CI verification (2026-12-09)
+
+The documentation-only release-readiness branch `release/rid-v2-readiness-audit`, commit `8e74dba460f61c47b0dd560042d5acd164f2df757f6643afd7fa12ec6fd2d394`, triggered the following pull-request workflows:
+
+| Workflow | Run ID | Observed status | Interpretation |
+|---|---:|---|---|
+| RID Python compatibility | 48229026090 | completed / success | Python compatibility matrix passed on this commit. |
+| RID OGB MolHIV Real-Data Experiment | 48229025970 | completed / success | The configured OGB workflow completed; this is a pipeline check, not an S1–S6 confirmatory result. |
+| RID Package Build | 48229026163 | completed / success | Package build workflow passed. |
+| RID Optional GCN-GAT Lab | 48229025994 | completed / success | Optional GNN workflow passed its configured checks. |
+| RID Benchmark and Tests | 48229026038 | completed / success | Benchmark/test workflow passed. |
+| RID GOOD-PCBA Adapter Tests | 48229026068 | in progress at last poll | Dependency installation was still running; adapter tests had not yet started. No pass is claimed. |
+
+These checks validate the workflows as configured on the documentation branch. They do not validate the scientific claims, do not consume or authorize reuse of the reserved S1 test population, and do not replace independent clean-room reproduction. The GOOD-PCBA workflow must be polled to completion before its status is updated.
+
+**Engineering result:** five of six listed workflows completed successfully; one remained in progress at the last observation. **Scientific result:** S1–S6 remain NOT PASSED.
