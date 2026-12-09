@@ -107,3 +107,23 @@ test("TypeScript FLIS v2 rejects duplicate coalition rows and non-finite results
   };
   assert.throws(() => computeFlisV2(overflow), { code: "NONFINITE_RESULT" });
 });
+
+
+test("TypeScript adapter matches the shared invalid-request error corpus", () => {
+  const invalidUrl = new URL(
+    "../../../spec/v2/fixtures/flis-invalid-cases.json",
+    import.meta.url,
+  );
+  const invalidFixture = JSON.parse(readFileSync(invalidUrl, "utf8"));
+  assert.equal(invalidFixture.spec_version, "2.0");
+  assert.equal(invalidFixture.operation, "compute_flis");
+
+  for (const item of invalidFixture.cases) {
+    assert.throws(
+      () => computeFlisV2(item.request),
+      (error) => error instanceof FlisV2Error
+        && error.code === item.expected_error_code,
+      `shared invalid fixture: ${item.id}`,
+    );
+  }
+});
