@@ -112,3 +112,22 @@ RIDPy 1.0.0 has a successful GitHub tag workflow, including the Trusted
 Publishing upload step. The public PyPI project page and its release files
 should be checked independently before declaring public installation verified.
 See [the release checklist](../../RELEASE_CHECKLIST.md).
+
+
+## Software license and third-party datasets
+
+The RIDPy distribution's own source code is licensed under Apache-2.0,
+declared by the SPDX license expression and the repository's root LICENSE
+file. The package metadata must retain that declaration and include the
+license file in built distributions.
+
+That declaration applies to RID's own software; it does not grant rights in
+datasets, model weights, papers, or other third-party materials. Dataset
+downloads, extracted records, graph tensors, and experiment outputs are not
+package contents. Do not add GOOD-PCBA archives or extracted dataset files to
+the wheel, source distribution, repository, or public CI artifacts.
+
+See the [licensing and dataset-use policy](../LICENSING_AND_DATA_POLICY.md)
+for the current GOOD-PCBA boundary and required provenance checks. Inspect
+both the wheel and source distribution before every release to confirm that
+no local dataset or generated data artifact has entered the package.
