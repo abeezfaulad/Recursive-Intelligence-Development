@@ -143,6 +143,13 @@ jobs:
           path: dist/
           if-no-files-found: error
 
+      - name: Archive distribution checksums separately
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ridpy-2.0.0-checksums
+          path: SHA256SUMS
+          if-no-files-found: error
+
   publish:
     name: Publish validated distributions to PyPI
     needs: build
