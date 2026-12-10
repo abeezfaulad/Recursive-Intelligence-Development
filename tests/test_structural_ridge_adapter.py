@@ -101,6 +101,12 @@ def test_malformed_or_mismatched_candidate_payload_is_rejected():
 
 def test_episode_runner_executes_real_adapter_before_query_evaluation():
     _, adapter, support, future, retention, query, no_change, edited = _fixture()
+    # Validation is a separate task partition from discovery. Reusing the
+    # discovery tasks here would turn the selection check into resubstitution.
+    validation = (
+        RegressionBatch(("va1", "va2"), ((0.6,), (2.6,)), (1.0, 2.7)),
+        RegressionBatch(("vb1", "vb2"), ((0.3,), (2.3,)), (0.8, 2.3)),
+    )
     calls = []
 
     def measure(candidate, support_set, future_set, retention_set):
@@ -115,7 +121,7 @@ def test_episode_runner_executes_real_adapter_before_query_evaluation():
         "adapter-integration-episode",
         support=support,
         discovery=future,
-        validation=future,
+        validation=validation,
         query=query,
         retention=retention,
     )
