@@ -5,7 +5,7 @@ def run_gnn_fewshot_benchmark(*args, **kwargs):
     from .gnn_fewshot import run_benchmark
     return run_benchmark(*args, **kwargs)
 
-from .structural_episode import (
+from .structural_ridge_adapter import AdaptationTrace, RegressionBatch, StructuralRidgeAdapter\nfrom .structural_episode import (
     MethodOutcome,
     StructuralEpisode,
     StructuralEpisodeResult,
@@ -13,7 +13,7 @@ from .structural_episode import (
 )
 
 __all__ = [
-    "MethodOutcome",
+    "AdaptationTrace",\n    "MethodOutcome",\n    "RegressionBatch",\n    "StructuralRidgeAdapter",
     "StructuralEpisode",
     "StructuralEpisodeResult",
     "run_gnn_fewshot_benchmark",
