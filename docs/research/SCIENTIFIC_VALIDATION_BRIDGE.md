@@ -157,7 +157,31 @@ RID's run manifest verifies supplied hashes and revision metadata; it does not p
 6. **Confirmatory run:** a separate custodian releases support/query data according to the frozen protocol; query labels remain evaluation-only.
 7. **Independent analysis and replication:** publish positive, negative or inconclusive results with all deviations.
 
-## 11. Current disposition
+## 11. Existing implementation map and remaining integration boundary
+
+The bridge is intended to use, not duplicate, existing repository primitives:
+
+| Existing component | Location | What it already provides | What it does not prove |
+|---|---|---|---|
+| Immutable structural graph executor | `src/rid/benchmarks/structural_intervention.py` | Deterministic add/remove/update edits, inverse operations, canonical hashes | Task utility, model adaptation, chemical/semantic validity |
+| Validated graph-state bridge | `src/rid/structural_bridge.py` | FLIS coalition evaluation from a common base graph and guarded state commit | Generalization to unseen task populations |
+| Matched episode runner | `src/rid/benchmarks/structural_episode.py` | No-change/random/greedy/RID policy orchestration; query callback deferred until selection/validation finish | Callback internals, actual edit execution, query-label secrecy, matched compute |
+| Multi-seed aggregation | `src/rid/benchmarks/structural_aggregation.py` | Seed averaging within episode, coverage/abstention, observation/equal-cluster summaries | Confirmatory interval coverage or correct cluster choice |
+| Paired inference | `src/rid/benchmarks/paired_inference.py` | Cluster bootstrap for declared paired estimands | Independence, leakage control, or adequate power |
+| Study and provenance tooling | `src/rid/benchmarks/preregistration.py`, run-manifest CLI | Write-once protocol/run hashes and declared revision/config provenance | Proof that a source was never accessed or a run followed the protocol |
+
+Relevant existing audits and protocols:
+- [Structural experiment integration gap audit](STRUCTURAL_FUTURE_LEARNING_EXPERIMENT_AUDIT.md)
+- [Matched structural episode runner](STRUCTURAL_EPISODE_RUNNER.md)
+- [Structural episode aggregation](STRUCTURAL_EPISODE_AGGREGATION.md)
+- [Structural intervention executor](STRUCTURAL_INTERVENTION_EXECUTOR.md)
+- [S3 real-data FLIS intervention design](validation/S3_REAL_DATA_FLIS_INTERVENTION_PROTOCOL.md)
+- [S1–S6 release-readiness and acceptance criteria](../release/RID_V2_RELEASE_READINESS.md)
+- [S2–S6 evidence tracker](validation/S2_S6_EVIDENCE_TRACKER.md)
+
+The missing link is not a blank orchestration API. It is a lawful fresh S1 task population plus externally auditable callback semantics, model-adaptation integration, query-label isolation, exact compute matching, and a frozen confirmatory analysis. The current callbacks are caller-supplied; source inspection and synthetic unit tests cannot certify their behavior on a real dataset.
+
+## 12. Current disposition
 
 - Software integration: substantial; not equivalent to a validated learning architecture.
 - Five-module implementation: evaluator-driven and application-configurable; autonomous structural learning is not established.
