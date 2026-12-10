@@ -7,7 +7,7 @@ This runbook prepares a manual PyPI upload. It does not authorize publication. D
 In the repository's Settings:
 
 1. Protect `main` with pull requests required, at least one approving review, strict required status checks, administrator enforcement, and no force-push or branch deletion.
-2. Create an active tag ruleset matching `refs/tags/v*` that blocks tag updates and deletion.
+2. Create an active tag ruleset matching `refs/tags/v*` that blocks tag updates and deletion, with **no bypass actors**. The publisher rejects rulesets that grant a bypass.
 3. Create the Actions secret `RID_PROTECTION_AUDIT_TOKEN` using a fine-grained token with read-only repository administration access. The release workflow uses it only to read branch protection and rulesets.
 4. Create the `pypi` GitHub Actions environment and require a human reviewer for deployments.
 
