@@ -5,6 +5,7 @@
 Use this directory for literature reviews, originality audits, research questions, and technical reports. Each claim should cite relevant prior work and state whether it is established, derived under assumptions, conjectural, or experimentally observed.
 
 - [M1–M6 execution status](M1_M6_EXECUTION_STATUS.md): current implementation, evidence, and remaining scientific/release gates.
+- [Scientific validation bridge](SCIENTIFIC_VALIDATION_BRIDGE.md): maps the implementation boundary, matched few-shot experiment design, data/holdout controls, and existing S1–S6 scientific gates.
 - [S2–S6 scientific evidence tracker](validation/S2_S6_EVIDENCE_TRACKER.md): evidence taxonomy, milestone dispositions, and global controls.
 - [S2 retention v2 protocol](validation/S2_RETENTION_V2_PROTOCOL.md): separate v2 hypothesis, estimands, matched controls, and acceptance gates; v1 NOT PASSED is preserved.
 - [S3 real-data FLIS intervention protocol](validation/S3_REAL_DATA_FLIS_INTERVENTION_PROTOCOL.md): intervention factorial, negative controls, data freeze, and attribution criteria.
