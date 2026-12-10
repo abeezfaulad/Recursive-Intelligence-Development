@@ -109,3 +109,45 @@ def test_numpy_to_torch_and_torch_to_numpy_state_transfer():
     np.testing.assert_allclose(
         restored.predict_proba(X), source.predict_proba(X), rtol=1e-5, atol=1e-6
     )
+
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"input_dim": True, "output_dim": 2, "hidden_dims": (3,)},
+        {"input_dim": 2, "output_dim": True, "hidden_dims": (3,)},
+        {"input_dim": 2, "output_dim": 2, "hidden_dims": (True,)},
+    ],
+)
+def test_numpy_model_rejects_boolean_dimensions(kwargs):
+    with pytest.raises(ValueError, match="positive integer"):
+        RIDModel(**kwargs)
+
+
+def test_model_state_rejects_non_integer_dimensions_and_boolean_schema_version():
+    state = RIDModel(2, 2, hidden_dims=(3,)).export_state()
+    for field, value in (
+        ("input_dim", 2.0),
+        ("output_dim", 2.0),
+        ("hidden_dims", (True,)),
+        ("schema_version", True),
+    ):
+        with pytest.raises(ValueError):
+            replace(state, **{field: value})
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"input_dim": True, "output_dim": 2, "hidden_dims": (3,)},
+        {"input_dim": 2, "output_dim": True, "hidden_dims": (3,)},
+        {"input_dim": 2, "output_dim": 2, "hidden_dims": (True,)},
+    ],
+)
+def test_torch_model_rejects_boolean_dimensions(kwargs):
+    pytest.importorskip("torch")
+    from rid.nn import RIDTorchModel
+
+    with pytest.raises(ValueError, match="positive integer"):
+        RIDTorchModel(**kwargs)
