@@ -8,7 +8,7 @@ This document reconciles the repository's current implementation and evidence wi
 
 ## 1. Release identity and claims
 
-RID is an experimental research framework exploring structural interventions for future-task learning. The public PyPI distribution currently has RIDPy 1.0.0; the current default-branch source metadata carries an unpublished RIDPy 2.0.0a1 alpha candidate. The 2.0.0a1 candidate is not published. Neither that alpha nor the published `research-v2.1.0` research-generation tag is a stable `ridpy==2.0.0` release, and neither means that the five modules have complete implementations in every language.
+RID is an experimental research framework exploring structural interventions for future-task learning. The public PyPI distribution remains RIDPy 1.0.0. The default `main` branch carries unpublished `2.0.0a1` metadata. PR #144 on `release/ridpy-v2.0.0-preparation` aligns package, import, and citation metadata at `2.0.0` and adds a guarded manual publisher, but the PR is not merged and no `v2.0.0` tag, GitHub Release, or PyPI upload exists. Neither the alpha nor the research-generation tag implies that the five modules have complete implementations in every language.
 
 V2 must use one of these explicit labels:
 
@@ -372,7 +372,7 @@ The five modules remain evaluator-driven research components. Rust and TypeScrip
 
 ### Release decision
 
-**RIDPy V2 is not yet publishable as stable `2.0.0`.** The next software-release path is an experimental software release, with explicit limitations, after PR #143 is merged, the administrator-only protection requirements are satisfied, the protected Trusted Publishing path is verified, and exact-tag clean-install validation passes. Scientific validation remains a separate, unfinished program.
+**RIDPy V2 is not yet publishable as stable `2.0.0`.** The next software-release path is an experimental software release, with explicit limitations, after PR #144 passes exact-head CI and review, repository protections and PyPI Trusted Publishing are configured, the exact-tag clean-install validation passes, and the owner explicitly authorizes publication. Scientific validation remains a separate, unfinished program.
 
 
 ## 16. V2 release-preparation branch (2026-12-10)
