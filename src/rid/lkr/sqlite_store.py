@@ -229,6 +229,22 @@ class SQLiteKnowledgeStore:
         )
 
     @staticmethod
+    def _candidate_digest(candidate):
+        payload = json.dumps(
+            {
+                "candidate_id": candidate.candidate_id,
+                "description": candidate.description,
+                "cost": candidate.cost,
+                "payload": candidate.payload,
+            },
+            sort_keys=True,
+            separators=(",", ":"),
+            ensure_ascii=False,
+            allow_nan=False,
+        )
+        return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+    @staticmethod
     def _validate_digest(value, name):
         if not isinstance(value, str) or len(value) != 64:
             raise ValueError(f"{name} must be a SHA-256 hex digest")
@@ -400,6 +416,8 @@ class SQLiteKnowledgeStore:
             raise TypeError("patch_factory must be callable")
         candidate_digest = self._validate_digest(candidate_digest, "candidate_digest")
         evaluator_digest = self._validate_digest(evaluator_digest, "evaluator_digest")
+        if self._candidate_digest(evaluation.candidate) != candidate_digest:
+            raise ValueError("evaluation candidate does not match the frozen candidate digest")
         if isinstance(round_index, bool) or not isinstance(round_index, int) or round_index < 1:
             raise ValueError("round_index must be a positive integer")
         self._db.execute("BEGIN IMMEDIATE")
