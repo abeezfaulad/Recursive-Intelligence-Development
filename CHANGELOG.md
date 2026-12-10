@@ -2,7 +2,7 @@
 
 ## RIDPy 2.0.0 — stable software release candidate (2026-12-10)
 
-This entry prepares the `2.0.0` package metadata and release notes. It does **not** mean that the package has been uploaded to PyPI. Publish only after the protected release workflow and owner authorization are complete.
+This entry describes the RIDPy 2.0.0 software release. RID remains an experimental research framework; software packaging does not imply scientific validation.
 
 ### Included software
 
