@@ -1,5 +1,30 @@
 # Changelog
 
+## RIDPy 2.0.0 — stable software release candidate (2026-12-10)
+
+This entry prepares the `2.0.0` package metadata and release notes. It does **not** mean that the package has been uploaded to PyPI. Publish only after the protected release workflow and owner authorization are complete.
+
+### Included software
+
+- Five-module research framework: ASSE candidate ranking, SDPE evidence-linked hypothesis registry and researcher review, SFS paired future/retention evaluation, LKR versioned state with guarded updates/rollback, and CKEE descriptive scenario comparison.
+- Integrated evaluator-driven pipeline with explicit discovery, validation, and commit gates.
+- FLIS v2 canonical JSON/JCS result and error envelopes in Python, with finite-set kernel implementations and shared fixtures in Rust and TypeScript.
+- Exact finite-set FLIS analysis and a second-order gradient/Hessian approximation with deterministic remainder bounds only under the documented caller-supplied derivative-bound assumptions.
+- NumPy core and optional PyTorch MLP backends; PyTorch is not required for the core package import.
+- Checksummed SQLite WAL knowledge-store implementation with guarded state updates and rollback.
+- Backend-independent structural graph intervention executor and a deterministic ridge few-shot adapter for synthetic software integration.
+- Reproducibility manifests, preregistration helpers, bounded-inference utilities, and package CLI tools.
+- Retired GOOD-PCBA/OGB dataset adapters, loaders, tests, workflows, and entry points are not included in the V2 runtime distribution.
+
+### Verification and release boundaries
+
+- The package release candidate is tested on Python 3.10–3.13, with package build, wheel installation, optional GNN smoke, PyTorch backend tests, and benchmark/integration workflows.
+- The structural ridge adapter is a synthetic integration fixture, not a GNN adapter, real-world experiment, or evidence of transfer improvement.
+- S1–S6 scientific validation gates remain NOT PASSED. General FLIS F-13 remains open outside the proved affine-logit binary-logistic subcase.
+- Rust and TypeScript remain finite-set FLIS kernel prototypes, not full five-module RID implementations.
+- RIDPy 2.0.0 is an experimental research framework. No superiority, production-readiness, or general safety claim is made.
+
+
 ## RID research v2.1.0 — 2026-12-08 (experimental research release)
 
 This is a **research-generation label**, not a `ridpy` Python package version. The Python distribution remains `ridpy==1.0.0`; no PyPI 2.0.0 package is published by this entry.
