@@ -23,6 +23,7 @@ Use this directory for literature reviews, originality audits, research question
 - [Structural experiment integration audit](STRUCTURAL_FUTURE_LEARNING_EXPERIMENT_AUDIT.md): identifies the missing bridge between RID decisions and real graph interventions.
 - [Matched structural episode runner](STRUCTURAL_EPISODE_RUNNER.md): experimental no-change/random/greedy/RID orchestration with callback and leakage limitations.
 - [Structural intervention executor](STRUCTURAL_INTERVENTION_EXECUTOR.md): immutable, reversible graph edits with canonical hashes and validation.
+- [Structural adapter integration audit](STRUCTURAL_ADAPTER_INTEGRATION_AUDIT.md): source-level gap analysis separating graph edits, PyG materialization, episode orchestration, and actual learner adaptation.
 - [GOOD-PCBA intervention adapter](GOODPCBA_INTERVENTION_ADAPTER.md): archived adapter design for a retired benchmark; not an active or supported RID data path.
 - [GOOD-PCBA paired episode callbacks](GOODPCBA_PAIRED_EPISODE_CALLBACKS.md): historical callbacks for a retired benchmark; do not execute or treat as current evidence.
 - [Multi-seed structural episode aggregation](STRUCTURAL_EPISODE_AGGREGATION.md): seed-averaged paired outcomes, equal-cluster and observation-weighted estimands, abstention coverage, and descriptive cluster-bootstrap intervals.
