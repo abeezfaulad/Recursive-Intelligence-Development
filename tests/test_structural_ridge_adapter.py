@@ -131,6 +131,8 @@ def test_episode_runner_executes_real_adapter_before_query_evaluation():
     first_query = next(i for i, item in enumerate(calls) if item[0] == "query")
     assert all(kind == "measure" for kind, _ in calls[:first_query])
     assert {item.method for item in result.outcomes} == {"no_change", "random", "greedy", "rid"}
-    assert all(item.query_loss is not None for item in result.outcomes)
+    assert all(result.outcome(method).query_loss is not None for method in ("no_change", "random", "greedy"))
+    rid_outcome = result.outcome("rid")
+    assert (rid_outcome.query_loss is None) == rid_outcome.abstained
     assert result.outcome("no_change").query_loss >= 0.0
     assert result.outcome("random").query_loss >= 0.0
