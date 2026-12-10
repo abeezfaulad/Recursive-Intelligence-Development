@@ -309,6 +309,8 @@ class RIDFramework:
                 future_gain_bounds=self.future_gain_bounds,
                 old_task_damage_bounds=self.old_task_damage_bounds,
             )
+            if bounds["per_claim_alpha"] != alpha_allocation["per_claim_alpha"]:
+                raise RuntimeError("computed alpha does not match the durable round allocation")
             validation = evaluate_candidate(
                 proposed.candidate,
                 gains,
@@ -317,7 +319,7 @@ class RIDFramework:
                 retention_budget=self.retention_budget,
                 confidence_z=self.confidence_z,
                 confidence_method="hoeffding",
-                confidence_alpha=alpha_allocation["per_claim_alpha"],
+                confidence_alpha=bounds["per_claim_alpha"],
                 future_gain_bounds=self.future_gain_bounds,
                 old_task_damage_bounds=self.old_task_damage_bounds,
             )
