@@ -1,5 +1,7 @@
 # RID M1–M6 execution status
 
+> **Historical snapshot (2026-12-08; superseded for dataset/runtime status on 2026-12-10):** GOOD-PCBA and OGB dataset-specific adapters have since been retired and removed from the active runtime. See [retired dataset adapter decision](RETIRED_DATASET_ADAPTERS.md). References below to a working GOOD-PCBA adapter describe the earlier snapshot, not current shipped capability.
+
 **Snapshot:** 2026-12-08  
 **Purpose:** distinguish shipped implementation from scientific and release evidence.
 
