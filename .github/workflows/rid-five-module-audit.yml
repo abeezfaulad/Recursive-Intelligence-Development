@@ -55,7 +55,7 @@ jobs:
           python -m venv /tmp/rid-remediation-wheel
           /tmp/rid-remediation-wheel/bin/python -m pip install --upgrade pip
           /tmp/rid-remediation-wheel/bin/python -m pip install dist/*.whl
-          /tmp/rid-remediation-wheel/bin/python -c "from importlib.metadata import version; import rid; assert version('ridpy') == rid.__version__; assert rid.__version__ == '2.0.0a1'; print('installed rid:', rid.__version__)"
+          /tmp/rid-remediation-wheel/bin/python -c "from importlib.metadata import version; import tomllib; from pathlib import Path; import rid; assert version('ridpy') == rid.__version__; assert rid.__version__ == tomllib.loads(Path('pyproject.toml').read_text())['project']['version']; print('installed rid:', rid.__version__)"
       - name: Measure module integration overhead
         run: |
           python benchmarks/five_module_integration.py \
