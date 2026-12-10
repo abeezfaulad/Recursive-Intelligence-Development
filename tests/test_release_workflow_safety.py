@@ -20,7 +20,6 @@ def test_release_workflow_is_manual_validation_only():
 def test_no_workflow_can_automatically_publish_or_move_release_tags():
     forbidden = (
         "softprops/action-gh-release",
-        "pypa/gh-action-pypi-publish",
         "github.rest.git.updateref",
         "github.rest.git.createref",
         "github.rest.git.deleteref",
@@ -33,13 +32,41 @@ def test_no_workflow_can_automatically_publish_or_move_release_tags():
         "git push --force",
         "git push -f ",
     )
+    publisher = WORKFLOWS / "pypi-publish.yml"
+    publisher_count = 0
     violations = []
     for path in sorted(WORKFLOWS.glob("*.yml")) + sorted(WORKFLOWS.glob("*.yaml")):
         lowered = path.read_text(encoding="utf-8").lower()
+        if "pypa/gh-action-pypi-publish" in lowered:
+            publisher_count += 1
+            if path != publisher:
+                violations.append(f"{path.relative_to(ROOT)} contains an unauthorized PyPI publisher")
         for marker in forbidden:
             if marker in lowered:
                 violations.append(f"{path.relative_to(ROOT)} contains {marker!r}")
-    assert not violations, "\n".join(violations)
+    assert publisher_count == 1, "Exactly one protected manual PyPI publisher must exist"
+    assert not violations, "\\n".join(violations)
+
+
+def test_pypi_publisher_is_manual_protected_tag_bound_and_sha_pinned():
+    workflow = (WORKFLOWS / "pypi-publish.yml").read_text(encoding="utf-8")
+    lowered = workflow.lower()
+
+    assert "workflow_dispatch:" in workflow
+    assert "\\n  push:" not in workflow
+    assert "github.ref == 'refs/heads/main'" in workflow
+    assert "inputs.release_tag == 'v2.0.0'" in workflow
+    assert "rid_protection_audit_token" in lowered
+    assert "branches/main/protection" in lowered
+    assert "refs/tags/v*" in workflow
+    assert "git merge-base --is-ancestor" in workflow
+    assert 'git cat-file -t "refs/tags/$release_tag"' in lowered
+    assert "environment:" in lowered and "name: pypi" in lowered
+    assert "id-token: write" in lowered
+    assert "pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086" in lowered
+    assert "actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093" in lowered
+    assert "contents: write" not in lowered
+    assert "packages: write" not in lowered
 
 
 def test_research_release_workflow_is_non_publishing_and_manual():
