@@ -379,7 +379,7 @@ The five modules remain evaluator-driven research components. Rust and TypeScrip
 
 PR #143 has been merged into `main` at commit `99cc9ecd8170d0357e6e27ac72202f2d51c87fe846b9ab67df3c1092364dea28`. Its exact-head PR checks passed for Python 3.10–3.13 compatibility, package build and wheel installation, benchmark/tests, PyTorch backend, and optional GCN/GAT smoke. The post-merge main-branch supply-chain and CI workflows must also complete successfully on the merge commit.
 
-The separate branch `release/ridpy-v2.0.0-preparation` prepares the stable package version and publication controls:
+Release-preparation PR #144 on branch `release/ridpy-v2.0.0-preparation` prepares the stable package version and publication controls:
 
 - `pyproject.toml`, `rid.__version__`, and `CITATION.cff` are aligned at `2.0.0` on the release branch; `main` remains at unpublished `2.0.0a1` until the release-preparation PR is merged.
 - Release notes, a V1-to-V2 migration guide, and a protected publication runbook are added.
