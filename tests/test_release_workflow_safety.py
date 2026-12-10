@@ -150,6 +150,11 @@ def test_hosted_workflow_actions_use_node24_compatible_pinned_releases():
     assert seen == set(expected), f"Expected all hosted actions to be present, found {seen}"
 
 
+def test_package_ci_runs_static_correctness_checks():
+    workflow = (WORKFLOWS / "package.yml").read_text(encoding="utf-8")
+    assert "ruff check src tests --select E4,E9,F821,F822,F823,F831,F901" in workflow
+
+
 def test_release_workflows_have_no_write_permissions():
     for path in sorted(WORKFLOWS.glob("*.yml")) + sorted(WORKFLOWS.glob("*.yaml")):
         lowered = path.read_text(encoding="utf-8").lower()
