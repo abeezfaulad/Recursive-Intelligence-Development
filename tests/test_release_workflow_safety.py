@@ -244,9 +244,19 @@ def test_research_docs_do_not_advertise_retired_goodpcba_adapters_as_current():
     callbacks = (research / "GOODPCBA_PAIRED_EPISODE_CALLBACKS.md").read_text(encoding="utf-8")
     design = (research / "GOODPCBA_EXPERIMENT_DESIGN.md").read_text(encoding="utf-8")
     audit = (research / "STRUCTURAL_ADAPTER_INTEGRATION_AUDIT.md").read_text(encoding="utf-8")
+    executable_study = (research / "GOODPCBA_EXECUTABLE_STUDY.md").read_text(encoding="utf-8")
+    model_adapter = (research / "goodpcba-gnn-adapter.md").read_text(encoding="utf-8")
+    intervention_adapter = (research / "GOODPCBA_INTERVENTION_ADAPTER.md").read_text(encoding="utf-8")
+    second_dataset = (research / "second-dataset-assessment.md").read_text(encoding="utf-8")
+    milestone_snapshot = (research / "M1_M6_EXECUTION_STATUS.md").read_text(encoding="utf-8")
 
     assert "no shipped PyG graph materializer or learner adapter" in executor
     assert "Archived status" in callbacks
     assert "Archived status" in design
     assert "Dataset-specific PyG runtime adapter is retired" in audit
     assert "A separate PyTorch Geometric adapter now maps" not in executor
+    assert "Archived status" in executable_study
+    assert "Archived status" in model_adapter
+    assert "Archived status" in intervention_adapter
+    assert "Historical assessment only" in second_dataset
+    assert "Historical snapshot" in milestone_snapshot
