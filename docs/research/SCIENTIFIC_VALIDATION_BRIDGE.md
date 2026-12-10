@@ -1,0 +1,166 @@
+# RID scientific validation bridge — from integrated software to tested learning claims
+
+**Status:** protocol and implementation gate proposal; NOT preregistered, NOT an executed experiment, and NOT evidence of RID benefit.
+
+**Purpose:** connect RID's mathematical claims, the actual five-module implementation, and a falsifiable evaluation of few-shot transfer on unseen tasks. This document is a decision protocol. It does not authorize access to any confirmatory labels or dataset that has not passed provenance and independence review.
+
+## 1. The claim to test
+
+Primary research question:
+
+> Under a fixed compute budget and identical few-shot support examples, does a frozen RID structural-intervention policy reduce query loss on previously unseen tasks relative to a matched fixed-structure learner, without exceeding a predeclared old-task retention-damage margin?
+
+The primary effect is paired, per independent task-cluster:
+
+\[
+D_c = L_{\mathrm{query},c}(\mathrm{RID}) -
+      L_{\mathrm{query},c}(\mathrm{matched\ control}).
+\]
+
+Negative values favor RID. The target estimand (equal-cluster mean or observation-weighted mean) MUST be selected before outcome inspection and must match the intended deployment population. The primary minimum practically meaningful benefit is \(\delta_{\min}>0\), fixed before confirmatory access.
+
+This is a test of a specific frozen RID policy, model family, task population, intervention class, and compute budget. It is not a universal proof that every RID configuration outperforms other AI systems.
+
+## 2. Current evidence boundary and non-negotiable exclusions
+
+The repository currently describes the five-module pipeline as an evaluator-driven research workflow. ASSE ranks caller-supplied evaluations; SDPE stores evidence references and researcher decisions; SFS evaluates caller-supplied samples; LKR provides versioned state and rollback; CKEE provides descriptive scenario comparisons. Evidence references are not authenticated, and a candidate payload does not edit a graph unless an application supplies an explicit commit-transform callback.
+
+Therefore, an experiment claiming structural learning MUST identify and exercise the concrete structural intervention executor and verify before/after state hashes. A run that only supplies synthetic gain/damage arrays to the coordinator tests the gate software, not RID's structural-learning hypothesis.
+
+Dataset boundaries:
+- GOOD-PCBA is retired. Do not download, execute, package, or reuse it for active validation while source-specific terms remain unresolved.
+- OGB MolHIV is not an approved confirmatory source; its rights and protocol gates remain unresolved.
+- Historical S1/ToxCast development evidence is development evidence only. Prior S1 history includes a consumed/invalidated holdout incident and later outcome-blind feasibility work. Do not silently promote any previously inspected, reused, tuned-on, or ambiguous task identity into a confirmatory set. Require a documented identity crosswalk and an independent reviewer to certify which identities are permanently development-only.
+- A new dataset name does not establish independence. Verify upstream provenance, licence/terms, population, entity overlap, task overlap, and prior exposure to all RID design and tuning.
+
+If no lawful, untouched, adequately powered confirmatory source can be identified, stop at feasibility and report that no confirmatory result is available.
+
+## 3. Freeze the intervention and implementation
+
+Before study design simulation, specify and archive:
+
+1. Exact RID commit SHA and clean environment lock.
+2. Model architecture, parameter count, initialization, optimizer, training budget and deterministic settings.
+3. The knowledge/graph representation and the allowed structural edit grammar.
+4. The candidate-generation policy, FLIS feature/selection rule, thresholds, confidence method, retention ledger reference, and abstention behavior.
+5. The exact five-module responsibilities invoked in the run. Record which modules are inactive; do not infer activity from module names.
+6. The structural executor, its invariants, rollback behavior, and canonical before/after graph/state hashes.
+7. A trace linking each proposed edit to its evidence, evaluation, validation decision, and committed LKR version.
+8. A no-op / sham edit path and a fixed-structure path.
+
+No parameter, threshold, feature, edit grammar, stopping rule, or outcome definition may be changed after confirmatory access. Any change after access makes subsequent use of that test exploratory and requires a fresh untouched source.
+
+## 4. Comparators and fairness
+
+At minimum compare on the same support episodes:
+
+- **RID:** frozen structural-intervention policy plus the declared learner.
+- **Matched fixed-structure control:** same learner, initialization policy, training data, optimizer and budget, with structural changes disabled.
+- **Sham/random-edit control:** same edit count and execution overhead where meaningful, but edits are randomized or semantically neutral under a predeclared rule.
+- **Strong task-appropriate baseline:** selected from literature before the confirmatory study, with comparable tuning and compute resources.
+
+If RID's policy has a search or evaluation budget, match that budget in a compute-matched control. Report wall-clock, accelerator time, FLOPs where measurable, memory, number of candidate evaluations, and number of committed edits. Do not give RID extra tuning or compute and then attribute the gain to its architecture.
+
+All methods receive exactly the same ordered support examples for each paired task. Query examples and labels are evaluation-only. They must not affect training, adaptation, candidate generation, threshold choice, early stopping, model selection, or the decision to commit an edit.
+
+## 5. Data partition and leakage control
+
+Partition at the highest defensible independent unit, not merely at row or episode level. Depending on the data-generating process this may be source, entity, assay identity, scaffold family, graph family, institution, time block, or a higher-level grouping.
+
+Keep distinct:
+- development data for implementation and hypothesis generation;
+- tuning data for thresholds and hyperparameters;
+- validation data for protocol debugging before freeze;
+- retention tasks for measuring old-task damage;
+- confirmatory support/query episodes from untouched independent clusters.
+
+Document every overlap path and all preprocessing. Hash raw source manifests and derived split manifests. A split is not independent if related entities, source records, near-duplicates, or task identities cross partitions.
+
+The confirmatory query labels must remain inaccessible to the implementation and analysis team until the protocol, code, environment, analysis plan, and split manifest are frozen. Use an independent custodian where possible. If the data provider cannot support this separation, downgrade the study to exploratory.
+
+## 6. Outcomes and decision rule
+
+Primary outcome: paired query loss difference \(D_c\), with sign convention above.
+
+Co-primary safety outcome: old-task retention damage relative to the frozen old-task reference, with a predeclared non-inferiority margin \(\epsilon_{\mathrm{ret}}>0\). Define damage so larger is worse.
+
+Mandatory secondary outcomes:
+- few-shot query accuracy / task-appropriate metric;
+- RID acceptance and commit coverage (including abstentions);
+- conditional performance among accepted tasks AND unconditional performance across all eligible tasks;
+- retention violations and per-task old-task damage;
+- calibration / uncertainty quality if uncertainty is claimed;
+- edit count, edit stability, rollback frequency and compute cost;
+- subgroup and distribution-shift outcomes fixed in advance.
+
+A positive confirmatory conclusion requires BOTH:
+1. the multiplicity-adjusted upper confidence bound for the primary RID-minus-control loss difference is below \(-\delta_{\min}\); and
+2. the multiplicity-adjusted upper confidence bound for retention damage is below \(\epsilon_{\mathrm{ret}}\).
+
+If the first condition fails, do not claim meaningful few-shot superiority. If the second fails, do not claim safe improvement even if query loss improves. If RID abstains on every task, coverage is zero and the experiment cannot count as a success. Report every abstention and failed run.
+
+## 7. Power and statistical analysis
+
+Before confirmatory access:
+1. Declare the independent cluster unit and target estimand.
+2. Estimate nuisance quantities only from development data.
+3. Simulate the complete planned split, pairing, cluster structure, missingness, and analysis pipeline under the null and a range of plausible effects.
+4. Verify type-I error / interval coverage and power for the actual cluster count and cluster-size distribution.
+5. Set sample size to achieve the predeclared power for \(\delta_{\min}\), subject to data availability and the retention co-primary endpoint.
+6. Freeze the analysis code and simulation report.
+
+Do not count correlated episodes as independent samples. The repository's cluster-bootstrap helper is a starting implementation, not a guarantee of valid coverage for every design. With few clusters, highly unequal cluster sizes, or nested dependence, select and simulate an appropriate small-sample or hierarchical method before freeze. Report the number of independent clusters, their size distribution, and all cluster-level paired outcomes.
+
+Predeclare confidence level, multiplicity family, correction, missing-run policy, outlier handling, subgroup analyses, and all exclusions. Do not stop early based on favorable interim results unless a valid sequential design has been preregistered. Caller-declared Hoeffding ranges must be justified independently and hold for the population, not merely contain observed samples.
+
+## 8. Six sequential scientific gates (S1–S6)
+
+| Gate | Question | Required evidence | Pass condition |
+|---|---|---|---|
+| S1 — provenance and feasibility | Is the task population lawful, untouched, independent and feasible? | Source terms, identity crosswalk, leakage audit, cluster counts, outcome-blind power simulation | Independent reviewer signs off; no unresolved rights or holdout exposure |
+| S2 — implementation and retention | Does the real structural edit execute correctly and preserve the declared old-task constraint? | Frozen executor, invariants, hashes, rollback tests, retention reference, calibrated bound assumptions | Reproducible implementation plus valid retention analysis; software tests alone are insufficient |
+| S3 — few-shot transfer | Does RID achieve the predeclared practically meaningful query-loss improvement? | Confirmatory paired episodes, frozen baselines, cluster-aware inference | Primary upper confidence bound < -delta_min |
+| S4 — mechanism and ablation | Which components or interactions account for any effect? | Predeclared ablations: no-FLIS, no-structural-edit, no-retention-gate, no-module / relevant module ablations | Effects are identifiable under the ablation design; exploratory ablations are labelled |
+| S5 — robustness and cost | Does the effect survive predeclared shifts and remain compute-competitive? | Shifted task families, stress tests, cost and coverage reports | No critical safety failure; robustness thresholds fixed before testing |
+| S6 — independent replication | Can an independent team reproduce the result on a fresh source or untouched split? | Independent implementation/run, frozen protocol, artifacts, deviations | Direction and practical magnitude replicate under the preregistered criterion |
+
+Gates are sequential. A later gate cannot compensate for a failed earlier gate. An S1–S6 status is never inferred from a green CI badge.
+
+## 9. Reproducibility artifact bundle
+
+For every run retain:
+- preregistration and timestamp / hash;
+- exact code commit and dirty-tree status;
+- environment lock, hardware and software versions;
+- upstream data citation, terms review, source hashes and access record;
+- split manifest, cluster IDs (or privacy-safe stable hashes), and overlap audit;
+- config, seeds, support/query identity manifests, and run command;
+- before/after graph hashes and intervention trace;
+- per-task paired predictions and outcomes where permitted;
+- all failed runs, abstentions, exclusions, deviations and logs;
+- frozen analysis code, power simulations, cluster-level outputs and confidence intervals;
+- independent reviewer report and replication report.
+
+RID's run manifest verifies supplied hashes and revision metadata; it does not prove the experiment was executed as declared or that labels are correct. Independent process review remains necessary.
+
+## 10. Immediate execution order
+
+1. **Protocol audit:** reconcile prior S1 holdout exposure and task identities; mark all exposed identities development-only.
+2. **Implementation audit:** trace one actual structural edit end-to-end through the executor, evaluation gates, rollback and LKR commit. Add tests only for observed gaps.
+3. **Dataset decision:** shortlist lawful candidate sources; complete source terms, provenance, independence and entity/task-overlap review before downloading confirmatory labels.
+4. **Power simulation:** run only on development information; compare candidate cluster units and determine whether the available independent cluster count can resolve the predeclared practical effect.
+5. **Freeze:** complete `docs/research/EXPERIMENT_PREREGISTRATION_TEMPLATE.md`, freeze commit/config/split/analysis hashes, and obtain independent sign-off.
+6. **Confirmatory run:** a separate custodian releases support/query data according to the frozen protocol; query labels remain evaluation-only.
+7. **Independent analysis and replication:** publish positive, negative or inconclusive results with all deviations.
+
+## 11. Current disposition
+
+- Software integration: substantial; not equivalent to a validated learning architecture.
+- Five-module implementation: evaluator-driven and application-configurable; autonomous structural learning is not established.
+- Mathematical guarantees: conditional and model-/assumption-specific; general FLIS certification and independent review remain open.
+- S1–S6: NOT PASSED.
+- Confirmatory experiment: NOT AUTHORIZED by this document.
+- RID superiority: NOT ESTABLISHED.
+- RIDPy 2.0.0 stable release: separate release decision; not authorized by this research protocol.
+
+**This bridge is complete only when an untouched, adequately powered confirmatory study passes S1–S3 and independent replication passes S6.**
