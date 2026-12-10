@@ -73,6 +73,8 @@ class ModelState:
             raise ValueError("model dimensions must be positive integers")
         if self.task not in {"classification", "regression"}:
             raise ValueError("invalid model task")
+        if self.task == "classification" and self.output_dim < 2:
+            raise ValueError("classification model-state output_dim must be >= 2")
         if any(not isinstance(layer, LayerState) for layer in self.layers):
             raise TypeError("layers must contain LayerState instances")
         if len(self.layers) != len(dimensions) - 1:
