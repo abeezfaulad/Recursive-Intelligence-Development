@@ -89,7 +89,7 @@ class AdaptationTrace:
     adapted_input_hash: str
     initial_model_hash: str
     adapted_model_hash: str
-    optimizer_steps: int
+    fit_calls: int
     query_mse: float | None = None
 
 
@@ -216,7 +216,7 @@ class StructuralRidgeAdapter:
             adapted_input_hash=evaluation_hash,
             initial_model_hash=self._initial_model_hash,
             adapted_model_hash=model_hash,
-            optimizer_steps=1,
+            fit_calls=1,
             query_mse=mse,
         )
 
