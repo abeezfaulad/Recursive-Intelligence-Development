@@ -202,3 +202,8 @@ selection. The implementation helper
 `query_mse_stability_bound` checks the inequality numerically on supplied
 finite arrays. That check is software evidence, not an independent proof
 review or a claim about unseen-task generalization.
+
+
+## General finite-horizon nonconvex extension
+
+The companion [RID theory audit and replacement programme](../mathematics/RID_THEORY_AUDIT_AND_REPLACEMENT_2026-12-10.md) states a finite-horizon perturbation theorem for potentially nonconvex gradient updates. It removes the contraction/strong-convexity premise but requires a uniform gradient-Lipschitz constant and a uniform cross-structure gradient-discrepancy bound on the entire trajectory region. This does not derive that discrepancy from graph distance and does not establish current-RID applicability.
