@@ -146,6 +146,6 @@ engineering smoke results are not permission, confirmatory evidence, or a
 supported data-use path.
 
 
-## V2 publication status
+## V2 publication status snapshot — 2026-12-10
 
 The public PyPI package remains `ridpy==1.0.0`. The default branch currently carries an unpublished `2.0.0a1` candidate; a separate release-preparation branch aligns metadata at `2.0.0` and prepares a protected manual PyPI publisher. No V2 tag or package upload has been created. See the [V2 release checklist](../release/RID_V2_RELEASE_READINESS.md) and [protected publication runbook](../release/V2_PUBLISH_RUNBOOK.md). A successful software release will not imply that S1–S6 have passed.
