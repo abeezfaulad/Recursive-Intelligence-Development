@@ -377,7 +377,7 @@ The five modules remain evaluator-driven research components. Rust and TypeScrip
 
 ## 16. V2 release-preparation branch (2026-12-10)
 
-PR #143 has been merged into `main` at commit `99cc9ecd8170d0357e6e27ac72202f2d51c87fe846b9ab67df3c1092364dea28`. Its exact-head PR checks passed for Python 3.10–3.13 compatibility, package build and wheel installation, benchmark/tests, PyTorch backend, and optional GCN/GAT smoke. The post-merge main-branch supply-chain and CI workflows must also complete successfully on the merge commit.
+PR #143 has been merged into `main` at commit `99cc9ecd8170d0357e6e27ac72202f2d51c87fe846b9ab67df3c1092364dea28`. Its exact-head PR checks passed for Python 3.10–3.13 compatibility, package build and wheel installation, benchmark/tests, PyTorch backend, and optional GCN/GAT smoke. The post-merge workflows completed successfully on merge commit `99cc9ecd8170d0357e6e27ac72202f2d51c87fe846b9ab67df3c1092364dea28`: package build, Python 3.10–3.13 compatibility, benchmark/tests, PyTorch backend, optional GCN/GAT smoke, and SBOM plus Python/npm/Rust vulnerability audits all passed.
 
 Release-preparation PR #144 on branch `release/ridpy-v2.0.0-preparation` prepares the stable package version and publication controls:
 
