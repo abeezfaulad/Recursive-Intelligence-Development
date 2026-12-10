@@ -1,8 +1,8 @@
 # Changelog
 
-## RIDPy 2.0.0 — experimental software release (2026-12-10)
+## RIDPy 2.0.0 — unpublished release-candidate notes (2026-12-10)
 
-This entry describes the RIDPy 2.0.0 software release. RID remains an experimental research framework; software packaging does not imply scientific validation.
+These notes describe the candidate on PR #144 only. RIDPy 2.0.0 has not been published to PyPI or tagged as a GitHub Release. RID remains an experimental research framework; software packaging does not imply scientific validation.
 
 ### Included software
 
