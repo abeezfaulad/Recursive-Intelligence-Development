@@ -120,7 +120,8 @@ jobs:
       - name: Validate distribution metadata and record checksums
         run: |
           python -m twine check dist/*
-          sha256sum dist/* > dist/SHA256SUMS
+          # Keep checksum metadata outside dist/: the PyPI publisher must see only wheel/sdist files.
+          sha256sum dist/* > SHA256SUMS
           cat dist/SHA256SUMS
       - name: Install exact wheel in a clean environment
         run: |
