@@ -62,6 +62,7 @@ def test_pypi_publisher_is_manual_protected_tag_bound_and_sha_pinned():
     assert "rulesets?per_page=100" in lowered
     assert '.type == "update"' in lowered
     assert '.type == "deletion"' in lowered
+    assert "bypass_actors" in lowered
     assert "git merge-base --is-ancestor" in workflow
     assert 'git cat-file -t "refs/tags/$release_tag"' in lowered
     assert "environment:" in lowered and "name: pypi" in lowered
