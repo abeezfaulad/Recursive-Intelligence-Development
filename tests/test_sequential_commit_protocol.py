@@ -212,6 +212,45 @@ def test_failed_sqlite_commit_abstains_and_keeps_validation_units_consumed(tmp_p
         store._db.execute("DROP TRIGGER fail_sequential_commit")
 
 
+def test_store_rejects_candidate_changed_after_reservation(tmp_path):
+    from rid.core.evaluation import evaluate_candidate
+
+    with SQLiteKnowledgeStore(tmp_path / "candidate-freeze.sqlite", {}) as store:
+        frozen = Candidate("frozen", "original candidate")
+        changed = Candidate("changed", "different candidate")
+        digest = RIDFramework._candidate_digest(frozen)
+        evaluator_digest = hashlib.sha256(b"frozen-evaluator-v1").hexdigest()
+        reservation = store.reserve_sequential_round(
+            candidate_digest=digest,
+            evaluator_digest=evaluator_digest,
+            validation_source_id="frozen-source",
+            expected_version=0,
+        )
+        store.record_sequential_alpha(
+            reservation["round_index"], familywise_alpha=0.05
+        )
+        evaluation = evaluate_candidate(
+            changed,
+            [0.95] * 30,
+            [0.001] * 30,
+            confidence_method="hoeffding",
+            confidence_alpha=reservation["round_index"] * 0.01,
+            future_gain_bounds=(0.0, 1.0),
+            old_task_damage_bounds=(0.0, 0.2),
+        )
+        with pytest.raises(ValueError, match="does not match the frozen candidate digest"):
+            store.apply_sequential_transaction(
+                reservation["round_index"],
+                evaluation,
+                lambda _state, _version: {"committed": True},
+                candidate_digest=digest,
+                evaluator_digest=evaluator_digest,
+            )
+        store.abstain_sequential_round(reservation["round_index"])
+        assert store.current.version == 0
+        assert store.sequential_rounds[0]["status"] == "abstained"
+
+
 def test_sequential_api_requires_durable_store_and_sha256_digests(tmp_path):
     in_memory = RIDFramework(
         {},
