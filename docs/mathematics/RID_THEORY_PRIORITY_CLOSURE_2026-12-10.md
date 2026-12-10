@@ -43,7 +43,7 @@ Assume uniformly for every \(\theta\in\Theta\) and every admissible paired suppo
   \[
   \|J_H(\theta)\|_{\rm op}\le B_J.
   \]
-- **E4 — Loss regularity.** On the complete encoder-output region,
+- **E4 — Loss regularity.** On a convex set containing the complete encoder-output region and every line segment between paired outputs,
   \[
   \|\nabla_z\ell(z,y)\|\le G_\ell,\qquad
   \|\nabla_z^2\ell(z,y)\|_{\rm op}\le H_\ell.
@@ -243,12 +243,12 @@ Combine Theorem 3.2 with the finite-sample coalition concentration result. If al
 \[
 V_F(A)\ge
 \widehat V_r(A)
--\epsilon_m
+-\epsilon_{\mathrm{tasks}}
 \sum_{k=1}^{r}{|A|\choose k}(2^k-1)
 -\beta_r(A).
 \]
 
-The statistical coalition-estimation error and deterministic omitted-order error are separate terms. If the tail certificate is estimated statistically rather than deterministic, its failure probability must receive its own error allocation.
+Here epsilon_tasks is the uniform coalition concentration radius computed from the number of independent task-sampling units (not the size of coalition A). The statistical coalition-estimation error and deterministic omitted-order error are separate terms. If the tail certificate is estimated statistically rather than deterministic, its failure probability must receive its own error allocation.
 
 **Disposition:** the omitted-tail theorem is now proved under an explicit derivative envelope. A useful numeric envelope for the current RID encoder is not available; therefore no truncated-FLIS acceptance guarantee is currently authorized.
 
