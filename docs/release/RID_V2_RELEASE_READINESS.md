@@ -352,17 +352,17 @@ This section supersedes stale branch/PR status snapshots in sections 13–14 whe
 - The Scientific Validation Bridge PR #139 is merged into `main`. It defines the few-shot transfer estimand and S1–S6 evidence boundaries; it does not pass any scientific gate.
 - PR #128 was closed without merging. The current `.github/workflows/release.yml` is a manual, read-only stable-tag validation workflow and does not publish artifacts. Repository-wide release-safety tests reject automatic package publication and mutable release-tag operations.
 - Public PyPI currently lists `ridpy==1.0.0`; current `main` source metadata is `2.0.0a1` in `pyproject.toml` and `rid.__version__`. The V2 alpha candidate is not published. Do not describe it as stable `2.0.0`.
-- PR #140's latest exact-head CI completed successfully after a transient stale-commit documentation assertion failure. PR #142 consolidates its retired-dataset documentation corrections with a deterministic structural-to-ridge learner integration. PR #142 is still under CI/review and must not be treated as merged.
+- PR #140's latest exact-head CI completed successfully after a transient stale-commit documentation assertion failure. PR #143 consolidates its retired-dataset documentation corrections with a deterministic structural-to-ridge learner integration. PR #143 is still under CI/review and must not be treated as merged.
 
 ### Engineering integration scope
 
-The structural graph executor remains backend-agnostic. The new deterministic ridge adapter in PR #142 materializes graph edits into fixed-width graph-conditioned sample features, fits a fresh learner on support-only data, and evaluates query data after selection. It is a software integration fixture, not a GNN implementation, real-world experiment, or evidence of transfer benefit. It uses no GOOD-PCBA, OGB, PyTorch, or external dataset.
+The structural graph executor remains backend-agnostic. The new deterministic ridge adapter in PR #143 materializes graph edits into fixed-width graph-conditioned sample features, fits a fresh learner on support-only data, and evaluates query data after selection. It is a software integration fixture, not a GNN implementation, real-world experiment, or evidence of transfer benefit. It uses no GOOD-PCBA, OGB, PyTorch, or external dataset.
 
 The five modules remain evaluator-driven research components. Rust and TypeScript remain finite-set FLIS kernel prototypes; neither language is a complete five-module port. Do not imply full cross-language parity.
 
 ### Remaining publication blockers
 
-1. **PR #142 must pass exact-head CI and receive review.** Its new adapter and documentation changes are not yet in `main`.
+1. **PR #143 must pass exact-head CI and receive review.** Its new adapter and documentation changes are not yet in `main`.
 2. **Repository administration:** `main` is not protected and the repository rulesets endpoint has no active ruleset. The stable validation workflow intentionally fails closed unless required PR review, strict checks, administrator enforcement, force-push/deletion restrictions, and the read-only `RID_PROTECTION_AUDIT_TOKEN` secret are configured. The connected GitHub capability can read repository metadata and modify code but does not expose branch-protection/ruleset administration writes. A repository administrator must complete this step.
 3. **Publication workflow:** the current stable validation workflow is non-publishing. Before a V2 package upload, add or authorize a narrowly scoped, protected, tag-bound Trusted Publishing workflow, and verify its PyPI Trusted Publisher configuration. Do not reintroduce an unguarded legacy tag publisher.
 4. **Release candidate:** align `pyproject.toml`, `src/rid/__init__.py`, `CITATION.cff`, changelog, and release notes at stable `2.0.0` only after the release candidate is frozen. Build and test the exact wheel and sdist in clean environments.
@@ -372,4 +372,4 @@ The five modules remain evaluator-driven research components. Rust and TypeScrip
 
 ### Release decision
 
-**RIDPy V2 is not yet publishable as stable `2.0.0`.** The next software-release path is an experimental software release, with explicit limitations, after PR #142 is merged, the administrator-only protection requirements are satisfied, the protected Trusted Publishing path is verified, and exact-tag clean-install validation passes. Scientific validation remains a separate, unfinished program.
+**RIDPy V2 is not yet publishable as stable `2.0.0`.** The next software-release path is an experimental software release, with explicit limitations, after PR #143 is merged, the administrator-only protection requirements are satisfied, the protected Trusted Publishing path is verified, and exact-tag clean-install validation passes. Scientific validation remains a separate, unfinished program.
