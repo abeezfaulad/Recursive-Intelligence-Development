@@ -1,6 +1,6 @@
 """Crash-conscious SQLite persistence adapter for LKR."""
 from __future__ import annotations
-import hashlib, json, sqlite3
+import hashlib, json, math, sqlite3
 from pathlib import Path
 from typing import Any, Mapping
 from rid.core.evaluation import CandidateEvaluation
@@ -70,6 +70,8 @@ class SQLiteKnowledgeStore:
           evaluator_digest TEXT NOT NULL,
           validation_source_id TEXT NOT NULL UNIQUE,
           expected_version INTEGER NOT NULL,
+          familywise_alpha REAL,
+          per_claim_alpha REAL,
           status TEXT NOT NULL CHECK(status IN ('reserved','committed','abstained'))
         );
         CREATE TABLE IF NOT EXISTS sequential_units(
@@ -79,6 +81,13 @@ class SQLiteKnowledgeStore:
           FOREIGN KEY(round_index) REFERENCES sequential_rounds(round_index)
         );
         """)
+        round_columns = {
+            row[1] for row in self._db.execute("PRAGMA table_info(sequential_rounds)")
+        }
+        if "familywise_alpha" not in round_columns:
+            self._db.execute("ALTER TABLE sequential_rounds ADD COLUMN familywise_alpha REAL")
+        if "per_claim_alpha" not in round_columns:
+            self._db.execute("ALTER TABLE sequential_rounds ADD COLUMN per_claim_alpha REAL")
         if self._db.execute("SELECT COUNT(*) FROM versions").fetchone()[0]==0:
             if initial_state is None: raise ValueError("initial_state required for a new database")
             self._insert_initial(initial_state)
@@ -300,6 +309,42 @@ class SQLiteKnowledgeStore:
             self._db.execute("ROLLBACK")
             raise
 
+    def record_sequential_alpha(self, round_index, *, familywise_alpha):
+        """Persist the round's alpha allocation before validation is opened."""
+        if isinstance(round_index, bool) or not isinstance(round_index, int) or round_index < 1:
+            raise ValueError("round_index must be a positive integer")
+        if isinstance(familywise_alpha, bool):
+            raise ValueError("familywise_alpha must be between zero and one")
+        try:
+            alpha = float(familywise_alpha)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("familywise_alpha must be between zero and one") from exc
+        if not math.isfinite(alpha) or not 0.0 < alpha < 1.0:
+            raise ValueError("familywise_alpha must be between zero and one")
+        round_alpha = 6.0 * alpha / (math.pi ** 2 * round_index ** 2)
+        per_claim_alpha = round_alpha / 2.0
+        self._db.execute("BEGIN IMMEDIATE")
+        try:
+            cursor = self._db.execute(
+                """UPDATE sequential_rounds
+                   SET familywise_alpha=?, per_claim_alpha=?
+                   WHERE round_index=? AND status='reserved'
+                     AND familywise_alpha IS NULL AND per_claim_alpha IS NULL""",
+                (alpha, per_claim_alpha, round_index),
+            )
+            if cursor.rowcount != 1:
+                raise ValueError("round is missing, finalized, or already has an alpha allocation")
+            self._db.execute("COMMIT")
+        except Exception:
+            self._db.execute("ROLLBACK")
+            raise
+        return {
+            "round_index": round_index,
+            "familywise_alpha": alpha,
+            "round_alpha": round_alpha,
+            "per_claim_alpha": per_claim_alpha,
+        }
+
     def _insert_sequential_units(self, round_index, sample_units):
         rows = self._validated_unit_rows(round_index, sample_units)
         for unit_id, _round_index, _role in rows:
@@ -339,7 +384,7 @@ class SQLiteKnowledgeStore:
 
     def apply_sequential_transaction(
         self, round_index, evaluation, patch_factory, *,
-        candidate_digest, sample_units=(),
+        candidate_digest, evaluator_digest, sample_units=(),
     ):
         """Atomically consume validation units, commit state, and finalize a round."""
         from rid.core.evaluation import CandidateEvaluation
@@ -351,12 +396,13 @@ class SQLiteKnowledgeStore:
         if not callable(patch_factory):
             raise TypeError("patch_factory must be callable")
         candidate_digest = self._validate_digest(candidate_digest, "candidate_digest")
+        evaluator_digest = self._validate_digest(evaluator_digest, "evaluator_digest")
         if isinstance(round_index, bool) or not isinstance(round_index, int) or round_index < 1:
             raise ValueError("round_index must be a positive integer")
         self._db.execute("BEGIN IMMEDIATE")
         try:
             round_row = self._db.execute(
-                """SELECT candidate_digest,expected_version,status
+                """SELECT candidate_digest,expected_version,status,per_claim_alpha,evaluator_digest
                    FROM sequential_rounds WHERE round_index=?""",
                 (round_index,),
             ).fetchone()
@@ -364,6 +410,14 @@ class SQLiteKnowledgeStore:
                 raise ValueError("sequential round is missing or already finalized")
             if round_row[0] != candidate_digest:
                 raise ValueError("candidate digest does not match the frozen sequential round")
+            if round_row[4] != evaluator_digest:
+                raise ValueError("evaluator digest does not match the frozen sequential round")
+            if round_row[3] is None:
+                raise ValueError("sequential round has no pre-validation alpha allocation")
+            if evaluation.confidence_method != "hoeffding" or not math.isclose(
+                evaluation.confidence_alpha, float(round_row[3]), rel_tol=1e-12, abs_tol=0.0
+            ):
+                raise ValueError("evaluation confidence level does not match the reserved alpha allocation")
             expected_version = int(round_row[1])
             current_row = self._db.execute(
                 "SELECT value FROM metadata WHERE key='current_version'"
@@ -432,7 +486,9 @@ class SQLiteKnowledgeStore:
             "evaluator_digest": row[2],
             "validation_source_id": row[3],
             "expected_version": row[4],
-            "status": row[5],
+            "familywise_alpha": row[5],
+            "per_claim_alpha": row[6],
+            "status": row[7],
         } for row in rows)
 
     @property
