@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import csv
 import hashlib
 import json
 
@@ -9,21 +8,16 @@ import pytest
 from rid.benchmarks.confirmatory_report import build_confirmatory_analysis_report
 
 
-def _write(path, content: bytes) -> str:
-    path.write_bytes(content)
-    return hashlib.sha256(content).hexdigest()
-
-
 def _study(tmp_path):
     outcomes = tmp_path / "outcomes.csv"
     outcomes.write_text(
-        "cluster_id,comparator_loss,rid_loss,retention_damage\\n"
-        "c1,0.8,0.2,0.01\\n"
-        "c2,0.9,0.3,0.02\\n",
+        "cluster_id,comparator_loss,rid_loss,retention_damage\n"
+        "c1,0.8,0.2,0.01\n"
+        "c2,0.9,0.3,0.02\n",
         encoding="utf-8",
     )
     prereg = tmp_path / "preregistration.md"
-    prereg.write_text("# Frozen protocol\\n", encoding="utf-8")
+    prereg.write_text("# Frozen protocol\n", encoding="utf-8")
     outcomes_hash = hashlib.sha256(outcomes.read_bytes()).hexdigest()
     prereg_hash = hashlib.sha256(prereg.read_bytes()).hexdigest()
     manifest = {
@@ -95,7 +89,7 @@ def test_rejects_unresolved_preregistration_field(tmp_path):
 
 def test_rejects_outcome_hash_mismatch(tmp_path):
     manifest_path, _, outcomes = _study(tmp_path)
-    outcomes.write_text(outcomes.read_text(encoding="utf-8") + "c3,0.8,0.2,0.01\\n", encoding="utf-8")
+    outcomes.write_text(outcomes.read_text(encoding="utf-8") + "c3,0.8,0.2,0.01\n", encoding="utf-8")
     with pytest.raises(ValueError, match="SHA-256 mismatch"):
         build_confirmatory_analysis_report(manifest_path)
 
