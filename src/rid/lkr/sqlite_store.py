@@ -72,6 +72,7 @@ class SQLiteKnowledgeStore:
           expected_version INTEGER NOT NULL,
           familywise_alpha REAL,
           per_claim_alpha REAL,
+          committed_version INTEGER,
           status TEXT NOT NULL CHECK(status IN ('reserved','committed','abstained'))
         );
         CREATE TABLE IF NOT EXISTS sequential_units(
@@ -88,6 +89,8 @@ class SQLiteKnowledgeStore:
             self._db.execute("ALTER TABLE sequential_rounds ADD COLUMN familywise_alpha REAL")
         if "per_claim_alpha" not in round_columns:
             self._db.execute("ALTER TABLE sequential_rounds ADD COLUMN per_claim_alpha REAL")
+        if "committed_version" not in round_columns:
+            self._db.execute("ALTER TABLE sequential_rounds ADD COLUMN committed_version INTEGER")
         if self._db.execute("SELECT COUNT(*) FROM versions").fetchone()[0]==0:
             if initial_state is None: raise ValueError("initial_state required for a new database")
             self._insert_initial(initial_state)
@@ -464,8 +467,9 @@ class SQLiteKnowledgeStore:
                 (str(next_version),),
             )
             self._db.execute(
-                "UPDATE sequential_rounds SET status='committed' WHERE round_index=?",
-                (round_index,),
+                """UPDATE sequential_rounds
+                   SET status='committed',committed_version=? WHERE round_index=?""",
+                (next_version, round_index),
             )
             self._db.execute("COMMIT")
         except Exception:
@@ -478,7 +482,7 @@ class SQLiteKnowledgeStore:
         rows = self._db.execute(
             """SELECT round_index,candidate_digest,evaluator_digest,
                       validation_source_id,expected_version,familywise_alpha,
-                      per_claim_alpha,status
+                      per_claim_alpha,status,committed_version
                FROM sequential_rounds ORDER BY round_index"""
         ).fetchall()
         return tuple({
@@ -490,6 +494,7 @@ class SQLiteKnowledgeStore:
             "familywise_alpha": row[5],
             "per_claim_alpha": row[6],
             "status": row[7],
+            "committed_version": row[8],
         } for row in rows)
 
     @property
@@ -535,6 +540,28 @@ class SQLiteKnowledgeStore:
         current=self._db.execute("SELECT value FROM metadata WHERE key='current_version'").fetchone()
         if current is None or int(current[0]) not in known:
             raise RuntimeError("current version metadata points to a missing version")
+        for round_index, expected_version, family_alpha, claim_alpha, status, committed_version in self._db.execute(
+            """SELECT round_index,expected_version,familywise_alpha,per_claim_alpha,
+                      status,committed_version FROM sequential_rounds ORDER BY round_index"""
+        ):
+            if status not in {"reserved", "committed", "abstained"}:
+                raise RuntimeError(f"invalid sequential status for round {round_index}")
+            if (family_alpha is None) != (claim_alpha is None):
+                raise RuntimeError(f"incomplete alpha allocation for round {round_index}")
+            if family_alpha is not None:
+                expected_claim_alpha = 3.0 * float(family_alpha) / (math.pi ** 2 * round_index ** 2)
+                if not math.isclose(float(claim_alpha), expected_claim_alpha, rel_tol=1e-12, abs_tol=0.0):
+                    raise RuntimeError(f"invalid alpha allocation for round {round_index}")
+            if status == "committed":
+                if family_alpha is None or committed_version not in known:
+                    raise RuntimeError(f"committed sequential round {round_index} has no valid commit")
+                version_row = self._db.execute(
+                    "SELECT parent_version FROM versions WHERE version=?", (committed_version,)
+                ).fetchone()
+                if version_row is None or version_row[0] != expected_version:
+                    raise RuntimeError(f"sequential round {round_index} commit/version mismatch")
+            elif committed_version is not None:
+                raise RuntimeError(f"non-committed sequential round {round_index} has a commit version")
         return True
 
     def backup(self,destination:str|Path):
