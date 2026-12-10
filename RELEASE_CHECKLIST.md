@@ -6,8 +6,8 @@ For the current V2 scope and release decision, see [RID V2 release-readiness aud
 
 **NOT READY — STOP.** The public PyPI package is `ridpy==1.0.0`; current `main` source metadata is an unpublished `2.0.0a1` candidate. No stable V2 tag, GitHub Release, or `2.0.0` wheel/sdist exists.
 
-- **Integration:** parent PR #125 and remediation PR #135 are merged into `main`. Scientific validation bridge PR #139 is also merged. PR #140's audit work and PR #141's adapter work are consolidated in draft PR #142; its exact-head CI and review are still required.
-- **Structural learner path:** PR #142 adds a deterministic backend-independent ridge adapter that materializes graph edits into learner inputs and uses support-only adaptation with delayed query evaluation. It is a synthetic software integration fixture, not a GNN, real-data benchmark, or transfer result.
+- **Integration:** parent PR #125 and remediation PR #135 are merged into `main`. Scientific validation bridge PR #139 is also merged. PR #140's audit work and PR #141's adapter work are consolidated in draft PR #143; its exact-head CI and review are still required.
+- **Structural learner path:** PR #143 adds a deterministic backend-independent ridge adapter that materializes graph edits into learner inputs and uses support-only adaptation with delayed query evaluation. It is a synthetic software integration fixture, not a GNN, real-data benchmark, or transfer result.
 - **Publication safety:** `.github/workflows/release.yml` is manual, read-only, and non-publishing. The repository has no active automatic publisher. A narrowly scoped, protected, tag-bound PyPI Trusted Publishing workflow must be authorized and verified before uploading V2; do not restore an unguarded legacy publisher.
 - **Dataset boundary:** GOOD-PCBA is retired; 128 PubChem assay source terms remain unresolved. OGB MolHIV is not an approved confirmatory source. Do not download, execute, package, or redistribute either dataset.
 - **Scientific evidence:** S1–S6 remain NOT PASSED. Synthetic results and historical dataset smoke runs do not prove real-data transfer or superiority.
@@ -17,7 +17,7 @@ For the current V2 scope and release decision, see [RID V2 release-readiness aud
 - **Repository controls:** `main` is confirmed unprotected and no repository rulesets are active. The stable validation workflow fails closed unless required PR review/checks, administrator enforcement, force-push/deletion restrictions, and `RID_PROTECTION_AUDIT_TOKEN` are configured. A repository administrator must perform these settings; the connected GitHub tools cannot change them.
 - **Authorization:** no stable V2 tag or PyPI publication has been performed.
 
-Proceed only after PR #142 passes exact-head CI and review, an administrator configures and verifies repository protection and the required secret, a protected Trusted Publishing path is tested, version metadata is frozen at `2.0.0`, the exact wheel/sdist pass clean-environment checks, and the owner explicitly authorizes publication.
+Proceed only after PR #143 passes exact-head CI and review, an administrator configures and verifies repository protection and the required secret, a protected Trusted Publishing path is tested, version metadata is frozen at `2.0.0`, the exact wheel/sdist pass clean-environment checks, and the owner explicitly authorizes publication.
 
 ## RIDPy 1.0.0 software release
 
