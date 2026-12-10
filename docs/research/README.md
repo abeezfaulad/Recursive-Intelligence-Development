@@ -37,3 +37,5 @@ formalises the theorem milestones; its numbering is distinct from the engineerin
 execution milestones in M1_M6_EXECUTION_STATUS.md.
 
 - [Six-priority RID theory closure](../mathematics/RID_THEORY_PRIORITY_CLOSURE_2026-12-10.md): graph-to-gradient stability for learned encoders, FLIS tail certificates, sequential inference/commit requirements, recursive potential bounds, and a confirmatory future-task protocol. Conditional mathematics only; current model certificates, sequential integration, independent review, and empirical benefit remain open.
+
+- [Durable sequential validation protocol](../mathematics/DURABLE_SEQUENTIAL_VALIDATION_PROTOCOL.md): local SQLite round/source/unit ledger, pre-validation alpha allocation, replay prevention, atomic commit, and explicit caller-side scientific assumptions.
