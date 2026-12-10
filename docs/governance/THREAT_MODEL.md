@@ -76,3 +76,18 @@ local persistence with integrity checks, not a secure distributed store.
 Human-review flags are workflow gates, not authentication. The architecture
 and this document do not certify RID as safe, secure, private, or production
 ready.
+
+
+## Sequential validation ledger boundary
+
+The optional sequential commit API persists round allocation, candidate and
+evaluator digests, validation-source IDs, sampling-unit IDs, and commit status
+in the local SQLite knowledge store. It rejects replayed source/unit IDs and
+atomically commits the local knowledge version with a successful round. This
+does not make untrusted evaluator callbacks safe: the caller-supplied digest
+is not independently inspected, and identifiers do not establish sample
+independence or prevent holdout leakage outside the store. The SQLite ledger
+is not a multi-host distributed transaction service. Treat the statistical
+guarantee as conditional on the declared sampling design and evaluator
+provenance. See
+[durable sequential validation protocol](../mathematics/DURABLE_SEQUENTIAL_VALIDATION_PROTOCOL.md).
