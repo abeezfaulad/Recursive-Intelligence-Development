@@ -113,18 +113,22 @@ Do not count correlated episodes as independent samples. The repository's cluste
 
 Predeclare confidence level, multiplicity family, correction, missing-run policy, outlier handling, subgroup analyses, and all exclusions. Do not stop early based on favorable interim results unless a valid sequential design has been preregistered. Caller-declared Hoeffding ranges must be justified independently and hold for the population, not merely contain observed samples.
 
-## 8. Six sequential scientific gates (S1–S6)
+## 8. Existing RID S1–S6 scientific gates (authoritative mapping)
 
-| Gate | Question | Required evidence | Pass condition |
+The names and sequence below follow `docs/release/RID_V2_RELEASE_READINESS.md` and `docs/research/validation/S2_S6_EVIDENCE_TRACKER.md`. This bridge does not rename or reorder those project milestones.
+
+| Gate | Scientific objective | What this bridge contributes | Current disposition |
 |---|---|---|---|
-| S1 — provenance and feasibility | Is the task population lawful, untouched, independent and feasible? | Source terms, identity crosswalk, leakage audit, cluster counts, outcome-blind power simulation | Independent reviewer signs off; no unresolved rights or holdout exposure |
-| S2 — implementation and retention | Does the real structural edit execute correctly and preserve the declared old-task constraint? | Frozen executor, invariants, hashes, rollback tests, retention reference, calibrated bound assumptions | Reproducible implementation plus valid retention analysis; software tests alone are insufficient |
-| S3 — few-shot transfer | Does RID achieve the predeclared practically meaningful query-loss improvement? | Confirmatory paired episodes, frozen baselines, cluster-aware inference | Primary upper confidence bound < -delta_min |
-| S4 — mechanism and ablation | Which components or interactions account for any effect? | Predeclared ablations: no-FLIS, no-structural-edit, no-retention-gate, no-module / relevant module ablations | Effects are identifiable under the ablation design; exploratory ablations are labelled |
-| S5 — robustness and cost | Does the effect survive predeclared shifts and remain compute-competitive? | Shifted task families, stress tests, cost and coverage reports | No critical safety failure; robustness thresholds fixed before testing |
-| S6 — independent replication | Can an independent team reproduce the result on a fresh source or untouched split? | Independent implementation/run, frozen protocol, artifacts, deviations | Direction and practical magnitude replicate under the preregistered criterion |
+| S1 — future-task few-shot adaptation | Test whether RID-selected structural adaptation improves unseen-task few-shot query performance against matched controls | Frozen intervention/executor, leakage-resistant episodes, fresh independent task population, paired query-loss estimand, power and holdout controls | NOT PASSED. The prior 31-task confirmatory holdout is consumed and must never be reused. Runner/schema repairs and ToxCast outcome-blind feasibility work are not a confirmatory result. |
+| S2 — knowledge retention | Test whether sequential RID updates reduce old-task degradation while preserving future utility | Fixed old-task panel, retention damage and future-utility co-primary outcomes, non-inferiority margins and fresh task streams | NOT PASSED; blocked behind S1 under the project's sequence. |
+| S3 — relational structure and FLIS attribution | Test whether FLIS-guided relational interventions produce attributable benefit beyond matched/shuffled controls | Factorial intervention design, exact-vs-approximate FLIS checks, negative controls and preregistered interaction contrast | NOT PASSED; design only and blocked behind S1/S2. |
+| S4 — sample and resource efficiency | Test sample efficiency, fixed-quality compute, fixed-compute quality and resource cost | Matched compute accounting, hardware instrumentation, learning curves and practical margins | NOT PASSED; exploratory synthetic evidence only and blocked behind S3. |
+| S5 — uncertainty, harmful-update control and useful coverage | Test calibrated harmful-admission risk while maintaining nonzero useful coverage, plus full-path operational recovery | Explicit false-admission/useful-coverage outcomes, repeated-decision correction and fault-injection requirements | NOT PASSED; persistence tests do not establish calibrated admission risk. |
+| S6 — cross-domain generalization and independent replication | Test across independently sourced task families and obtain external reproduction | Fresh-source and domain-overlap requirements, heterogeneity reporting, independent reproduction package | NOT PASSED; no independent multi-domain replication. |
 
-Gates are sequential. A later gate cannot compensate for a failed earlier gate. An S1–S6 status is never inferred from a green CI badge.
+S1 prerequisites include legal provenance, identity crosswalk, leakage audit, cluster counts, and outcome-blind power simulation. They are not a separate S1 milestone. The previous 31-task holdout exposure is a permanent exclusion. Historical ToxCast preflight/development results do not automatically establish a clean confirmatory population: an independent reviewer must reconcile task identities, prior access, tuning exposure, and the actual query-label boundary before any confirmatory use. GOOD-PCBA is retired and OGB is not an approved replacement source.
+
+Gates are sequential. A later gate cannot compensate for a failed earlier gate. This bridge is a supporting protocol and implementation plan; it does not alter the project's acceptance criteria or mark any gate passed. An S1–S6 status is never inferred from a green CI badge.
 
 ## 9. Reproducibility artifact bundle
 
