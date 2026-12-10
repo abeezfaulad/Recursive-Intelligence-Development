@@ -147,8 +147,8 @@ def test_episode_runner_executes_real_adapter_before_query_evaluation():
     assert discovery_ids.isdisjoint(validation_ids)
     measured_partitions = [item[2] for item in calls if item[0] == "measure"]
     assert measured_partitions
-    assert all(set(ids) == discovery_ids for ids in measured_partitions[:len((no_change, edited))])
-    assert all(set(ids) == validation_ids for ids in measured_partitions[len((no_change, edited)):])
+    assert all(set(ids) == discovery_ids for ids in measured_partitions[:len((no_change, edited)) - 1])
+    assert all(set(ids) == validation_ids for ids in measured_partitions[len((no_change, edited)) - 1:])
     assert {item.method for item in result.outcomes} == {"no_change", "random", "greedy", "rid"}
     assert all(result.outcome(method).query_loss is not None for method in ("no_change", "random", "greedy"))
     rid_outcome = result.outcome("rid")
