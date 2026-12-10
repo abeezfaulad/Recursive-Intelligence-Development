@@ -1,6 +1,6 @@
 # Changelog
 
-## RIDPy 2.0.0 — stable software release candidate (2026-12-10)
+## RIDPy 2.0.0 — experimental software release (2026-12-10)
 
 This entry describes the RIDPy 2.0.0 software release. RID remains an experimental research framework; software packaging does not imply scientific validation.
 
