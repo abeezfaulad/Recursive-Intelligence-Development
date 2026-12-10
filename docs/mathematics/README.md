@@ -105,3 +105,8 @@ See [RID theory audit and replacement programme](RID_THEORY_AUDIT_AND_REPLACEMEN
 ## Six-priority theory closure
 
 See [RID theory priority closure](RID_THEORY_PRIORITY_CLOSURE_2026-12-10.md) for the learned-encoder graph-to-gradient theorem, certified high-order FLIS tail bound, exact-versus-approximate FLIS decision rule, sequential commit-path requirements, bounded-potential finite-commit theorem, and confirmatory future-task protocol. These are conditional results; the document explicitly records which assumptions are not certified by the current implementation.
+
+
+## Durable sequential commit protocol
+
+See [durable sequential validation and atomic commit protocol](DURABLE_SEQUENTIAL_VALIDATION_PROTOCOL.md) for the SQLite-backed round/source/unit ledger, pre-validation alpha allocation, replay prevention, and atomic commit integration. The new RIDFramework.evaluate_and_apply_sequential API enforces these local persistence invariants; statistical independence, holdout freshness, range validity, and evaluator-digest correctness remain caller obligations.
