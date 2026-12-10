@@ -28,6 +28,7 @@ Use this directory for literature reviews, originality audits, research question
 - [GOOD-PCBA intervention adapter](GOODPCBA_INTERVENTION_ADAPTER.md): archived adapter design for a retired benchmark; not an active or supported RID data path.
 - [GOOD-PCBA paired episode callbacks](GOODPCBA_PAIRED_EPISODE_CALLBACKS.md): historical callbacks for a retired benchmark; do not execute or treat as current evidence.
 - [Multi-seed structural episode aggregation](STRUCTURAL_EPISODE_AGGREGATION.md): seed-averaged paired outcomes, equal-cluster and observation-weighted estimands, abstention coverage, and descriptive cluster-bootstrap intervals.
+- [RID theory audit and replacement programme](../mathematics/RID_THEORY_AUDIT_AND_REPLACEMENT_2026-12-10.md): claim-by-claim proof disposition, finite-horizon nonconvex stability theorem, and explicit open obligations.
 - [Independent mathematical review packet](../mathematics/INDEPENDENT_REVIEW_PACKET.md): conditional proof checkpoints, counterexamples, and a preliminary non-exhaustive literature overlap map.
 - [Internal adversarial proof review](../mathematics/INTERNAL_PROOF_REVIEW_2026-12-06.md): M1–M6 proof dispositions, two material findings, the validation fix, and remaining statistical assumptions.
 
