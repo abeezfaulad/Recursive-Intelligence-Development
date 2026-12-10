@@ -1,0 +1,108 @@
+from __future__ import annotations
+
+import csv
+import hashlib
+import json
+
+import pytest
+
+from rid.benchmarks.confirmatory_report import build_confirmatory_analysis_report
+
+
+def _write(path, content: bytes) -> str:
+    path.write_bytes(content)
+    return hashlib.sha256(content).hexdigest()
+
+
+def _study(tmp_path):
+    outcomes = tmp_path / "outcomes.csv"
+    outcomes.write_text(
+        "cluster_id,comparator_loss,rid_loss,retention_damage\\n"
+        "c1,0.8,0.2,0.01\\n"
+        "c2,0.9,0.3,0.02\\n",
+        encoding="utf-8",
+    )
+    prereg = tmp_path / "preregistration.md"
+    prereg.write_text("# Frozen protocol\\n", encoding="utf-8")
+    outcomes_hash = hashlib.sha256(outcomes.read_bytes()).hexdigest()
+    prereg_hash = hashlib.sha256(prereg.read_bytes()).hexdigest()
+    manifest = {
+        "schema_version": 1,
+        "status": "frozen",
+        "study_id": "study-001",
+        "source": {
+            "commit": "a" * 40,
+            "package_version": "2.0.0",
+            "environment_lock_sha256": "b" * 64,
+        },
+        "dataset": {
+            "name": "example-source",
+            "version": "v1",
+            "licence": "CC-BY-4.0",
+            "terms_reference": "https://example.invalid/terms",
+            "provenance_attestation": "review-record-001",
+            "custodian": "independent-custodian",
+            "untouched_identity_attestation": "identity-audit-001",
+        },
+        "design": {
+            "target_population": "predefined future-task population",
+            "independent_cluster_definition": "source-family",
+            "primary_comparator": "frozen baseline",
+            "primary_metric": "normalized query loss",
+            "missingness_policy": "all failed runs retained as failures",
+            "stopping_rule": "fixed sample; no interim peeking",
+            "multiplicity_method": "bonferroni_two_primary",
+            "superiority_margin": 0.0,
+            "retention_margin": 0.2,
+            "familywise_alpha": 0.05,
+            "benefit_bounds": [-1.0, 1.0],
+            "retention_bounds": [0.0, 1.0],
+        },
+        "artifacts": {
+            "outcomes_csv": {"path": "outcomes.csv", "sha256": outcomes_hash},
+            "preregistration": {"path": "preregistration.md", "sha256": prereg_hash},
+        },
+    }
+    manifest_path = tmp_path / "manifest.json"
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    return manifest_path, manifest, outcomes
+
+
+def test_report_verifies_hashes_and_keeps_claim_boundary(tmp_path):
+    manifest_path, _, _ = _study(tmp_path)
+    report = build_confirmatory_analysis_report(manifest_path)
+    assert report["evidence_status"] == "statistical_analysis_only"
+    assert report["analysis"]["joint_decision"] in {"PASS", "NOT_ESTABLISHED"}
+    assert report["caller_attestations"]["verification"] == "not_independently_verified_by_this_program"
+    assert len(report["verified_artifact_hashes"]["outcomes_csv"]) == 64
+
+
+def test_rejects_unfrozen_manifest(tmp_path):
+    manifest_path, manifest, _ = _study(tmp_path)
+    manifest["status"] = "draft"
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(ValueError, match="status must be exactly"):
+        build_confirmatory_analysis_report(manifest_path)
+
+
+def test_rejects_unresolved_preregistration_field(tmp_path):
+    manifest_path, manifest, _ = _study(tmp_path)
+    manifest["design"]["primary_comparator"] = "TBD"
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(ValueError, match="primary_comparator"):
+        build_confirmatory_analysis_report(manifest_path)
+
+
+def test_rejects_outcome_hash_mismatch(tmp_path):
+    manifest_path, _, outcomes = _study(tmp_path)
+    outcomes.write_text(outcomes.read_text(encoding="utf-8") + "c3,0.8,0.2,0.01\\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="SHA-256 mismatch"):
+        build_confirmatory_analysis_report(manifest_path)
+
+
+def test_rejects_artifact_path_escape(tmp_path):
+    manifest_path, manifest, _ = _study(tmp_path)
+    manifest["artifacts"]["outcomes_csv"]["path"] = "../outside.csv"
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(ValueError, match="remain inside"):
+        build_confirmatory_analysis_report(manifest_path)
