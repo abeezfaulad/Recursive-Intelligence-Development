@@ -69,8 +69,8 @@ def test_pypi_publisher_is_manual_protected_tag_bound_and_sha_pinned():
     assert "actions: read" in lowered
     assert "pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086" in lowered
     assert "actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093" in lowered
-    assert "sha256sum dist/* > SHA256SUMS" in lowered
-    assert "sha256sum dist/* > dist/SHA256SUMS" not in lowered
+    assert "sha256sum dist/* > sha256sums" in lowered
+    assert "sha256sum dist/* > dist/shasums" not in lowered
     assert "path: dist/" in lowered
     assert "contents: write" not in lowered
     assert "packages: write" not in lowered
