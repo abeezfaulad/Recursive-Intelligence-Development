@@ -135,7 +135,10 @@ def build_confirmatory_analysis_report(manifest_path: str | Path) -> dict:
     root = manifest_file.parent
     artifacts = _mapping(manifest.get("artifacts"), "artifacts")
     outcomes_path, outcomes_hash = _artifact_path(root, artifacts.get("outcomes_csv"), "artifacts.outcomes_csv")
-    prereg_path, prereg_hash = _artifact_path(root, artifacts.get("preregistration"), "artifacts.preregistration")
+    _, prereg_hash = _artifact_path(root, artifacts.get("preregistration"), "artifacts.preregistration")
+    _, environment_hash = _artifact_path(root, artifacts.get("environment_lock"), "artifacts.environment_lock")
+    if environment_hash != manifest["source"]["environment_lock_sha256"].lower():
+        raise ValueError("source.environment_lock_sha256 does not match the verified environment_lock artifact")
 
     result = analyze_csv(
         outcomes_path,
@@ -157,7 +160,7 @@ def build_confirmatory_analysis_report(manifest_path: str | Path) -> dict:
         "verified_artifact_hashes": {
             "outcomes_csv": outcomes_hash,
             "preregistration": prereg_hash,
-            "environment_lock": manifest["source"]["environment_lock_sha256"],
+            "environment_lock": environment_hash,
         },
         "caller_attestations": {
             "dataset_provenance_and_licence": manifest["dataset"]["provenance_attestation"],
