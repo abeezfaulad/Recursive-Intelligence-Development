@@ -191,4 +191,4 @@ The missing link is not a blank orchestration API. It is a lawful fresh S1 task 
 - RID superiority: NOT ESTABLISHED.
 - RIDPy 2.0.0 stable release: separate release decision; not authorized by this research protocol.
 
-**This bridge is complete only when an untouched, adequately powered confirmatory study passes S1–S3 and independent replication passes S6.**
+**This bridge is complete only when the sequential S1–S6 scientific gates have all passed, including an untouched, adequately powered confirmatory study and independent replication.**
