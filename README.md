@@ -153,11 +153,17 @@ upper bounds exceed the configured budget. This is conditional on every
 upper bound being valid and measured against the same fixed old-task
 reference. The normal-approximation evaluator is asymptotic; the optional
 Hoeffding evaluator requires independent, identically distributed outcomes
-inside valid deterministic ranges. The one-shot `RIDFramework` modes do not provide time-uniform statistical
-coverage across repeated adaptive rounds. A separate `sequential_hoeffding_bounds`
-helper provides alpha-spending coverage only for frozen pre-round candidates
-and fresh conditionally independent sampling units inside valid declared ranges. See [bounded inference](docs/research/BOUNDED_INFERENCE.md).
-
+inside valid deterministic ranges. The one-shot RIDFramework modes do not provide time-uniform statistical
+coverage across repeated adaptive rounds. For a durable local commit protocol,
+use RIDFramework.evaluate_and_apply_sequential with SQLiteKnowledgeStore:
+it persists the round and alpha allocation before validation, rejects reused
+source and sampling-unit IDs, and atomically records accepted commits. Its
+statistical guarantee still depends on genuinely fresh independent bounded
+sampling and a correctly frozen evaluator; IDs and caller-supplied digests do
+not prove those scientific assumptions. The standalone sequential_hoeffding_bounds
+helper remains available for calculations without commit enforcement. See
+[durable sequential validation](docs/mathematics/DURABLE_SEQUENTIAL_VALIDATION_PROTOCOL.md)
+and [bounded inference](docs/research/BOUNDED_INFERENCE.md).
 The `rid-record-run` command creates write-once manifests of the code
 revision, seed, configuration/data hashes, and software environment.
 See [decision auditing and retention](docs/research/DECISION_AUDIT_AND_RETENTION.md)
