@@ -183,7 +183,7 @@ def main() -> None:
     report = build_confirmatory_analysis_report(args.manifest)
     rendered = json.dumps(report, indent=2, sort_keys=True)
     if args.output:
-        Path(args.output).write_text(rendered + "\\n", encoding="utf-8")
+        Path(args.output).write_text(rendered + "\n", encoding="utf-8")
     print(rendered)
 
 
