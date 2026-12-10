@@ -53,7 +53,7 @@ def test_pypi_publisher_is_manual_protected_tag_bound_and_sha_pinned():
     lowered = workflow.lower()
 
     assert "workflow_dispatch:" in workflow
-    assert "\\n  push:" not in workflow
+    assert "\n  push:" not in workflow
     assert "github.ref == 'refs/heads/main'" in workflow
     assert "inputs.release_tag == 'v2.0.0'" in workflow
     assert "rid_protection_audit_token" in lowered
