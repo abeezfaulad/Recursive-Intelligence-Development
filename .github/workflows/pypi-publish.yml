@@ -122,7 +122,7 @@ jobs:
           python -m twine check dist/*
           # Keep checksum metadata outside dist/: the PyPI publisher must see only wheel/sdist files.
           sha256sum dist/* > SHA256SUMS
-          cat dist/SHA256SUMS
+          cat SHA256SUMS
       - name: Install exact wheel in a clean environment
         run: |
           python -m venv /tmp/ridpy-wheel-test
