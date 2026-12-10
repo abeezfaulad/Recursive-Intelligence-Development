@@ -1,5 +1,7 @@
 # Executable GOOD-PCBA five-arm study runner
 
+> **Archived status (2026-12-10):** GOOD-PCBA is retired from active RID research and runtime distribution. The referenced study runner and adapter modules are absent from current `main`; this document preserves historical implementation/design details only and is not an executable current API or evidence for new experiments.
+
 This implementation wires the preregistered five policy conditions to the
 existing immutable graph-intervention adapter, paired few-shot GNN callbacks,
 and exact finite-set FLIS implementation.
