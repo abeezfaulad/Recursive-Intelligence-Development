@@ -62,6 +62,30 @@ def test_sequential_round_commits_state_and_validation_ledger_atomically(tmp_pat
         assert len(reopened.sequential_units) == 60
 
 
+def test_alpha_allocation_is_durable_before_validation_callback(tmp_path):
+    with SQLiteKnowledgeStore(tmp_path / "alpha-before-data.sqlite", {}) as store:
+        framework = _framework(store)
+        candidate = Candidate("alpha-frozen", "alpha frozen before validation")
+
+        def validation(_candidate):
+            round_record = store.sequential_rounds[0]
+            assert round_record["status"] == "reserved"
+            assert round_record["familywise_alpha"] == pytest.approx(0.05)
+            assert round_record["per_claim_alpha"] == pytest.approx(
+                3.0 * 0.05 / (3.141592653589793 ** 2)
+            )
+            return _validation("alpha")
+
+        run = framework.evaluate_and_apply_sequential(
+            candidate,
+            _discovery,
+            validation,
+            evaluator_digest=hashlib.sha256(b"frozen-evaluator-v1").hexdigest(),
+            validation_source_id="alpha-source",
+        )
+        assert run.committed_version == 1
+
+
 def test_failed_validation_abstains_but_consumes_round_source_and_units(tmp_path):
     with SQLiteKnowledgeStore(tmp_path / "abstain.sqlite", {}) as store:
         run = _run(
