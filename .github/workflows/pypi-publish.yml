@@ -131,6 +131,9 @@ jobs:
           /tmp/ridpy-wheel-test/bin/rid-benchmark --help
           /tmp/ridpy-wheel-test/bin/rid-freeze-protocol --help
           /tmp/ridpy-wheel-test/bin/rid-record-run --help
+          /tmp/ridpy-wheel-test/bin/rid-structural-transfer --help
+          /tmp/ridpy-wheel-test/bin/rid-flis-scaling --help
+          /tmp/ridpy-wheel-test/bin/rid-neural-benchmark-v2 --help
       - name: Upload exact validated distributions
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
