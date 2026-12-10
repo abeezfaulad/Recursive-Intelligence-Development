@@ -250,7 +250,7 @@ def test_research_docs_do_not_advertise_retired_goodpcba_adapters_as_current():
     second_dataset = (research / "second-dataset-assessment.md").read_text(encoding="utf-8")
     milestone_snapshot = (research / "M1_M6_EXECUTION_STATUS.md").read_text(encoding="utf-8")
 
-    assert "no shipped PyG graph materializer or learner adapter" in executor
+    assert "does not currently include a PyTorch Geometric" in executor
     assert "Archived status" in callbacks
     assert "Archived status" in design
     assert "Dataset-specific PyG runtime adapter is retired" in audit
