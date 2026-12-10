@@ -35,7 +35,7 @@ Follow [the V2 publication runbook](docs/release/V2_PUBLISH_RUNBOOK.md). Do not 
 
 ### Scientific and production limitations — still open
 
-- [ ] Complete the confirmatory GOOD-PCBA multi-seed study with matched baselines and a frozen, untouched test source.
+- [x] Retire GOOD-PCBA from active research and validation because source-specific licensing/attribution terms remain unresolved. Do not run the old confirmatory plan. A future confirmatory study requires a separately reviewed, rights-cleared, untouched dataset.
 - [ ] Complete an independent mathematical review and a comprehensive originality/literature audit.
 - [ ] Validate all five modules independently and end-to-end on real task episodes.
 - [ ] Complete external security, licensing, production database reliability, backup/restore, and operations reviews.
@@ -85,13 +85,13 @@ GOOD-PCBA source-specific licensing and attribution remain unresolved. Do not re
 - [ ] Archive release artifacts, checksums, CI runs, commit SHA, and known limitations.
 
 
-## Current integration-branch checkpoint — 2026-12-10
+## Historical integration-branch checkpoint — superseded 2026-12-10
 
 - Remediation PR #135 was merged into `audit/rid-five-module-integration-2026-12-09` at `cd5ddf495f505923800775af66b63545553546ce67dbc9c2fb905c77671a7a61`. This advanced parent PR #125 only; it did not merge into `main`.
 - The principal integration branch has since advanced with CI fixes and documentation reconciliation. The Python 3.10 `tomllib` failure on an older commit was fixed with a `tomli` fallback and the conditional development dependency; the exact-head Python 3.10 job passed.
 - On integration commit `af9b1a562e1ff9574c4f6b4959d4fc45d9e485ba08e5ec0c758530fdba7b31a`, all six push workflows subsequently completed successfully: Python compatibility, multi-language FLIS, remediation conformance, package build, benchmark/tests (including PyTorch backend), and optional GCN/GAT. The matching pull-request checks also completed successfully.
 - Documentation changes to the LKR transaction contract, v1-versus-V2 compatibility boundary, and remediation merge state have been committed to the integration branch. A fresh Actions wave was queued for those exact changes. Always use the newest Actions run associated with the current PR head; never substitute a green run from an earlier SHA.
-- Parent PR #125 remains open and draft. PR #128 remains open and draft; its release-safety change is present in the integration branch, but `main` still has the legacy tag-triggered publisher until an authorized change is merged into `main`.
+- Parent PR #125 and remediation PR #135 are merged. PR #128 was closed without merging; its release-safety intent was replaced by the merged non-publishing validation workflow and the separate guarded publisher prepared in PR #144. `main` does not contain the V2 publisher until PR #144 is merged.
 - No branch-protection mutation, merge into `main`, stable tag, GitHub Release, TestPyPI upload, or PyPI publication was performed.
 
 
