@@ -127,13 +127,16 @@ class RIDFramework:
             )
         return tuple(rank_candidates(reports))
 
-    def _patch_for(self, evaluation, current_state):
+    def _patch_for(self, evaluation, current_state, *, transform_override=None, use_transform_override=False):
         """Build a commit patch against the locked store snapshot."""
         patch = {"last_applied_candidate": evaluation.candidate.candidate_id}
         if evaluation.candidate.payload:
             patch["last_candidate_payload"] = evaluation.candidate.payload
-        if self.candidate_commit_transform is not None:
-            transformed = self.candidate_commit_transform(
+        transform = (
+            transform_override if use_transform_override else self.candidate_commit_transform
+        )
+        if transform is not None:
+            transformed = transform(
                 evaluation.candidate, deepcopy(dict(current_state))
             )
             if not isinstance(transformed, Mapping):
@@ -160,8 +163,8 @@ class RIDFramework:
                     current_state,
                     candidate_id=evaluation.candidate.candidate_id,
                     damage_upper_bound=evaluation.old_task_damage_ucb,
-                    reference_id=self.retention_reference_id,
-                    budget=self.cumulative_retention_budget,
+                    reference_id=retention_reference_id,
+                    budget=cumulative_retention_budget,
                     committed_version=next_version,
                 )
                 patch[LEDGER_KEY] = updated_state[LEDGER_KEY]
@@ -272,6 +275,14 @@ class RIDFramework:
 
         candidate_digest = self._candidate_digest(proposed.candidate)
         familywise_alpha = self.familywise_alpha
+        future_gain_bounds = tuple(self.future_gain_bounds)
+        old_task_damage_bounds = tuple(self.old_task_damage_bounds)
+        confidence_z = self.confidence_z
+        retention_weight = self.retention_weight
+        retention_budget = self.retention_budget
+        cumulative_retention_budget = self.cumulative_retention_budget
+        retention_reference_id = self.retention_reference_id
+        commit_transform = self.candidate_commit_transform
         reservation = self.knowledge.reserve_sequential_round(
             candidate_digest=candidate_digest,
             evaluator_digest=evaluator_digest,
@@ -306,18 +317,30 @@ class RIDFramework:
                 damages,
                 round_index=round_index,
                 familywise_alpha=familywise_alpha,
-                future_gain_bounds=self.future_gain_bounds,
-                old_task_damage_bounds=self.old_task_damage_bounds,
+                future_gain_bounds=future_gain_bounds,
+                old_task_damage_bounds=old_task_damage_bounds,
             )
+            if (
+                self.familywise_alpha != familywise_alpha
+                or tuple(self.future_gain_bounds) != future_gain_bounds
+                or tuple(self.old_task_damage_bounds) != old_task_damage_bounds
+                or self.confidence_z != confidence_z
+                or self.retention_weight != retention_weight
+                or self.retention_budget != retention_budget
+                or self.cumulative_retention_budget != cumulative_retention_budget
+                or self.retention_reference_id != retention_reference_id
+                or self.candidate_commit_transform is not commit_transform
+            ):
+                raise RuntimeError("sequential evaluation configuration changed after reservation")
             if bounds["per_claim_alpha"] != alpha_allocation["per_claim_alpha"]:
                 raise RuntimeError("computed alpha does not match the durable round allocation")
             validation = evaluate_candidate(
                 proposed.candidate,
                 gains,
                 damages,
-                retention_weight=self.retention_weight,
-                retention_budget=self.retention_budget,
-                confidence_z=self.confidence_z,
+                retention_weight=retention_weight,
+                retention_budget=retention_budget,
+                confidence_z=confidence_z,
                 confidence_method="hoeffding",
                 confidence_alpha=bounds["per_claim_alpha"],
                 future_gain_bounds=self.future_gain_bounds,
@@ -333,8 +356,13 @@ class RIDFramework:
             return RIDRun(reports, None, None, round_index)
 
         def build_patch(current_state, next_version):
-            patch = self._patch_for(validation, current_state)
-            if self.cumulative_retention_budget is not None:
+            patch = self._patch_for(
+                validation,
+                current_state,
+                transform_override=commit_transform,
+                use_transform_override=True,
+            )
+            if cumulative_retention_budget is not None:
                 updated_state = append_retention_record(
                     current_state,
                     candidate_id=validation.candidate.candidate_id,
