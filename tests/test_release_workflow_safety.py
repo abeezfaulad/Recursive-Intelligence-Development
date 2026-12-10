@@ -59,10 +59,14 @@ def test_pypi_publisher_is_manual_protected_tag_bound_and_sha_pinned():
     assert "rid_protection_audit_token" in lowered
     assert "branches/main/protection" in lowered
     assert "refs/tags/v*" in workflow
+    assert "rulesets?per_page=100" in lowered
+    assert '.type == "update"' in lowered
+    assert '.type == "deletion"' in lowered
     assert "git merge-base --is-ancestor" in workflow
     assert 'git cat-file -t "refs/tags/$release_tag"' in lowered
     assert "environment:" in lowered and "name: pypi" in lowered
     assert "id-token: write" in lowered
+    assert "actions: read" in lowered
     assert "pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086" in lowered
     assert "actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093" in lowered
     assert "contents: write" not in lowered
