@@ -343,8 +343,8 @@ class RIDFramework:
                 confidence_z=confidence_z,
                 confidence_method="hoeffding",
                 confidence_alpha=bounds["per_claim_alpha"],
-                future_gain_bounds=self.future_gain_bounds,
-                old_task_damage_bounds=self.old_task_damage_bounds,
+                future_gain_bounds=future_gain_bounds,
+                old_task_damage_bounds=old_task_damage_bounds,
             )
         except Exception:
             abstain_round(sample_units)
