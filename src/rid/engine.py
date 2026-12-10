@@ -278,6 +278,7 @@ class RIDFramework:
         )
         round_index = reservation["round_index"]
 
+        sample_units = ()
         try:
             validation_samples = validation_evaluator(proposed.candidate)
             gains, damages, sample_units = self._sequential_sample_units(validation_samples)
@@ -302,7 +303,9 @@ class RIDFramework:
                 old_task_damage_bounds=self.old_task_damage_bounds,
             )
         except Exception:
-            self.knowledge.abstain_sequential_round(round_index)
+            self.knowledge.abstain_sequential_round(
+                round_index, sample_units=sample_units
+            )
             raise
 
         reports = discovery + (validation,)
@@ -335,7 +338,9 @@ class RIDFramework:
                 sample_units=sample_units,
             )
         except RetentionBudgetExceeded:
-            self.knowledge.abstain_sequential_round(round_index)
+            self.knowledge.abstain_sequential_round(
+                round_index, sample_units=sample_units
+            )
             rejected = replace(
                 validation,
                 accepted=False,
@@ -344,9 +349,12 @@ class RIDFramework:
             return RIDRun(discovery + (rejected,), None, None, round_index)
         except Exception as exc:
             try:
-                self.knowledge.abstain_sequential_round(round_index)
+                self.knowledge.abstain_sequential_round(
+                    round_index, sample_units=sample_units
+                )
             except ValueError:
-                pass
+                # A duplicate unit may already belong to an earlier round.
+                self.knowledge.abstain_sequential_round(round_index)
             from rid.lkr.store import ConcurrentKnowledgeUpdate
             if isinstance(exc, ConcurrentKnowledgeUpdate):
                 rejected = replace(
