@@ -1,5 +1,5 @@
 import unittest
-from tools.rid_power_planner import (
+from rid.benchmarks.power_planner import (
     approximate_power, hoeffding_radius, hoeffding_required_clusters,
     required_clusters,
 )
