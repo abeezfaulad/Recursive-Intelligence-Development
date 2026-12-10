@@ -333,7 +333,7 @@ class RIDFramework:
 
         def abstain_round(units=()):
             try:
-                self.knowledge.abstain_sequential_round(
+                store.abstain_sequential_round(
                     round_index, sample_units=units
                 )
             except ValueError:
