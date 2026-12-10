@@ -237,3 +237,16 @@ def test_stable_release_validation_fails_closed_without_main_branch_protection()
     assert ".enforce_admins.enabled == true" in workflow
     assert ".allow_force_pushes.enabled == false" in workflow
     assert ".allow_deletions.enabled == false" in workflow
+
+def test_research_docs_do_not_advertise_retired_goodpcba_adapters_as_current():
+    research = ROOT / "docs" / "research"
+    executor = (research / "STRUCTURAL_INTERVENTION_EXECUTOR.md").read_text(encoding="utf-8")
+    callbacks = (research / "GOODPCBA_PAIRED_EPISODE_CALLBACKS.md").read_text(encoding="utf-8")
+    design = (research / "GOODPCBA_EXPERIMENT_DESIGN.md").read_text(encoding="utf-8")
+    audit = (research / "STRUCTURAL_ADAPTER_INTEGRATION_AUDIT.md").read_text(encoding="utf-8")
+
+    assert "no shipped PyG graph materializer or learner adapter" in executor
+    assert "Archived status" in callbacks
+    assert "Archived status" in design
+    assert "Dataset-specific PyG runtime adapter is retired" in audit
+    assert "A separate PyTorch Geometric adapter now maps" not in executor
