@@ -549,6 +549,8 @@ class SQLiteKnowledgeStore:
             if (family_alpha is None) != (claim_alpha is None):
                 raise RuntimeError(f"incomplete alpha allocation for round {round_index}")
             if family_alpha is not None:
+                if not math.isfinite(float(family_alpha)) or not 0.0 < float(family_alpha) < 1.0:
+                    raise RuntimeError(f"invalid familywise alpha for round {round_index}")
                 expected_claim_alpha = 3.0 * float(family_alpha) / (math.pi ** 2 * round_index ** 2)
                 if not math.isclose(float(claim_alpha), expected_claim_alpha, rel_tol=1e-12, abs_tol=0.0):
                     raise RuntimeError(f"invalid alpha allocation for round {round_index}")
