@@ -62,7 +62,7 @@ def test_candidate_edit_changes_graph_conditioned_inputs_and_adaptation_state():
     assert changed.initial_model_hash == baseline.initial_model_hash
     assert changed.adapted_model_hash != baseline.adapted_model_hash
     assert changed.support_example_ids == support.example_ids
-    assert changed.optimizer_steps == baseline.optimizer_steps == 1
+    assert changed.fit_calls == baseline.fit_calls == 1
     assert graph.canonical_hash() == base_hash  # candidate evaluation never mutates the base
 
 
