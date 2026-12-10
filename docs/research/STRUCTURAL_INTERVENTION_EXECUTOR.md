@@ -1,7 +1,6 @@
 # RID structural intervention executor
 
-**Status:** deterministic immutable graph-value executor; experimental adapter
-primitive, not yet a live GOOD-PCBA GNN intervention pipeline.
+**Status:** deterministic immutable graph-value executor only. The historical GOOD-PCBA/PyG adapter is retired and absent from the current runtime source tree; this module is not a PyG materializer or live GNN intervention pipeline.
 
 ## Data model
 
@@ -28,11 +27,8 @@ mutation, and model-weight mutation are intentionally outside this primitive.
 
 ## Important scope
 
-A separate PyTorch Geometric adapter now maps molecular `Data` objects into
-this canonical form and applies interventions to a cloned graph. It preserves
-node features, labels, and supported `edge_attr` rows; it fails closed when
-other edge-aligned metadata would become misaligned. It does not adapt a GNN,
-measure future-task/retention outcomes, or certify chemical validity. The
-structural episode runner still relies on caller callbacks to clone and adapt
-a learner under matched support/query protocols. No empirical RID advantage
-follows from executor or adapter tests.
+This module operates only on its own immutable, backend-agnostic `StructuralGraph` value. It does not currently include a PyTorch Geometric `Data`/`Batch` converter, graph materializer, learner factory, optimizer loop, or model adaptation routine.
+
+Earlier GOOD-PCBA research documents describe a dataset-specific PyG adapter and callback package. Those runtime modules have since been retired: `tests/test_release_workflow_safety.py` explicitly asserts that the GOOD-PCBA GNN, loader, episode, and intervention modules are absent and cannot be imported. Treat those documents as historical design/evidence records, not current API documentation.
+
+The structural episode runner still relies on caller callbacks to execute real graph/model adaptation. The current generic executor tests establish immutable graph-value edit/reversal behavior only. They do not establish PyG materialization, learner adaptation, future-task/retention outcomes, chemical validity, or empirical RID advantage.
