@@ -140,7 +140,7 @@ def test_hosted_workflow_actions_use_node24_compatible_pinned_releases():
     seen = set()
     for path in sorted(WORKFLOWS.glob("*.yml")) + sorted(WORKFLOWS.glob("*.yaml")):
         for line in path.read_text(encoding="utf-8").splitlines():
-            match = re.match(r"\\s*uses:\\s*([^@\\s]+)@([0-9a-f]{40})", line)
+            match = re.match(r"\s*uses:\s*([^@\s]+)@([0-9a-f]{40})", line)
             if not match:
                 continue
             action, revision = match.groups()
