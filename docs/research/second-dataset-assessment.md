@@ -1,5 +1,7 @@
 # Second graph-level dataset assessment
 
+> **Historical assessment only (2026-12-10):** GOOD-PCBA has since been retired from active RID research and release validation. Its dataset-specific adapters/loaders/runners are removed from current `main`; the earlier feasibility and smoke record must not be used to justify new execution or confirmatory claims.
+
 **Status (2026-12-09):** The pinned GOOD-PCBA archive preflight, split metadata validation, scaffold-group partitioning, multi-label adapter, and one-epoch CPU smoke have been executed successfully in the recorded workflows. The adapter is still a smoke-level implementation; no dataset-scale matched comparison or confirmatory run has been performed.
 
 ## Recommendation: GOOD-PCBA, covariate shift, scaffold domain
