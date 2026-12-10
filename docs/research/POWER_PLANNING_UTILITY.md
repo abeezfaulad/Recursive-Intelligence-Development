@@ -39,6 +39,6 @@ All numbers above are illustrative, not approved RID protocol decisions or nuisa
 
 ## Validation
 
-    python -m unittest tests.test_rid_power_planner
+    python -m unittest discover -s tests -p 'test_rid_power_planner.py'
 
 Tests cover arithmetic and input validation only. They do not validate assumptions, dependence, provenance, type-I error under clustering, or empirical RID benefit.
