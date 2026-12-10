@@ -55,11 +55,15 @@ def test_sequential_round_commits_state_and_validation_ledger_atomically(tmp_pat
         assert store.sequential_rounds[0]["status"] == "committed"
         assert len(store.sequential_units) == 60
         assert {item["round_index"] for item in store.sequential_units} == {1}
+        assert store.sequential_rounds[0]["familywise_alpha"] == pytest.approx(0.05)
+        assert store.sequential_rounds[0]["committed_version"] == 1
+        assert store.verify_integrity()
 
     with SQLiteKnowledgeStore(path) as reopened:
         assert reopened.current.version == 1
         assert reopened.sequential_rounds[0]["status"] == "committed"
         assert len(reopened.sequential_units) == 60
+        assert reopened.verify_integrity()
 
 
 def test_alpha_allocation_is_durable_before_validation_callback(tmp_path):
@@ -84,6 +88,27 @@ def test_alpha_allocation_is_durable_before_validation_callback(tmp_path):
             validation_source_id="alpha-source",
         )
         assert run.committed_version == 1
+
+
+def test_evaluator_configuration_cannot_change_after_round_reservation(tmp_path):
+    with SQLiteKnowledgeStore(tmp_path / "config-change.sqlite", {}) as store:
+        framework = _framework(store)
+
+        def mutate_config(_candidate):
+            framework.retention_budget = 0.2
+            return _validation("config-change")
+
+        with pytest.raises(RuntimeError, match="configuration changed"):
+            framework.evaluate_and_apply_sequential(
+                Candidate("config-change", "attempt config mutation"),
+                _discovery,
+                mutate_config,
+                evaluator_digest=hashlib.sha256(b"frozen-evaluator-v1").hexdigest(),
+                validation_source_id="config-source",
+            )
+        assert store.current.version == 0
+        assert store.sequential_rounds[0]["status"] == "abstained"
+        assert len(store.sequential_units) == 60
 
 
 def test_failed_validation_abstains_but_consumes_round_source_and_units(tmp_path):
