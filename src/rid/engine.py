@@ -30,10 +30,14 @@ class RIDRun:
 class RIDFramework:
     """Coordinate proposals, evaluation, and guarded state commits.
 
-    The one-stage evaluate_and_apply API is exploratory. For confirmatory
-    experiments, prefer evaluate_and_apply_validated with disjoint discovery
-    and validation task episodes. The API cannot prove sample independence;
-    that property belongs to the experimental protocol.
+    The one-stage evaluate_and_apply API is exploratory. The
+    evaluate_and_apply_validated API adds a one-run fresh validation pass but
+    does not provide time-uniform control across repeated adaptive calls.
+    For repeated adaptive commits, use evaluate_and_apply_sequential with a
+    SQLiteKnowledgeStore, frozen evaluator/configuration digest, unique source
+    ID, and unique independent sampling-unit IDs. The engine enforces local
+    non-reuse and atomicity; it cannot prove scientific independence, holdout
+    freshness, or range validity.
 
     confidence_method="hoeffding" requires caller-declared deterministic
     ranges for future gains and old-task damages. Its finite-sample guarantee
