@@ -11,7 +11,7 @@ The following pieces exist and have distinct responsibilities:
 1. `rid.benchmarks.structural_intervention` defines `StructuralGraph`, ordered add/remove/update operations, atomic immutable application, canonical before/after hashes, inverse operations, candidate-payload decoding, and a commit-transform factory.
 2. `rid.benchmarks.structural_episode` orchestrates discovery, validation, and delayed query evaluation across no-change, random, greedy, and RID policies.
 3. `rid.structural_bridge.StructuralLearningBridge` evaluates edits against the older `rid.structure.RIDStructure` representation and can commit an accepted edit to versioned RID state.
-4. The PyG adapter described by `docs/research/STRUCTURAL_INTERVENTION_EXECUTOR.md` materializes supported edits on cloned graph objects, but its documented scope does not include learner adaptation or future-task/retention measurement.
+4. The current runtime does **not** ship the historical GOOD-PCBA/PyG dataset adapters. `tests/test_release_workflow_safety.py` explicitly asserts that `goodpcba_gnn.py`, `goodpcba_episode.py`, and related retired modules are absent and cannot be imported. The executor documentation's statement that a separate PyG adapter 'now maps' molecular `Data` objects is stale; it is corrected in this branch. No generic PyG materializer is currently demonstrated by the runtime source.
 
 These components are not yet a demonstrated, single, tested pipeline.
 
@@ -48,9 +48,9 @@ The module documentation explicitly says it edits a canonical graph value, not a
 
 They have different classes, schemas, and operation models. The older `src/rid/structural_bridge.py` imports the former; the benchmark executor imports the latter. Do not pass one type to the other or imply their hashes/state formats are interchangeable. A conversion must be explicit, loss-aware, and tested.
 
-### 5. Existing PyG adapter scope is narrower than end-to-end learning
+### 5. Dataset-specific PyG runtime adapter is retired
 
-`docs/research/STRUCTURAL_INTERVENTION_EXECUTOR.md` says the PyG adapter clones and edits supported molecular `Data` objects, preserves supported node/label/edge metadata, and fails closed for unsupported edge-aligned metadata. It also explicitly says it does not adapt a GNN or measure future-task/retention outcomes.
+The current source-tree safety test explicitly checks that the old GOOD-PCBA GNN, loader, intervention, and episode modules are absent and unresolvable. Historical research documents describe capabilities that existed in an earlier revision; they are not proof that those modules are present on current `main`. The generic immutable `StructuralGraph` executor remains, but no shipped PyG graph materializer or learner adapter was found in the current runtime tree.
 
 ## Required integration contract
 
@@ -133,7 +133,8 @@ Synthetic fixtures are appropriate for these software tests. They are not confir
 - Immutable graph-value edit primitive: implemented.
 - Versioned graph-state commit transform: implemented.
 - Episode policy orchestration: implemented.
-- PyG graph materialization: documented as implemented for supported metadata.
+- Historical GOOD-PCBA/PyG adapter: retired and absent from current runtime source.
+- Generic PyG graph materialization: not demonstrated by current runtime source.
 - Actual model adaptation integrated into the episode runner: **not demonstrated**.
 - Query-label isolation against callback closure/process side channels: **not demonstrated**.
 - End-to-end real-data few-shot transfer: **not demonstrated**.
