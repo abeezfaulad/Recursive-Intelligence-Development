@@ -1,6 +1,6 @@
 # RIDPy 2.0.0 public API and compatibility policy
 
-**Status:** Prepared for the RIDPy 2.0.0 software release. This policy becomes effective only when the stable 2.0.0 package is published. It governs the 2.x supported Python API, not research validity or production suitability.
+**Status:** Effective for the RIDPy 2.0.0 software release. This policy governs the 2.x supported Python API, not research validity or production suitability.
 
 ## Supported Python surface
 
