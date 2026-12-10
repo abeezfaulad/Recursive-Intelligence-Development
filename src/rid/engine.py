@@ -339,7 +339,7 @@ class RIDFramework:
             except ValueError:
                 # Reused unit IDs are already consumed by an earlier round;
                 # still finalize this round and consume its unique source ID.
-                self.knowledge.abstain_sequential_round(round_index)
+                store.abstain_sequential_round(round_index)
 
         sample_units = ()
         try:
