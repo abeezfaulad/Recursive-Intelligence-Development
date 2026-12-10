@@ -2,24 +2,21 @@
 
 **Audit date:** 2026-12-06  
 **Repository revision inspected:** `03239eaeb45a3c6a69337eed8133c30902674124b4b615d8f3a062e5801883cc`  
-**Status:** engineering audit and experiment contract; not a preregistered study and not experimental evidence of RID benefit.
+**Status:** historical engineering audit snapshot; its GOOD-PCBA adapter references describe an earlier revision. Dataset-specific GOOD-PCBA runtime modules have since been retired and are asserted absent by `tests/test_release_workflow_safety.py`. This document is not a current runtime inventory, preregistered study, or experimental evidence of RID benefit.
 
 ## Executive finding
 
 The repository has the pieces needed to build a defensible experiment, but it does not yet contain an end-to-end experiment in which RID chooses and applies graph-structural interventions to a few-shot learner and is compared against matched controls on held-out future-task queries.
 
-This distinction matters. The current code has (a) a working GOOD-PCBA GNN adapter and split-preserving loader, (b) a generic RID candidate-evaluation/selection engine, (c) synthetic few-shot graph stability experiments, and (d) cluster-aware inference/provenance helpers. These components are not yet connected into one scientific experiment.
+This distinction matters. At the time of this historical audit, the code included a GOOD-PCBA GNN adapter and split-preserving loader. Those dataset-specific modules have since been removed from the distributed runtime. The current runtime retains the generic RID candidate-evaluation/selection engine, synthetic few-shot graph stability experiments, and cluster-aware inference/provenance helpers. These components are not connected into one scientific experiment.
 
 Do not describe the current GOOD-PCBA smoke or synthetic stability benchmark as evidence that RID improves future learning.
 
 ## Code-level findings
 
-### 1. GOOD-PCBA adapter
+### 1. Historical GOOD-PCBA adapter (retired)
 
-- `src/rid/benchmarks/gnn_lab/goodpcba_gnn.py` implements a two-layer GCN, masked multi-label loss, training, and evaluation.
-- `src/rid/benchmarks/gnn_lab/goodpcba_loader.py` loads the preflight outputs and constructs disjoint train/discovery/validation partitions with scaffold-group checks.
-- `src/rid/benchmarks/gnn_lab/goodpcba_smoke.py` trains one fixed GCN on a small subset and reports discovery/validation metrics.
-- The adapter currently has no intervention parameter or callback that changes graph structure, message-passing operators, or model structure. The smoke path does not call `RIDFramework`.
+The earlier revision included `goodpcba_gnn.py`, `goodpcba_loader.py`, and `goodpcba_smoke.py`. These files are no longer present in the current runtime tree. `tests/test_release_workflow_safety.py` explicitly asserts their absence, along with the retired GOOD-PCBA episode/intervention modules. The following bullets describe the historical state only: the former adapter trained/evaluated a fixed GNN, lacked a graph-structural intervention integration, and did not connect the smoke path to `RIDFramework`. Do not import or cite those retired modules as current capabilities.
 
 ### 2. RID selection engine
 

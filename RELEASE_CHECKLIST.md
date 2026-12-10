@@ -2,22 +2,22 @@
 
 For the current V2 scope and release decision, see [RID V2 release-readiness audit](docs/release/RID_V2_RELEASE_READINESS.md). This is a separate V2 plan; it does not change the published RIDPy 1.0.0 release status below.
 
-## RIDPy V2 stable-release gate — current status (2026-12-09)
+## RIDPy V2 stable-release gate — current status (2026-12-10)
 
-**NOT READY — STOP.** Updated 2026-12-10. This section supersedes the older 0.3.x and V1 release notes below for any V2 decision. Those entries are historical records, not current V2 authorization.
+**NOT READY — STOP.** The public PyPI package is `ridpy==1.0.0`; current `main` source metadata is an unpublished `2.0.0a1` candidate. No stable V2 tag, GitHub Release, or `2.0.0` wheel/sdist exists.
 
-- **Target:** `ridpy==2.0.0`; main still reports `1.0.0`. No stable V2 tag, release, or exact `2.0.0` wheel/sdist exists.
-- **Integration:** draft PR #125 carries the five-module runtime, LKR atomicity, FLIS v2 spec/adapter, Rust and TypeScript finite-set kernels, numerical audit, licensing boundary, dataset retirement, and non-publishing release workflow. Its exact-head combined CI is still running; green specialist PRs are not a substitute.
-- **Publication safety:** main still has the old tag-triggered publisher until the safety change is integrated. The PR #125 branch replaces it with manual validation-only behavior. Do not create or push a V2 tag.
-- **Dataset boundary:** GOOD-PCBA is retired; 128 PubChem assay source terms remain unresolved. OGB MolHIV rights are not cleared. The V2 candidate removes both dataset workflows and package entry points/extras where applicable. Do not run or redistribute either dataset.
-- **Scientific evidence:** S1–S6 remain NOT PASSED. Synthetic results and historical OGB/GOOD-PCBA smoke runs do not prove real-data transfer or superiority.
-- **Numerical proof:** General FLIS F-13 remains open. A uniform, design-derived third-derivative bound is now proved and implemented for affine-logit binary logistic loss only. The approximation API still accepts caller-supplied baseline gradient/Hessian values, whose numerical/estimation errors are not certified; nonlinear logits, neural/GNN models, multiclass losses, and independent mathematical review remain open. The implementation is not a general machine-checked interval-arithmetic certificate.
-- **Cross-language scope:** Rust and TypeScript currently implement the finite-set FLIS kernel only, not all five RID modules.
-- **Independent review:** no independent review of the final combined integration has been recorded.
-- **Repository controls:** `main` is confirmed unprotected (`protected=false`, protection disabled, required-status-check enforcement off; no rulesets were returned). The integration cannot write repository administration settings. A repository administrator must configure and independently verify branch/tag protections; the current integration branch is also unprotected.
-- **Authorization:** no merge, stable tag, GitHub Release, or PyPI publication has been authorized or performed by this run.
+- **Integration:** parent PR #125 and remediation PR #135 are merged into `main`. Scientific validation bridge PR #139 is also merged. PR #140's audit work and PR #141's adapter work are consolidated in draft PR #143; its exact-head CI and review are still required.
+- **Structural learner path:** PR #143 adds a deterministic backend-independent ridge adapter that materializes graph edits into learner inputs and uses support-only adaptation with delayed query evaluation. It is a synthetic software integration fixture, not a GNN, real-data benchmark, or transfer result.
+- **Publication safety:** `.github/workflows/release.yml` is manual, read-only, and non-publishing. The repository has no active automatic publisher. A narrowly scoped, protected, tag-bound PyPI Trusted Publishing workflow must be authorized and verified before uploading V2; do not restore an unguarded legacy publisher.
+- **Dataset boundary:** GOOD-PCBA is retired; 128 PubChem assay source terms remain unresolved. OGB MolHIV is not an approved confirmatory source. Do not download, execute, package, or redistribute either dataset.
+- **Scientific evidence:** S1–S6 remain NOT PASSED. Synthetic results and historical dataset smoke runs do not prove real-data transfer or superiority.
+- **Numerical proof:** General FLIS F-13 remains open. The proved design-derived third-derivative bound covers affine-logit binary logistic loss only. Caller-supplied baseline gradient/Hessian error, nonlinear logits, neural/GNN models, multiclass losses, and independent mathematical review remain open.
+- **Cross-language scope:** Rust and TypeScript implement the finite-set FLIS kernel only, not all five RID modules.
+- **Independent review:** final integrated code, mathematics, and security still require independent review.
+- **Repository controls:** `main` is confirmed unprotected and no repository rulesets are active. The stable validation workflow fails closed unless required PR review/checks, administrator enforcement, force-push/deletion restrictions, and `RID_PROTECTION_AUDIT_TOKEN` are configured. A repository administrator must perform these settings; the connected GitHub tools cannot change them.
+- **Authorization:** no stable V2 tag or PyPI publication has been performed.
 
-Proceed only after the exact combined PR #125 head passes all CI, an independent reviewer approves the integrated diff, scientific and numerical blockers are explicitly accepted or closed with evidence, repository protections are verified, a clean exact-commit `2.0.0` candidate is built and hashed, and the owner explicitly authorizes release.
+Proceed only after PR #143 passes exact-head CI and review, an administrator configures and verifies repository protection and the required secret, a protected Trusted Publishing path is tested, version metadata is frozen at `2.0.0`, the exact wheel/sdist pass clean-environment checks, and the owner explicitly authorizes publication.
 
 ## RIDPy 1.0.0 software release
 

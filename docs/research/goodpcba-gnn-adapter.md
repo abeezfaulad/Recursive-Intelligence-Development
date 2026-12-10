@@ -1,5 +1,7 @@
 # GOOD-PCBA multi-label GNN adapter
 
+> **Archived status (2026-12-10):** this GOOD-PCBA model adapter is historical. Its dataset-specific runtime module has been removed from current `main` under the retired-dataset decision; do not treat the code examples as a supported installable API.
+
 **Status:** reusable model, masked loss, and metrics implemented. Dataset-scale training and confirmatory experiments remain pending.
 
 ## Design

@@ -1,5 +1,7 @@
 # GOOD-PCBA structural intervention adapter
 
+> **Archived status (2026-12-10):** this describes a historical GOOD-PCBA graph adapter. The adapter module is absent from current `main`; the document is retained as a design/evidence record only, not a supported runtime API.
+
 This adapter translates a PyTorch Geometric molecular `Data` object into RID's
 canonical directed graph representation, applies a validated immutable
 intervention, and materializes a new `Data` clone.

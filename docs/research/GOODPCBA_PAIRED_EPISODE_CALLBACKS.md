@@ -1,4 +1,6 @@
-# GOOD-PCBA paired episode callbacks
+# GOOD-PCBA paired episode callbacks (archived)
+
+> **Archived status:** this describes a historical callback implementation. `rid.benchmarks.goodpcba_episode` and related GOOD-PCBA runtime modules are intentionally absent from current `main`; `tests/test_release_workflow_safety.py` asserts they cannot be imported. Do not treat the examples below as executable current APIs.
 
 `make_goodpcba_episode_callbacks` creates the two callbacks consumed by
 `run_matched_structural_episode`:
@@ -132,7 +134,7 @@ not itself prove statistical independence or representativeness.
 
 ## Built-in few-shot graph adaptation
 
-The optional GNN module exposes `adapt_goodpcba_gnn` and
+The historical GNN module exposed `adapt_goodpcba_gnn` and
 `goodpcba_per_graph_losses`. The adaptation helper accepts a PyG
 `Data`, `Batch`, or non-empty sequence of graphs and performs a fixed
 number of full-support-batch Adam steps using observed assay labels only.
