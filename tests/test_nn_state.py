@@ -131,6 +131,7 @@ def test_model_state_rejects_non_integer_dimensions_and_boolean_schema_version()
         ("input_dim", 2.0),
         ("output_dim", 2.0),
         ("hidden_dims", (True,)),
+        ("hidden_dims", (1.0,)),
         ("schema_version", True),
     ):
         with pytest.raises(ValueError):
@@ -151,3 +152,9 @@ def test_torch_model_rejects_boolean_dimensions(kwargs):
 
     with pytest.raises(ValueError, match="positive integer"):
         RIDTorchModel(**kwargs)
+
+
+def test_model_state_rejects_single_output_classification():
+    state = RIDModel(2, 2, hidden_dims=(3,)).export_state()
+    with pytest.raises(ValueError, match="output_dim"):
+        replace(state, output_dim=1)
