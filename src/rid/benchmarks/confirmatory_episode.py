@@ -7,13 +7,13 @@ the IDs or prove that callback closures do not retain hidden query labels.
 """
 from __future__ import annotations
 
-from typing import Any, Sequence
+from typing import Sequence
 
 from rid.benchmarks.structural_episode import (
-    StructuralEpisode,
-    StructuralEpisodeResult,
     MeasureCandidate,
     QueryEvaluator,
+    StructuralEpisode,
+    StructuralEpisodeResult,
     run_matched_structural_episode,
 )
 from rid.core.evaluation import Candidate
