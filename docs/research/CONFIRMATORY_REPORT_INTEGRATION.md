@@ -14,7 +14,9 @@ contain resolved source commit/package/environment-lock identity, dataset
 version/licence/terms and explicit provenance + untouched-identity attestations,
 the target population and independent cluster definition, primary comparator
 and metric, margins, alpha, bounds, missingness/stopping/multiplicity policy,
-and SHA-256 records for the outcomes CSV and frozen preregistration artifact.
+and SHA-256 records for the outcomes CSV, frozen preregistration artifact, and
+environment lock. The environment-lock digest is checked against the source
+identity field rather than merely echoed.
 Artifact paths must be relative to and remain inside the manifest directory.
 Any `TBD`, `TODO`, `pending`, or `unknown` required string is rejected.
 
