@@ -373,3 +373,19 @@ The five modules remain evaluator-driven research components. Rust and TypeScrip
 ### Release decision
 
 **RIDPy V2 is not yet publishable as stable `2.0.0`.** The next software-release path is an experimental software release, with explicit limitations, after PR #143 is merged, the administrator-only protection requirements are satisfied, the protected Trusted Publishing path is verified, and exact-tag clean-install validation passes. Scientific validation remains a separate, unfinished program.
+
+
+## 16. V2 release-preparation branch (2026-12-10)
+
+PR #143 has been merged into `main` at commit `99cc9ecd8170d0357e6e27ac72202f2d51c87fe846b9ab67df3c1092364dea28`. Its exact-head PR checks passed for Python 3.10–3.13 compatibility, package build and wheel installation, benchmark/tests, PyTorch backend, and optional GCN/GAT smoke. The post-merge main-branch supply-chain and CI workflows must also complete successfully on the merge commit.
+
+The separate branch `release/ridpy-v2.0.0-preparation` prepares the stable package version and publication controls:
+
+- `pyproject.toml`, `rid.__version__`, and `CITATION.cff` are aligned at `2.0.0` on the release branch; `main` remains at unpublished `2.0.0a1` until the release-preparation PR is merged.
+- Release notes, a V1-to-V2 migration guide, and a protected publication runbook are added.
+- A single manual-only `pypi-publish.yml` workflow is prepared. It requires protected `main`, a tag ruleset blocking updates/deletion, an annotated `v2.0.0` tag reachable from `main`, the read-only `RID_PROTECTION_AUDIT_TOKEN` secret, and human approval through the `pypi` environment. Its third-party actions are pinned to full commit SHAs; the PyPA publisher action is pinned to its verified v1.14.3 commit.
+- The publication workflow is separate from the manual non-publishing validation workflow. No tag has been created and no upload has been triggered.
+
+**Remaining external actions:** configure main branch protection and the release-tag ruleset; add the read-only Actions secret; configure the protected `pypi` environment and PyPI Trusted Publisher identity; review and merge the release-preparation PR; validate the exact tag; then obtain explicit owner approval before publishing. The connected GitHub code-management interface cannot write branch-protection/ruleset settings or create external PyPI Trusted Publisher configuration.
+
+**Research boundary unchanged:** S1–S6 remain NOT PASSED; general FLIS F-13 remains open; no scientific superiority or production-readiness claim is justified.
