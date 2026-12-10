@@ -255,6 +255,7 @@ class RIDFramework:
             raise ValueError("sequential commits require deterministic outcome bounds")
         required_store_methods = (
             "reserve_sequential_round",
+            "record_sequential_alpha",
             "abstain_sequential_round",
             "apply_sequential_transaction",
         )
@@ -286,6 +287,16 @@ class RIDFramework:
             self.knowledge.abstain_sequential_round(round_index)
             raise
 
+        def abstain_round(units=()):
+            try:
+                self.knowledge.abstain_sequential_round(
+                    round_index, sample_units=units
+                )
+            except ValueError:
+                # Reused unit IDs are already consumed by an earlier round;
+                # still finalize this round and consume its unique source ID.
+                self.knowledge.abstain_sequential_round(round_index)
+
         sample_units = ()
         try:
             validation_samples = validation_evaluator(proposed.candidate)
@@ -311,16 +322,12 @@ class RIDFramework:
                 old_task_damage_bounds=self.old_task_damage_bounds,
             )
         except Exception:
-            self.knowledge.abstain_sequential_round(
-                round_index, sample_units=sample_units
-            )
+            abstain_round(sample_units)
             raise
 
         reports = discovery + (validation,)
         if not validation.accepted:
-            self.knowledge.abstain_sequential_round(
-                round_index, sample_units=sample_units
-            )
+            abstain_round(sample_units)
             return RIDRun(reports, None, None, round_index)
 
         def build_patch(current_state, next_version):
@@ -347,9 +354,7 @@ class RIDFramework:
                 sample_units=sample_units,
             )
         except RetentionBudgetExceeded:
-            self.knowledge.abstain_sequential_round(
-                round_index, sample_units=sample_units
-            )
+            abstain_round(sample_units)
             rejected = replace(
                 validation,
                 accepted=False,
@@ -357,13 +362,7 @@ class RIDFramework:
             )
             return RIDRun(discovery + (rejected,), None, None, round_index)
         except Exception as exc:
-            try:
-                self.knowledge.abstain_sequential_round(
-                    round_index, sample_units=sample_units
-                )
-            except ValueError:
-                # A duplicate unit may already belong to an earlier round.
-                self.knowledge.abstain_sequential_round(round_index)
+            abstain_round(sample_units)
             from rid.lkr.store import ConcurrentKnowledgeUpdate
             if isinstance(exc, ConcurrentKnowledgeUpdate):
                 rejected = replace(
