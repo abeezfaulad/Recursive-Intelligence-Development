@@ -128,6 +128,28 @@ def test_all_third_party_workflow_actions_are_pinned_to_full_commit_shas():
     assert not mutable, "Workflow actions must use immutable 40-character SHAs:\n" + "\n".join(mutable)
 
 
+def test_hosted_workflow_actions_use_node24_compatible_pinned_releases():
+    expected = {
+        "actions/checkout": "3d3c42e5aac5ba805825da76410c181273ba90b1",
+        "actions/setup-python": "6d4fd22b20465ccc0f7354476588e8df7c9ca0e0",
+        "actions/setup-node": "8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce",
+        "actions/upload-artifact": "cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+    }
+    import re
+
+    seen = set()
+    for path in sorted(WORKFLOWS.glob("*.yml")) + sorted(WORKFLOWS.glob("*.yaml")):
+        for line in path.read_text(encoding="utf-8").splitlines():
+            match = re.match(r"\\s*uses:\\s*([^@\\s]+)@([0-9a-f]{40})", line)
+            if not match:
+                continue
+            action, revision = match.groups()
+            if action in expected:
+                assert revision == expected[action], f"{path}: {action} must use the Node 24-compatible pin"
+                seen.add(action)
+    assert seen == set(expected), f"Expected all hosted actions to be present, found {seen}"
+
+
 def test_release_workflows_have_no_write_permissions():
     for path in sorted(WORKFLOWS.glob("*.yml")) + sorted(WORKFLOWS.glob("*.yaml")):
         lowered = path.read_text(encoding="utf-8").lower()
