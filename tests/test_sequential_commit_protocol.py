@@ -1,0 +1,191 @@
+import hashlib
+
+import pytest
+
+from rid import Candidate, RIDFramework, SQLiteKnowledgeStore
+
+
+def _framework(store):
+    return RIDFramework(
+        {},
+        knowledge_store=store,
+        confidence_method="hoeffding",
+        future_gain_bounds=(0.0, 1.0),
+        old_task_damage_bounds=(0.0, 0.2),
+        familywise_alpha=0.05,
+        retention_budget=0.1,
+    )
+
+
+def _discovery(_candidate):
+    return {
+        "future_gains": [0.95] * 30,
+        "old_task_damages": [0.001] * 30,
+    }
+
+
+def _validation(prefix="round-one", gain=0.95):
+    return {
+        "future_gains": [gain] * 30,
+        "old_task_damages": [0.001] * 30,
+        "future_unit_ids": [f"{prefix}-future-{i}" for i in range(30)],
+        "old_task_unit_ids": [f"{prefix}-retention-{i}" for i in range(30)],
+    }
+
+
+def _run(framework, candidate, validation, *, source="source-one"):
+    return framework.evaluate_and_apply_sequential(
+        candidate,
+        _discovery,
+        lambda _candidate: validation,
+        evaluator_digest=hashlib.sha256(b"frozen-evaluator-v1").hexdigest(),
+        validation_source_id=source,
+    )
+
+
+def test_sequential_round_commits_state_and_validation_ledger_atomically(tmp_path):
+    path = tmp_path / "sequential.sqlite"
+    candidate = Candidate("sequential-commit", "commit under sequential coverage")
+    with SQLiteKnowledgeStore(path, {"initial": True}) as store:
+        run = _run(_framework(store), candidate, _validation())
+        assert run.selected is not None
+        assert run.committed_version == 1
+        assert run.sequential_round_index == 1
+        assert store.current.state["last_applied_candidate"] == candidate.candidate_id
+        assert store.sequential_rounds[0]["status"] == "committed"
+        assert len(store.sequential_units) == 60
+        assert {item["round_index"] for item in store.sequential_units} == {1}
+
+    with SQLiteKnowledgeStore(path) as reopened:
+        assert reopened.current.version == 1
+        assert reopened.sequential_rounds[0]["status"] == "committed"
+        assert len(reopened.sequential_units) == 60
+
+
+def test_failed_validation_abstains_but_consumes_round_source_and_units(tmp_path):
+    with SQLiteKnowledgeStore(tmp_path / "abstain.sqlite", {}) as store:
+        run = _run(
+            _framework(store),
+            Candidate("sequential-reject", "reject weak future gain"),
+            _validation("weak", gain=0.2),
+            source="weak-source",
+        )
+        assert run.selected is None
+        assert run.committed_version is None
+        assert run.sequential_round_index == 1
+        assert store.current.version == 0
+        assert store.sequential_rounds[0]["status"] == "abstained"
+        assert len(store.sequential_units) == 60
+
+
+def test_validation_source_cannot_be_reused(tmp_path):
+    with SQLiteKnowledgeStore(tmp_path / "source-replay.sqlite", {}) as store:
+        framework = _framework(store)
+        _run(framework, Candidate("first", "first"), _validation(), source="same-source")
+        with pytest.raises(ValueError, match="already been consumed"):
+            _run(
+                framework,
+                Candidate("second", "second"),
+                _validation("second"),
+                source="same-source",
+            )
+        assert [item["status"] for item in store.sequential_rounds] == ["committed"]
+
+
+def test_sampling_units_cannot_be_reused_across_sources(tmp_path):
+    with SQLiteKnowledgeStore(tmp_path / "unit-replay.sqlite", {}) as store:
+        framework = _framework(store)
+        _run(framework, Candidate("first-unit", "first"), _validation(), source="source-a")
+        reused = _validation("new-source")
+        reused["future_unit_ids"][0] = "round-one-future-0"
+        with pytest.raises(ValueError, match="already been consumed"):
+            _run(
+                framework,
+                Candidate("second-unit", "second"),
+                reused,
+                source="source-b",
+            )
+        assert store.current.version == 1
+        assert [item["status"] for item in store.sequential_rounds] == [
+            "committed", "abstained"
+        ]
+
+
+def test_callback_failure_consumes_reserved_round_and_source(tmp_path):
+    with SQLiteKnowledgeStore(tmp_path / "callback-failure.sqlite", {}) as store:
+        framework = _framework(store)
+        candidate = Candidate("callback-failure", "callback failure")
+        def fail(_candidate):
+            raise RuntimeError("validation source unavailable")
+
+        with pytest.raises(RuntimeError, match="source unavailable"):
+            framework.evaluate_and_apply_sequential(
+                candidate,
+                _discovery,
+                fail,
+                evaluator_digest=hashlib.sha256(b"frozen-evaluator-v1").hexdigest(),
+                validation_source_id="failed-source",
+            )
+        assert store.sequential_rounds[0]["status"] == "abstained"
+        with pytest.raises(ValueError, match="already been consumed"):
+            _run(
+                framework,
+                Candidate("retry", "retry"),
+                _validation("retry"),
+                source="failed-source",
+            )
+
+
+def test_failed_sqlite_commit_abstains_and_keeps_validation_units_consumed(tmp_path):
+    import sqlite3
+
+    with SQLiteKnowledgeStore(tmp_path / "atomic-failure.sqlite", {}) as store:
+        store._db.execute(
+            """
+            CREATE TRIGGER fail_sequential_commit
+            BEFORE INSERT ON versions
+            WHEN NEW.version = 1
+            BEGIN
+                SELECT RAISE(ABORT, 'injected sequential commit failure');
+            END;
+            """
+        )
+        framework = _framework(store)
+        with pytest.raises(sqlite3.IntegrityError, match="injected sequential commit failure"):
+            _run(
+                framework,
+                Candidate("atomic-failure", "atomic failure"),
+                _validation("atomic"),
+            )
+        assert store.current.version == 0
+        assert store.sequential_rounds[0]["status"] == "abstained"
+        assert len(store.sequential_units) == 60
+        store._db.execute("DROP TRIGGER fail_sequential_commit")
+
+
+def test_sequential_api_requires_durable_store_and_sha256_digests(tmp_path):
+    in_memory = RIDFramework(
+        {},
+        confidence_method="hoeffding",
+        future_gain_bounds=(0.0, 1.0),
+        old_task_damage_bounds=(0.0, 0.2),
+    )
+    with pytest.raises(TypeError, match="durable SQLiteKnowledgeStore"):
+        in_memory.evaluate_and_apply_sequential(
+            Candidate("memory", "memory"),
+            _discovery,
+            lambda _candidate: _validation(),
+            evaluator_digest="a" * 64,
+            validation_source_id="memory-source",
+        )
+
+    with SQLiteKnowledgeStore(tmp_path / "digest.sqlite", {}) as store:
+        with pytest.raises(ValueError, match="SHA-256"):
+            _framework(store).evaluate_and_apply_sequential(
+                Candidate("bad-digest", "bad digest"),
+                _discovery,
+                lambda _candidate: _validation(),
+                evaluator_digest="not-a-digest",
+                validation_source_id="digest-source",
+            )
+        assert store.sequential_rounds == ()
