@@ -352,7 +352,7 @@ This section supersedes stale branch/PR status snapshots in sections 13–14 whe
 - The Scientific Validation Bridge PR #139 is merged into `main`. It defines the few-shot transfer estimand and S1–S6 evidence boundaries; it does not pass any scientific gate.
 - PR #128 was closed without merging. The current `.github/workflows/release.yml` is a manual, read-only stable-tag validation workflow and does not publish artifacts. Repository-wide release-safety tests reject automatic package publication and mutable release-tag operations.
 - Public PyPI currently lists `ridpy==1.0.0`; current `main` source metadata is `2.0.0a1` in `pyproject.toml` and `rid.__version__`. The V2 alpha candidate is not published. Do not describe it as stable `2.0.0`.
-- PR #140's latest exact-head CI completed successfully after a transient stale-commit documentation assertion failure. PR #143 consolidates its retired-dataset documentation corrections with a deterministic structural-to-ridge learner integration. PR #143 is still under CI/review and must not be treated as merged.
+- PR #140's latest exact-head CI completed successfully after a transient stale-commit documentation assertion failure. PR #143 consolidated the retired-dataset documentation corrections with a deterministic structural-to-ridge learner integration; it has since been merged. PR #143 was still under CI/review at this snapshot; it has since been merged. See section 16 for the current release-preparation state.
 
 ### Engineering integration scope
 
