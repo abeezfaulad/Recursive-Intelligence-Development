@@ -1,4 +1,6 @@
-# GOOD-PCBA RID experiment: design contract and remaining gates
+# GOOD-PCBA RID experiment: historical design contract and remaining gates
+
+> **Archived status:** GOOD-PCBA is retired from the active RID runtime. Dataset-specific adapters and entry points are intentionally absent; see `tests/test_release_workflow_safety.py`. This document preserves historical design constraints only and is not an executable current integration guide.
 
 ## Purpose
 
@@ -44,9 +46,9 @@ Therefore, the default batch transform is currently an adapter demonstration, no
 
 ## Current status
 
-- Categorical bond-aware GINE: implemented and smoke-tested on the pinned archive.
-- Separate future/retention sample sizes: implemented and covered by tests.
-- Bidirected molecular edge invariant: implemented and covered by tests.
+- Categorical bond-aware GINE: historical implementation; its dataset-specific runtime module has been retired.
+- Separate future/retention sample sizes: implemented in the generic episode/engine contracts and covered by tests.
+- Bidirected molecular edge invariant: historical adapter behavior; no current GOOD-PCBA runtime adapter is shipped.
 - Chemistry-aware validation: not implemented.
 - Graph-local candidate proposal family: not implemented.
 - Full matched multi-policy episode study: not run.
