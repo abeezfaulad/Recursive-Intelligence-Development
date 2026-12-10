@@ -270,6 +270,7 @@ class RIDFramework:
             return RIDRun(discovery, None, None)
 
         candidate_digest = self._candidate_digest(proposed.candidate)
+        familywise_alpha = self.familywise_alpha
         reservation = self.knowledge.reserve_sequential_round(
             candidate_digest=candidate_digest,
             evaluator_digest=evaluator_digest,
@@ -277,6 +278,13 @@ class RIDFramework:
             expected_version=expected_version,
         )
         round_index = reservation["round_index"]
+        try:
+            alpha_allocation = self.knowledge.record_sequential_alpha(
+                round_index, familywise_alpha=familywise_alpha
+            )
+        except Exception:
+            self.knowledge.abstain_sequential_round(round_index)
+            raise
 
         sample_units = ()
         try:
@@ -286,7 +294,7 @@ class RIDFramework:
                 gains,
                 damages,
                 round_index=round_index,
-                familywise_alpha=self.familywise_alpha,
+                familywise_alpha=familywise_alpha,
                 future_gain_bounds=self.future_gain_bounds,
                 old_task_damage_bounds=self.old_task_damage_bounds,
             )
@@ -298,7 +306,7 @@ class RIDFramework:
                 retention_budget=self.retention_budget,
                 confidence_z=self.confidence_z,
                 confidence_method="hoeffding",
-                confidence_alpha=bounds["per_claim_alpha"],
+                confidence_alpha=alpha_allocation["per_claim_alpha"],
                 future_gain_bounds=self.future_gain_bounds,
                 old_task_damage_bounds=self.old_task_damage_bounds,
             )
@@ -335,6 +343,7 @@ class RIDFramework:
                 validation,
                 build_patch,
                 candidate_digest=candidate_digest,
+                evaluator_digest=evaluator_digest,
                 sample_units=sample_units,
             )
         except RetentionBudgetExceeded:
