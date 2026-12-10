@@ -264,31 +264,11 @@ class RIDFramework:
         and caller-declared independence remain protocol assertions; software
         cannot infer scientific independence from strings.
         """
-        if self.confidence_method != "hoeffding":
-            raise ValueError("sequential commits require confidence_method='hoeffding'")
-        if self.future_gain_bounds is None or self.old_task_damage_bounds is None:
-            raise ValueError("sequential commits require deterministic outcome bounds")
-        required_store_methods = (
-            "reserve_sequential_round",
-            "record_sequential_alpha",
-            "abstain_sequential_round",
-            "apply_sequential_transaction",
-        )
-        if any(not callable(getattr(self.knowledge, name, None)) for name in required_store_methods):
-            raise TypeError("sequential commits require a durable SQLiteKnowledgeStore")
-        if not callable(discovery_evaluator) or not callable(validation_evaluator):
-            raise TypeError("discovery_evaluator and validation_evaluator must be callable")
-
-        expected_version = self.knowledge.current.version
-        discovery = self._evaluate((candidate,), discovery_evaluator)
-        proposed = next((item for item in discovery if item.accepted), None)
-        if proposed is None:
-            return RIDRun(discovery, None, None)
-
-        candidate_digest = self._candidate_digest(proposed.candidate)
+        store = self.knowledge
+        confidence_method = self.confidence_method
         familywise_alpha = self.familywise_alpha
-        future_gain_bounds = tuple(self.future_gain_bounds)
-        old_task_damage_bounds = tuple(self.old_task_damage_bounds)
+        future_gain_bounds = tuple(self.future_gain_bounds) if self.future_gain_bounds is not None else None
+        old_task_damage_bounds = tuple(self.old_task_damage_bounds) if self.old_task_damage_bounds is not None else None
         confidence_z = self.confidence_z
         retention_weight = self.retention_weight
         retention_budget = self.retention_budget
@@ -296,7 +276,47 @@ class RIDFramework:
         retention_reference_id = self.retention_reference_id
         commit_transform = self.candidate_commit_transform
 
-        reservation = self.knowledge.reserve_sequential_round(
+        def configuration_unchanged():
+            return (
+                self.knowledge is store
+                and self.confidence_method == confidence_method
+                and self.familywise_alpha == familywise_alpha
+                and (tuple(self.future_gain_bounds) if self.future_gain_bounds is not None else None) == future_gain_bounds
+                and (tuple(self.old_task_damage_bounds) if self.old_task_damage_bounds is not None else None) == old_task_damage_bounds
+                and self.confidence_z == confidence_z
+                and self.retention_weight == retention_weight
+                and self.retention_budget == retention_budget
+                and self.cumulative_retention_budget == cumulative_retention_budget
+                and self.retention_reference_id == retention_reference_id
+                and self.candidate_commit_transform is commit_transform
+            )
+
+        if confidence_method != "hoeffding":
+            raise ValueError("sequential commits require confidence_method='hoeffding'")
+        if future_gain_bounds is None or old_task_damage_bounds is None:
+            raise ValueError("sequential commits require deterministic outcome bounds")
+        required_store_methods = (
+            "reserve_sequential_round",
+            "record_sequential_alpha",
+            "abstain_sequential_round",
+            "apply_sequential_transaction",
+        )
+        if any(not callable(getattr(store, name, None)) for name in required_store_methods):
+            raise TypeError("sequential commits require a durable SQLiteKnowledgeStore")
+        if not callable(discovery_evaluator) or not callable(validation_evaluator):
+            raise TypeError("discovery_evaluator and validation_evaluator must be callable")
+
+        expected_version = store.current.version
+        discovery = self._evaluate((candidate,), discovery_evaluator)
+        if not configuration_unchanged():
+            raise RuntimeError("sequential evaluation configuration changed during discovery")
+        proposed = next((item for item in discovery if item.accepted), None)
+        if proposed is None:
+            return RIDRun(discovery, None, None)
+
+        candidate_digest = self._candidate_digest(proposed.candidate)
+
+        reservation = store.reserve_sequential_round(
             candidate_digest=candidate_digest,
             evaluator_digest=evaluator_digest,
             validation_source_id=validation_source_id,
@@ -304,11 +324,11 @@ class RIDFramework:
         )
         round_index = reservation["round_index"]
         try:
-            alpha_allocation = self.knowledge.record_sequential_alpha(
+            alpha_allocation = store.record_sequential_alpha(
                 round_index, familywise_alpha=familywise_alpha
             )
         except Exception:
-            self.knowledge.abstain_sequential_round(round_index)
+            store.abstain_sequential_round(round_index)
             raise
 
         def abstain_round(units=()):
@@ -333,17 +353,7 @@ class RIDFramework:
                 future_gain_bounds=future_gain_bounds,
                 old_task_damage_bounds=old_task_damage_bounds,
             )
-            if (
-                self.familywise_alpha != familywise_alpha
-                or tuple(self.future_gain_bounds) != future_gain_bounds
-                or tuple(self.old_task_damage_bounds) != old_task_damage_bounds
-                or self.confidence_z != confidence_z
-                or self.retention_weight != retention_weight
-                or self.retention_budget != retention_budget
-                or self.cumulative_retention_budget != cumulative_retention_budget
-                or self.retention_reference_id != retention_reference_id
-                or self.candidate_commit_transform is not commit_transform
-            ):
+            if not configuration_unchanged():
                 raise RuntimeError("sequential evaluation configuration changed after reservation")
             if bounds["per_claim_alpha"] != alpha_allocation["per_claim_alpha"]:
                 raise RuntimeError("computed alpha does not match the durable round allocation")
@@ -354,7 +364,7 @@ class RIDFramework:
                 retention_weight=retention_weight,
                 retention_budget=retention_budget,
                 confidence_z=confidence_z,
-                confidence_method="hoeffding",
+                confidence_method=confidence_method,
                 confidence_alpha=bounds["per_claim_alpha"],
                 future_gain_bounds=future_gain_bounds,
                 old_task_damage_bounds=old_task_damage_bounds,
@@ -388,7 +398,7 @@ class RIDFramework:
             return patch
 
         try:
-            committed = self.knowledge.apply_sequential_transaction(
+            committed = store.apply_sequential_transaction(
                 round_index,
                 validation,
                 build_patch,
