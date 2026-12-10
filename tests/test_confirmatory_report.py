@@ -18,8 +18,11 @@ def _study(tmp_path):
     )
     prereg = tmp_path / "preregistration.md"
     prereg.write_text("# Frozen protocol\n", encoding="utf-8")
+    environment_lock = tmp_path / "requirements.lock"
+    environment_lock.write_text("ridpy==2.0.0\\n", encoding="utf-8")
     outcomes_hash = hashlib.sha256(outcomes.read_bytes()).hexdigest()
     prereg_hash = hashlib.sha256(prereg.read_bytes()).hexdigest()
+    environment_hash = hashlib.sha256(environment_lock.read_bytes()).hexdigest()
     manifest = {
         "schema_version": 1,
         "status": "frozen",
@@ -27,7 +30,7 @@ def _study(tmp_path):
         "source": {
             "commit": "a" * 40,
             "package_version": "2.0.0",
-            "environment_lock_sha256": "b" * 64,
+            "environment_lock_sha256": environment_hash,
         },
         "dataset": {
             "name": "example-source",
@@ -55,6 +58,7 @@ def _study(tmp_path):
         "artifacts": {
             "outcomes_csv": {"path": "outcomes.csv", "sha256": outcomes_hash},
             "preregistration": {"path": "preregistration.md", "sha256": prereg_hash},
+            "environment_lock": {"path": "requirements.lock", "sha256": environment_hash},
         },
     }
     manifest_path = tmp_path / "manifest.json"
@@ -99,4 +103,11 @@ def test_rejects_artifact_path_escape(tmp_path):
     manifest["artifacts"]["outcomes_csv"]["path"] = "../outside.csv"
     manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
     with pytest.raises(ValueError, match="remain inside"):
+        build_confirmatory_analysis_report(manifest_path)
+
+def test_rejects_environment_hash_disagreement(tmp_path):
+    manifest_path, manifest, _ = _study(tmp_path)
+    manifest["source"]["environment_lock_sha256"] = "c" * 64
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(ValueError, match="does not match the verified environment_lock"):
         build_confirmatory_analysis_report(manifest_path)
