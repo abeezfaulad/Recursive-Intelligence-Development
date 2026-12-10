@@ -274,6 +274,12 @@ class SQLiteKnowledgeStore:
             if current_row is None or int(current_row[0]) != expected_version:
                 from .store import ConcurrentKnowledgeUpdate
                 raise ConcurrentKnowledgeUpdate("knowledge version changed before sequential validation")
+            used_source = self._db.execute(
+                "SELECT 1 FROM sequential_rounds WHERE validation_source_id=?",
+                (validation_source_id,),
+            ).fetchone()
+            if used_source is not None:
+                raise ValueError("validation_source_id has already been consumed")
             cursor = self._db.execute(
                 """INSERT INTO sequential_rounds
                    (candidate_digest,evaluator_digest,validation_source_id,expected_version,status)
@@ -296,6 +302,13 @@ class SQLiteKnowledgeStore:
 
     def _insert_sequential_units(self, round_index, sample_units):
         rows = self._validated_unit_rows(round_index, sample_units)
+        for unit_id, _round_index, _role in rows:
+            used = self._db.execute(
+                "SELECT 1 FROM sequential_units WHERE unit_id=?",
+                (unit_id,),
+            ).fetchone()
+            if used is not None:
+                raise ValueError(f"sampling unit {unit_id!r} has already been consumed")
         if rows:
             self._db.executemany(
                 "INSERT INTO sequential_units(unit_id,round_index,role) VALUES(?,?,?)",
