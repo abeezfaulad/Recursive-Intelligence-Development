@@ -1,5 +1,7 @@
 """Integrated, evaluator-driven RID research loop."""
 from collections.abc import Mapping
+import hashlib
+import json
 from copy import deepcopy
 from dataclasses import dataclass, replace
 from math import isfinite
@@ -9,6 +11,7 @@ from rid.asse.selection import rank_candidates
 from rid.sfs import CandidateEvaluation, evaluate_candidate
 from rid.lkr.protocol import KnowledgeStoreProtocol
 from rid.lkr.store import ConcurrentKnowledgeUpdate, VersionedKnowledgeStore
+from rid.core.sequential import sequential_hoeffding_bounds
 from rid.core.retention import (
     LEDGER_KEY,
     RetentionBudgetExceeded,
@@ -21,6 +24,7 @@ class RIDRun:
     evaluations: tuple[CandidateEvaluation, ...]
     selected: CandidateEvaluation | None
     committed_version: int | None
+    sequential_round_index: int | None = None
 
 
 class RIDFramework:
@@ -180,6 +184,180 @@ class RIDFramework:
                 reasons=(*evaluation.reasons, "concurrent_knowledge_update"),
             ), None
         return evaluation, version
+
+    @staticmethod
+    def _candidate_digest(candidate):
+        payload = json.dumps(
+            {
+                "candidate_id": candidate.candidate_id,
+                "description": candidate.description,
+                "cost": candidate.cost,
+                "payload": candidate.payload,
+            },
+            sort_keys=True,
+            separators=(",", ":"),
+            ensure_ascii=False,
+            allow_nan=False,
+        )
+        return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+    @staticmethod
+    def _sequential_sample_units(samples):
+        required = {
+            "future_gains", "old_task_damages",
+            "future_unit_ids", "old_task_unit_ids",
+        }
+        if not isinstance(samples, Mapping) or not required.issubset(samples):
+            raise ValueError(
+                "sequential validation must return future_gains, old_task_damages, "
+                "future_unit_ids, and old_task_unit_ids"
+            )
+        gains = tuple(samples["future_gains"])
+        damages = tuple(samples["old_task_damages"])
+        future_ids = tuple(samples["future_unit_ids"])
+        old_ids = tuple(samples["old_task_unit_ids"])
+        if len(gains) != len(future_ids) or len(damages) != len(old_ids):
+            raise ValueError("each validation observation must have one sampling-unit identifier")
+        if not future_ids or not old_ids:
+            raise ValueError("sequential validation requires non-empty unit identifiers for both claims")
+        if any(not isinstance(value, str) or not value.strip() for value in (*future_ids, *old_ids)):
+            raise ValueError("sampling-unit identifiers must be non-empty strings")
+        if len(set(future_ids)) != len(future_ids) or len(set(old_ids)) != len(old_ids):
+            raise ValueError("sampling-unit identifiers must be unique within each claim")
+        if set(future_ids).intersection(old_ids):
+            raise ValueError("future and retention sampling-unit identifiers must be disjoint")
+        units = tuple((value.strip(), "future_gain") for value in future_ids) + tuple(
+            (value.strip(), "old_task_damage") for value in old_ids
+        )
+        return gains, damages, units
+
+    def evaluate_and_apply_sequential(
+        self,
+        candidate,
+        discovery_evaluator,
+        validation_evaluator,
+        *,
+        evaluator_digest,
+        validation_source_id,
+    ):
+        """Run one fail-closed, durably tracked alpha-spending validation round.
+
+        This API requires SQLiteKnowledgeStore. The caller must supply a SHA-256
+        digest of the frozen evaluator/configuration and a unique validation
+        source ID before validation is opened. The validation callback must
+        return one unique ID per independent sampling unit. These identifiers
+        and caller-declared independence remain protocol assertions; software
+        cannot infer scientific independence from strings.
+        """
+        if self.confidence_method != "hoeffding":
+            raise ValueError("sequential commits require confidence_method='hoeffding'")
+        if self.future_gain_bounds is None or self.old_task_damage_bounds is None:
+            raise ValueError("sequential commits require deterministic outcome bounds")
+        required_store_methods = (
+            "reserve_sequential_round",
+            "abstain_sequential_round",
+            "apply_sequential_transaction",
+        )
+        if any(not callable(getattr(self.knowledge, name, None)) for name in required_store_methods):
+            raise TypeError("sequential commits require a durable SQLiteKnowledgeStore")
+        if not callable(discovery_evaluator) or not callable(validation_evaluator):
+            raise TypeError("discovery_evaluator and validation_evaluator must be callable")
+
+        expected_version = self.knowledge.current.version
+        discovery = self._evaluate((candidate,), discovery_evaluator)
+        proposed = next((item for item in discovery if item.accepted), None)
+        if proposed is None:
+            return RIDRun(discovery, None, None)
+
+        candidate_digest = self._candidate_digest(proposed.candidate)
+        reservation = self.knowledge.reserve_sequential_round(
+            candidate_digest=candidate_digest,
+            evaluator_digest=evaluator_digest,
+            validation_source_id=validation_source_id,
+            expected_version=expected_version,
+        )
+        round_index = reservation["round_index"]
+
+        try:
+            validation_samples = validation_evaluator(proposed.candidate)
+            gains, damages, sample_units = self._sequential_sample_units(validation_samples)
+            bounds = sequential_hoeffding_bounds(
+                gains,
+                damages,
+                round_index=round_index,
+                familywise_alpha=self.familywise_alpha,
+                future_gain_bounds=self.future_gain_bounds,
+                old_task_damage_bounds=self.old_task_damage_bounds,
+            )
+            validation = evaluate_candidate(
+                proposed.candidate,
+                gains,
+                damages,
+                retention_weight=self.retention_weight,
+                retention_budget=self.retention_budget,
+                confidence_z=self.confidence_z,
+                confidence_method="hoeffding",
+                confidence_alpha=bounds["per_claim_alpha"],
+                future_gain_bounds=self.future_gain_bounds,
+                old_task_damage_bounds=self.old_task_damage_bounds,
+            )
+        except Exception:
+            self.knowledge.abstain_sequential_round(round_index)
+            raise
+
+        reports = discovery + (validation,)
+        if not validation.accepted:
+            self.knowledge.abstain_sequential_round(
+                round_index, sample_units=sample_units
+            )
+            return RIDRun(reports, None, None, round_index)
+
+        def build_patch(current_state, next_version):
+            patch = self._patch_for(validation, current_state)
+            if self.cumulative_retention_budget is not None:
+                updated_state = append_retention_record(
+                    current_state,
+                    candidate_id=validation.candidate.candidate_id,
+                    damage_upper_bound=validation.old_task_damage_ucb,
+                    reference_id=self.retention_reference_id,
+                    budget=self.cumulative_retention_budget,
+                    committed_version=next_version,
+                )
+                patch[LEDGER_KEY] = updated_state[LEDGER_KEY]
+            return patch
+
+        try:
+            committed = self.knowledge.apply_sequential_transaction(
+                round_index,
+                validation,
+                build_patch,
+                candidate_digest=candidate_digest,
+                sample_units=sample_units,
+            )
+        except RetentionBudgetExceeded:
+            self.knowledge.abstain_sequential_round(round_index)
+            rejected = replace(
+                validation,
+                accepted=False,
+                reasons=(*validation.reasons, "cumulative_retention_budget_exceeded"),
+            )
+            return RIDRun(discovery + (rejected,), None, None, round_index)
+        except Exception as exc:
+            try:
+                self.knowledge.abstain_sequential_round(round_index)
+            except ValueError:
+                pass
+            from rid.lkr.store import ConcurrentKnowledgeUpdate
+            if isinstance(exc, ConcurrentKnowledgeUpdate):
+                rejected = replace(
+                    validation,
+                    accepted=False,
+                    reasons=(*validation.reasons, "concurrent_knowledge_update"),
+                )
+                return RIDRun(discovery + (rejected,), None, None, round_index)
+            raise
+
+        return RIDRun(reports, validation, committed.version, round_index)
 
     def evaluate_and_apply(self, candidates, evaluator):
         """One-stage exploratory selection; not independent confirmation."""
