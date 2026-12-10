@@ -291,7 +291,7 @@ class SQLiteKnowledgeStore:
                 raise ValueError("validation_source_id has already been consumed")
             cursor = self._db.execute(
                 """INSERT INTO sequential_rounds
-                   (candidate_digest,evaluator_digest,validation_source_id,expected_version,familywise_alpha,per_claim_alpha,status)
+                   (candidate_digest,evaluator_digest,validation_source_id,expected_version,status)
                    VALUES(?,?,?,?, 'reserved')""",
                 (candidate_digest, evaluator_digest, validation_source_id, expected_version),
             )
@@ -477,7 +477,8 @@ class SQLiteKnowledgeStore:
     def sequential_rounds(self):
         rows = self._db.execute(
             """SELECT round_index,candidate_digest,evaluator_digest,
-                      validation_source_id,expected_version,status
+                      validation_source_id,expected_version,familywise_alpha,
+                      per_claim_alpha,status
                FROM sequential_rounds ORDER BY round_index"""
         ).fetchall()
         return tuple({
