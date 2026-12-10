@@ -110,7 +110,12 @@ def test_episode_runner_executes_real_adapter_before_query_evaluation():
     calls = []
 
     def measure(candidate, support_set, future_set, retention_set):
-        calls.append(("measure", candidate.candidate_id))
+        calls.append((
+            "measure",
+            candidate.candidate_id,
+            tuple(example_id for batch in future_set for example_id in batch.example_ids),
+            tuple(example_id for batch in retention_set for example_id in batch.example_ids),
+        ))
         return adapter.measure_candidate(candidate, support_set, future_set, retention_set)
 
     def evaluate_query(candidate, support_set, query_set):
@@ -135,7 +140,15 @@ def test_episode_runner_executes_real_adapter_before_query_evaluation():
     )
 
     first_query = next(i for i, item in enumerate(calls) if item[0] == "query")
-    assert all(kind == "measure" for kind, _ in calls[:first_query])
+    assert all(item[0] == "measure" for item in calls[:first_query])
+
+    discovery_ids = {example_id for batch in future for example_id in batch.example_ids}
+    validation_ids = {example_id for batch in validation for example_id in batch.example_ids}
+    assert discovery_ids.isdisjoint(validation_ids)
+    measured_partitions = [item[2] for item in calls if item[0] == "measure"]
+    assert measured_partitions
+    assert all(set(ids) == discovery_ids for ids in measured_partitions[:len((no_change, edited))])
+    assert all(set(ids) == validation_ids for ids in measured_partitions[len((no_change, edited)):])
     assert {item.method for item in result.outcomes} == {"no_change", "random", "greedy", "rid"}
     assert all(result.outcome(method).query_loss is not None for method in ("no_change", "random", "greedy"))
     rid_outcome = result.outcome("rid")
