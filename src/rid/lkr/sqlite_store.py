@@ -64,6 +64,20 @@ class SQLiteKnowledgeStore:
           FOREIGN KEY(parent_version) REFERENCES versions(version)
         );
         CREATE TABLE IF NOT EXISTS metadata(key TEXT PRIMARY KEY,value TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS sequential_rounds(
+          round_index INTEGER PRIMARY KEY AUTOINCREMENT,
+          candidate_digest TEXT NOT NULL,
+          evaluator_digest TEXT NOT NULL,
+          validation_source_id TEXT NOT NULL UNIQUE,
+          expected_version INTEGER NOT NULL,
+          status TEXT NOT NULL CHECK(status IN ('reserved','committed','abstained'))
+        );
+        CREATE TABLE IF NOT EXISTS sequential_units(
+          unit_id TEXT PRIMARY KEY,
+          round_index INTEGER NOT NULL,
+          role TEXT NOT NULL CHECK(role IN ('future_gain','old_task_damage')),
+          FOREIGN KEY(round_index) REFERENCES sequential_rounds(round_index)
+        );
         """)
         if self._db.execute("SELECT COUNT(*) FROM versions").fetchone()[0]==0:
             if initial_state is None: raise ValueError("initial_state required for a new database")
@@ -201,6 +215,219 @@ class SQLiteKnowledgeStore:
             lambda _state, _next_version: patch,
             expected_version=expected_version,
         )
+
+    @staticmethod
+    def _validate_digest(value, name):
+        if not isinstance(value, str) or len(value) != 64:
+            raise ValueError(f"{name} must be a SHA-256 hex digest")
+        try:
+            int(value, 16)
+        except ValueError as exc:
+            raise ValueError(f"{name} must be a SHA-256 hex digest") from exc
+        return value.lower()
+
+    @staticmethod
+    def _validate_source_id(value):
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError("validation_source_id must be a non-empty string")
+        return value.strip()
+
+    @staticmethod
+    def _validated_unit_rows(round_index, sample_units):
+        rows = []
+        seen = set()
+        for item in sample_units:
+            if not isinstance(item, (tuple, list)) or len(item) != 2:
+                raise ValueError("sample_units must contain (unit_id, role) pairs")
+            unit_id, role = item
+            if not isinstance(unit_id, str) or not unit_id.strip():
+                raise ValueError("sampling-unit identifiers must be non-empty strings")
+            unit_id = unit_id.strip()
+            if role not in {"future_gain", "old_task_damage"}:
+                raise ValueError("sampling-unit role must be future_gain or old_task_damage")
+            if unit_id in seen:
+                raise ValueError("sampling-unit identifiers must be unique within a round")
+            seen.add(unit_id)
+            rows.append((unit_id, round_index, role))
+        return rows
+
+    def reserve_sequential_round(
+        self, *, candidate_digest, evaluator_digest, validation_source_id,
+        expected_version,
+    ):
+        """Durably reserve a frozen candidate/source before validation is opened.
+
+        A reserved round is never recycled. If the process crashes before
+        finalization, the source remains consumed and the next reservation
+        receives a larger round index.
+        """
+        candidate_digest = self._validate_digest(candidate_digest, "candidate_digest")
+        evaluator_digest = self._validate_digest(evaluator_digest, "evaluator_digest")
+        validation_source_id = self._validate_source_id(validation_source_id)
+        if isinstance(expected_version, bool) or not isinstance(expected_version, int) or expected_version < 0:
+            raise ValueError("expected_version must be a non-negative integer")
+        self._db.execute("BEGIN IMMEDIATE")
+        try:
+            current_row = self._db.execute(
+                "SELECT value FROM metadata WHERE key='current_version'"
+            ).fetchone()
+            if current_row is None or int(current_row[0]) != expected_version:
+                from .store import ConcurrentKnowledgeUpdate
+                raise ConcurrentKnowledgeUpdate("knowledge version changed before sequential validation")
+            cursor = self._db.execute(
+                """INSERT INTO sequential_rounds
+                   (candidate_digest,evaluator_digest,validation_source_id,expected_version,status)
+                   VALUES(?,?,?,?, 'reserved')""",
+                (candidate_digest, evaluator_digest, validation_source_id, expected_version),
+            )
+            round_index = int(cursor.lastrowid)
+            self._db.execute("COMMIT")
+            return {
+                "round_index": round_index,
+                "candidate_digest": candidate_digest,
+                "evaluator_digest": evaluator_digest,
+                "validation_source_id": validation_source_id,
+                "expected_version": expected_version,
+                "status": "reserved",
+            }
+        except Exception:
+            self._db.execute("ROLLBACK")
+            raise
+
+    def _insert_sequential_units(self, round_index, sample_units):
+        rows = self._validated_unit_rows(round_index, sample_units)
+        if rows:
+            self._db.executemany(
+                "INSERT INTO sequential_units(unit_id,round_index,role) VALUES(?,?,?)",
+                rows,
+            )
+
+    def abstain_sequential_round(self, round_index, *, sample_units=()):
+        """Consume a reserved round and its source even when no commit occurs."""
+        if isinstance(round_index, bool) or not isinstance(round_index, int) or round_index < 1:
+            raise ValueError("round_index must be a positive integer")
+        self._db.execute("BEGIN IMMEDIATE")
+        try:
+            row = self._db.execute(
+                "SELECT status FROM sequential_rounds WHERE round_index=?",
+                (round_index,),
+            ).fetchone()
+            if row is None or row[0] != "reserved":
+                raise ValueError("sequential round is missing or already finalized")
+            self._insert_sequential_units(round_index, sample_units)
+            self._db.execute(
+                "UPDATE sequential_rounds SET status='abstained' WHERE round_index=?",
+                (round_index,),
+            )
+            self._db.execute("COMMIT")
+        except Exception:
+            self._db.execute("ROLLBACK")
+            raise
+
+    def apply_sequential_transaction(
+        self, round_index, evaluation, patch_factory, *,
+        candidate_digest, sample_units=(),
+    ):
+        """Atomically consume validation units, commit state, and finalize a round."""
+        from rid.core.evaluation import CandidateEvaluation
+        from .store import ConcurrentKnowledgeUpdate
+        if not isinstance(evaluation, CandidateEvaluation):
+            raise TypeError("evaluation must be a CandidateEvaluation")
+        if not evaluation.accepted:
+            raise ValueError("cannot apply a candidate that failed evaluation gates")
+        if not callable(patch_factory):
+            raise TypeError("patch_factory must be callable")
+        candidate_digest = self._validate_digest(candidate_digest, "candidate_digest")
+        if isinstance(round_index, bool) or not isinstance(round_index, int) or round_index < 1:
+            raise ValueError("round_index must be a positive integer")
+        self._db.execute("BEGIN IMMEDIATE")
+        try:
+            round_row = self._db.execute(
+                """SELECT candidate_digest,expected_version,status
+                   FROM sequential_rounds WHERE round_index=?""",
+                (round_index,),
+            ).fetchone()
+            if round_row is None or round_row[2] != "reserved":
+                raise ValueError("sequential round is missing or already finalized")
+            if round_row[0] != candidate_digest:
+                raise ValueError("candidate digest does not match the frozen sequential round")
+            expected_version = int(round_row[1])
+            current_row = self._db.execute(
+                "SELECT value FROM metadata WHERE key='current_version'"
+            ).fetchone()
+            if current_row is None or int(current_row[0]) != expected_version:
+                raise ConcurrentKnowledgeUpdate("knowledge changed during sequential validation")
+            candidate_id = evaluation.candidate.candidate_id
+            duplicate = self._db.execute(
+                "SELECT 1 FROM versions WHERE change_id=? AND version<>0 LIMIT 1",
+                (candidate_id,),
+            ).fetchone()
+            if duplicate is not None:
+                raise ValueError(f"candidate {candidate_id!r} has already been committed")
+            state_row = self._db.execute(
+                "SELECT state_json,checksum FROM versions WHERE version=?",
+                (expected_version,),
+            ).fetchone()
+            if state_row is None:
+                raise RuntimeError("current version is missing")
+            state_payload, state_digest = state_row
+            if _checksum(state_payload) != state_digest:
+                raise RuntimeError(f"checksum mismatch for current version {expected_version}")
+            state = json.loads(state_payload)
+            if not isinstance(state, dict):
+                raise RuntimeError("current state is not a JSON object")
+            next_version = self._db.execute(
+                "SELECT COALESCE(MAX(version),-1)+1 FROM versions"
+            ).fetchone()[0]
+            patch = patch_factory(dict(state), next_version)
+            if not isinstance(patch, Mapping):
+                raise TypeError("patch_factory must return a mapping")
+            if any(not isinstance(key, str) for key in patch):
+                raise ValueError("commit patch keys must be strings")
+            state.update(dict(patch))
+            payload = _canonical(state)
+            self._check_payload_size(payload)
+            self._insert_sequential_units(round_index, sample_units)
+            self._db.execute(
+                "INSERT INTO versions VALUES(?,?,?,?,?)",
+                (next_version, expected_version, candidate_id, payload, _checksum(payload)),
+            )
+            self._db.execute(
+                "UPDATE metadata SET value=? WHERE key='current_version'",
+                (str(next_version),),
+            )
+            self._db.execute(
+                "UPDATE sequential_rounds SET status='committed' WHERE round_index=?",
+                (round_index,),
+            )
+            self._db.execute("COMMIT")
+        except Exception:
+            self._db.execute("ROLLBACK")
+            raise
+        return KnowledgeVersion(next_version, json.loads(payload), expected_version, candidate_id)
+
+    @property
+    def sequential_rounds(self):
+        rows = self._db.execute(
+            """SELECT round_index,candidate_digest,evaluator_digest,
+                      validation_source_id,expected_version,status
+               FROM sequential_rounds ORDER BY round_index"""
+        ).fetchall()
+        return tuple({
+            "round_index": row[0],
+            "candidate_digest": row[1],
+            "evaluator_digest": row[2],
+            "validation_source_id": row[3],
+            "expected_version": row[4],
+            "status": row[5],
+        } for row in rows)
+
+    @property
+    def sequential_units(self):
+        rows = self._db.execute(
+            "SELECT unit_id,round_index,role FROM sequential_units ORDER BY round_index,unit_id"
+        ).fetchall()
+        return tuple({"unit_id": row[0], "round_index": row[1], "role": row[2]} for row in rows)
 
     def rollback(self,version:int):
         if isinstance(version, bool) or not isinstance(version, int) or version < 0:
