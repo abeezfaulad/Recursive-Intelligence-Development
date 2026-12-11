@@ -762,3 +762,40 @@ def test_separate_processes_cannot_reserve_canonical_equivalent_ids(
     with SQLiteKnowledgeStore(database) as store:
         assert len(store.sequential_rounds) == 1
         assert store.verify_integrity()
+
+
+def test_rollback_error_still_closes_connection_and_sqlite_reverts_on_close(
+    tmp_path, monkeypatch
+):
+    database = tmp_path / "rollback-error-cleanup.sqlite"
+    _legacy_database(database, collision=None, has_alpha_columns=True)
+    before = _database_snapshot(database)
+    original_connect = sqlite3.connect
+
+    class RollbackFailingConnection(sqlite3.Connection):
+        was_closed = False
+
+        def execute(self, sql, parameters=()):
+            normalized = sql.strip().upper()
+            if "ADD COLUMN PROTOCOL_VERSION" in normalized:
+                raise sqlite3.OperationalError("injected migration failure")
+            if normalized == "ROLLBACK":
+                raise sqlite3.OperationalError("injected rollback failure")
+            return super().execute(sql, parameters)
+
+        def close(self):
+            type(self).was_closed = True
+            return super().close()
+
+    def connect_tracking(*args, **kwargs):
+        kwargs["factory"] = RollbackFailingConnection
+        return original_connect(*args, **kwargs)
+
+    RollbackFailingConnection.was_closed = False
+    with monkeypatch.context() as patch:
+        patch.setattr(sqlite3, "connect", connect_tracking)
+        with pytest.raises(sqlite3.OperationalError, match="migration failure"):
+            SQLiteKnowledgeStore(database)
+
+    assert RollbackFailingConnection.was_closed
+    assert _database_snapshot(database) == before
