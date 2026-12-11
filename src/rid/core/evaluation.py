@@ -118,8 +118,6 @@ def validate_candidate_evaluation_decision(
         reasons.append("future_gain_not_confidently_positive")
     if evaluation.old_task_damage_ucb > retention_budget:
         reasons.append("retention_budget_exceeded")
-    if expected_net <= 0:
-        reasons.append("conservative_net_gain_not_positive")
     task_ids = set()
     for task_id, mean, se, upper, count, budget in evaluation.per_task_retention:
         if (
@@ -132,6 +130,8 @@ def validate_candidate_evaluation_decision(
         task_ids.add(task_id)
         if upper > budget:
             reasons.append(f"per_task_retention_budget_exceeded:{task_id}")
+    if expected_net <= 0:
+        reasons.append("conservative_net_gain_not_positive")
     if (
         evaluation.accepted != (not reasons)
         or evaluation.reasons != tuple(reasons)
