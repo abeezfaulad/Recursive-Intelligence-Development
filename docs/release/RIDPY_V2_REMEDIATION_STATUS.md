@@ -150,3 +150,27 @@ This file records the historical remediation work and exact-head evidence above.
 - PR #144 prepares stable `2.0.0` metadata, the V2 API compatibility contract, migration notes, and a guarded manual PyPI Trusted Publishing workflow. It does not create a tag or publish.
 - The stable release remains blocked on administrator-configured branch protection and release-tag ruleset, the read-only `RID_PROTECTION_AUDIT_TOKEN` secret, the protected `pypi` environment, PyPI Trusted Publisher configuration, exact-head CI/review, and explicit owner authorization.
 - S1–S6 remain NOT PASSED; general F-13 remains open; independent mathematical/security review remains outstanding.
+
+
+## 2026-12-11 mainline reconciliation — current authoritative software status
+
+This section supersedes earlier PR/branch snapshots above for repository integration status. Historical research findings and limitations remain unchanged.
+
+- **Main:** `9b7b4403c2e6e5ff2bb81f65bf1eb1bc65f9268131a2f195d86aa0afba5958a2`.
+- **Integration:** the current mainline integration is complete; the open PR backlog is clear. PR #169 (confirmatory reporting) and PR #171 (durable sequential validation ledger) are merged.
+- **Package metadata:** `pyproject.toml`, `src/rid/__init__.py`, and `CITATION.cff` are aligned at `2.0.0`.
+- **Exact-main push CI:** Python 3.10–3.13 compatibility, benchmark/tests, PyTorch backend, optional GCN/GAT lab, and package build completed successfully on this SHA.
+- **Supply chain:** exact-main SBOM/vulnerability audit run [48836766970](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48836766970) was still in progress at the time of this update. Its artifacts and all three audit exit codes must be inspected after completion; prior-head scans do not substitute for it.
+- **Publication:** no `v2.0.0` tag, GitHub Release, or PyPI upload has been created. Public PyPI remains at `1.0.0`.
+- **Administration:** main branch protection, a no-bypass immutable `refs/tags/v*` ruleset, the read-only `RID_PROTECTION_AUDIT_TOKEN` Actions secret, the protected `pypi` environment, and the PyPI Trusted Publisher identity remain owner/admin actions. The connected code-management capability cannot configure these settings.
+- **Research:** S1–S6 remain NOT PASSED; general F-13 remains open; independent mathematical and security review remain outstanding. A software release must be labelled experimental and must not claim validated research, superiority, or production readiness.
+
+### Remaining sequence
+
+1. Finish and inspect exact-main supply-chain artifacts.
+2. Configure and verify the GitHub/PyPI administrator controls listed above.
+3. Merge the documentation reconciliation after its exact-head CI passes.
+4. Recheck exact main SHA, required workflows, package metadata, release notes, wheel/sdist, and clean installation.
+5. Only after the owner explicitly authorizes it, create the protected annotated `v2.0.0` tag, run non-publishing validation, and separately approve the protected PyPI deployment.
+
+No tag or publication is authorised by this status update.
