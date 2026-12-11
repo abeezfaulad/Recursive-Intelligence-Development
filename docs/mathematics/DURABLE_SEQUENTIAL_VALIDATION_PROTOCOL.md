@@ -47,11 +47,15 @@ Use a persistent SQLiteKnowledgeStore, not the in-memory store, and bounded Hoef
             validation_evaluator,
             evaluator_digest=hashlib.sha256(frozen_evaluator_and_config).hexdigest(),
             validation_source_id="study-2026-12-10-confirmatory-batch-01",
+            validation_unit_manifest={
+                "future_unit_ids": ["future-cluster-001", "future-cluster-002"],
+                "old_task_unit_ids": ["retention-cluster-001", "retention-cluster-002"],
+            },
         )
 
 The discovery evaluator returns future_gains and old_task_damages for the candidate. If discovery rejects the candidate, no validation round is opened.
 
-The validation evaluator must return the two observation vectors and one immutable ID for every independent sampling unit:
+Before the validation callback is opened, the caller must provide validation_unit_manifest: the complete future-gain and retention sampling-unit IDs. The ledger durably consumes those IDs in the same transaction that reserves the round and source. The validation evaluator must return the two observation vectors and exactly the same IDs:
 
     {
         "future_gains": [...],
@@ -69,10 +73,11 @@ A round follows this state machine:
     discovery accepted
           |
           v
-    reserve candidate + evaluator digests + unique source
+    reserve candidate + evaluator identity + source + unit manifest
           |
           v
-    persist round index and alpha allocation
+    persist round index, consume all declared unit IDs,
+    and freeze the familywise alpha/evaluator identity
           |
           v
     open fresh validation source
@@ -102,7 +107,7 @@ The alpha schedule is
 
 The SQLite ledger allocates round_index under BEGIN IMMEDIATE, then stores the familywise and per-claim alpha values before calling the validation evaluator. The engine recomputes the bound from that durable index and uses the stored per-claim alpha in the candidate evaluation. The commit transaction verifies that the candidate digest, evaluator digest, confidence method, confidence alpha, and expected knowledge version match the reservation.
 
-A validation source is consumed as soon as its round is reserved. If the process exits while the round is reserved, that round and source are not recycled. The next attempt receives a new round index and must use a new source. This deliberately prefers abstention over accidentally reusing a holdout.
+A validation source and every declared sampling-unit ID are consumed in the same durable reservation transaction, before the callback is invoked. If the process exits or is interrupted while the round is reserved, neither the source nor any declared unit is recycled. The next attempt receives a new round index and must declare genuinely new units and a new source. This deliberately prefers abstention over accidentally reusing a holdout. The callback's returned IDs are checked against the pre-reserved manifest.
 
 ## 4. Atomicity and persistence
 
@@ -111,13 +116,13 @@ The SQLite store uses WAL mode, synchronous=FULL, and BEGIN IMMEDIATE for reserv
 1. checks the round is still reserved;
 2. checks candidate/evaluator digests and pre-validation alpha;
 3. checks the current version still equals the pre-validation version;
-4. rejects any previously consumed sampling-unit ID;
-5. builds the candidate patch against the current state;
-6. inserts the new version and updates the current-version pointer;
-7. records all consumed sampling units;
+4. verifies that the returned sampling-unit IDs and observation counts match the pre-reserved manifest;
+5. recomputes the Hoeffding evaluation from the raw observations and the stored per-claim alpha, rather than trusting a caller-constructible CandidateEvaluation;
+6. builds the candidate patch against the current state;
+7. inserts the new version and updates the current-version pointer;
 8. marks the round committed and records its committed version.
 
-If any operation fails, the transaction rolls back. The engine then records the round as abstained and consumes its validation-unit IDs where possible. A concurrent knowledge update or retention-budget failure cannot silently commit the candidate.
+If any operation fails, the commit transaction rolls back. The engine records the round as abstained; the source and unit IDs were already consumed at reservation and remain consumed. A process crash before finalization leaves a reserved round whose IDs remain unavailable. A concurrent knowledge update or retention-budget failure cannot silently commit the candidate.
 
 SQLiteKnowledgeStore.verify_integrity() also checks alpha-schedule consistency and that every committed sequential round points to a real version whose parent is the version recorded at reservation.
 
@@ -127,7 +132,7 @@ The API rejects or abstains when:
 
 - the store is not a durable store implementing the sequential-ledger methods;
 - confidence method is not Hoeffding or deterministic ranges are missing;
-- evaluator digest is not a SHA-256 hex digest;
+- evaluator digest is not exactly 64 lowercase hexadecimal characters, or differs from the frozen evaluator identity;
 - validation source ID is empty or already consumed;
 - sampling-unit IDs are missing, duplicated, reused, or inconsistent with observation counts;
 - the sample values are outside declared bounds or are not valid finite observations;
@@ -142,13 +147,15 @@ A failed validation consumes its round allocation. A failed or interrupted callb
 
 The following remain explicit scientific/protocol obligations:
 
-1. **Independence:** unique strings do not prove independent sampling. The researcher must aggregate dependent observations to the correct task/scaffold/family cluster and supply those cluster IDs.
+1. **Independence:** unique strings do not prove independent sampling. The researcher must aggregate dependent observations to the correct task/scaffold/family cluster and supply those cluster IDs before validation is opened.
 2. **Freshness:** source IDs are only as meaningful as the source registry. The caller must ensure the validation source was not used for tuning, candidate generation, or earlier evaluation.
-3. **Evaluator digest correctness:** the API verifies that the same digest is carried from reservation through commit; it cannot independently inspect a Python callback's closure, imported code, remote evaluator, or external configuration. The caller must hash a frozen code/config artifact and retain it.
+3. **Evaluator digest correctness:** the ledger freezes one caller-supplied evaluator identity across all rounds and verifies strict SHA-256 syntax. It does not calculate that digest from the callback or independently inspect a Python callback's closure, imported code, remote evaluator, or external configuration. The caller must hash a frozen code/config artifact and retain it; the digest is an identity assertion, not code authentication.
 4. **Range validity:** observed values are checked against declared bounds, but the engine cannot prove that the population outcomes always lie in those ranges.
 5. **Target population:** the evaluator and caller must define the population to which the guarantee refers and justify that validation samples represent it.
 6. **External side effects:** callbacks and commit transforms must not perform irreversible external actions. SQLite can atomically commit local knowledge state, not remote services or filesystems.
 7. **Distributed deployment:** this implementation is a local SQLite ledger. Multi-host deployments require a transactional shared database with equivalent uniqueness, isolation, durability, and atomicity semantics; do not copy the local guarantee to a distributed deployment without a separate proof.
+
+Standard in-memory and SQLite commit boundaries also verify that accepted/rejected status and reported net gain are arithmetically consistent with the evaluation's reported bounds. The sequential SQLite path goes further by recomputing its decision from raw observations. Neither check authenticates the caller's data source or reported non-sequential bounds.
 
 The guarantee is therefore: conditional time-uniform statistical coverage under fresh independent bounded sampling, with durable local enforcement of round/source/unit non-reuse and atomic local commit. It is not an unconditional guarantee of scientific validity or autonomous self-improvement.
 
