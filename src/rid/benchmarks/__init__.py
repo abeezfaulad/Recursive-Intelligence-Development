@@ -14,8 +14,10 @@ from .structural_episode import (
 )
 from .query_custodian import (
     FrozenQuerySelection,
+    QueryCustodian,
     QueryCustodianReceipt,
     QueryCustodyReference,
+    QueryReceiptVerifier,
     run_custodied_confirmatory_structural_episode,
 )
 
@@ -23,8 +25,10 @@ __all__ = [
     "AdaptationTrace",
     "FrozenQuerySelection",
     "MethodOutcome",
+    "QueryCustodian",
     "QueryCustodianReceipt",
     "QueryCustodyReference",
+    "QueryReceiptVerifier",
     "RegressionBatch",
     "StructuralRidgeAdapter",
     "StructuralEpisode",
