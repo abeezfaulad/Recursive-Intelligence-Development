@@ -801,3 +801,49 @@ def test_rollback_error_still_closes_connection_and_sqlite_reverts_on_close(
 
     assert RollbackFailingConnection.was_closed
     assert _database_snapshot(database) == before
+
+
+def test_migration_commit_waits_for_existing_reader_to_finish(tmp_path, monkeypatch):
+    database = tmp_path / "migration-reader-contention.sqlite"
+    _legacy_database(database, collision=None, has_alpha_columns=True)
+    reader = sqlite3.connect(database, timeout=5, isolation_level=None)
+    reader.execute("BEGIN")
+    reader.execute("SELECT * FROM sequential_rounds").fetchall()
+
+    integrity_finished = threading.Event()
+    migration_finished = threading.Event()
+    errors = []
+    original_verify = SQLiteKnowledgeStore.verify_integrity
+
+    def signal_integrity_complete(self):
+        result = original_verify(self)
+        integrity_finished.set()
+        return result
+
+    monkeypatch.setattr(
+        SQLiteKnowledgeStore, "verify_integrity", signal_integrity_complete
+    )
+
+    def migrate():
+        try:
+            with SQLiteKnowledgeStore(database):
+                pass
+        except BaseException as exc:
+            errors.append(exc)
+        finally:
+            migration_finished.set()
+
+    worker = threading.Thread(target=migrate)
+    worker.start()
+    assert integrity_finished.wait(timeout=5)
+    # DDL and validation have run in the write transaction; COMMIT cannot
+    # finish until the existing reader releases its shared lock.
+    assert not migration_finished.wait(timeout=0.1)
+    reader.execute("COMMIT")
+    reader.close()
+    worker.join(timeout=10)
+    assert not worker.is_alive()
+    assert not errors
+    assert migration_finished.is_set()
+    with SQLiteKnowledgeStore(database) as reopened:
+        assert reopened.verify_integrity()
