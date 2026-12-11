@@ -121,6 +121,20 @@ def test_rejects_environment_hash_disagreement(tmp_path):
         build_confirmatory_analysis_report(manifest_path)
 
 
+def test_rejects_extra_fields_in_csv_rows(tmp_path):
+    manifest_path, manifest, outcomes, _ = _study(tmp_path)
+    outcomes.write_text(
+        "cluster_id,comparator_loss,rid_loss,retention_damage\n"
+        "c1,0.8,0.2,0.01,unexpected\n"
+        "c2,0.9,0.3,0.02\n",
+        encoding="utf-8",
+    )
+    manifest["artifacts"]["outcomes_csv"]["sha256"] = hashlib.sha256(outcomes.read_bytes()).hexdigest()
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(ValueError, match="missing or extra fields"):
+        build_confirmatory_analysis_report(manifest_path)
+
+
 def test_rejects_duplicate_manifest_json_keys(tmp_path):
     manifest_path, _, _, _ = _study(tmp_path)
     manifest_path.write_text('{"schema_version": 1, "schema_version": 1}', encoding="utf-8")
