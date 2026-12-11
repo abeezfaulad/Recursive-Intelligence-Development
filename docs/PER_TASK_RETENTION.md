@@ -4,7 +4,7 @@ RID's aggregate old-task damage statistic is not a per-task guarantee. A positiv
 aggregate can conceal severe degradation on an individual protected task.
 
 The engine now supports an optional task-identified evidence path. Configure
-`per_task_retention_budgets` on `RIDEngine` and return an
+`per_task_retention_budgets` on `RIDFramework` and return an
 `old_task_damage_by_task` mapping from the discovery evaluator:
 
 ```python
