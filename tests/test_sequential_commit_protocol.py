@@ -665,3 +665,23 @@ def test_sequential_manifest_rejects_non_collection_unit_inputs(bad_collection, 
     manifest[field] = bad_collection
     with pytest.raises(ValueError, match="explicit collection"):
         RIDFramework._sequential_unit_manifest(manifest)
+
+
+def test_sequential_ids_are_unicode_normalized_and_casefolded(tmp_path):
+    with SQLiteKnowledgeStore(tmp_path / "canonical-identifiers.sqlite", {}) as store:
+        framework = _framework(store)
+        first = _validation("canonical")
+        first["future_unit_ids"][0] = "Caf\u00e9-Unit"
+        first["old_task_unit_ids"][0] = "Old-Unit"
+        _run(framework, Candidate("canonical-first", "first"), first, source="Study-Source")
+        second = _validation("canonical-second")
+        second["future_unit_ids"][0] = "Cafe\u0301-Unit"
+        second["old_task_unit_ids"][0] = "old-unit"
+        with pytest.raises(ValueError, match="already been consumed"):
+            _run(
+                framework,
+                Candidate("canonical-second", "second"),
+                second,
+                source="study-source",
+            )
+        assert len(store.sequential_rounds) == 1
