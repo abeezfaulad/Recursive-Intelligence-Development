@@ -156,8 +156,8 @@ This file records the historical remediation work and exact-head evidence above.
 
 This section supersedes earlier PR/branch snapshots above for repository integration status. Historical research findings and limitations remain unchanged.
 
-- **Main:** `9b7b4403c2e6e5ff2bb81f65bf1eb1bc65f9268131a2f195d86aa0afba5958a2`.
-- **Integration:** the current mainline integration is complete; the open PR backlog is clear. PR #169 (confirmatory reporting) and PR #171 (durable sequential validation ledger) are merged.
+- **Main:** `d8227203082eb256c06f675efdf02a4306d721ff31922cea26ba265a79ee5526`.
+- **Integration:** PR #169 and #171 are merged. PR #173 (FLIS underflow correction) is also merged after all four exact-head workflows passed. PR #175 (task-wise retention) is open with CI in progress. PR #161 (Rust dependency update) and PR #172 (older release-doc snapshot) have stale base commits; PR #159 remains a draft on a research branch.
 - **Package metadata:** `pyproject.toml`, `src/rid/__init__.py`, and `CITATION.cff` are aligned at `2.0.0`.
 - **Exact-main push CI:** Python 3.10–3.13 compatibility, benchmark/tests, PyTorch backend, optional GCN/GAT lab, and package build completed successfully on this SHA.
 - **Supply chain:** exact-main SBOM/vulnerability audit [48836766970](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48836766970) completed successfully on this SHA. The uploaded artifact was inspected: Python, npm, and Rust audit exit-code files are all `0`; the Python CycloneDX SBOM contains 103 components and zero vulnerability records; npm reports zero vulnerabilities at every severity; Rust reports `found=false`, `count=0`. This is a known-advisory snapshot for the audited dependency sets, not a guarantee against unknown or future vulnerabilities.
@@ -174,3 +174,13 @@ This section supersedes earlier PR/branch snapshots above for repository integra
 5. Only after the owner explicitly authorizes it, create the protected annotated `v2.0.0` tag, run non-publishing validation, and separately approve the protected PyPI deployment.
 
 No tag or publication is authorised by this status update.
+
+
+## 2026-12-11 follow-up — post-FLIS-fix state
+
+- Current main: `d8227203082eb256c06f675efdf02a4306d721ff31922cea26ba265a79ee5526` (PR #173 merged).
+- PR #173 exact-head Python compatibility, benchmark/tests, PyTorch, optional GCN/GAT, and package-build workflows all passed before merge.
+- PR #175 implements one-shot task-wise retention bounds and commit-gate validation. Its sequential SQLite mode is explicitly rejected until task IDs and per-task observations are durably reserved and recomputed in the commit transaction. Follow-up tracked in issue #176.
+- PR #174 was closed unmerged because its base became stale after PR #173; the work was ported onto current main in PR #175.
+- PR #172 and PR #161 still require rebase/retest; PR #159 is a research-only draft and is not a release approval.
+- No V2 tag, GitHub Release, or PyPI publication has been created. Administrator release protections and explicit authorization remain required.
