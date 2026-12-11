@@ -394,3 +394,56 @@ Release-preparation PR #144 on branch `release/ridpy-v2.0.0-preparation` prepare
 ### Snapshot precedence
 
 Sections 13–15 above are historical audit snapshots and must not be used as the current PR/merge status. Section 16 is the current engineering and release-preparation state. In particular, PR #143 is merged; PR #144 is open; the public PyPI version remains 1.0.0; no V2 tag or package publication has occurred.
+
+
+## 2026-12-11 finalisation reconciliation — authoritative current state
+
+This section supersedes historical PR and branch snapshots above for current software integration status. Scientific and legal evidence boundaries remain unchanged.
+
+### Current mainline
+
+- Main commit at the time of this snapshot: `d8227203082eb256c06f675efdf02a4306d721ff31922cea26ba265a79ee5526`. This is a historical snapshot and is superseded by the current execution update below.
+- At that time PR #175 was still open. It has since merged. PR #180 has also since merged after five exact-head workflows passed. PR #181 is the active P1 correctness remediation.
+- Package metadata is aligned at `2.0.0` in `pyproject.toml`, `src/rid/__init__.py`, and `CITATION.cff`.
+- No stable `v2.0.0` tag, GitHub Release, or PyPI publication exists; public PyPI remains at `1.0.0`.
+
+### Release decision
+
+**Software integration is not yet release-ready.** PR #181 must pass exact-head CI and adversarial review; administrator branch/tag protections, the read-only `RID_PROTECTION_AUDIT_TOKEN` secret, protected `pypi` environment, PyPI Trusted Publisher configuration, exact-tag build/clean-install validation, and explicit owner authorization remain outstanding.
+
+S1–S6 remain NOT PASSED, general F-13 remains open, and independent mathematical/security review remains outstanding. These do not necessarily prevent an accurately labelled experimental software release, but they prohibit validated-research, superiority, safety, or production-readiness claims.
+
+### Owner/admin actions
+
+Follow [the protected publication runbook](V2_PUBLISH_RUNBOOK.md) to configure GitHub branch protection and the immutable no-bypass `refs/tags/v*` ruleset, create the read-only Actions secret, require a human reviewer for the `pypi` environment, and configure the PyPI Trusted Publisher for `abeezfaulad/Recursive-Intelligence-Development`, workflow `pypi-publish.yml`, environment `pypi`.
+
+Do not create the tag or publish until those settings are verified and the owner explicitly authorizes publication.
+
+
+## 2026-12-11 post-merge update — PR #175
+
+Main is now `954ab6ead812944628c38554f79245990394754512e5613b9dc96cab1fc4662c`. PR #173 and PR #175 are merged after all four exact-head workflows passed. Task-wise retention is supported in the one-shot evaluator and store gate; sequential SQLite task-wise retention remains fail-closed pending issue #176. No V2 tag or PyPI publication exists. S1–S6 remain NOT PASSED and general FLIS F-13 remains open.
+
+
+## 2026-12-11 PR rebasing update
+
+- The older PR #172 (release documentation) and PR #161 (Rust dependency update) were closed unmerged because their base commits were stale.
+- Their work was ported to current main: PR #180's `serde_json_canonicalizer 0.4.1` update is merged; PR #179's docs patch is superseded because its current-status snapshots were contradictory. PR #181 carries the P1 correctness fixes. PR #159 remains a draft research-branch proof register, not a release approval.
+
+
+## Current execution update — 2026-12-11
+
+- Main at the start of this refresh: `a888ad64b787abe5870dd98987d6c2c816feae0c5e2b482e4f6aa8b6211b7471` (historical pre-PR #183 snapshot).
+- PR #180 is merged; its exact-head Python compatibility, benchmark/tests, optional GCN/GAT, package-build, and multi-language workflows passed.
+- PR #183 merged conservative FLIS subnormal handling, task-wise gates during fresh validation, and stable extreme-alpha quantiles after exact-head CI passed. PR #184 is adding exact approved-release-SHA binding to the PyPI publisher.
+- Sequential SQLite task-wise retention remains explicitly unsupported and fail-closed (issue #176).
+- S1–S6 remain NOT PASSED. The release, if eventually authorised, must be described as experimental software and must not claim scientific superiority.
+- No `v2.0.0` tag or package publication is authorised.
+
+
+## Post-PR #183 update
+
+- Current main: `ef4b6cf8f4639f6768683343a0a9388d67bed36cd4d0e85cdf47d1785c0515cf`.
+- PR #183 is merged; the FLIS, validated task-wise retention, and extreme-alpha defects are addressed in main.
+- PR #184 is open for exact SHA binding in the PyPI publisher. Administrator setup of `RIDPY_V2_RELEASE_SHA` remains pending until the release commit is selected and audited.
+- Sequential SQLite task-wise retention remains fail-closed (issue #176). S1–S6 remain NOT PASSED. No stable tag or publication is authorised.

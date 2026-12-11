@@ -150,3 +150,65 @@ This file records the historical remediation work and exact-head evidence above.
 - PR #144 prepares stable `2.0.0` metadata, the V2 API compatibility contract, migration notes, and a guarded manual PyPI Trusted Publishing workflow. It does not create a tag or publish.
 - The stable release remains blocked on administrator-configured branch protection and release-tag ruleset, the read-only `RID_PROTECTION_AUDIT_TOKEN` secret, the protected `pypi` environment, PyPI Trusted Publisher configuration, exact-head CI/review, and explicit owner authorization.
 - S1–S6 remain NOT PASSED; general F-13 remains open; independent mathematical/security review remains outstanding.
+
+
+## 2026-12-11 mainline reconciliation — current authoritative software status
+
+This section supersedes earlier PR/branch snapshots above for current repository integration status. Historical research findings and limitations remain unchanged.
+
+- **Main at the time of this snapshot:** `d8227203082eb256c06f675efdf02a4306d721ff31922cea26ba265a79ee5526`.
+- **Integration at the time of this snapshot:** PR #169/#171 were merged; PR #173 was merged; PR #175 was still open; PR #161/#172 were stale. This is a historical record, not the current PR state.
+- **Package metadata:** `pyproject.toml`, `src/rid/__init__.py`, and `CITATION.cff` are aligned at `2.0.0`.
+- **Publication:** no `v2.0.0` tag, GitHub Release, or PyPI upload has been created. Public PyPI remains at `1.0.0`.
+- **Administration:** main branch protection, a no-bypass immutable `refs/tags/v*` ruleset, the read-only `RID_PROTECTION_AUDIT_TOKEN` Actions secret, the protected `pypi` environment, and the PyPI Trusted Publisher identity remain owner/admin actions.
+- **Research:** S1–S6 remain NOT PASSED; general F-13 remains open; independent mathematical and security review remain outstanding. A software release must be labelled experimental and must not claim validated research, superiority, or production readiness.
+
+### Follow-up fixes
+
+- PR #173 fixed the positive-subnormal multiplication underflow in the singleton FLIS uncertainty path. All four exact-head workflows passed before merge.
+- PR #175 adds one-shot per-task retention upper bounds and revalidates the resulting decision at the store gate. Its sequential SQLite path is deliberately fail-closed pending durable task-identity and per-task evidence binding; see issue #176.
+- PR #174 was closed unmerged after its base became stale. Its changes were ported to current main in PR #175.
+
+### Remaining sequence
+
+1. Resolve the current P1 correctness PR #181 with exact-head CI and adversarial review.
+2. Keep issue #176 fail-closed until durable sequential per-task evidence is implemented.
+3. Reconcile current release documentation and verify the release workflow's exact-SHA binding.
+4. Verify GitHub branch/tag protections, PyPI environment and Trusted Publisher settings.
+5. Recheck exact main SHA, package artifacts, clean installation and a non-publishing release workflow.
+6. Only after all gates and explicit owner authorization, create the protected annotated `v2.0.0` tag and separately authorize publication.
+
+No tag or publication is authorised by this status update.
+
+
+## 2026-12-11 post-merge update — PR #175
+
+- Current main: `954ab6ead812944628c38554f79245990394754512e5613b9dc96cab1fc4662c`.
+- PR #173 (FLIS underflow correction) and PR #175 (one-shot task-wise retention gates) are merged. Each passed Python compatibility, benchmark/tests, PyTorch, optional GCN/GAT, and package-build workflows on its exact PR head.
+- The task-wise evaluator preserves the aggregate gate and adds Bonferroni-adjusted per-task upper bounds. Sequential SQLite validation rejects this configuration until per-task IDs, observations, bounds, and budgets are durably reserved and recomputed inside the transaction; see issue #176.
+- No V2 tag or PyPI publication exists. S1–S6 remain NOT PASSED; general FLIS F-13 and independent mathematical/security review remain outstanding.
+
+
+## 2026-12-11 PR rebasing update
+
+- The older PR #172 (release documentation) and PR #161 (Rust dependency update) were closed unmerged because their base commits were stale.
+- Their work was ported to current main: documentation is now PR #179 and the `serde_json_canonicalizer 0.4.1` update is PR #180.
+- PR #180 was merged after five exact-head workflows passed. PR #179 is superseded by this current documentation reconciliation because its status snapshots were contradictory. PR #181 contains the P1 FLIS and validated-retention corrections and is awaiting exact-head CI. PR #159 remains a draft research-branch proof register, not a release approval.
+
+
+## 2026-12-11 current execution update
+
+- Current main at the start of this documentation refresh: `a888ad64b787abe5870dd98987d6c2c816feae0c5e2b482e4f6aa8b6211b7471`.
+- PR #173 and #175 remain merged. PR #180 is merged after five exact-head workflows passed.
+- PR #183 merged the P1 correctness remediation: FLIS outward rounding, fresh task-wise validation, and extreme-alpha numerical stability. All exact-head engineering workflows passed before merge. PR #184 adds exact approved-SHA binding to the PyPI publisher and remains under CI.
+- PR #179's original documentation patch contained contradictory historical snapshots and was superseded by this refreshed documentation branch (PR #182).
+- Sequential SQLite task-wise retention remains fail-closed under issue #176. S1–S6 remain NOT PASSED; no research claim is upgraded.
+- No V2 tag or PyPI publication is authorised.
+
+
+## Post-PR #183 update
+
+- Current main: `ef4b6cf8f4639f6768683343a0a9388d67bed36cd4d0e85cdf47d1785c0515cf`.
+- PR #183 is merged. The merged fix covers FLIS positive-subnormal division/multiplication paths, fresh task-wise retention validation, and stable extreme-alpha handling.
+- PR #184 is open for exact approved-release-SHA binding. Do not set `RIDPY_V2_RELEASE_SHA` until an exact release commit is selected and independently audited.
+- Sequential SQLite task-wise retention remains fail-closed under issue #176. S1–S6 remain NOT PASSED. No tag or publication is authorised.
