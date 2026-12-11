@@ -133,25 +133,26 @@ This is a systems theorem, not a claim about probability or model quality. It st
 
 ### 4.1 Abstract ledger state
 
-Represent a ledger state as
+Represent a ledger/store state as
 \[
-S=(q,\delta,h_{\rm cfg},h_{\rm eval},R,U,Q,A,C,v),
+S=(q,\delta,h_{\rm cfg},h_{\rm eval},R,U,Q,A,C,V,v),
 \]
 where:
 
 - \(q\) is the next reservable round index;
-- \(\delta\) is the immutable familywise error budget;
+- \(\delta\) is the immutable familywise error budget once frozen;
 - \(h_{\rm cfg}\) and \(h_{\rm eval}\) are frozen configuration/evaluator identities;
-- \(R\) maps each round ID to its frozen manifest and one-way status (reserved, committed, or abstained);
+- \(R\) maps each round ID to its frozen candidate/manifest and one-way status (reserved, committed, or abstained);
 - \(U\) is the set of consumed validation-unit IDs;
 - \(Q\) is the set of consumed validation-source IDs;
 - \(A\) maps allocated rounds to their persisted per-claim alpha values;
 - \(C\) is the set of committed round IDs;
-- \(v\) is the current candidate-state version.
+- \(V\) is the set of all version IDs ever appended;
+- \(v\in V\) is the current-version pointer (which may move backward under an explicit rollback).
 
-The abstract protocol has four state-changing operations.
+The abstract protocol has six state-changing operations.
 
-**Reserve(t, manifest, hashes).** In one atomic transaction, require \(t=q\), require the frozen hashes and alpha to match, require every manifest unit ID to be well-formed and absent from \(U\), require every source ID to be well-formed and absent from \(Q\), insert the reservation and all consumed IDs, then set \(q\leftarrow q+1\).
+**Reserve(t, candidate, manifest, hashes).** In one atomic transaction, require \(t=q\), require the evaluator/configuration identities to match their frozen values (or freeze them on first use), require every manifest unit ID to be well-formed and absent from \(U\), require every source ID to be well-formed and absent from \(Q\), insert the reservation and all consumed IDs, then set \(q\leftarrow q+1\).
 
 **AllocateAlpha(t, delta).** In one atomic transaction, require that round \(t\) is reserved and has no allocation. Require \(0<delta<1\), and require it to equal the ledger's already-frozen familywise alpha if one exists. If none exists, freeze it. Persist
 \[
@@ -160,33 +161,42 @@ The abstract protocol has four state-changing operations.
 \]
 for that round. A validation callback may be opened only after this transaction succeeds.
 
-**Commit(t, raw, evaluation, parent).** In one atomic transaction, require that round \(t\) is reserved, has an allocated alpha, and is not finalized; verify that the returned raw unit/source IDs and counts exactly match the reserved manifest, recompute the statistical decision from the stored raw observations and frozen per-claim allocation, require the evaluator result to agree with that recomputation, require \(parent=v\), insert exactly one commit, transition the round to committed, and advance \(v\) by one. If any check fails, the commit transaction aborts without partially inserting a commit or advancing the version.
+**SequentialCommit(t, raw, evaluation, parent).** In one atomic transaction, require that round \(t\) is reserved, has an allocated alpha, and is not finalized; verify that returned raw unit/source IDs and counts exactly match the reserved manifest; recompute the statistical decision from stored raw observations and the frozen per-claim allocation; require the evaluator result to agree with recomputation; require \(parent=v\) and that \(parent\) equals the version recorded at reservation; allocate the fresh version ID \(w=1+\max V\); insert the version with parent \(v\), transition the round to committed, set \(V\leftarrow V\cup\{w\}\), and set \(v\leftarrow w\). If any check fails, the transaction aborts without partially inserting a commit or advancing the current-version pointer.
 
 **Abandon(t).** In one atomic transaction, transition a still-reserved round to abstained without releasing its consumed source or unit IDs. An abstained round cannot be reopened or committed.
 
+**OtherAppend(parent).** An ordinary non-sequential store update appends a new version \(w=1+\max V\) with parent equal to the current pointer \(v\), then sets \(V\leftarrow V\cup\{w\}\) and \(v\leftarrow w\). It does not modify the sequential ledger. Any pending sequential round whose reserved parent is no longer current must fail its stale-version check.
+
+**Rollback(w).** Require \(w\in V\), then set the current pointer \(v\leftarrow w\) without deleting version history, changing the sequential ledger, or reusing a version ID.
+
 ### 4.2 Invariant theorem
 
-**Theorem 4.1 — Ledger invariants.** Suppose (i) the database provides atomic transactions with serialized conflicting writes and crash-atomic commit semantics for the configured local storage model; (ii) all ledger mutations pass exclusively through Reserve, AllocateAlpha, Commit, and Abandon; (iii) uniqueness constraints or equivalent transactional checks enforce unique round IDs, source IDs, unit IDs, and commit IDs; and (iv) commit recomputation uses the frozen observations, ranges, alpha allocation, and evaluator/configuration identities. Then every reachable committed state satisfies:
+**Theorem 4.1 — Sequential-ledger and version-history invariants.** Suppose (i) the database provides atomic transactions with serialized conflicting writes and crash-atomic commit semantics for the configured local storage model; (ii) every sequential-ledger mutation passes exclusively through Reserve, AllocateAlpha, SequentialCommit, and Abandon; (iii) every version append and rollback passes through SequentialCommit, OtherAppend, or Rollback; (iv) uniqueness constraints or equivalent transactional checks enforce unique round IDs, source IDs, unit IDs, and version IDs; and (v) SequentialCommit recomputes the decision from the frozen observations, ranges, alpha allocation, and evaluator/configuration identities. Then every reachable state satisfies:
 
 1. **Immutable policy:** the familywise alpha, configuration identity, and evaluator identity never change after their first successful freeze.
-2. **Alpha allocation integrity:** each allocated round has exactly one persisted per-claim allocation equal to \(3\\delta/(\\pi^2t^2)\), derived from the immutable familywise alpha and round index before validation opens.
-3. **No unit reuse:** no validation-unit or source ID is reserved in two distinct rounds.
-4. **At-most-once commit:** each round has at most one committed result.
-5. **Monotone version:** each successful commit advances the candidate version by exactly one from its declared parent; stale-parent commits fail.
-6. **Manifest integrity:** a committed round's observed IDs and counts equal its reservation manifest.
-7. **Decision integrity:** the committed decision equals the decision recomputed from the stored raw observations and frozen rule.
-8. **Abort atomicity:** a failed reservation or commit leaves no partial reservation/commit/version write; the pre-existing reservation and its consumed IDs remain durable.
-9. **Replay rejection:** a committed or abstained round cannot be committed again.
+2. **Alpha allocation integrity:** each allocated round has exactly one persisted per-claim allocation equal to \(3\delta/(\pi^2t^2)\), derived from the immutable familywise alpha and round index before validation opens.
+3. **No unit/source reuse:** no validation-unit or validation-source ID is reserved in two distinct rounds.
+4. **At-most-once finalization:** each round makes at most one transition out of reserved; a committed or abstained round cannot be finalized again.
+5. **Version identity integrity:** every appended version ID is unique and strictly greater than all previously appended version IDs.
+6. **Parent/current integrity:** every appended version records the current version pointer as its parent at append time; a sequential commit additionally requires that this parent equals the version frozen at reservation.
+7. **Manifest integrity:** a committed round's observed IDs and counts equal its reservation manifest.
+8. **Decision integrity:** the committed decision equals the decision recomputed from the stored raw observations and frozen rule.
+9. **Abort atomicity:** a failed reservation, alpha allocation, or commit leaves no partial writes from that transaction; a pre-existing reservation and its consumed IDs remain durable after a failed commit.
+10. **Rollback integrity:** rollback changes only the current-version pointer to an existing version; it does not delete history, reuse IDs, or unconsume validation units/sources.
 
-**Proof.** Initially, the ledger is created with no rounds, no consumed units/sources, no alpha allocation, no commits, and version zero; the configuration/evaluator identity is frozen on first reservation and the familywise alpha on first successful allocation. Assume the invariants hold before an operation.
+**Proof.** Initially, the version set is \(V=\{0\}\), the current pointer is \(v=0\), and the reservation, unit, source, alpha-allocation, and commit sets are empty. The familywise alpha and evaluator/configuration identities are unset until their first successful freeze. Thus all invariants hold.
 
-For Reserve, the preconditions require the next round index and unchanged evaluator/configuration identity. The transaction checks that every new unit ID is absent from \(U\) and every source ID is absent from \(Q\) before inserting the reservation and IDs. Atomicity means either all inserts and the counter advance occur or none do. Thus identity immutability and no-reuse are preserved; no alpha allocation, commit, or candidate version changes.
+For Reserve, the transaction requires the next round index and unchanged (or not-yet-frozen) evaluator/configuration identities. It checks every new unit ID is absent from \(U\) and every source ID is absent from \(Q\) before inserting the reservation and IDs. Atomicity means either all reservation/consumption writes and the round-counter advance occur or none do. Hence no reuse and identity immutability are preserved.
 
-For AllocateAlpha, the preconditions require an existing reserved round without an allocation. The transaction either freezes the familywise alpha for the first time or checks equality with the previously frozen value. It writes the per-claim allocation exactly once for that round. The formula is a deterministic function of the immutable familywise alpha and the immutable round index, so later rounds cannot change an earlier allocation. Atomicity prevents a partially written allocation.
+For AllocateAlpha, the transaction requires a reserved round without an allocation. It either freezes the familywise alpha for the first time or checks equality with the already frozen value. It writes the per-claim allocation exactly once as a deterministic function of that alpha and the round index. Atomicity prevents a partial allocation; therefore alpha immutability and allocation integrity are preserved.
 
-For Commit, the transaction requires a reserved, alpha-allocated, not-yet-finalized round, exact manifest equality, agreement with recomputation, and a parent version equal to the current version. The uniqueness condition prevents a second commit for the same round. The single atomic transaction either inserts the commit, transitions the round to committed, and advances the version once, or changes none of those commit/version fields. Thus manifest integrity, decision integrity, at-most-once commit, monotonic versioning, abort atomicity, and replay rejection are preserved.
+For SequentialCommit, the transaction requires a reserved, alpha-allocated, not-yet-finalized round, exact manifest equality, agreement with recomputation, and a parent equal to both the current pointer and the reserved expected version. The unique version ID \(1+\max V\) cannot have appeared previously. The atomic transaction either inserts the version, changes the round to committed, and advances the current pointer together, or rolls all of those writes back. Thus at-most-once finalization, version uniqueness, parent/current integrity, manifest integrity, decision integrity, and abort atomicity are preserved.
 
-For Abandon, only a reserved round can transition to abstained. The operation does not delete the reservation or release any source/unit ID, so no-reuse is preserved and the round cannot later satisfy AllocateAlpha or Commit's reserved-state precondition. Atomicity prevents a partially finalized status. By induction over the finite sequence of successful operations, all reachable ledger states satisfy the invariants. \(\square\)
+For Abandon, only a reserved round can transition to abstained. The operation does not delete the reservation or release any source/unit ID, so no-reuse is preserved and the round cannot later satisfy the precondition for alpha allocation or commit.
+
+For OtherAppend, the new ID \(1+\max V\) is unique and its parent is the current pointer at append time. Any sequential round reserved against an older pointer fails the sequential commit's current/expected-version equality check unless an explicit rollback has restored that exact parent. No sequential reservation, alpha allocation, or consumed ID is altered.
+
+For Rollback, the precondition \(w\in V\) ensures the target exists. Only the current pointer changes; \(V\), all parent links, and all sequential-ledger records remain unchanged. Future appends still use \(1+\max V\), so rollback cannot cause version-ID reuse. By induction over the finite sequence of successful state transitions, all listed invariants hold. \(\square\)
 
 ### 4.3 Implementation boundary for PR #150
 
