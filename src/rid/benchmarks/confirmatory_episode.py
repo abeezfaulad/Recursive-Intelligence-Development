@@ -16,6 +16,7 @@ from rid.benchmarks.structural_episode import (
     StructuralEpisodeResult,
     run_matched_structural_episode,
 )
+from rid.benchmarks.episode_integrity import EpisodePartitionAudit
 from rid.core.evaluation import Candidate
 
 
@@ -53,7 +54,10 @@ def run_confirmatory_structural_episode(
             "confirmatory episodes require partition_identity and a completed identity audit"
         )
 
+    if not isinstance(audit, EpisodePartitionAudit):
+        raise TypeError("partition_audit must be an EpisodePartitionAudit produced by the partition validator")
     role_payloads = {
+        "support": episode.support,
         "discovery": episode.discovery,
         "validation": episode.validation,
         "query": episode.query,
