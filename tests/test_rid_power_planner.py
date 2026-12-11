@@ -48,5 +48,26 @@ class PowerPlannerTests(unittest.TestCase):
             required_clusters(0.2, 0.1, 0.0)
 
 
+class ExtremeAlphaPowerPlannerTests(unittest.TestCase):
+    def test_extreme_alpha_is_numerically_stable(self):
+        alpha = 1e-309
+        n = required_clusters(0.20, 0.05, 0.50, alpha, 0.80)
+        self.assertGreaterEqual(approximate_power(n, 0.20, 0.05, 0.50, alpha), 0.80)
+        self.assertTrue(math.isfinite(hoeffding_radius(3, alpha)))
+        self.assertGreater(hoeffding_required_clusters(0.10, alpha), 0)
+        plan = hoeffding_joint_required_clusters(
+            0.20, 0.05, 0.01, 0.10, alpha=alpha, target_power=0.80
+        )
+        self.assertGreater(plan["required_clusters"], 0)
+
+    def test_joint_planner_fails_closed_when_alpha_split_underflows(self):
+        with self.assertRaisesRegex(ValueError, "allocation underflowed"):
+            hoeffding_joint_required_clusters(
+                0.20, 0.05, 0.01, 0.10,
+                alpha=float.fromhex("0x0.0000000000001p-1022"),
+                target_power=0.80,
+            )
+
+
 if __name__ == "__main__":
     unittest.main()
