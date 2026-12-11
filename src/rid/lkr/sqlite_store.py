@@ -176,7 +176,7 @@ class SQLiteKnowledgeStore:
             self._db.execute("INSERT INTO versions VALUES(0,NULL,?,?,?)",("initial",payload,_checksum(payload)))
             self._db.execute("INSERT OR REPLACE INTO metadata VALUES('current_version','0')")
             self._db.execute("COMMIT")
-        except Exception:
+        except BaseException:
             self._db.execute("ROLLBACK"); raise
 
     @property
@@ -274,7 +274,7 @@ class SQLiteKnowledgeStore:
                 (str(next_version),),
             )
             self._db.execute("COMMIT")
-        except Exception:
+        except BaseException:
             self._db.execute("ROLLBACK")
             raise
         return KnowledgeVersion(next_version, json.loads(payload), current, candidate_id)
@@ -409,7 +409,7 @@ class SQLiteKnowledgeStore:
                 "expected_version": expected_version,
                 "status": "reserved",
             }
-        except Exception:
+        except BaseException:
             self._db.execute("ROLLBACK")
             raise
 
@@ -462,7 +462,7 @@ class SQLiteKnowledgeStore:
             if cursor.rowcount != 1:
                 raise ValueError("round is missing, finalized, or already has an alpha allocation")
             self._db.execute("COMMIT")
-        except Exception:
+        except BaseException:
             self._db.execute("ROLLBACK")
             raise
         return {
@@ -503,6 +503,14 @@ class SQLiteKnowledgeStore:
             raise ValueError(
                 "validation sampling-unit IDs do not match the pre-reserved manifest"
             )
+        return {
+            row[0]: row[1]
+            for row in self._db.execute(
+                "SELECT role,COUNT(*) FROM sequential_units "
+                "WHERE round_index=? GROUP BY role",
+                (round_index,),
+            )
+        }
 
     def abstain_sequential_round(self, round_index, *, sample_units=()):
         """Consume a reserved round and its source even when no commit occurs."""
@@ -523,7 +531,7 @@ class SQLiteKnowledgeStore:
                 (round_index,),
             )
             self._db.execute("COMMIT")
-        except Exception:
+        except BaseException:
             self._db.execute("ROLLBACK")
             raise
 
@@ -568,7 +576,14 @@ class SQLiteKnowledgeStore:
                 evaluation.confidence_alpha, float(round_row[3]), rel_tol=1e-12, abs_tol=0.0
             ):
                 raise ValueError("evaluation confidence level does not match the reserved alpha allocation")
-            self._verify_reserved_units(round_index, sample_units)
+            reserved_counts = self._verify_reserved_units(round_index, sample_units)
+            if (
+                len(future_gains) != reserved_counts.get("future_gain", 0)
+                or len(old_task_damages) != reserved_counts.get("old_task_damage", 0)
+            ):
+                raise ValueError(
+                    "validation observation counts do not match the reserved unit manifest"
+                )
             # Never trust the caller-constructible CandidateEvaluation as the
             # commit authorization. Recompute every gate from the supplied raw
             # observations and the alpha/configuration frozen for this round.
@@ -642,7 +657,7 @@ class SQLiteKnowledgeStore:
                 (next_version, round_index),
             )
             self._db.execute("COMMIT")
-        except Exception:
+        except BaseException:
             self._db.execute("ROLLBACK")
             raise
         return KnowledgeVersion(next_version, json.loads(payload), expected_version, candidate_id)
@@ -688,7 +703,7 @@ class SQLiteKnowledgeStore:
             if not isinstance(state,dict): raise RuntimeError(f"state for version {version} is not a JSON object")
             self._db.execute("UPDATE metadata SET value=? WHERE key='current_version'",(str(version),))
             self._db.execute("COMMIT")
-        except Exception:
+        except BaseException:
             self._db.execute("ROLLBACK")
             raise
         return self.current
