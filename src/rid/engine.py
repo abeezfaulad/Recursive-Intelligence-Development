@@ -251,8 +251,14 @@ class RIDFramework:
         canonical = {
             "confidence_method": configuration["confidence_method"],
             "familywise_alpha": repr(float(configuration["familywise_alpha"])),
-            "future_gain_bounds": [repr(float(value)) for value in configuration["future_gain_bounds"]],
-            "old_task_damage_bounds": [repr(float(value)) for value in configuration["old_task_damage_bounds"]],
+            "future_gain_bounds": (
+                None if configuration["future_gain_bounds"] is None
+                else [repr(float(value)) for value in configuration["future_gain_bounds"]]
+            ),
+            "old_task_damage_bounds": (
+                None if configuration["old_task_damage_bounds"] is None
+                else [repr(float(value)) for value in configuration["old_task_damage_bounds"]]
+            ),
             "confidence_z": repr(float(configuration["confidence_z"])),
             "retention_weight": repr(float(configuration["retention_weight"])),
             "retention_budget": repr(float(configuration["retention_budget"])),
