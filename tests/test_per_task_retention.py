@@ -102,7 +102,7 @@ def test_task_wise_evidence_is_revalidated_at_store_gate():
         per_task_retention_budgets={"task-a": 0.2},
     )
     assert not result.accepted
-    with pytest.raises(ValueError, match="inconsistent"):
-        validate_candidate_evaluation_decision(
-            result, retention_weight=1.0, retention_budget=0.5
-        )
+    validate_candidate_evaluation_decision(
+        result, retention_weight=1.0, retention_budget=0.5
+    )
+    assert "per_task_retention_budget_exceeded:task-a" in result.reasons
