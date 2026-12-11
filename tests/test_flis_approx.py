@@ -464,3 +464,12 @@ def test_positive_subnormal_is_preserved_by_face_local_pair_division():
     assert result.bound_methods[key] == "face_local_third_partial"
     assert result.face_local_error_bounds[key] > 0.0
     assert result.absolute_error_bounds[key] > 0.0
+
+
+def test_outward_division_preserves_positive_subnormal_contributions():
+    from rid.core.flis_approx import _div_up
+
+    smallest = float.fromhex("0x0.0000000000001p-1022")
+    assert _div_up(smallest, 6.0) >= smallest
+    assert _div_up(smallest, 2.0) >= smallest
+    assert _div_up(0.0, 6.0) == 0.0
