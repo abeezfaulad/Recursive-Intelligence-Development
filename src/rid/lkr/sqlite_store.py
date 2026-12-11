@@ -1020,11 +1020,28 @@ class SQLiteKnowledgeStore:
                 raise ValueError(
                     "engine configuration digest does not match the frozen sequential family"
                 )
-            frozen_decision_config = self._db.execute(
-                "SELECT value FROM metadata WHERE key=?",
-                (f"sequential_decision_config:{round_index}",),
+            decision_config_record = self._db.execute(
+                """SELECT digest.value,payload.value
+                   FROM metadata AS digest
+                   JOIN metadata AS payload ON payload.key=?
+                   WHERE digest.key=?""",
+                (
+                    f"sequential_decision_config_payload:{round_index}",
+                    f"sequential_decision_config:{round_index}",
+                ),
             ).fetchone()
-            if frozen_decision_config is None or frozen_decision_config[0] != decision_config_digest:
+            if decision_config_record is None:
+                raise RuntimeError(
+                    f"sequential round {round_index} is missing decision configuration metadata"
+                )
+            stored_decision_digest, stored_decision_payload = decision_config_record
+            # Validate the durable record inside this same write transaction.
+            # Rechecking only the digest key would allow a corrupted payload to
+            # survive a successful commit and fail only on a later reopen.
+            self._validate_sequential_decision_config_record(
+                round_index, stored_decision_digest, stored_decision_payload
+            )
+            if stored_decision_digest != decision_config_digest:
                 raise ValueError(
                     "decision configuration does not match the parameters frozen at reservation"
                 )
