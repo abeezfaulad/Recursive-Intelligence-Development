@@ -282,13 +282,15 @@ class SQLiteKnowledgeStore:
 
     @staticmethod
     def _validate_digest(value, name):
-        if not isinstance(value, str) or len(value) != 64:
-            raise ValueError(f"{name} must be a SHA-256 hex digest")
-        try:
-            int(value, 16)
-        except ValueError as exc:
-            raise ValueError(f"{name} must be a SHA-256 hex digest") from exc
-        return value.lower()
+        if (
+            not isinstance(value, str)
+            or len(value) != 64
+            or any(character not in "0123456789abcdef" for character in value)
+        ):
+            raise ValueError(
+                f"{name} must be exactly 64 lowercase hexadecimal SHA-256 characters"
+            )
+        return value
 
     @staticmethod
     def _validate_source_id(value):
@@ -338,6 +340,18 @@ class SQLiteKnowledgeStore:
             if current_row is None or int(current_row[0]) != expected_version:
                 from .store import ConcurrentKnowledgeUpdate
                 raise ConcurrentKnowledgeUpdate("knowledge version changed before sequential validation")
+            frozen_evaluator = self._db.execute(
+                "SELECT value FROM metadata WHERE key='sequential_evaluator_digest'"
+            ).fetchone()
+            if frozen_evaluator is None:
+                self._db.execute(
+                    "INSERT INTO metadata(key,value) VALUES('sequential_evaluator_digest',?)",
+                    (evaluator_digest,),
+                )
+            elif frozen_evaluator[0] != evaluator_digest:
+                raise ValueError(
+                    "evaluator_digest differs from the immutable sequential evaluator identity"
+                )
             used_source = self._db.execute(
                 "SELECT 1 FROM sequential_rounds WHERE validation_source_id=?",
                 (validation_source_id,),
@@ -629,6 +643,24 @@ class SQLiteKnowledgeStore:
             "SELECT 1 FROM sequential_rounds WHERE familywise_alpha IS NOT NULL LIMIT 1"
         ).fetchone() is not None:
             raise RuntimeError("sequential rounds have alpha allocations but no family alpha")
+        frozen_evaluator_row = self._db.execute(
+            "SELECT value FROM metadata WHERE key='sequential_evaluator_digest'"
+        ).fetchone()
+        frozen_evaluator = None if frozen_evaluator_row is None else frozen_evaluator_row[0]
+        if frozen_evaluator is not None:
+            self._validate_digest(frozen_evaluator, "stored evaluator_digest")
+            mismatch = self._db.execute(
+                "SELECT 1 FROM sequential_rounds WHERE evaluator_digest<>? LIMIT 1",
+                (frozen_evaluator,),
+            ).fetchone()
+            if mismatch is not None:
+                raise RuntimeError(
+                    "sequential rounds disagree with the immutable evaluator identity"
+                )
+        elif self._db.execute(
+            "SELECT 1 FROM sequential_rounds LIMIT 1"
+        ).fetchone() is not None:
+            raise RuntimeError("sequential rounds have no immutable evaluator identity")
         for round_index, expected_version, family_alpha, claim_alpha, status, committed_version in self._db.execute(
             """SELECT round_index,expected_version,familywise_alpha,per_claim_alpha,
                       status,committed_version FROM sequential_rounds ORDER BY round_index"""
