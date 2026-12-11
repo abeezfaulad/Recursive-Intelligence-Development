@@ -28,6 +28,17 @@ def _canonical(value):
 def _checksum(payload:str)->str:
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
+
+def _canonical_sequential_identifier(value, name):
+    """Return the protocol identity for a source or sampling-unit identifier."""
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"{name} must be a non-empty string")
+    canonical = unicodedata.normalize("NFC", value.strip()).casefold()
+    if not canonical:
+        raise ValueError(f"{name} must remain non-empty after normalization")
+    return canonical
+
+
 class SQLiteKnowledgeStore:
     """Versioned JSON state in SQLite WAL mode with FULL synchronous commits.
 
@@ -102,6 +113,7 @@ class SQLiteKnowledgeStore:
             self._db.execute(
                 "ALTER TABLE sequential_rounds ADD COLUMN protocol_version INTEGER NOT NULL DEFAULT 0"
             )
+        self._migrate_sequential_identifier_keys()
         self._migrate_sequential_alpha_family()
         self._migrate_sequential_evaluator_identity()
         if self._db.execute("SELECT COUNT(*) FROM versions").fetchone()[0]==0:
@@ -109,6 +121,111 @@ class SQLiteKnowledgeStore:
             self._insert_initial(initial_state)
         else:
             self.verify_integrity()
+
+    def _migrate_sequential_identifier_keys(self):
+        """Backfill canonical replay keys without rewriting historical IDs.
+
+        The migration is atomic. If two historical identifiers collapse to the
+        same NFC/case-folded identity, opening the ledger fails closed and the
+        schema/data changes are rolled back. Original identifier bytes remain
+        untouched for auditability.
+        """
+        self._db.execute("BEGIN IMMEDIATE")
+        try:
+            migrations = (
+                (
+                    "sequential_rounds",
+                    "validation_source_id",
+                    "validation_source_key",
+                    "idx_sequential_rounds_source_key",
+                    "validation source",
+                ),
+                (
+                    "sequential_units",
+                    "unit_id",
+                    "unit_key",
+                    "idx_sequential_units_unit_key",
+                    "sampling unit",
+                ),
+            )
+            for table, raw_column, key_column, index_name, label in migrations:
+                columns = {
+                    row[1] for row in self._db.execute(f"PRAGMA table_info({table})")
+                }
+                if key_column not in columns:
+                    self._db.execute(
+                        f"ALTER TABLE {table} ADD COLUMN {key_column} TEXT"
+                    )
+
+                seen = {}
+                updates = []
+                rows = self._db.execute(
+                    f"SELECT rowid,{raw_column},{key_column} FROM {table} ORDER BY rowid"
+                ).fetchall()
+                for rowid, raw_value, stored_key in rows:
+                    try:
+                        canonical = _canonical_sequential_identifier(raw_value, label)
+                    except ValueError as exc:
+                        raise RuntimeError(
+                            f"legacy {label} identifier is invalid; refusing migration"
+                        ) from exc
+                    previous = seen.get(canonical)
+                    if previous is not None:
+                        raise RuntimeError(
+                            f"legacy {label} canonical identifier collision: "
+                            f"{previous!r} and {raw_value!r}"
+                        )
+                    seen[canonical] = raw_value
+                    if stored_key is not None and stored_key != canonical:
+                        raise RuntimeError(
+                            f"stored canonical {label} key does not match its historical identifier"
+                        )
+                    updates.append((canonical, rowid))
+
+                self._db.executemany(
+                    f"UPDATE {table} SET {key_column}=? WHERE rowid=?",
+                    updates,
+                )
+                self._db.execute(
+                    f"CREATE UNIQUE INDEX IF NOT EXISTS {index_name} "
+                    f"ON {table}({key_column})"
+                )
+            self._db.execute("COMMIT")
+        except BaseException:
+            self._db.execute("ROLLBACK")
+            raise
+
+    def _verify_sequential_identifier_keys(self):
+        """Audit canonical replay keys and reject missing or altered identities."""
+        for table, raw_column, key_column, label in (
+            (
+                "sequential_rounds",
+                "validation_source_id",
+                "validation_source_key",
+                "validation source",
+            ),
+            ("sequential_units", "unit_id", "unit_key", "sampling unit"),
+        ):
+            seen = set()
+            rows = self._db.execute(
+                f"SELECT {raw_column},{key_column} FROM {table}"
+            ).fetchall()
+            for raw_value, stored_key in rows:
+                try:
+                    canonical = _canonical_sequential_identifier(raw_value, label)
+                except ValueError as exc:
+                    raise RuntimeError(
+                        f"stored {label} identifier is invalid"
+                    ) from exc
+                if stored_key != canonical:
+                    raise RuntimeError(
+                        f"stored canonical {label} key is missing or inconsistent"
+                    )
+                if canonical in seen:
+                    raise RuntimeError(
+                        f"duplicate canonical {label} identity in sequential ledger"
+                    )
+                seen.add(canonical)
 
     def _migrate_sequential_alpha_family(self):
         """Recover and validate the immutable familywise alpha for older ledgers."""
@@ -469,10 +586,8 @@ class SQLiteKnowledgeStore:
 
     @staticmethod
     def _validate_source_id(value):
-        if not isinstance(value, str) or not value.strip():
-            raise ValueError("validation_source_id must be a non-empty string")
         # Canonical identity prevents Unicode/case variants evading replay checks.
-        return unicodedata.normalize("NFC", value.strip()).casefold()
+        return _canonical_sequential_identifier(value, "validation_source_id")
 
     @staticmethod
     def _validated_unit_rows(round_index, sample_units):
@@ -482,12 +597,10 @@ class SQLiteKnowledgeStore:
             if not isinstance(item, (tuple, list)) or len(item) != 2:
                 raise ValueError("sample_units must contain (unit_id, role) pairs")
             unit_id, role = item
-            if not isinstance(unit_id, str) or not unit_id.strip():
-                raise ValueError("sampling-unit identifiers must be non-empty strings")
             # Canonicalize persisted IDs before uniqueness and replay checks.
-            unit_id = unicodedata.normalize("NFC", unit_id.strip()).casefold()
-            if not unit_id:
-                raise ValueError("sampling-unit identifiers must remain non-empty after normalization")
+            unit_id = _canonical_sequential_identifier(
+                unit_id, "sampling-unit identifier"
+            )
             if role not in {"future_gain", "old_task_damage"}:
                 raise ValueError("sampling-unit role must be future_gain or old_task_damage")
             if unit_id in seen:
@@ -557,17 +670,23 @@ class SQLiteKnowledgeStore:
                     "engine_config_digest differs from the immutable sequential configuration"
                 )
             used_source = self._db.execute(
-                "SELECT 1 FROM sequential_rounds WHERE validation_source_id=?",
+                "SELECT 1 FROM sequential_rounds WHERE validation_source_key=?",
                 (validation_source_id,),
             ).fetchone()
             if used_source is not None:
                 raise ValueError("validation_source_id has already been consumed")
             cursor = self._db.execute(
                 """INSERT INTO sequential_rounds
-                   (candidate_digest,evaluator_digest,validation_source_id,expected_version,
-                    protocol_version,status)
-                   VALUES(?,?,?,?,1,'reserved')""",
-                (candidate_digest, evaluator_digest, validation_source_id, expected_version),
+                   (candidate_digest,evaluator_digest,validation_source_id,
+                    validation_source_key,expected_version,protocol_version,status)
+                   VALUES(?,?,?,?,?,1,'reserved')""",
+                (
+                    candidate_digest,
+                    evaluator_digest,
+                    validation_source_id,
+                    validation_source_id,
+                    expected_version,
+                ),
             )
             round_index = int(cursor.lastrowid)
             self._db.executemany(
@@ -658,15 +777,17 @@ class SQLiteKnowledgeStore:
         rows = self._validated_unit_rows(round_index, sample_units)
         for unit_id, _round_index, _role in rows:
             used = self._db.execute(
-                "SELECT 1 FROM sequential_units WHERE unit_id=?",
+                "SELECT 1 FROM sequential_units WHERE unit_key=?",
                 (unit_id,),
             ).fetchone()
             if used is not None:
                 raise ValueError(f"sampling unit {unit_id!r} has already been consumed")
         if rows:
             self._db.executemany(
-                "INSERT INTO sequential_units(unit_id,round_index,role) VALUES(?,?,?)",
-                rows,
+                """INSERT INTO sequential_units(unit_id,unit_key,round_index,role)
+                   VALUES(?,?,?,?)""",
+                [(unit_id, unit_id, round_index, role)
+                 for unit_id, round_index, role in rows],
             )
 
     def _verify_reserved_units(self, round_index, sample_units):
@@ -920,6 +1041,7 @@ class SQLiteKnowledgeStore:
         return self.current
 
     def verify_integrity(self)->bool:
+        self._verify_sequential_identifier_keys()
         rows=self._db.execute("SELECT version,parent_version,change_id,state_json,checksum FROM versions ORDER BY version").fetchall()
         known={row[0] for row in rows}
         if not rows or rows[0][0]!=0 or rows[0][1] is not None:
