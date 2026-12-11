@@ -84,3 +84,31 @@ def test_confirmatory_runner_accepts_disjoint_audited_episode():
     assert result.partition_audit is not None
     assert result.outcome("no_change").query_loss == 0.25
     assert result.outcome("rid").abstained is False
+
+
+def test_confirmatory_runner_rejects_support_payload_alias():
+    episode = _episode()
+    object.__setattr__(episode, "query", episode.support)
+    with pytest.raises(ValueError, match="same object"):
+        run_confirmatory_structural_episode(
+            episode,
+            _candidates(),
+            no_change_candidate_id="none",
+            measure_candidate=_measure,
+            query_evaluator=_query,
+            random_seed=1,
+        )
+
+
+def test_confirmatory_runner_rejects_duck_typed_audit():
+    episode = _episode()
+    object.__setattr__(episode, "partition_audit", object())
+    with pytest.raises(TypeError, match="EpisodePartitionAudit"):
+        run_confirmatory_structural_episode(
+            episode,
+            _candidates(),
+            no_change_candidate_id="none",
+            measure_candidate=_measure,
+            query_evaluator=_query,
+            random_seed=1,
+        )
