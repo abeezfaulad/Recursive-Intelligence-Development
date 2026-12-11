@@ -217,6 +217,28 @@ class RIDFramework:
         return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
     @staticmethod
+    def _sequential_unit_manifest(manifest):
+        required = {"future_unit_ids", "old_task_unit_ids"}
+        if not isinstance(manifest, Mapping) or not required.issubset(manifest):
+            raise ValueError(
+                "validation_unit_manifest must declare future_unit_ids and old_task_unit_ids "
+                "before validation is opened"
+            )
+        future_ids = tuple(manifest["future_unit_ids"])
+        old_ids = tuple(manifest["old_task_unit_ids"])
+        all_ids = tuple(value.strip() if isinstance(value, str) else value
+                        for value in (*future_ids, *old_ids))
+        if not future_ids or not old_ids:
+            raise ValueError("validation unit manifest requires IDs for both claims")
+        if any(not isinstance(value, str) or not value for value in all_ids):
+            raise ValueError("manifest sampling-unit IDs must be non-empty strings")
+        if len(set(all_ids)) != len(all_ids):
+            raise ValueError("manifest sampling-unit IDs must be unique after normalization")
+        return tuple((value, "future_gain") for value in all_ids[:len(future_ids)]) + tuple(
+            (value, "old_task_damage") for value in all_ids[len(future_ids):]
+        )
+
+    @staticmethod
     def _sequential_sample_units(samples):
         required = {
             "future_gains", "old_task_damages",
@@ -235,14 +257,14 @@ class RIDFramework:
             raise ValueError("each validation observation must have one sampling-unit identifier")
         if not future_ids or not old_ids:
             raise ValueError("sequential validation requires non-empty unit identifiers for both claims")
-        if any(not isinstance(value, str) or not value.strip() for value in (*future_ids, *old_ids)):
+        normalized_future = tuple(value.strip() if isinstance(value, str) else value for value in future_ids)
+        normalized_old = tuple(value.strip() if isinstance(value, str) else value for value in old_ids)
+        if any(not isinstance(value, str) or not value for value in (*normalized_future, *normalized_old)):
             raise ValueError("sampling-unit identifiers must be non-empty strings")
-        if len(set(future_ids)) != len(future_ids) or len(set(old_ids)) != len(old_ids):
-            raise ValueError("sampling-unit identifiers must be unique within each claim")
-        if set(future_ids).intersection(old_ids):
-            raise ValueError("future and retention sampling-unit identifiers must be disjoint")
-        units = tuple((value.strip(), "future_gain") for value in future_ids) + tuple(
-            (value.strip(), "old_task_damage") for value in old_ids
+        if len(set((*normalized_future, *normalized_old))) != len(normalized_future) + len(normalized_old):
+            raise ValueError("sampling-unit identifiers must be unique after normalization")
+        units = tuple((value, "future_gain") for value in normalized_future) + tuple(
+            (value, "old_task_damage") for value in normalized_old
         )
         return gains, damages, units
 
@@ -254,6 +276,7 @@ class RIDFramework:
         *,
         evaluator_digest,
         validation_source_id,
+        validation_unit_manifest,
     ):
         """Run one fail-closed, durably tracked alpha-spending validation round.
 
@@ -264,6 +287,7 @@ class RIDFramework:
         and caller-declared independence remain protocol assertions; software
         cannot infer scientific independence from strings.
         """
+        unit_manifest = self._sequential_unit_manifest(validation_unit_manifest)
         store = self.knowledge
         confidence_method = self.confidence_method
         familywise_alpha = self.familywise_alpha
@@ -321,13 +345,14 @@ class RIDFramework:
             evaluator_digest=evaluator_digest,
             validation_source_id=validation_source_id,
             expected_version=expected_version,
+            sample_units=unit_manifest,
         )
         round_index = reservation["round_index"]
         try:
             alpha_allocation = store.record_sequential_alpha(
                 round_index, familywise_alpha=familywise_alpha
             )
-        except Exception:
+        except BaseException:
             store.abstain_sequential_round(round_index)
             raise
 
@@ -345,6 +370,11 @@ class RIDFramework:
         try:
             validation_samples = validation_evaluator(proposed.candidate)
             gains, damages, sample_units = self._sequential_sample_units(validation_samples)
+            if sample_units != unit_manifest:
+                raise ValueError(
+                    "validation evaluator returned sampling-unit IDs that differ from "
+                    "the pre-reserved manifest"
+                )
             bounds = sequential_hoeffding_bounds(
                 gains,
                 damages,
@@ -369,7 +399,7 @@ class RIDFramework:
                 future_gain_bounds=future_gain_bounds,
                 old_task_damage_bounds=old_task_damage_bounds,
             )
-        except Exception:
+        except BaseException:
             abstain_round(sample_units)
             raise
 
@@ -414,7 +444,7 @@ class RIDFramework:
                 reasons=(*validation.reasons, "cumulative_retention_budget_exceeded"),
             )
             return RIDRun(discovery + (rejected,), None, None, round_index)
-        except Exception as exc:
+        except BaseException as exc:
             abstain_round(sample_units)
             if isinstance(exc, ConcurrentKnowledgeUpdate):
                 rejected = replace(
