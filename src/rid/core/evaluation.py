@@ -3,7 +3,8 @@ from __future__ import annotations
 
 import math
 import statistics
-from dataclasses import dataclass, field
+import weakref
+from dataclasses import dataclass
 from typing import Sequence
 
 
@@ -34,7 +35,7 @@ def _validated_range(bounds, samples, name):
     return lower, upper
 
 
-_EVALUATION_ISSUER = object()
+_ISSUED_EVALUATIONS = weakref.WeakValueDictionary()
 
 
 @dataclass(frozen=True)
@@ -68,7 +69,6 @@ class CandidateEvaluation:
     confidence_alpha: float = 0.05
     future_observations: int = 0
     old_task_damage_observations: int = 0
-    _issuer: object | None = field(default=None, init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         # Preserve the legacy observations field as the future-sample count.
@@ -89,7 +89,7 @@ def validate_candidate_evaluation_decision(
     # trusted evaluator.
     if not isinstance(evaluation, CandidateEvaluation):
         raise TypeError("evaluation must be a CandidateEvaluation")
-    if evaluation._issuer is not _EVALUATION_ISSUER:
+    if _ISSUED_EVALUATIONS.get(id(evaluation)) is not evaluation:
         raise ValueError(
             "CandidateEvaluation was not issued by evaluate_candidate"
         )
@@ -219,5 +219,5 @@ def evaluate_candidate(
         future_observations=len(gains),
         old_task_damage_observations=len(damage),
     )
-    object.__setattr__(result, "_issuer", _EVALUATION_ISSUER)
+    _ISSUED_EVALUATIONS[id(result)] = result
     return result
