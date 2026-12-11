@@ -162,3 +162,21 @@ def test_store_commits_when_all_protected_tasks_pass():
     )
     committed = store.apply(result, {"changed": True})
     assert committed.version == 1
+
+
+def test_commit_gate_preserves_reason_order_when_multiple_task_and_net_gates_fail():
+    result = evaluate_candidate(
+        _candidate(),
+        [0.0] * 20,
+        [0.0] * 20,
+        retention_budget=0.5,
+        per_task_old_task_damage_samples={"task-a": [0.4] * 20},
+        per_task_retention_budgets={"task-a": 0.2},
+    )
+    assert not result.accepted
+    assert "future_gain_not_confidently_positive" in result.reasons
+    assert "per_task_retention_budget_exceeded:task-a" in result.reasons
+    assert "conservative_net_gain_not_positive" in result.reasons
+    validate_candidate_evaluation_decision(
+        result, retention_weight=1.0, retention_budget=0.5
+    )
