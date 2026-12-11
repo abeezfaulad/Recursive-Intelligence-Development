@@ -728,10 +728,9 @@ def test_legacy_sequential_round_is_explicitly_supported_without_decision_metada
             decision_config=_decision_config(),
         )
         round_index = reservation["round_index"]
-        store._db.execute(
-            "UPDATE sequential_rounds SET protocol_version=0 WHERE round_index=?",
-            (round_index,),
-        )
+        # Simulate the pre-v1 table schema: reopening must add the protocol
+        # column with legacy-v0 as its explicit default.
+        store._db.execute("ALTER TABLE sequential_rounds DROP COLUMN protocol_version")
         store._db.execute(
             "DELETE FROM metadata WHERE key IN (?, ?)",
             (
