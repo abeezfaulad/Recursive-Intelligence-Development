@@ -419,3 +419,48 @@ def test_singleton_hessian_error_bound_does_not_underflow_to_zero():
     assert bound > 0.0
     assert bound >= smallest_positive
 
+
+def test_positive_subnormal_is_preserved_by_global_taylor_certificates():
+    smallest = float.fromhex("0x0.0000000000001p-1022")
+    for subset in ((0,), (0, 1)):
+        dimension = len(subset)
+        result = approximate_flis_from_loss_derivatives(
+            [0.0] * dimension,
+            [[0.0] * dimension for _ in range(dimension)],
+            third_derivative_bound=smallest,
+            subsets=[subset],
+        )
+        assert result.absolute_error_bounds[frozenset(subset)] > 0.0
+
+
+def test_positive_subnormal_is_preserved_by_face_local_singleton_division():
+    smallest = float.fromhex("0x0.0000000000001p-1022")
+    result = approximate_flis_from_loss_derivatives(
+        [0.0],
+        [[0.0]],
+        third_derivative_bound=1.0,
+        subsets=[(0,)],
+        coordinatewise_third_derivative_bounds={(0, 0, 0): smallest},
+    )
+    key = frozenset({0})
+    assert result.bound_methods[key] == "face_local_third_partial"
+    assert result.face_local_error_bounds[key] > 0.0
+    assert result.absolute_error_bounds[key] > 0.0
+
+
+def test_positive_subnormal_is_preserved_by_face_local_pair_division():
+    smallest = float.fromhex("0x0.0000000000001p-1022")
+    result = approximate_flis_from_loss_derivatives(
+        [0.0, 0.0],
+        [[0.0, 0.0], [0.0, 0.0]],
+        third_derivative_bound=1.0,
+        subsets=[(0, 1)],
+        coordinatewise_third_derivative_bounds={
+            (0, 0, 1): smallest,
+            (0, 1, 1): 0.0,
+        },
+    )
+    key = frozenset({0, 1})
+    assert result.bound_methods[key] == "face_local_third_partial"
+    assert result.face_local_error_bounds[key] > 0.0
+    assert result.absolute_error_bounds[key] > 0.0

@@ -20,6 +20,13 @@ def _se(values):
     return statistics.stdev(values) / math.sqrt(len(values)) if len(values) > 1 else 0.0
 
 
+def upper_normal_quantile(alpha: float) -> float:
+    """Return Phi^-1(1-alpha) without forming the rounded value 1-alpha."""
+    if not math.isfinite(alpha) or not 0.0 < alpha < 1.0:
+        raise ValueError("alpha must be finite and strictly between zero and one")
+    return -NormalDist().inv_cdf(alpha)
+
+
 def _validated_range(bounds, samples, name):
     if bounds is None:
         raise ValueError(f"{name} is required for Hoeffding inference")
@@ -217,7 +224,7 @@ def evaluate_candidate(
     task_records = []
     if confidence_method == "normal":
         gl = gm - confidence_z * gs
-        damage_z = max(confidence_z, NormalDist().inv_cdf(1 - damage_alpha))
+        damage_z = max(confidence_z, upper_normal_quantile(damage_alpha))
         du = dm + damage_z * ds
         for task_id, (samples, budget) in task_data.items():
             mean, se = statistics.fmean(samples), _se(samples)
@@ -230,10 +237,10 @@ def evaluate_candidate(
             old_task_damage_bounds, damage, "old_task_damage_bounds"
         )
         gain_radius = (gain_upper - gain_lower) * math.sqrt(
-            math.log(1.0 / confidence_alpha) / (2.0 * len(gains))
+            -math.log(confidence_alpha) / (2.0 * len(gains))
         )
         damage_radius = (damage_upper - damage_lower) * math.sqrt(
-            math.log(1.0 / damage_alpha) / (2.0 * len(damage))
+            -math.log(damage_alpha) / (2.0 * len(damage))
         )
         gl = gm - gain_radius
         du = dm + damage_radius
