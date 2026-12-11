@@ -117,3 +117,10 @@ sum to bound cumulative risk. The built-in normal approximation is not a
 time-uniform confidence sequence. This ledger is an arithmetic commit gate,
 not a statistical certification. See
 [decision audit and retention](../research/DECISION_AUDIT_AND_RETENTION.md).
+
+
+## Sequentially controlled SQLite commits
+
+For repeated adaptive updates that require time-uniform validation, use RIDFramework.evaluate_and_apply_sequential with SQLiteKnowledgeStore and Hoeffding bounds. The API requires a strict evaluator/configuration digest, unique validation-source ID, and complete validation-unit manifest before the validation callback is opened. The source and all declared unit IDs are consumed atomically at reservation, and one familywise alpha/evaluator identity is frozen across rounds. The callback must return exactly the predeclared IDs. A passing evaluation is recomputed from raw observations at the commit boundary before the knowledge version and round status are atomically committed. Failed or interrupted rounds abstain and their source is not reusable. See [durable sequential validation protocol](../mathematics/DURABLE_SEQUENTIAL_VALIDATION_PROTOCOL.md).
+
+This does not prove independence, holdout freshness, target-population validity, or correctness of the caller-supplied evaluator digest. It is a local SQLite enforcement mechanism, not a distributed guarantee.

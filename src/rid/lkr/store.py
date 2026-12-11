@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from threading import RLock
 from typing import Any, Callable, Mapping
 
-from rid.core.evaluation import CandidateEvaluation
+from rid.core.evaluation import CandidateEvaluation, validate_candidate_evaluation_decision
 
 
 class ConcurrentKnowledgeUpdate(RuntimeError):
@@ -59,6 +59,8 @@ class VersionedKnowledgeStore:
         patch_factory: Callable[[Mapping[str, Any], int], Mapping[str, Any]],
         *,
         expected_version: int | None = None,
+        retention_weight: float = 1.0,
+        retention_budget: float = float("inf"),
     ):
         """Build and apply a patch atomically against the current state.
 
@@ -67,8 +69,11 @@ class VersionedKnowledgeStore:
         write invariants (including retention ledgers) cannot lose concurrent
         updates. expected_version makes stale evaluations fail closed.
         """
-        if not isinstance(evaluation, CandidateEvaluation):
-            raise TypeError("evaluation must be a CandidateEvaluation")
+        validate_candidate_evaluation_decision(
+            evaluation,
+            retention_weight=retention_weight,
+            retention_budget=retention_budget,
+        )
         if not evaluation.accepted:
             raise ValueError("cannot apply a candidate that failed evaluation gates")
         if not callable(patch_factory):
@@ -120,6 +125,8 @@ class VersionedKnowledgeStore:
         patch,
         *,
         expected_version: int | None = None,
+        retention_weight: float = 1.0,
+        retention_budget: float = float("inf"),
     ):
         """Apply a fixed patch atomically; use apply_transaction for derived patches."""
         if not isinstance(patch, Mapping):
@@ -128,6 +135,8 @@ class VersionedKnowledgeStore:
             evaluation,
             lambda _state, _next_version: patch,
             expected_version=expected_version,
+            retention_weight=retention_weight,
+            retention_budget=retention_budget,
         )
 
     def rollback(self, version):

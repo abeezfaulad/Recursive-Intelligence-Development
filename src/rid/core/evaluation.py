@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import math
 import statistics
+import weakref
 from dataclasses import dataclass
 from typing import Sequence
 
@@ -32,6 +33,9 @@ def _validated_range(bounds, samples, name):
     if any(value < lower or value > upper for value in samples):
         raise ValueError(f"observations fall outside declared {name}")
     return lower, upper
+
+
+_ISSUED_EVALUATIONS = weakref.WeakValueDictionary()
 
 
 @dataclass(frozen=True)
@@ -72,6 +76,60 @@ class CandidateEvaluation:
             object.__setattr__(self, "future_observations", self.observations)
         if self.old_task_damage_observations == 0:
             object.__setattr__(self, "old_task_damage_observations", self.observations)
+
+
+def validate_candidate_evaluation_decision(
+    evaluation: CandidateEvaluation,
+    *,
+    retention_weight: float = 1.0,
+    retention_budget: float = math.inf,
+) -> None:
+    # This catches a caller flipping only the accepted flag. It does not
+    # authenticate observations or prove the reported bounds came from a
+    # trusted evaluator.
+    if not isinstance(evaluation, CandidateEvaluation):
+        raise TypeError("evaluation must be a CandidateEvaluation")
+    if _ISSUED_EVALUATIONS.get(id(evaluation)) is not evaluation:
+        raise ValueError(
+            "CandidateEvaluation was not issued by evaluate_candidate"
+        )
+    if not math.isfinite(retention_weight) or retention_weight < 0:
+        raise ValueError("invalid retention_weight")
+    if math.isnan(retention_budget) or retention_budget < 0:
+        raise ValueError("invalid retention_budget")
+    values = (
+        evaluation.future_gain_lcb,
+        evaluation.old_task_damage_ucb,
+        evaluation.conservative_net_gain,
+        evaluation.candidate.cost,
+    )
+    if any(not math.isfinite(value) for value in values):
+        raise ValueError("evaluation bounds and net gain must be finite")
+    expected_net = (
+        evaluation.future_gain_lcb
+        - retention_weight * evaluation.old_task_damage_ucb
+        - evaluation.candidate.cost
+    )
+    reasons = []
+    if evaluation.future_gain_lcb <= 0:
+        reasons.append("future_gain_not_confidently_positive")
+    if evaluation.old_task_damage_ucb > retention_budget:
+        reasons.append("retention_budget_exceeded")
+    if expected_net <= 0:
+        reasons.append("conservative_net_gain_not_positive")
+    if (
+        evaluation.accepted != (not reasons)
+        or evaluation.reasons != tuple(reasons)
+        or not math.isclose(
+            evaluation.conservative_net_gain,
+            expected_net,
+            rel_tol=1e-12,
+            abs_tol=1e-12,
+        )
+    ):
+        raise ValueError(
+            "CandidateEvaluation decision is inconsistent with its reported bounds"
+        )
 
 
 def evaluate_candidate(
@@ -144,7 +202,7 @@ def evaluate_candidate(
         reasons.append("retention_budget_exceeded")
     if net <= 0:
         reasons.append("conservative_net_gain_not_positive")
-    return CandidateEvaluation(
+    result = CandidateEvaluation(
         candidate=candidate,
         observations=len(gains),
         mean_future_gain=gm,
@@ -161,3 +219,5 @@ def evaluate_candidate(
         future_observations=len(gains),
         old_task_damage_observations=len(damage),
     )
+    _ISSUED_EVALUATIONS[id(result)] = result
+    return result

@@ -110,3 +110,7 @@ See [RID theory priority closure](RID_THEORY_PRIORITY_CLOSURE_2026-12-10.md) for
 ## Recursive evolution convergence
 
 See [recursive evolution convergence](RECURSIVE_EVOLUTION_CONVERGENCE.md) for finite-state strict-potential termination, deterministic summable-error descent, and stochastic almost-supermartingale convergence. These are standard conditional results; no claim is made that the current RID controller satisfies their premises.
+
+## Durable sequential commit protocol
+
+See [durable sequential validation and atomic commit protocol](DURABLE_SEQUENTIAL_VALIDATION_PROTOCOL.md) for the SQLite-backed round/source/unit ledger, pre-validation alpha allocation, replay prevention, and atomic commit integration. The new RIDFramework.evaluate_and_apply_sequential API enforces these local persistence invariants; statistical independence, holdout freshness, range validity, and evaluator-digest correctness remain caller obligations.
