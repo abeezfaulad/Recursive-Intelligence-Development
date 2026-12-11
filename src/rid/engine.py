@@ -344,7 +344,8 @@ class RIDFramework:
             function = getattr(callback, "__func__", callback)
             function_code = getattr(function, "__code__", None)
 
-            if function_code is None and not isinstance(callback, (types.BuiltinFunctionType, types.BuiltinMethodType)):
+            builtin_callable_types = (types.BuiltinFunctionType, types.BuiltinMethodType)
+            if function_code is None and not isinstance(callback, builtin_callable_types):
                 call_method = getattr(type(callback), "__call__", None)
                 function = call_method
                 function_code = getattr(call_method, "__code__", None)
@@ -359,7 +360,10 @@ class RIDFramework:
             }
             if bound_self is not None:
                 identity["bound_instance_state"] = value_identity(bound_self)
-            elif not isinstance(callback, (types.FunctionType, types.BuiltinFunctionType, types.BuiltinMethodType)):
+            elif not isinstance(
+                callback,
+                (types.FunctionType, types.BuiltinFunctionType, types.BuiltinMethodType),
+            ):
                 identity["callable_instance_state"] = value_identity(callback)
             return identity
 
@@ -382,7 +386,9 @@ class RIDFramework:
                 else repr(float(configuration["cumulative_retention_budget"]))
             ),
             "retention_reference_id": configuration["retention_reference_id"],
-            "candidate_commit_transform": callable_identity(configuration["candidate_commit_transform"]),
+            "candidate_commit_transform": callable_identity(
+                configuration["candidate_commit_transform"]
+            ),
             "discovery_evaluator": callable_identity(configuration["discovery_evaluator"]),
             "validation_evaluator": callable_identity(configuration["validation_evaluator"]),
         }
@@ -409,7 +415,10 @@ class RIDFramework:
             ("future_unit_ids", future_collection),
             ("old_task_unit_ids", old_collection),
         ):
-            if isinstance(collection, (str, bytes, bytearray, Mapping)) or not isinstance(collection, Sequence):
+            if (
+                isinstance(collection, (str, bytes, bytearray, Mapping))
+                or not isinstance(collection, Sequence)
+            ):
                 raise ValueError(
                     f"manifest {name} must be an explicit collection of sampling-unit IDs"
                 )
