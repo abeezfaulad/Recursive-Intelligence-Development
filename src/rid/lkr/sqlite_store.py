@@ -91,11 +91,47 @@ class SQLiteKnowledgeStore:
             self._db.execute("ALTER TABLE sequential_rounds ADD COLUMN per_claim_alpha REAL")
         if "committed_version" not in round_columns:
             self._db.execute("ALTER TABLE sequential_rounds ADD COLUMN committed_version INTEGER")
+        self._migrate_sequential_alpha_family()
         if self._db.execute("SELECT COUNT(*) FROM versions").fetchone()[0]==0:
             if initial_state is None: raise ValueError("initial_state required for a new database")
             self._insert_initial(initial_state)
         else:
             self.verify_integrity()
+
+    def _migrate_sequential_alpha_family(self):
+        """Recover and validate the immutable familywise alpha for older ledgers."""
+        stored = self._db.execute(
+            "SELECT value FROM metadata WHERE key='sequential_familywise_alpha'"
+        ).fetchone()
+        values = {
+            float(row[0])
+            for row in self._db.execute(
+                "SELECT DISTINCT familywise_alpha FROM sequential_rounds "
+                "WHERE familywise_alpha IS NOT NULL"
+            )
+        }
+        if len(values) > 1:
+            raise RuntimeError(
+                "sequential ledger contains multiple familywise alpha values"
+            )
+        if stored is None and values:
+            value = next(iter(values))
+            self._db.execute(
+                "INSERT INTO metadata(key,value) VALUES('sequential_familywise_alpha',?)",
+                (repr(value),),
+            )
+            stored = (repr(value),)
+        if stored is not None:
+            try:
+                alpha = float(stored[0])
+            except (TypeError, ValueError) as exc:
+                raise RuntimeError("stored sequential familywise alpha is invalid") from exc
+            if not math.isfinite(alpha) or not 0.0 < alpha < 1.0:
+                raise RuntimeError("stored sequential familywise alpha is invalid")
+            if values and values != {alpha}:
+                raise RuntimeError(
+                    "sequential rounds disagree with the immutable familywise alpha"
+                )
 
     def _check_payload_size(self,payload):
         if self.max_state_bytes is not None and len(payload.encode("utf-8")) > self.max_state_bytes:
@@ -344,6 +380,29 @@ class SQLiteKnowledgeStore:
         per_claim_alpha = round_alpha / 2.0
         self._db.execute("BEGIN IMMEDIATE")
         try:
+            family_row = self._db.execute(
+                "SELECT value FROM metadata WHERE key='sequential_familywise_alpha'"
+            ).fetchone()
+            if family_row is None:
+                legacy_values = {
+                    float(row[0])
+                    for row in self._db.execute(
+                        "SELECT DISTINCT familywise_alpha FROM sequential_rounds "
+                        "WHERE familywise_alpha IS NOT NULL"
+                    )
+                }
+                if legacy_values and legacy_values != {alpha}:
+                    raise ValueError(
+                        "familywise_alpha differs from the immutable sequential family alpha"
+                    )
+                self._db.execute(
+                    "INSERT INTO metadata(key,value) VALUES('sequential_familywise_alpha',?)",
+                    (repr(alpha),),
+                )
+            elif float(family_row[0]) != alpha:
+                raise ValueError(
+                    "familywise_alpha differs from the immutable sequential family alpha"
+                )
             cursor = self._db.execute(
                 """UPDATE sequential_rounds
                    SET familywise_alpha=?, per_claim_alpha=?
@@ -558,6 +617,18 @@ class SQLiteKnowledgeStore:
         current=self._db.execute("SELECT value FROM metadata WHERE key='current_version'").fetchone()
         if current is None or int(current[0]) not in known:
             raise RuntimeError("current version metadata points to a missing version")
+        fixed_alpha_row = self._db.execute(
+            "SELECT value FROM metadata WHERE key='sequential_familywise_alpha'"
+        ).fetchone()
+        fixed_alpha = None if fixed_alpha_row is None else float(fixed_alpha_row[0])
+        if fixed_alpha is not None and (
+            not math.isfinite(fixed_alpha) or not 0.0 < fixed_alpha < 1.0
+        ):
+            raise RuntimeError("stored sequential familywise alpha is invalid")
+        if fixed_alpha is None and self._db.execute(
+            "SELECT 1 FROM sequential_rounds WHERE familywise_alpha IS NOT NULL LIMIT 1"
+        ).fetchone() is not None:
+            raise RuntimeError("sequential rounds have alpha allocations but no family alpha")
         for round_index, expected_version, family_alpha, claim_alpha, status, committed_version in self._db.execute(
             """SELECT round_index,expected_version,familywise_alpha,per_claim_alpha,
                       status,committed_version FROM sequential_rounds ORDER BY round_index"""
@@ -567,6 +638,10 @@ class SQLiteKnowledgeStore:
             if (family_alpha is None) != (claim_alpha is None):
                 raise RuntimeError(f"incomplete alpha allocation for round {round_index}")
             if family_alpha is not None:
+                if fixed_alpha is None or float(family_alpha) != fixed_alpha:
+                    raise RuntimeError(
+                        f"sequential round {round_index} violates the immutable familywise alpha"
+                    )
                 if not math.isfinite(float(family_alpha)) or not 0.0 < float(family_alpha) < 1.0:
                     raise RuntimeError(f"invalid familywise alpha for round {round_index}")
                 expected_claim_alpha = 3.0 * float(family_alpha) / (math.pi ** 2 * round_index ** 2)
