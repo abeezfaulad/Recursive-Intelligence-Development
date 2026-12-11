@@ -69,7 +69,7 @@ def validate_frozen_manifest(manifest: Any) -> dict:
     data = _mapping(manifest, "root")
     if data.get("schema_version") != 1:
         raise ValueError("manifest schema_version must be 1")
-    if data.get("status") is not True and data.get("status") != "frozen":
+    if data.get("status") != "frozen":
         raise ValueError("manifest status must be exactly 'frozen'")
     _required_text(data.get("study_id"), "study_id")
 
