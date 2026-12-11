@@ -21,6 +21,7 @@ from rid.benchmarks.structural_episode import (
     StructuralEpisode,
     StructuralEpisodeResult,
 )
+from rid.benchmarks.resource_accounting import ExecutionBudget
 from rid.core.evaluation import Candidate
 
 
@@ -75,6 +76,8 @@ class FrozenQuerySelection:
     candidate_id: str
     candidate_sha256: str
     validation_evidence_sha256: str
+    compute_budget_sha256: str
+    compute_budget: ExecutionBudget
     random_seed: int
 
     def __post_init__(self) -> None:
@@ -83,13 +86,17 @@ class FrozenQuerySelection:
         for name in (
             "protocol_sha256", "partition_manifest_sha256",
             "query_manifest_sha256", "selection_manifest_sha256",
-            "candidate_sha256", "validation_evidence_sha256",
+            "candidate_sha256", "validation_evidence_sha256", "compute_budget_sha256",
         ):
             value = getattr(self, name)
             if not isinstance(value, str) or not _SHA256.fullmatch(value):
                 raise ValueError(f"{name} must be a lowercase SHA-256 digest")
         if not isinstance(self.candidate_id, str) or not self.candidate_id.strip():
             raise ValueError("candidate_id must be a non-empty string")
+        if not isinstance(self.compute_budget, ExecutionBudget):
+            raise TypeError("compute_budget must be an ExecutionBudget")
+        if self.compute_budget.sha256 != self.compute_budget_sha256:
+            raise ValueError("compute budget digest does not match the supplied budget")
         if isinstance(self.random_seed, bool) or not isinstance(self.random_seed, int) or self.random_seed < 0:
             raise ValueError("random_seed must be a non-negative integer")
 
@@ -157,6 +164,7 @@ def run_custodied_confirmatory_structural_episode(
     query_custodian: QueryCustodian,
     receipt_verifier: QueryReceiptVerifier,
     protocol_sha256: str,
+    execution_budget: ExecutionBudget,
     random_seed: int,
     retention_weight: float = 1.0,
     retention_budget: float = 0.1,
@@ -182,6 +190,8 @@ def run_custodied_confirmatory_structural_episode(
         raise TypeError("confirmatory query must be an opaque QueryCustodyReference")
     if not isinstance(protocol_sha256, str) or not _SHA256.fullmatch(protocol_sha256):
         raise ValueError("protocol_sha256 must be a lowercase SHA-256 digest")
+    if not isinstance(execution_budget, ExecutionBudget):
+        raise TypeError("execution_budget must be an explicit ExecutionBudget")
     if not callable(getattr(query_custodian, "evaluate", None)):
         raise TypeError("query_custodian must implement evaluate(reference, selection)")
     if not callable(getattr(receipt_verifier, "verify", None)):
@@ -211,6 +221,14 @@ def run_custodied_confirmatory_structural_episode(
             "protocol_sha256": protocol_sha256,
             "partition_manifest_sha256": episode.partition_audit.manifest_sha256,
             "query_manifest_sha256": reference.manifest_sha256,
+            "compute_budget_sha256": execution_budget.sha256,
+            "compute_budget": {
+                "max_wall_seconds": execution_budget.max_wall_seconds,
+                "max_cpu_seconds": execution_budget.max_cpu_seconds,
+                "max_candidate_count": execution_budget.max_candidate_count,
+                "max_measure_calls": execution_budget.max_measure_calls,
+                "max_query_calls": execution_budget.max_query_calls,
+            },
             "random_seed": int(random_seed),
             "selected": selected_rows,
             "validation": validation_rows,
@@ -247,6 +265,8 @@ def run_custodied_confirmatory_structural_episode(
             candidate_id=candidate.candidate_id,
             candidate_sha256=candidate_hashes[candidate.candidate_id],
             validation_evidence_sha256=validation_hashes[candidate.candidate_id],
+            compute_budget_sha256=execution_budget.sha256,
+            compute_budget=execution_budget,
             random_seed=int(random_seed),
         )
         receipt = query_custodian.evaluate(reference, selection)
@@ -274,6 +294,7 @@ def run_custodied_confirmatory_structural_episode(
         confidence_z=confidence_z,
         familywise_alpha=familywise_alpha,
         before_query_evaluation=freeze_selection,
+        execution_budget=execution_budget,
     )
 
 

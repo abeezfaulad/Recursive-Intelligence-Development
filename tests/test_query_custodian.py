@@ -2,6 +2,7 @@ import json
 
 import pytest
 
+from rid.benchmarks.resource_accounting import ExecutionBudget, ResourceBudgetExceeded
 from rid.benchmarks.query_custodian import (
     QueryCustodianReceipt,
     QueryCustodyReference,
@@ -11,6 +12,18 @@ from rid.benchmarks.structural_episode import StructuralEpisode
 from rid.benchmarks.structural_intervention import Relationship, StructuralGraph
 from rid.benchmarks.structural_ridge_adapter import RegressionBatch, StructuralRidgeAdapter
 from rid.core.evaluation import Candidate
+
+
+def _budget(**overrides):
+    values = {
+        "max_wall_seconds": 60.0,
+        "max_cpu_seconds": 60.0,
+        "max_candidate_count": 4,
+        "max_measure_calls": 20,
+        "max_query_calls": 4,
+    }
+    values.update(overrides)
+    return ExecutionBudget(**values)
 
 
 def _fixture():
@@ -84,9 +97,11 @@ class _SyntheticCustodian:
         self.losses = losses
         self.events = events
         self.receipts = []
+        self.selections = []
 
     def evaluate(self, reference, selection):
         self.events.append(("custodian", selection.candidate_id))
+        self.selections.append(selection)
         receipt = QueryCustodianReceipt(
             receipt_id="receipt-" + selection.candidate_id,
             reference_id=reference.reference_id,
@@ -117,6 +132,7 @@ def test_custodied_runner_freezes_all_choices_before_query_release():
     custodian = _SyntheticCustodian(
         {"no-change": 0.4, "add-support": 0.3}, events
     )
+    budget = _budget()
 
     def measure(candidate, support_set, future_set, retention_set):
         events.append(("measure", candidate.candidate_id))
@@ -135,6 +151,7 @@ def test_custodied_runner_freezes_all_choices_before_query_release():
         query_custodian=custodian,
         receipt_verifier=_SyntheticVerifier(),
         protocol_sha256="b" * 64,
+        execution_budget=budget,
         random_seed=17,
     )
 
@@ -144,6 +161,14 @@ def test_custodied_runner_freezes_all_choices_before_query_release():
     assert len({r.selection_manifest_sha256 for r in custodian.receipts}) == 1
     assert all(len(r.selection_manifest_sha256) == 64 for r in custodian.receipts)
     assert result.partition_audit == episode.partition_audit
+    assert result.resource_usage is not None
+    assert result.resource_usage.budget_enforced
+    assert result.resource_usage.budget_sha256 == budget.sha256
+    assert all(item.compute_budget_sha256 == budget.sha256 for item in custodian.selections)
+    assert all(item.compute_budget == budget for item in custodian.selections)
+    assert result.resource_usage.candidate_count == len(candidates)
+    assert result.resource_usage.query_calls == len(custodian.receipts)
+    assert result.resource_usage.measure_calls >= 2
     assert result.outcome("no_change").query_loss == pytest.approx(0.4)
     assert result.outcome("random").query_loss in (0.3, 0.4)
     assert all(not hasattr(receipt, "query_labels") for receipt in custodian.receipts)
@@ -179,6 +204,7 @@ def test_custodied_runner_rejects_labelled_query_batch():
             query_custodian=custodian,
             receipt_verifier=_SyntheticVerifier(),
             protocol_sha256="b" * 64,
+            execution_budget=_budget(),
             random_seed=1,
         )
 
@@ -201,6 +227,7 @@ def test_custodied_runner_rejects_unverified_receipt():
             query_custodian=custodian,
             receipt_verifier=BadVerifier(),
             protocol_sha256="b" * 64,
+            execution_budget=_budget(),
             random_seed=1,
         )
 
@@ -226,6 +253,7 @@ def test_custodied_runner_rejects_mismatched_custodian_identity():
             query_custodian=custodian,
             receipt_verifier=_SyntheticVerifier(),
             protocol_sha256="b" * 64,
+            execution_budget=_budget(),
             random_seed=1,
         )
 
@@ -235,3 +263,80 @@ def test_custodian_protocols_are_exported_from_benchmarks_package():
 
     assert QueryCustodian.__name__ == "QueryCustodian"
     assert QueryReceiptVerifier.__name__ == "QueryReceiptVerifier"
+
+
+def test_compute_budget_rejects_candidate_overflow_before_callbacks():
+    adapter, _support, _future, _retention, candidates, _reference, episode = _fixture()
+    events = []
+    custodian = _SyntheticCustodian({"no-change": 0.4, "add-support": 0.3}, events)
+
+    def measure(*args):
+        events.append(("measure", args[0].candidate_id))
+        return adapter.measure_candidate(*args)
+
+    with pytest.raises(ResourceBudgetExceeded, match="candidate count") as exc:
+        run_custodied_confirmatory_structural_episode(
+            episode,
+            candidates,
+            no_change_candidate_id="no-change",
+            measure_candidate=measure,
+            query_custodian=custodian,
+            receipt_verifier=_SyntheticVerifier(),
+            protocol_sha256="b" * 64,
+            execution_budget=_budget(max_candidate_count=1),
+            random_seed=1,
+        )
+    assert events == []
+    assert custodian.receipts == []
+    assert exc.value.usage is not None
+    assert exc.value.usage.candidate_count == len(candidates)
+
+
+def test_compute_budget_preflights_all_query_calls_before_release():
+    adapter, _support, _future, _retention, candidates, _reference, episode = _fixture()
+    custodian = _SyntheticCustodian({"no-change": 0.4, "add-support": 0.3}, [])
+
+    with pytest.raises(ResourceBudgetExceeded, match="frozen selection requires") as exc:
+        run_custodied_confirmatory_structural_episode(
+            episode,
+            candidates,
+            no_change_candidate_id="no-change",
+            measure_candidate=adapter.measure_candidate,
+            query_custodian=custodian,
+            receipt_verifier=_SyntheticVerifier(),
+            protocol_sha256="b" * 64,
+            execution_budget=_budget(max_query_calls=1),
+            random_seed=1,
+        )
+    assert custodian.receipts == []
+    assert exc.value.usage is not None
+    assert exc.value.usage.query_calls == 0
+
+
+def test_measure_call_budget_aborts_before_query_release():
+    adapter, _support, _future, _retention, candidates, _reference, episode = _fixture()
+    custodian = _SyntheticCustodian({"no-change": 0.4, "add-support": 0.3}, [])
+
+    with pytest.raises(ResourceBudgetExceeded, match="measurement callback count") as exc:
+        run_custodied_confirmatory_structural_episode(
+            episode,
+            candidates,
+            no_change_candidate_id="no-change",
+            measure_candidate=adapter.measure_candidate,
+            query_custodian=custodian,
+            receipt_verifier=_SyntheticVerifier(),
+            protocol_sha256="b" * 64,
+            execution_budget=_budget(max_measure_calls=1),
+            random_seed=1,
+        )
+    assert custodian.receipts == []
+    assert exc.value.usage is not None
+    assert exc.value.usage.measure_calls > 1
+    assert exc.value.usage.query_calls == 0
+
+
+def test_execution_budget_rejects_nonpositive_or_nonfinite_limits():
+    with pytest.raises(ValueError, match="max_wall_seconds"):
+        ExecutionBudget(0.0, 1.0, 1, 1, 1)
+    with pytest.raises(ValueError, match="max_cpu_seconds"):
+        ExecutionBudget(1.0, float("inf"), 1, 1, 1)

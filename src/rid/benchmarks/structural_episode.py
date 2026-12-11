@@ -14,6 +14,7 @@ from math import fsum, isfinite
 from numbers import Integral
 from typing import Any, Callable, Mapping, Sequence
 
+from rid.benchmarks.resource_accounting import ExecutionBudget, ExecutionMeter, ExecutionUsage
 from rid.benchmarks.episode_integrity import (
     EpisodePartitionAudit,
     validate_episode_partition_integrity,
@@ -95,6 +96,7 @@ class StructuralEpisodeResult:
     rid_run: RIDRun
     random_seed: int
     partition_audit: EpisodePartitionAudit | None = None
+    resource_usage: ExecutionUsage | None = None
 
     def outcome(self, method: str) -> MethodOutcome:
         for item in self.outcomes:
@@ -139,6 +141,7 @@ def run_matched_structural_episode(
     confidence_z: float = 1.645,
     familywise_alpha: float = 0.05,
     before_query_evaluation: BeforeQueryEvaluation | None = None,
+    execution_budget: ExecutionBudget | None = None,
 ) -> StructuralEpisodeResult:
     """Run no-change, random, one-step-greedy, and RID policies on one episode.
 
@@ -188,17 +191,28 @@ def run_matched_structural_episode(
     if not interventions:
         raise ValueError("at least one non-no-change intervention candidate is required")
 
+    meter = (
+        ExecutionMeter(execution_budget, len(items))
+        if execution_budget is not None else None
+    )
     validation_cache: dict[str, Mapping[str, Sequence[float]]] = {}
 
+    def measured(candidate: Candidate, support: Any, future_partition: Any, retention: Any):
+        if meter is None:
+            return measure_candidate(candidate, support, future_partition, retention)
+        return meter.call(
+            "measure", measure_candidate, candidate, support, future_partition, retention
+        )
+
     def discovery(candidate: Candidate) -> Mapping[str, Sequence[float]]:
-        result = measure_candidate(candidate, episode.support, episode.discovery, episode.retention)
+        result = measured(candidate, episode.support, episode.discovery, episode.retention)
         _sample_means(result)
         return result
 
     def validation(candidate: Candidate) -> Mapping[str, Sequence[float]]:
         candidate_id = candidate.candidate_id
         if candidate_id not in validation_cache:
-            result = measure_candidate(candidate, episode.support, episode.validation, episode.retention)
+            result = measured(candidate, episode.support, episode.validation, episode.retention)
             _sample_means(result)
             validation_cache[candidate_id] = result
         return validation_cache[candidate_id]
@@ -244,8 +258,15 @@ def run_matched_structural_episode(
         if candidate is not None:
             validation_summary[candidate.candidate_id] = _sample_means(validation(candidate))
 
+    if meter is not None:
+        unique_query_candidates = len({
+            candidate.candidate_id for _, candidate in selected if candidate is not None
+        })
+        meter.preflight_query_calls(unique_query_candidates)
     if before_query_evaluation is not None:
         before_query_evaluation(selected, dict(validation_summary))
+    if meter is not None:
+        meter.check()
 
     query_cache: dict[str, float] = {}
     outcomes: list[MethodOutcome] = []
@@ -255,7 +276,12 @@ def run_matched_structural_episode(
             continue
         candidate_id = candidate.candidate_id
         if candidate_id not in query_cache:
-            raw_loss = float(query_evaluator(candidate, episode.support, episode.query))
+            raw_value = (
+                meter.call("query", query_evaluator, candidate, episode.support, episode.query)
+                if meter is not None
+                else query_evaluator(candidate, episode.support, episode.query)
+            )
+            raw_loss = float(raw_value)
             if not isfinite(raw_loss):
                 raise ValueError("query_evaluator must return a finite scalar loss")
             query_cache[candidate_id] = raw_loss
@@ -265,9 +291,10 @@ def run_matched_structural_episode(
             future_gain, old_damage, False,
         ))
 
+    usage = meter.finish() if meter is not None else None
     return StructuralEpisodeResult(
         episode.episode_id, tuple(outcomes), tuple(discovery_evaluations),
-        rid_run, int(random_seed), episode.partition_audit,
+        rid_run, int(random_seed), episode.partition_audit, usage,
     )
 
 

@@ -122,3 +122,10 @@ The matched runner invokes its pre-query freeze hook only after all selected met
 The repository provides the client contract and synthetic fake-custodian tests only. Confirmatory use still requires a separately administered service, an independently pinned public key, authenticated transport, immutable custodian access logs, and independent verification that the query labels were not previously exposed. A fake in-process custodian is not a security boundary.
 
 The optional `before_query_evaluation` hook is called after validation and before the first query callback. Do not use it to inspect or export query labels; it is intended to freeze the selection artifact.
+
+
+## Frozen compute budget and usage record
+
+The matched episode runner accepts an explicit `ExecutionBudget` with maximum wall-clock seconds, in-process CPU seconds, candidate count, measurement callback count, and query callback count. It enforces candidate count before any callback, enforces measurement counts before each measurement, and preflights the number of unique query candidates before releasing the first query request. The budget digest is included in the frozen custodian selection artifact. A completed result carries an `ExecutionUsage` record with total and per-callback wall/CPU time and call counts.
+
+This is a useful minimum resource-control layer, not full hardware accounting. The current meter does not include candidate generation performed before the runner, GPU kernel time/memory, child-process usage, peak RSS, energy, or external-service infrastructure cost. Confirmatory runs must additionally freeze the full environment/data manifest and use platform-specific GPU/host telemetry where those resources are used. Resource-budget overruns abort the episode and raise `ResourceBudgetExceeded` with a partial `ExecutionUsage` snapshot; retain that snapshot and the failure rather than silently retrying or excluding it. Limits are checked before/after callbacks, not by forcibly interrupting a callback that hangs.

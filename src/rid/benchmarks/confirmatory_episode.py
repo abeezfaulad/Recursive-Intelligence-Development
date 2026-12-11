@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from typing import Sequence
 
+from rid.benchmarks.resource_accounting import ExecutionBudget
 from rid.benchmarks.structural_episode import (
     MeasureCandidate,
     QueryEvaluator,
@@ -34,6 +35,7 @@ def run_confirmatory_structural_episode(
     confidence_z: float = 1.645,
     familywise_alpha: float = 0.05,
     before_query_evaluation: BeforeQueryEvaluation | None = None,
+    execution_budget: ExecutionBudget | None = None,
 ) -> StructuralEpisodeResult:
     """Run a matched episode only when a five-role identity audit is attached.
 
@@ -92,6 +94,7 @@ def run_confirmatory_structural_episode(
         confidence_z=confidence_z,
         familywise_alpha=familywise_alpha,
         before_query_evaluation=before_query_evaluation,
+        execution_budget=execution_budget,
     )
 
 

@@ -12,6 +12,7 @@ from .structural_episode import (
     StructuralEpisodeResult,
     run_matched_structural_episode,
 )
+from .resource_accounting import ExecutionBudget, ExecutionUsage, ResourceBudgetExceeded
 from .query_custodian import (
     FrozenQuerySelection,
     QueryCustodian,
@@ -23,6 +24,8 @@ from .query_custodian import (
 
 __all__ = [
     "AdaptationTrace",
+    "ExecutionBudget",
+    "ExecutionUsage",
     "FrozenQuerySelection",
     "MethodOutcome",
     "QueryCustodian",
@@ -30,6 +33,7 @@ __all__ = [
     "QueryCustodyReference",
     "QueryReceiptVerifier",
     "RegressionBatch",
+    "ResourceBudgetExceeded",
     "StructuralRidgeAdapter",
     "StructuralEpisode",
     "StructuralEpisodeResult",
