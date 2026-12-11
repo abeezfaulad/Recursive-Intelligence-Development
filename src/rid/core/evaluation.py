@@ -5,7 +5,8 @@ import math
 import statistics
 import weakref
 from dataclasses import dataclass
-from typing import Sequence
+from typing import Mapping, Sequence
+from statistics import NormalDist
 
 
 def _samples(values: Sequence[float], name: str) -> tuple[float, ...]:
@@ -69,6 +70,8 @@ class CandidateEvaluation:
     confidence_alpha: float = 0.05
     future_observations: int = 0
     old_task_damage_observations: int = 0
+    # (task_id, mean, standard_error, upper_bound, sample_count, budget)
+    per_task_retention: tuple[tuple[str, float, float, float, int, float], ...] = ()
 
     def __post_init__(self) -> None:
         # Preserve the legacy observations field as the future-sample count.
@@ -115,6 +118,18 @@ def validate_candidate_evaluation_decision(
         reasons.append("future_gain_not_confidently_positive")
     if evaluation.old_task_damage_ucb > retention_budget:
         reasons.append("retention_budget_exceeded")
+    task_ids = set()
+    for task_id, mean, se, upper, count, budget in evaluation.per_task_retention:
+        if (
+            not isinstance(task_id, str) or not task_id or task_id.strip() != task_id
+            or task_id in task_ids or count < 2
+            or any(not math.isfinite(value) for value in (mean, se, upper, budget))
+            or se < 0 or budget < 0 or upper < mean
+        ):
+            raise ValueError("invalid per-task retention evidence")
+        task_ids.add(task_id)
+        if upper > budget:
+            reasons.append(f"per_task_retention_budget_exceeded:{task_id}")
     if expected_net <= 0:
         reasons.append("conservative_net_gain_not_positive")
     if (
@@ -144,6 +159,9 @@ def evaluate_candidate(
     confidence_alpha: float = 0.05,
     future_gain_bounds: tuple[float, float] | None = None,
     old_task_damage_bounds: tuple[float, float] | None = None,
+    per_task_old_task_damage_samples: Mapping[str, Sequence[float]] | None = None,
+    per_task_retention_budgets: Mapping[str, float] | None = None,
+    per_task_old_task_damage_bounds: Mapping[str, tuple[float, float]] | None = None,
 ) -> CandidateEvaluation:
     """Evaluate a candidate with normal-approximation or bounded Hoeffding bounds.
 
@@ -173,11 +191,37 @@ def evaluate_candidate(
     if confidence_method not in {"normal", "hoeffding"}:
         raise ValueError("confidence_method must be 'normal' or 'hoeffding'")
 
+    task_data = {}
+    if per_task_old_task_damage_samples is not None or per_task_retention_budgets is not None:
+        if not isinstance(per_task_old_task_damage_samples, Mapping) or not isinstance(per_task_retention_budgets, Mapping):
+            raise ValueError("per-task samples and budgets must be supplied together")
+        if not per_task_old_task_damage_samples or set(per_task_old_task_damage_samples) != set(per_task_retention_budgets):
+            raise ValueError("per-task samples and budgets must have identical non-empty task IDs")
+        for task_id, values in per_task_old_task_damage_samples.items():
+            if not isinstance(task_id, str) or not task_id or task_id.strip() != task_id:
+                raise ValueError("per-task IDs must be non-empty, trimmed strings")
+            samples = _samples(values, f"old-task damages for {task_id!r}")
+            budget = float(per_task_retention_budgets[task_id])
+            if not math.isfinite(budget) or budget < 0:
+                raise ValueError(f"retention budget for {task_id!r} must be finite and non-negative")
+            task_data[task_id] = (samples, budget)
+    if per_task_old_task_damage_bounds is not None:
+        if not isinstance(per_task_old_task_damage_bounds, Mapping) or set(per_task_old_task_damage_bounds) != set(task_data):
+            raise ValueError("per-task bounds must match the per-task sample IDs")
+    if task_data and confidence_method == "hoeffding" and per_task_old_task_damage_bounds is None and old_task_damage_bounds is None:
+        raise ValueError("per-task Hoeffding inference requires declared damage bounds")
+
     gm, dm = statistics.fmean(gains), statistics.fmean(damage)
     gs, ds = _se(gains), _se(damage)
+    damage_alpha = confidence_alpha / (len(task_data) + 1) if task_data else confidence_alpha
+    task_records = []
     if confidence_method == "normal":
         gl = gm - confidence_z * gs
-        du = dm + confidence_z * ds
+        damage_z = max(confidence_z, NormalDist().inv_cdf(1 - damage_alpha))
+        du = dm + damage_z * ds
+        for task_id, (samples, budget) in task_data.items():
+            mean, se = statistics.fmean(samples), _se(samples)
+            task_records.append((task_id, mean, se, mean + damage_z * se, len(samples), budget))
     else:
         gain_lower, gain_upper = _validated_range(
             future_gain_bounds, gains, "future_gain_bounds"
@@ -189,10 +233,24 @@ def evaluate_candidate(
             math.log(1.0 / confidence_alpha) / (2.0 * len(gains))
         )
         damage_radius = (damage_upper - damage_lower) * math.sqrt(
-            math.log(1.0 / confidence_alpha) / (2.0 * len(damage))
+            math.log(1.0 / damage_alpha) / (2.0 * len(damage))
         )
         gl = gm - gain_radius
         du = dm + damage_radius
+        for task_id, (samples, budget) in task_data.items():
+            task_bounds = (
+                per_task_old_task_damage_bounds[task_id]
+                if per_task_old_task_damage_bounds is not None
+                else old_task_damage_bounds
+            )
+            lower, upper_bound = _validated_range(
+                task_bounds, samples, f"per_task_old_task_damage_bounds[{task_id!r}]"
+            )
+            radius = (upper_bound - lower) * math.sqrt(
+                math.log(1.0 / damage_alpha) / (2.0 * len(samples))
+            )
+            mean, se = statistics.fmean(samples), _se(samples)
+            task_records.append((task_id, mean, se, mean + radius, len(samples), budget))
 
     net = gl - retention_weight * du - candidate.cost
     reasons = []
@@ -200,6 +258,9 @@ def evaluate_candidate(
         reasons.append("future_gain_not_confidently_positive")
     if du > retention_budget:
         reasons.append("retention_budget_exceeded")
+    for task_id, _mean, _se_value, upper, _count, budget in task_records:
+        if upper > budget:
+            reasons.append(f"per_task_retention_budget_exceeded:{task_id}")
     if net <= 0:
         reasons.append("conservative_net_gain_not_positive")
     result = CandidateEvaluation(
@@ -218,6 +279,7 @@ def evaluate_candidate(
         confidence_alpha=confidence_alpha,
         future_observations=len(gains),
         old_task_damage_observations=len(damage),
+        per_task_retention=tuple(task_records),
     )
     _ISSUED_EVALUATIONS[id(result)] = result
     return result
