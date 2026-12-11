@@ -640,7 +640,7 @@ def test_decision_configuration_persists_and_is_audited_after_reopen(tmp_path):
 
 @pytest.mark.parametrize(
     "corruption",
-    ["missing_digest", "malformed_digest", "mismatch", "missing_payload", "malformed_payload"],
+    ["missing_digest", "malformed_digest", "mismatch", "missing_payload", "malformed_payload", "duplicate_keys", "conflicting_duplicate_keys", "noncanonical_whitespace", "noncanonical_key_order"],
 )
 def test_integrity_audit_rejects_corrupt_decision_configuration_metadata(
     tmp_path, corruption
@@ -675,10 +675,39 @@ def test_integrity_audit_rejects_corrupt_decision_configuration_metadata(
                 "DELETE FROM metadata WHERE key=?",
                 (f"sequential_decision_config_payload:{reservation['round_index']}",),
             )
-        else:
+        elif corruption == "malformed_payload":
             store._db.execute(
                 "UPDATE metadata SET value='not-json' WHERE key=?",
                 (f"sequential_decision_config_payload:{reservation['round_index']}",),
+            )
+        else:
+            payload_key = f"sequential_decision_config_payload:{reservation['round_index']}"
+            original = store._db.execute(
+                "SELECT value FROM metadata WHERE key=?", (payload_key,)
+            ).fetchone()[0]
+            if corruption == "duplicate_keys":
+                corrupted = original.replace(
+                    '"confidence_method":"hoeffding"',
+                    '"confidence_method":"hoeffding","confidence_method":"hoeffding"',
+                    1,
+                )
+            elif corruption == "conflicting_duplicate_keys":
+                corrupted = original.replace(
+                    '"confidence_method":"hoeffding"',
+                    '"confidence_method":"unsupported","confidence_method":"hoeffding"',
+                    1,
+                )
+            elif corruption == "noncanonical_whitespace":
+                corrupted = original.replace(",", ", ", 1)
+            else:
+                parsed = json.loads(original)
+                corrupted = json.dumps(
+                    dict(reversed(list(parsed.items()))),
+                    separators=(",", ":"),
+                    ensure_ascii=False,
+                )
+            store._db.execute(
+                "UPDATE metadata SET value=? WHERE key=?", (corrupted, payload_key)
             )
         with pytest.raises(RuntimeError, match="decision configuration"):
             store.verify_integrity()
