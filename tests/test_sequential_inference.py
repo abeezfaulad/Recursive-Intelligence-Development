@@ -81,3 +81,28 @@ def test_sequential_bounds_reject_text_samples_and_boolean_bounds():
         sequential_hoeffding_bounds(
             [0.1], [0.0], round_index=1, future_gain_bounds=(False, True)
         )
+
+
+def test_sequential_bounds_support_subnormal_alpha_without_reciprocal_overflow():
+    from rid.core.sequential import sequential_empirical_bernstein_bounds
+
+    alpha = 1e-309
+    hoeffding = sequential_hoeffding_bounds(
+        [0.1, 0.2, 0.3], [0.0, 0.1, 0.2],
+        round_index=1, familywise_alpha=alpha,
+    )
+    empirical = sequential_empirical_bernstein_bounds(
+        [0.1, 0.2, 0.3], [0.0, 0.1, 0.2],
+        round_index=1, familywise_alpha=alpha,
+    )
+    assert math.isfinite(hoeffding["future_gain_lcb"])
+    assert math.isfinite(hoeffding["old_task_damage_ucb"])
+    assert math.isfinite(empirical["future_gain_lcb"])
+    assert math.isfinite(empirical["old_task_damage_ucb"])
+
+
+def test_sequential_bounds_fail_closed_when_round_alpha_underflows():
+    with pytest.raises(ValueError, match="alpha allocation"):
+        sequential_hoeffding_bounds(
+            [0.1], [0.0], round_index=10**200, familywise_alpha=0.05
+        )

@@ -221,6 +221,8 @@ def evaluate_candidate(
     gm, dm = statistics.fmean(gains), statistics.fmean(damage)
     gs, ds = _se(gains), _se(damage)
     damage_alpha = confidence_alpha / (len(task_data) + 1) if task_data else confidence_alpha
+    if not math.isfinite(damage_alpha) or not 0.0 < damage_alpha < 1.0:
+        raise ValueError("per-task damage alpha allocation underflowed or is invalid")
     task_records = []
     if confidence_method == "normal":
         gl = gm - confidence_z * gs
@@ -254,7 +256,7 @@ def evaluate_candidate(
                 task_bounds, samples, f"per_task_old_task_damage_bounds[{task_id!r}]"
             )
             radius = (upper_bound - lower) * math.sqrt(
-                math.log(1.0 / damage_alpha) / (2.0 * len(samples))
+                -math.log(damage_alpha) / (2.0 * len(samples))
             )
             mean, se = statistics.fmean(samples), _se(samples)
             task_records.append((task_id, mean, se, mean + radius, len(samples), budget))

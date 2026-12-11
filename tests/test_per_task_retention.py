@@ -1,4 +1,6 @@
 """Regression tests for task-wise retention gates."""
+import math
+
 import pytest
 
 from rid.core.evaluation import (
@@ -180,3 +182,20 @@ def test_commit_gate_preserves_reason_order_when_multiple_task_and_net_gates_fai
     validate_candidate_evaluation_decision(
         result, retention_weight=1.0, retention_budget=0.5
     )
+
+
+def test_per_task_hoeffding_supports_subnormal_confidence_alpha():
+    result = evaluate_candidate(
+        _candidate(),
+        [0.8] * 8,
+        [0.0] * 8,
+        retention_budget=1.0,
+        confidence_method="hoeffding",
+        confidence_alpha=1e-309,
+        future_gain_bounds=(0.0, 1.0),
+        old_task_damage_bounds=(-1.0, 1.0),
+        per_task_old_task_damage_samples={"task-a": [0.1] * 8},
+        per_task_retention_budgets={"task-a": 1.0},
+        per_task_old_task_damage_bounds={"task-a": (-1.0, 1.0)},
+    )
+    assert math.isfinite(result.per_task_retention[0][3])

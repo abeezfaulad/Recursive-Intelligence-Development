@@ -83,15 +83,18 @@ def sequential_hoeffding_bounds(
         old_task_damage_samples, old_task_damage_bounds, "old_task_damage"
     )
 
-    round_alpha = 6.0 * alpha / (
-        math.pi**2 * round_index**2
-    )
+    try:
+        round_alpha = 6.0 * alpha / (math.pi**2 * round_index**2)
+    except OverflowError as exc:
+        raise ValueError("sequential alpha allocation is not representable for this round") from exc
     per_claim_alpha = round_alpha / 2.0
+    if not math.isfinite(per_claim_alpha) or per_claim_alpha <= 0.0:
+        raise ValueError("sequential alpha allocation underflowed; refusing an uncertifiable round")
 
     def radius(sample_count: int, bounds: tuple[float, float]) -> float:
         width = bounds[1] - bounds[0]
         return width * math.sqrt(
-            math.log(1.0 / per_claim_alpha) / (2.0 * sample_count)
+            -math.log(per_claim_alpha) / (2.0 * sample_count)
         )
 
     gain_mean = math.fsum(gains) / len(gains)
@@ -168,9 +171,14 @@ def sequential_empirical_bernstein_bounds(
     if len(gains) < 2 or len(damages) < 2:
         raise ValueError("empirical-Bernstein bounds require at least two observations per claim")
 
-    round_alpha = 6.0 * alpha / (math.pi**2 * round_index**2)
+    try:
+        round_alpha = 6.0 * alpha / (math.pi**2 * round_index**2)
+    except OverflowError as exc:
+        raise ValueError("sequential alpha allocation is not representable for this round") from exc
     per_claim_alpha = round_alpha / 2.0
-    log_term = math.log(2.0 / per_claim_alpha)
+    if not math.isfinite(per_claim_alpha) or per_claim_alpha <= 0.0:
+        raise ValueError("sequential alpha allocation underflowed; refusing an uncertifiable round")
+    log_term = math.log(2.0) - math.log(per_claim_alpha)
 
     def radius(samples: tuple[float, ...], bounds: tuple[float, float]) -> float:
         mean = math.fsum(samples) / len(samples)
