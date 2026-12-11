@@ -564,19 +564,6 @@ def test_store_rejects_each_decision_parameter_substitution_after_reservation(
         )
         gains = [0.95] * 30
         damages = [0.001] * 30
-        evaluation = evaluate_candidate(
-            candidate,
-            gains,
-            damages,
-            confidence_method="hoeffding",
-            confidence_alpha=allocation["per_claim_alpha"],
-            confidence_z=1.645,
-            retention_weight=1.0,
-            retention_budget=0.1,
-            future_gain_bounds=(0.0, 1.0),
-            old_task_damage_bounds=(0.0, 0.2),
-        )
-        assert evaluation.accepted
         commit_parameters = {
             "retention_weight": 1.0,
             "retention_budget": 0.1,
@@ -585,6 +572,18 @@ def test_store_rejects_each_decision_parameter_substitution_after_reservation(
             "old_task_damage_bounds": (0.0, 0.2),
         }
         commit_parameters[field] = substituted
+        # Construct a fully valid evaluation under the substituted gate so
+        # the test reaches the durable reservation-binding check itself.
+        evaluation_parameters = dict(commit_parameters)
+        evaluation = evaluate_candidate(
+            candidate,
+            gains,
+            damages,
+            confidence_method="hoeffding",
+            confidence_alpha=allocation["per_claim_alpha"],
+            **evaluation_parameters,
+        )
+        assert evaluation.accepted
         with pytest.raises(ValueError, match="decision configuration does not match"):
             store.apply_sequential_transaction(
                 reservation["round_index"],
