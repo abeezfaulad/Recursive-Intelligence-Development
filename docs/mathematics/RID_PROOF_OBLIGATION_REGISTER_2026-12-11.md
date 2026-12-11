@@ -147,7 +147,7 @@ where:
 - \(C\) is the set of committed round IDs;
 - \(v\) is the current candidate-state version.
 
-The abstract protocol has two state-changing operations.
+The abstract protocol has three state-changing operations.
 
 **Reserve(t, manifest, hashes).** In one atomic transaction, require \(t=q\), require the frozen hashes and alpha to match, require every manifest unit/source ID to be well-formed and absent from the consumed sets, insert the reservation and all consumed IDs, then set \(q\leftarrow q+1\).
 
@@ -155,7 +155,7 @@ The abstract protocol has two state-changing operations.
 
 ### 4.2 Invariant theorem
 
-**Theorem 4.1 — Ledger invariants.** Suppose (i) the database provides atomic transactions with serialized conflicting writes and crash-atomic commit semantics for the configured local storage model; (ii) all ledger mutations pass exclusively through Reserve and Commit; (iii) uniqueness constraints or equivalent transactional checks enforce unique round IDs, source IDs, unit IDs, and commit IDs; and (iv) commit recomputation uses the frozen observations, ranges, alpha allocation, and evaluator/configuration identities. Then every reachable committed state satisfies:
+**Theorem 4.1 — Ledger invariants.** Suppose (i) the database provides atomic transactions with serialized conflicting writes and crash-atomic commit semantics for the configured local storage model; (ii) all ledger mutations pass exclusively through Reserve, Commit, and Abandon; (iii) uniqueness constraints or equivalent transactional checks enforce unique round IDs, source IDs, unit IDs, and commit IDs; and (iv) commit recomputation uses the frozen observations, ranges, alpha allocation, and evaluator/configuration identities. Then every reachable committed state satisfies:
 
 1. **Immutable policy:** the familywise alpha, configuration identity, and evaluator identity never change after initialization.
 2. **No unit reuse:** no validation-unit or source ID is reserved in two distinct rounds.
@@ -163,14 +163,16 @@ The abstract protocol has two state-changing operations.
 4. **Monotone version:** each successful commit advances the candidate version by exactly one from its declared parent; stale-parent commits fail.
 5. **Manifest integrity:** a committed round's observed IDs and counts equal its reservation manifest.
 6. **Decision integrity:** the committed decision equals the decision recomputed from the stored raw observations and frozen rule.
-7. **Abort atomicity:** a failed reservation or commit leaves no partial state transition.
-8. **Replay rejection:** a previously committed round cannot be committed again.
+7. **Abort atomicity:** a failed reservation or commit leaves no partial reservation/commit/version write; a previously committed reservation and its consumed IDs remain durable.
+8. **Replay rejection:** a committed or abstained round cannot be committed again.
 
 **Proof.** Initially, the ledger is created with one immutable policy tuple and empty reservation, unit, source, commit, and version-transition sets, so all invariants hold. Assume they hold before an operation.
 
-For Reserve, the preconditions require the next round index and unchanged policy tuple. The transaction checks that every new unit/source ID is absent before inserting the reservation and IDs. Atomicity means either all inserts and the counter advance occur or none do. Thus policy immutability and no-reuse are preserved; no commit or candidate version changes.
+For Reserve, the preconditions require the next round index and unchanged policy tuple. The transaction checks that every new unit ID is absent from \\(U\\) and every source ID is absent from \\(Q\\) before inserting the reservation and IDs. Atomicity means either all inserts and the counter advance occur or none do. Thus policy immutability and no-reuse are preserved; no commit or candidate version changes.
 
-For Commit, the transaction requires a reserved, not-yet-committed round, exact manifest equality, agreement with recomputation, and a parent version equal to the current version. The uniqueness condition prevents a second commit for the same round. The single atomic transaction either inserts the commit and advances the version once, or changes neither. Thus manifest integrity, decision integrity, at-most-once commit, monotonic versioning, abort atomicity, and replay rejection are preserved. By induction over the finite sequence of successful operations, all reachable committed states satisfy the invariants. \(\square\)
+For Commit, the transaction requires a reserved, not-yet-finalized round, exact manifest equality, agreement with recomputation, and a parent version equal to the current version. The uniqueness condition prevents a second commit for the same round. The single atomic transaction either inserts the commit, transitions the round to committed, and advances the version once, or changes none of those commit/version fields. Thus manifest integrity, decision integrity, at-most-once commit, monotonic versioning, abort atomicity, and replay rejection are preserved.
+
+For Abandon, only a reserved round can transition to abstained. The operation does not delete the reservation or release any source/unit ID, so no-reuse is preserved and the round cannot later satisfy Commit's reserved-state precondition. Atomicity prevents a partially finalized status. By induction over the finite sequence of successful operations, all reachable ledger states satisfy the invariants. \(\square\)
 
 ### 4.3 Implementation boundary for PR #150
 
