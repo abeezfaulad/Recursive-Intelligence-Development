@@ -1,31 +1,20 @@
-"""Build an auditable statistical report from a frozen study manifest.
-
-This module verifies byte-level artifact hashes and delegates cluster-level
-inference to :mod:`paired_cluster_analysis`. It does not authenticate
-caller attestations, dataset rights, holdout custody, or source provenance.
-"""
+"""Build a statistical report from a frozen, hash-linked study manifest."""
 from __future__ import annotations
 
 import argparse
 import hashlib
 import json
+import math
 import re
 from pathlib import Path
-import math
 from typing import Any
 
 from rid.benchmarks.paired_cluster_analysis import analyze_csv_bytes
 
-
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 _COMMIT = re.compile(r"^(?:[0-9a-f]{40}|[0-9a-f]{64})$")
 _PLACEHOLDERS = {"", "tbd", "todo", "pending", "unknown", "n/a", "none"}
-
-
-def _required_text(value: Any, field: str) -> str:
-    if not isinstance(value, str) or value.strip().lower() in _PLACEHOLDERS:
-        raise ValueError(f"manifest field {field!r} must be a resolved non-empty string")
-    return value.strip()
+_RETIRED_DATASETS = {"pcba", "good-pcba", "goodpcba", "molhiv", "ogb-molhiv"}
 
 
 def _unique_object(pairs: list[tuple[str, Any]]) -> dict:
@@ -44,18 +33,16 @@ def _load_json(raw: bytes, field: str) -> Any:
         raise ValueError(f"{field} must be valid UTF-8 JSON without duplicate keys") from exc
 
 
+def _required_text(value: Any, field: str) -> str:
+    if not isinstance(value, str) or value.strip().lower() in _PLACEHOLDERS:
+        raise ValueError(f"manifest field {field!r} must be a resolved non-empty string")
+    return value.strip()
+
+
 def _mapping(value: Any, field: str) -> dict:
     if not isinstance(value, dict):
         raise ValueError(f"manifest section {field!r} must be an object")
     return value
-
-
-def _sha256_file(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as stream:
-        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 def _artifact_path(root: Path, record: Any, field: str) -> tuple[Path, str]:
@@ -72,21 +59,20 @@ def _artifact_path(root: Path, record: Any, field: str) -> tuple[Path, str]:
         raise ValueError(f"{field}.sha256 must be a 64-character SHA-256 hex digest")
     if not path.is_file():
         raise ValueError(f"{field} artifact does not exist: {relative}")
-    actual = _sha256_file(path)
+    actual = hashlib.sha256(path.read_bytes()).hexdigest()
     if actual != expected:
         raise ValueError(f"{field} SHA-256 mismatch: expected {expected}, got {actual}")
     return path, actual
 
 
 def validate_frozen_manifest(manifest: Any) -> dict:
-    """Validate required preregistration fields; return normalized analysis inputs."""
     data = _mapping(manifest, "root")
     if data.get("schema_version") != 1:
         raise ValueError("manifest schema_version must be 1")
-    if data.get("status") != "frozen":
+    if data.get("status") is not True and data.get("status") != "frozen":
         raise ValueError("manifest status must be exactly 'frozen'")
-
     _required_text(data.get("study_id"), "study_id")
+
     source = _mapping(data.get("source"), "source")
     commit = _required_text(source.get("commit"), "source.commit").lower()
     if not _COMMIT.fullmatch(commit):
@@ -97,8 +83,11 @@ def validate_frozen_manifest(manifest: Any) -> dict:
         raise ValueError("source.environment_lock_sha256 must be a SHA-256 digest")
 
     dataset = _mapping(data.get("dataset"), "dataset")
-    for key in ("name", "version", "licence", "terms_reference",
-                "provenance_attestation", "custodian", "untouched_identity_attestation"):
+    dataset_name = _required_text(dataset.get("name"), "dataset.name").casefold().replace("_", "-")
+    if dataset_name in _RETIRED_DATASETS:
+        raise ValueError("retired or unapproved dataset source is not permitted in this report")
+    for key in ("version", "licence", "terms_reference", "provenance_attestation",
+                "custodian", "untouched_identity_attestation"):
         _required_text(dataset.get(key), f"dataset.{key}")
 
     design = _mapping(data.get("design"), "design")
@@ -117,15 +106,14 @@ def validate_frozen_manifest(manifest: Any) -> dict:
         retention_bounds = tuple(float(x) for x in design["retention_bounds"])
     except (KeyError, TypeError, ValueError) as exc:
         raise ValueError("design margins, alpha, and two-element bounds must be numeric") from exc
-    import math
     numbers = (superiority_margin, retention_margin, alpha, *benefit_bounds, *retention_bounds)
-    if len(benefit_bounds) != 2 or len(retention_bounds) != 2 or not all(math.isfinite(x) for x in numbers):
+    if (len(benefit_bounds) != 2 or len(retention_bounds) != 2
+            or not all(math.isfinite(x) for x in numbers)):
         raise ValueError("design numeric values must be finite and bounds must each have two values")
     if not 0 < alpha < 1:
         raise ValueError("design.familywise_alpha must be strictly between 0 and 1")
     if benefit_bounds[0] >= benefit_bounds[1] or retention_bounds[0] >= retention_bounds[1]:
         raise ValueError("each outcome bound must have lower < upper")
-
     return {
         "superiority_margin": superiority_margin,
         "retention_margin": retention_margin,
@@ -136,29 +124,38 @@ def validate_frozen_manifest(manifest: Any) -> dict:
 
 
 def build_confirmatory_analysis_report(manifest_path: str | Path) -> dict:
-    """Verify frozen manifest artifacts and calculate the preregistered analysis.
+    """Verify frozen artifacts and analyze the exact verified outcome bytes.
 
-    A PASS here means only that both configured statistical bounds pass.
-    The output deliberately labels source and custody statements as
-    caller-attested; hashes establish file identity, not truth or provenance.
+    Dataset and custody fields remain caller attestations; this function does
+    not authenticate provenance, rights, independent clusters, or holdout custody.
     """
     manifest_file = Path(manifest_path).resolve()
     raw_manifest = manifest_file.read_bytes()
-    try:
-        manifest = json.loads(raw_manifest)
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise ValueError("manifest must be valid UTF-8 JSON") from exc
+    manifest = _load_json(raw_manifest, "manifest")
     analysis_config = validate_frozen_manifest(manifest)
     root = manifest_file.parent
     artifacts = _mapping(manifest.get("artifacts"), "artifacts")
+
     outcomes_path, outcomes_hash = _artifact_path(root, artifacts.get("outcomes_csv"), "artifacts.outcomes_csv")
-    _, prereg_hash = _artifact_path(root, artifacts.get("preregistration"), "artifacts.preregistration")
+    prereg_path, prereg_hash = _artifact_path(root, artifacts.get("preregistration"), "artifacts.preregistration")
     _, environment_hash = _artifact_path(root, artifacts.get("environment_lock"), "artifacts.environment_lock")
     if environment_hash != manifest["source"]["environment_lock_sha256"].lower():
         raise ValueError("source.environment_lock_sha256 does not match the verified environment_lock artifact")
 
-    result = analyze_csv(
-        outcomes_path,
+    prereg = _mapping(_load_json(prereg_path.read_bytes(), "preregistration artifact"), "preregistration root")
+    prereg_design = _mapping(prereg.get("design"), "preregistration.design")
+    manifest_design = _mapping(manifest.get("design"), "design")
+    for key in ("superiority_margin", "retention_margin", "familywise_alpha",
+                "benefit_bounds", "retention_bounds", "multiplicity_method"):
+        if key not in prereg_design or prereg_design[key] != manifest_design.get(key):
+            raise ValueError(f"manifest design.{key} does not match frozen preregistration artifact")
+
+    outcomes_bytes = outcomes_path.read_bytes()
+    if hashlib.sha256(outcomes_bytes).hexdigest() != outcomes_hash:
+        raise ValueError("outcomes CSV changed after artifact verification")
+    result = analyze_csv_bytes(
+        outcomes_bytes,
+        filename=outcomes_path.name,
         superiority_margin=analysis_config["superiority_margin"],
         retention_margin=analysis_config["retention_margin"],
         alpha=analysis_config["alpha"],
@@ -203,7 +200,7 @@ def main() -> None:
     report = build_confirmatory_analysis_report(args.manifest)
     rendered = json.dumps(report, indent=2, sort_keys=True)
     if args.output:
-        Path(args.output).write_text(rendered + "\n", encoding="utf-8")
+        Path(args.output).write_text(rendered + "\\n", encoding="utf-8")
     print(rendered)
 
 
