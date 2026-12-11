@@ -394,3 +394,27 @@ Release-preparation PR #144 on branch `release/ridpy-v2.0.0-preparation` prepare
 ### Snapshot precedence
 
 Sections 13–15 above are historical audit snapshots and must not be used as the current PR/merge status. Section 16 is the current engineering and release-preparation state. In particular, PR #143 is merged; PR #144 is open; the public PyPI version remains 1.0.0; no V2 tag or package publication has occurred.
+
+
+## 2026-12-11 finalisation reconciliation — authoritative current state
+
+This section supersedes historical PR and branch snapshots above for current software integration status. Scientific and legal evidence boundaries remain unchanged.
+
+### Current mainline
+
+- Main commit: `d8227203082eb256c06f675efdf02a4306d721ff31922cea26ba265a79ee5526`.
+- PR #169 and #171 are merged. PR #173 (FLIS underflow correction) is merged after all four exact-head workflows passed. PR #175 (task-wise retention) is open with exact-head CI in progress. PR #161 and #172 have stale base commits; PR #159 remains a draft research-branch PR.
+- Package metadata is aligned at `2.0.0` in `pyproject.toml`, `src/rid/__init__.py`, and `CITATION.cff`.
+- No stable `v2.0.0` tag, GitHub Release, or PyPI publication exists; public PyPI remains at `1.0.0`.
+
+### Release decision
+
+**Software integration is not yet release-ready.** PR #175 requires exact-head CI and technical review; stale PRs require reconciliation; administrator branch/tag protections, the read-only `RID_PROTECTION_AUDIT_TOKEN` secret, protected `pypi` environment, PyPI Trusted Publisher configuration, exact-tag build/clean-install validation, and explicit owner authorization remain outstanding.
+
+S1–S6 remain NOT PASSED, general F-13 remains open, and independent mathematical/security review remains outstanding. These do not necessarily prevent an accurately labelled experimental software release, but they prohibit validated-research, superiority, safety, or production-readiness claims.
+
+### Owner/admin actions
+
+Follow [the protected publication runbook](V2_PUBLISH_RUNBOOK.md) to configure GitHub branch protection and the immutable no-bypass `refs/tags/v*` ruleset, create the read-only Actions secret, require a human reviewer for the `pypi` environment, and configure the PyPI Trusted Publisher for `abeezfaulad/Recursive-Intelligence-Development`, workflow `pypi-publish.yml`, environment `pypi`.
+
+Do not create the tag or publish until those settings are verified and the owner explicitly authorizes publication.
