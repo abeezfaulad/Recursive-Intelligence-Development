@@ -184,7 +184,11 @@ class RIDFramework:
 
         try:
             version = self.knowledge.apply_transaction(
-                evaluation, build_patch, expected_version=expected_version
+                evaluation,
+                build_patch,
+                expected_version=expected_version,
+                retention_weight=self.retention_weight,
+                retention_budget=self.retention_budget,
             ).version
         except RetentionBudgetExceeded:
             return replace(
