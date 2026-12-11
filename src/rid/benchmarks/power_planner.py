@@ -76,6 +76,77 @@ def hoeffding_required_clusters(radius: float, alpha: float = 0.025,
     return max(1, math.ceil((upper-lower)**2*math.log(1/alpha)/(2*radius**2)))
 
 
+def hoeffding_joint_required_clusters(
+    benefit_effect: float,
+    benefit_margin: float,
+    retention_mean: float,
+    retention_margin: float,
+    alpha: float = 0.025,
+    target_power: float = 0.80,
+    benefit_bounds: tuple[float, float] = (-1.0, 1.0),
+    retention_bounds: tuple[float, float] = (0.0, 1.0),
+) -> dict:
+    """Sufficient n for the analyzer's two Bonferroni-Hoeffding claims.
+
+    Under independent bounded clusters and fixed true means, this uses
+    alpha/2 for each analyzer bound and allocates total failure probability
+    1-target_power equally across benefit and retention. It is a conservative
+    distribution-free guarantee, not an estimated or exact power curve.
+    """
+    values = (benefit_effect, benefit_margin, retention_mean, retention_margin)
+    if not all(math.isfinite(x) for x in values):
+        raise ValueError("effects and margins must be finite")
+    if benefit_effect <= benefit_margin:
+        raise ValueError("benefit_effect must exceed benefit_margin")
+    if retention_mean >= retention_margin:
+        raise ValueError("retention_mean must be below retention_margin")
+    if not 0 < alpha < 1 or not 0 < target_power < 1:
+        raise ValueError("alpha and target_power must be strictly between 0 and 1")
+
+    def _range(bounds, field):
+        if len(bounds) != 2 or not all(math.isfinite(x) for x in bounds) or bounds[0] >= bounds[1]:
+            raise ValueError(f"{field} must be finite bounds with lower < upper")
+        return bounds[1] - bounds[0]
+
+    benefit_range = _range(benefit_bounds, "benefit_bounds")
+    retention_range = _range(retention_bounds, "retention_bounds")
+    for value, bounds, field in (
+        (benefit_effect, benefit_bounds, "benefit_effect"),
+        (retention_mean, retention_bounds, "retention_mean"),
+    ):
+        if value < bounds[0] or value > bounds[1]:
+            raise ValueError(f"{field} lies outside its declared bounds")
+
+    alpha_each = alpha / 2.0
+    beta_each = (1.0 - target_power) / 2.0
+    multiplier = (
+        math.sqrt(math.log(1.0 / alpha_each))
+        + math.sqrt(math.log(1.0 / beta_each))
+    ) ** 2 / 2.0
+
+    def _n(width, gap):
+        # floor + 1 preserves the analyzer's strict (> / <) decision rule.
+        return math.floor(width * width * multiplier / (gap * gap)) + 1
+
+    benefit_n = _n(benefit_range, benefit_effect - benefit_margin)
+    retention_n = _n(retention_range, retention_margin - retention_mean)
+    return {
+        "required_clusters": max(benefit_n, retention_n),
+        "benefit_required_clusters": benefit_n,
+        "retention_required_clusters": retention_n,
+        "alpha_per_claim": alpha_each,
+        "failure_probability_per_claim": beta_each,
+        "target_joint_power_lower_bound": target_power,
+        "assumptions": [
+            "independent clusters",
+            "outcomes lie within the declared bounds",
+            "fixed true means equal to the planning alternatives",
+            "the analyzer uses the same familywise alpha and Bonferroni two-claim rule",
+            "no unplanned interim stopping or multiplicity",
+        ],
+    }
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--effect", type=float, required=True)
@@ -84,9 +155,16 @@ def main():
     p.add_argument("--alpha", type=float, default=0.025)
     p.add_argument("--target-power", type=float, default=0.80)
     p.add_argument("--hoeffding-radius", type=float, default=0.10)
+    p.add_argument("--retention-mean", type=float, default=0.0,
+                   help="assumed development-only mean retention damage")
+    p.add_argument("--retention-margin", type=float, default=0.10)
     x = p.parse_args()
     n = required_clusters(x.effect, x.margin, x.sd, x.alpha, x.target_power)
     hn = hoeffding_required_clusters(x.hoeffding_radius, x.alpha)
+    analyzer_n = hoeffding_joint_required_clusters(
+        x.effect, x.margin, x.retention_mean, x.retention_margin,
+        x.alpha, x.target_power,
+    )
     print(json.dumps({
         "status": "planning_only_not_confirmatory_analysis",
         "independent_unit": "highest defensible independent cluster",
@@ -96,6 +174,8 @@ def main():
             "one_sided_alpha": x.alpha, "target_power": x.target_power,
             "approximate_power_at_n": approximate_power(n, x.effect, x.margin, x.sd, x.alpha)
         },
+        "analyzer_compatible_distribution_free_planning": analyzer_n,
+        "normal_approximation_is_not_analyzer_power": True,
         "hoeffding_precision": {
             "bounds": [-1, 1], "desired_radius": x.hoeffding_radius,
             "required_clusters": hn, "radius_at_n": hoeffding_radius(hn, x.alpha)
@@ -103,7 +183,9 @@ def main():
         "warnings": [
             "Use development-only nuisance estimates; never tune on confirmatory query labels.",
             "Normal approximation assumes independent cluster-level paired differences.",
-            "Hoeffding precision is not power.",
+            "The normal-approximation n is not power for the confirmatory analyzer.",
+            "Use analyzer_compatible_distribution_free_planning for a sufficient joint-power bound under its explicit bounded-independent assumptions.",
+            "Hoeffding precision alone is not power.",
             "Nested seeds/examples do not increase the independent cluster count.",
             "Freeze cluster definition, multiplicity, missingness, retention and stopping rules."
         ]
