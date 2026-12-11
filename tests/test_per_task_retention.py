@@ -106,3 +106,26 @@ def test_task_wise_evidence_is_revalidated_at_store_gate():
         result, retention_weight=1.0, retention_budget=0.5
     )
     assert "per_task_retention_budget_exceeded:task-a" in result.reasons
+
+
+def test_engine_wires_task_identified_samples_into_candidate_gate():
+    from rid.engine import RIDFramework
+
+    engine = RIDFramework(
+        {},
+        retention_budget=0.15,
+        per_task_retention_budgets={"task-a": 0.15, "task-b": 0.15},
+    )
+    result = engine._evaluate(
+        [_candidate()],
+        lambda _candidate: {
+            "future_gains": [1.0] * 20,
+            "old_task_damages": [0.1] * 20,
+            "old_task_damage_by_task": {
+                "task-a": [0.30] * 20,
+                "task-b": [-0.10] * 20,
+            },
+        },
+    )[0]
+    assert not result.accepted
+    assert "per_task_retention_budget_exceeded:task-a" in result.reasons
