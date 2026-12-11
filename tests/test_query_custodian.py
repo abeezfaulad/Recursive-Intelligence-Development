@@ -274,7 +274,7 @@ def test_compute_budget_rejects_candidate_overflow_before_callbacks():
         events.append(("measure", args[0].candidate_id))
         return adapter.measure_candidate(*args)
 
-    with pytest.raises(ResourceBudgetExceeded, match="candidate count"):
+    with pytest.raises(ResourceBudgetExceeded, match="candidate count") as exc:
         run_custodied_confirmatory_structural_episode(
             episode,
             candidates,
@@ -288,13 +288,15 @@ def test_compute_budget_rejects_candidate_overflow_before_callbacks():
         )
     assert events == []
     assert custodian.receipts == []
+    assert exc.value.usage is not None
+    assert exc.value.usage.candidate_count == len(candidates)
 
 
 def test_compute_budget_preflights_all_query_calls_before_release():
     adapter, _support, _future, _retention, candidates, _reference, episode = _fixture()
     custodian = _SyntheticCustodian({"no-change": 0.4, "add-support": 0.3}, [])
 
-    with pytest.raises(ResourceBudgetExceeded, match="frozen selection requires"):
+    with pytest.raises(ResourceBudgetExceeded, match="frozen selection requires") as exc:
         run_custodied_confirmatory_structural_episode(
             episode,
             candidates,
@@ -307,13 +309,15 @@ def test_compute_budget_preflights_all_query_calls_before_release():
             random_seed=1,
         )
     assert custodian.receipts == []
+    assert exc.value.usage is not None
+    assert exc.value.usage.query_calls == 0
 
 
 def test_measure_call_budget_aborts_before_query_release():
     adapter, _support, _future, _retention, candidates, _reference, episode = _fixture()
     custodian = _SyntheticCustodian({"no-change": 0.4, "add-support": 0.3}, [])
 
-    with pytest.raises(ResourceBudgetExceeded, match="measurement callback count"):
+    with pytest.raises(ResourceBudgetExceeded, match="measurement callback count") as exc:
         run_custodied_confirmatory_structural_episode(
             episode,
             candidates,
@@ -326,6 +330,9 @@ def test_measure_call_budget_aborts_before_query_release():
             random_seed=1,
         )
     assert custodian.receipts == []
+    assert exc.value.usage is not None
+    assert exc.value.usage.measure_calls > 1
+    assert exc.value.usage.query_calls == 0
 
 
 def test_execution_budget_rejects_nonpositive_or_nonfinite_limits():
