@@ -451,3 +451,109 @@ def test_each_migration_stage_failure_preserves_complete_database(
     # A separate connection must be able to reopen the unchanged file.
     with sqlite3.connect(database) as reopened:
         assert reopened.execute("PRAGMA integrity_check").fetchone() == ("ok",)
+
+
+@pytest.mark.parametrize("failing_pragma", ["PRAGMA journal_mode=WAL", "PRAGMA synchronous=FULL"])
+def test_post_commit_constructor_failure_closes_connection_without_undoing_migration(
+    tmp_path, monkeypatch, failing_pragma
+):
+    database = tmp_path / "post-commit-cleanup.sqlite"
+    _legacy_database(database, collision=None, has_alpha_columns=True)
+    original_connect = sqlite3.connect
+
+    class CloseTrackingConnection(sqlite3.Connection):
+        was_closed = False
+
+        def execute(self, sql, parameters=()):
+            if sql.strip().upper() == failing_pragma.upper():
+                raise sqlite3.OperationalError("injected post-commit setup failure")
+            return super().execute(sql, parameters)
+
+        def close(self):
+            type(self).was_closed = True
+            return super().close()
+
+    def connect_tracking(*args, **kwargs):
+        kwargs["factory"] = CloseTrackingConnection
+        return original_connect(*args, **kwargs)
+
+    CloseTrackingConnection.was_closed = False
+    with monkeypatch.context() as patch:
+        patch.setattr(sqlite3, "connect", connect_tracking)
+        with pytest.raises(sqlite3.OperationalError, match="post-commit"):
+            SQLiteKnowledgeStore(database)
+
+    assert CloseTrackingConnection.was_closed
+    # The schema transaction already committed before WAL/synchronous setup.
+    # A later connection can reopen the fully migrated, integrity-valid DB.
+    with SQLiteKnowledgeStore(database) as reopened:
+        assert reopened.verify_integrity()
+
+
+@pytest.mark.parametrize(
+    "first,second",
+    [
+        ("Alpha-Source", "alpha-source"),
+        (" source ", "source"),
+        ("Café-Source", "Cafe\u0301-Source"),
+        ("Straße-Source", "STRASSE-Source"),
+        ("ΟΣ-Source", "ος-source"),
+        ("İ-Source", "i\u0307-source"),
+        ("I-Source", "i-source"),
+    ],
+)
+@pytest.mark.parametrize("identity_kind", ["source", "unit"])
+def test_unicode_and_ascii_canonical_equivalences_are_rejected_by_reservation(
+    tmp_path, first, second, identity_kind
+):
+    database = tmp_path / f"canonical-{identity_kind}-{hashlib.sha256(first.encode()).hexdigest()[:8]}.sqlite"
+    with SQLiteKnowledgeStore(database, {}) as store:
+        evaluator = hashlib.sha256(b"unicode-evaluator").hexdigest()
+        engine = hashlib.sha256(b"unicode-engine").hexdigest()
+        decision_config = {
+            "confidence_method": "hoeffding",
+            "confidence_z": 1.645,
+            "retention_weight": 1.0,
+            "retention_budget": 0.1,
+            "future_gain_bounds": (0.0, 1.0),
+            "old_task_damage_bounds": (0.0, 0.2),
+        }
+
+        def reserve(source, future_unit, suffix):
+            return store.reserve_sequential_round(
+                candidate_digest=hashlib.sha256(suffix.encode()).hexdigest(),
+                evaluator_digest=evaluator,
+                engine_config_digest=engine,
+                validation_source_id=source,
+                expected_version=0,
+                sample_units=(
+                    (future_unit, "future_gain"),
+                    (f"old-unit-{suffix}", "old_task_damage"),
+                ),
+                decision_config=decision_config,
+            )
+
+        if identity_kind == "source":
+            reserve(first, "future-unit-one", "first")
+            with pytest.raises(ValueError, match="already been consumed"):
+                reserve(second, "future-unit-two", "second")
+        else:
+            reserve("source-one", first, "first")
+            with pytest.raises(ValueError, match="already been consumed"):
+                reserve("source-two", second, "second")
+        assert store.verify_integrity()
+
+
+def test_verify_integrity_rejects_index_definition_changed_after_open(tmp_path):
+    database = tmp_path / "tampered-index-definition.sqlite"
+    with SQLiteKnowledgeStore(database, {}):
+        pass
+    with sqlite3.connect(database) as db:
+        db.execute("DROP INDEX idx_sequential_rounds_source_key")
+        db.execute(
+            "CREATE INDEX idx_sequential_rounds_source_key "
+            "ON sequential_rounds(validation_source_id)"
+        )
+    with SQLiteKnowledgeStore(database) as store:
+        with pytest.raises(RuntimeError, match="canonical replay index"):
+            store.verify_integrity()
