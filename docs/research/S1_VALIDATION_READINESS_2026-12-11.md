@@ -70,6 +70,20 @@ The confirmatory wrapper verifies declared partition identities and direct objec
 
 **Required correction before confirmatory use:** put query labels behind a separate custodian-controlled process or service. The training/selection process must receive no query-label bytes, file path, credentials, or callable capable of retrieving them. Query evaluation occurs only after a signed frozen selection artifact is deposited. Record access logs and verify the selection artifact hash before releasing query outcomes. A callback-order unit test alone is insufficient.
 
+### 2.5 Freeze-manifest and compute enforcement gap
+
+The preregistration utility is separate from the confirmatory episode entry point. The current confirmatory wrapper does not require a verified preregistration manifest, bind execution to its protocol hash/code revision, or verify a source/split manifest before it runs. Likewise, the generic runner accepts callback functions but does not enforce a shared compute budget or account for RID's candidate search and validation overhead.
+
+The protocol describes matched compute, but the current entry point does not technically guarantee it.
+
+**Required correction before confirmatory use:** add a study-level execution entry point that requires a verified, write-once preregistration manifest and exact code revision; validates protocol/data/split/config hashes; rejects a run if any frozen field differs; and writes an immutable run manifest. Add instrumented resource accounting for every arm, including candidate generation, RID discovery, validation, adaptation, and query evaluation. Enforce a prespecified budget or report an explicitly defined overrun/failure outcome. Do not rely on callback claims alone.
+
+### 2.6 Retention endpoint alignment gap
+
+The protocol's retention co-primary requires a domain-defined cluster-level old-task damage outcome and non-inferiority margin. The current per-episode runner exposes validation damage summaries and a generic `retention_budget` parameter, but that does not by itself define or calculate the study-level co-primary endpoint `epsilon_ret`, its cluster aggregation, or its multiplicity-adjusted confidence bound.
+
+**Required correction before freeze:** specify exactly how per-old-task losses become a cluster-level retention outcome, how abstentions and missing retention measurements are handled, and how the runtime gate relates to (but does not replace) the confirmatory statistical non-inferiority analysis.
+
 ### 2.4 Actual learner integration gap
 
 The episode runner delegates candidate measurement and query evaluation to caller callbacks. The adapter integration audit says generic PyG graph materialization and actual model adaptation integrated into the runner are not demonstrated.
