@@ -44,3 +44,45 @@ def test_nonfinite_values_rejected():
 def test_requires_two_clusters():
     with pytest.raises(ValueError, match="at least two"):
         analyze_cluster_rows(_rows()[:1], superiority_margin=0.0, retention_margin=0.5)
+
+
+def test_cluster_ids_are_normalized_before_duplicate_check():
+    rows = _rows()
+    rows[0]["cluster_id"] = "Café"
+    rows[1]["cluster_id"] = "cafe\u0301 "
+    with pytest.raises(ValueError, match="normalization"):
+        analyze_cluster_rows(rows, superiority_margin=0.0, retention_margin=0.5)
+
+
+def test_cluster_ids_are_casefolded():
+    rows = _rows()
+    rows[0]["cluster_id"] = "Cluster-A"
+    rows[1]["cluster_id"] = "cluster-a"
+    with pytest.raises(ValueError, match="normalization"):
+        analyze_cluster_rows(rows, superiority_margin=0.0, retention_margin=0.5)
+
+
+def test_csv_rejects_extra_columns(tmp_path):
+    from rid.benchmarks.paired_cluster_analysis import analyze_csv
+    path = tmp_path / "outcomes.csv"
+    path.write_text(
+        "cluster_id,comparator_loss,rid_loss,retention_damage,extra\n"
+        "c1,0.8,0.4,0.02,x\n"
+        "c2,0.7,0.3,0.01,y\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="exactly"):
+        analyze_csv(path, superiority_margin=0.0, retention_margin=0.5)
+
+
+def test_csv_rejects_ragged_rows(tmp_path):
+    from rid.benchmarks.paired_cluster_analysis import analyze_csv
+    path = tmp_path / "outcomes.csv"
+    path.write_text(
+        "cluster_id,comparator_loss,rid_loss,retention_damage\n"
+        "c1,0.8,0.4,0.02,extra\n"
+        "c2,0.7,0.3,0.01\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="missing or extra"):
+        analyze_csv(path, superiority_margin=0.0, retention_margin=0.5)
