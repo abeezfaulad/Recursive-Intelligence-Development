@@ -105,3 +105,8 @@ See [RID theory audit and replacement programme](RID_THEORY_AUDIT_AND_REPLACEMEN
 ## Six-priority theory closure
 
 See [RID theory priority closure](RID_THEORY_PRIORITY_CLOSURE_2026-12-10.md) for the learned-encoder graph-to-gradient theorem, certified high-order FLIS tail bound, exact-versus-approximate FLIS decision rule, sequential commit-path requirements, bounded-potential finite-commit theorem, and confirmatory future-task protocol. These are conditional results; the document explicitly records which assumptions are not certified by the current implementation.
+
+
+## Recursive evolution convergence
+
+See [recursive evolution convergence](RECURSIVE_EVOLUTION_CONVERGENCE.md) for finite-state strict-potential termination, deterministic summable-error descent, and stochastic almost-supermartingale convergence. These are standard conditional results; no claim is made that the current RID controller satisfies their premises.
