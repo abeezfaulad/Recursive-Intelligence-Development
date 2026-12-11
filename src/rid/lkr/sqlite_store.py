@@ -3,7 +3,11 @@ from __future__ import annotations
 import hashlib, json, math, sqlite3
 from pathlib import Path
 from typing import Any, Mapping
-from rid.core.evaluation import CandidateEvaluation, evaluate_candidate
+from rid.core.evaluation import (
+    CandidateEvaluation,
+    evaluate_candidate,
+    validate_candidate_evaluation_decision,
+)
 from .store import KnowledgeVersion
 
 def _canonical(value):
@@ -206,10 +210,15 @@ class SQLiteKnowledgeStore:
         patch_factory,
         *,
         expected_version: int | None = None,
+        retention_weight: float = 1.0,
+        retention_budget: float = float("inf"),
     ):
         """Build and persist a derived patch inside one SQLite transaction."""
-        if not isinstance(evaluation, CandidateEvaluation):
-            raise TypeError("evaluation must be a CandidateEvaluation")
+        validate_candidate_evaluation_decision(
+            evaluation,
+            retention_weight=retention_weight,
+            retention_budget=retention_budget,
+        )
         if not evaluation.accepted:
             raise ValueError("cannot apply a candidate that failed evaluation gates")
         if not callable(patch_factory):
@@ -285,6 +294,8 @@ class SQLiteKnowledgeStore:
         patch: Mapping[str, Any],
         *,
         expected_version: int | None = None,
+        retention_weight: float = 1.0,
+        retention_budget: float = float("inf"),
     ):
         """Apply a fixed patch atomically, optionally enforcing an expected version."""
         if not isinstance(patch, Mapping):
@@ -293,6 +304,8 @@ class SQLiteKnowledgeStore:
             evaluation,
             lambda _state, _next_version: patch,
             expected_version=expected_version,
+            retention_weight=retention_weight,
+            retention_budget=retention_budget,
         )
 
     @staticmethod
