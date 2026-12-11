@@ -458,7 +458,7 @@ Main is now `954ab6ead812944628c38554f79245990394754512e5613b9dc96cab1fc4662c`. 
 
 ## Final execution update — 2026-12-11
 
-- Current main: `ab5e8e0f86f679928da5d90121dd34d2f92e7aff32cc253b2560f2ab83624eef`.
+- Last code-bearing main commit before PR #199's documentation-only status refresh: `ab5e8e0f86f679928da5d90121dd34d2f92e7aff32cc253b2560f2ab83624eef`.
 - PR #190 merged the synthetic query-custodian client boundary and S1 sign-convention correction; production custodian service and pinned-key deployment remain open.
 - PR #192 and #196 hardened extreme-alpha inference, sequential bounds, power planning, and paired-cluster analysis.
 - PR #194 exported custodian protocols. PR #198 added candidate-count, measurement/query-call, wall-clock and in-process CPU budgets; partial usage snapshots; and a hash-bound budget in the custodian selection artifact.
