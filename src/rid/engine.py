@@ -285,8 +285,10 @@ class RIDFramework:
         old_ids = tuple(manifest["old_task_unit_ids"])
         all_ids = tuple(value.strip() if isinstance(value, str) else value
                         for value in (*future_ids, *old_ids))
-        if not future_ids or not old_ids:
-            raise ValueError("validation unit manifest requires IDs for both claims")
+        if len(future_ids) < 2 or len(old_ids) < 2:
+            raise ValueError(
+                "validation unit manifest requires at least two IDs for each Hoeffding claim"
+            )
         if any(not isinstance(value, str) or not value for value in all_ids):
             raise ValueError("manifest sampling-unit IDs must be non-empty strings")
         if len(set(all_ids)) != len(all_ids):
