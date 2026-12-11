@@ -394,3 +394,29 @@ Release-preparation PR #144 on branch `release/ridpy-v2.0.0-preparation` prepare
 ### Snapshot precedence
 
 Sections 13–15 above are historical audit snapshots and must not be used as the current PR/merge status. Section 16 is the current engineering and release-preparation state. In particular, PR #143 is merged; PR #144 is open; the public PyPI version remains 1.0.0; no V2 tag or package publication has occurred.
+
+
+## 2026-12-11 finalisation reconciliation — authoritative current state
+
+This section supersedes the historical PR and branch snapshots above for current software integration status. Scientific and legal evidence boundaries remain unchanged.
+
+### Current mainline
+
+- Main commit: `9b7b4403c2e6e5ff2bb81f65bf1eb1bc65f9268131a2f195d86aa0afba5958a2`.
+- The integration PR backlog is clear. PR #169 (confirmatory reporting) and PR #171 (durable sequential validation ledger) are merged.
+- Package metadata is aligned at `2.0.0` in `pyproject.toml`, `src/rid/__init__.py`, and `CITATION.cff`.
+- Exact-main Python compatibility, benchmark/tests, PyTorch, optional GCN/GAT, and package-build workflows passed.
+- Exact-main supply-chain/SBOM run [48836766970](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48836766970) was still running at the time of this update. Do not report the scan as passed until completion and artifact inspection.
+- No stable `v2.0.0` tag, GitHub Release, or PyPI publication exists; public PyPI remains at `1.0.0`.
+
+### Release decision
+
+**Software integration is ready for final documentation and release-control checks; publication is not yet ready.** The outstanding gates are the exact-head supply-chain audit, GitHub main/tag protections, the read-only `RID_PROTECTION_AUDIT_TOKEN` secret, protected `pypi` environment, PyPI Trusted Publisher configuration, exact-tag build/clean-install validation, and explicit owner authorization.
+
+S1–S6 remain NOT PASSED, general F-13 remains open, and independent mathematical/security review remains outstanding. These do not prevent an accurately labelled experimental software release, but they prohibit validated-research, superiority, safety, or production-readiness claims.
+
+### Owner/admin actions
+
+Follow [the protected publication runbook](V2_PUBLISH_RUNBOOK.md) to configure GitHub branch protection and the immutable no-bypass `refs/tags/v*` ruleset, create the read-only Actions secret, require a human reviewer for the `pypi` environment, and configure the PyPI Trusted Publisher for `abeezfaulad/Recursive-Intelligence-Development`, workflow `pypi-publish.yml`, environment `pypi`.
+
+Do not create the tag or publish until those settings are verified and the owner explicitly authorizes publication.
