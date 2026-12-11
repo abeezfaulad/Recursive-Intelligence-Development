@@ -67,6 +67,8 @@ class RIDFramework:
         cumulative_retention_budget=None,
         retention_reference_id=None,
         candidate_commit_transform=None,
+        per_task_retention_budgets=None,
+        per_task_old_task_damage_bounds=None,
     ):
         if not 0 < familywise_alpha < 1:
             raise ValueError("familywise_alpha must be between zero and one")
@@ -89,6 +91,13 @@ class RIDFramework:
         self.confidence_method = confidence_method
         self.future_gain_bounds = future_gain_bounds
         self.old_task_damage_bounds = old_task_damage_bounds
+        self.per_task_retention_budgets = dict(per_task_retention_budgets or {})
+        self.per_task_old_task_damage_bounds = (
+            dict(per_task_old_task_damage_bounds)
+            if per_task_old_task_damage_bounds is not None else None
+        )
+        if set(self.per_task_retention_budgets) != set(self.per_task_old_task_damage_bounds or self.per_task_retention_budgets):
+            raise ValueError("per-task bounds must match configured per-task retention budgets")
         if candidate_commit_transform is not None and not callable(candidate_commit_transform):
             raise TypeError("candidate_commit_transform must be callable")
         self.candidate_commit_transform = candidate_commit_transform
@@ -109,8 +118,8 @@ class RIDFramework:
     def _evaluate(self, candidates, evaluator):
         if not candidates:
             return ()
-        # Two one-sided claims per candidate: future-gain lower bound and
-        # retention-damage upper bound. Allocate familywise alpha by Bonferroni.
+        # Allocate one future-gain claim and one aggregate plus each task-wise
+        # retention claim. evaluate_candidate splits the damage alpha equally.
         per_bound_alpha = self.familywise_alpha / (2 * len(candidates))
         adjusted_z = NormalDist().inv_cdf(1 - per_bound_alpha)
         reports = []
@@ -128,6 +137,11 @@ class RIDFramework:
                     confidence_alpha=per_bound_alpha,
                     future_gain_bounds=self.future_gain_bounds,
                     old_task_damage_bounds=self.old_task_damage_bounds,
+                    per_task_old_task_damage_samples=samples.get("old_task_damage_by_task"),
+                    per_task_retention_budgets=(
+                        self.per_task_retention_budgets or None
+                    ),
+                    per_task_old_task_damage_bounds=self.per_task_old_task_damage_bounds,
                 )
             )
         return tuple(rank_candidates(reports))
@@ -547,6 +561,12 @@ class RIDFramework:
                 }) == engine_config_digest
             )
 
+        if self.per_task_retention_budgets:
+            raise ValueError(
+                "sequential per-task retention is not yet supported: task IDs, "
+                "per-task observations, and task-specific bounds must be durably "
+                "reserved and recomputed at the SQLite commit boundary"
+            )
         if confidence_method != "hoeffding":
             raise ValueError("sequential commits require confidence_method='hoeffding'")
         if future_gain_bounds is None or old_task_damage_bounds is None:
