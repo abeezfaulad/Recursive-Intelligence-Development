@@ -169,9 +169,9 @@ for that round. A validation callback may be opened only after this transaction 
 **Theorem 4.1 — Ledger invariants.** Suppose (i) the database provides atomic transactions with serialized conflicting writes and crash-atomic commit semantics for the configured local storage model; (ii) all ledger mutations pass exclusively through Reserve, AllocateAlpha, Commit, and Abandon; (iii) uniqueness constraints or equivalent transactional checks enforce unique round IDs, source IDs, unit IDs, and commit IDs; and (iv) commit recomputation uses the frozen observations, ranges, alpha allocation, and evaluator/configuration identities. Then every reachable committed state satisfies:
 
 1. **Immutable policy:** the familywise alpha, configuration identity, and evaluator identity never change after their first successful freeze.
-2. **Alpha allocation integrity:** each allocated round has exactly one persisted per-claim allocation equal to \\(3\\delta/(\\pi^2t^2)\\), derived from the immutable familywise alpha and round index before validation opens.
+2. **Alpha allocation integrity:** each allocated round has exactly one persisted per-claim allocation equal to \(3\\delta/(\\pi^2t^2)\), derived from the immutable familywise alpha and round index before validation opens.
 3. **No unit reuse:** no validation-unit or source ID is reserved in two distinct rounds.
-3. **At-most-once commit:** each round has at most one committed result.
+4. **At-most-once commit:** each round has at most one committed result.
 5. **Monotone version:** each successful commit advances the candidate version by exactly one from its declared parent; stale-parent commits fail.
 6. **Manifest integrity:** a committed round's observed IDs and counts equal its reservation manifest.
 7. **Decision integrity:** the committed decision equals the decision recomputed from the stored raw observations and frozen rule.
