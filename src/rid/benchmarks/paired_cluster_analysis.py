@@ -146,10 +146,14 @@ def analyze_csv_bytes(
         raise ValueError("CSV must be valid UTF-8") from exc
     reader = csv.DictReader(io.StringIO(decoded, newline=""))
     required = {"cluster_id", "comparator_loss", "rid_loss", "retention_damage"}
-    if reader.fieldnames is None or set(reader.fieldnames) != required:
+    if reader.fieldnames is None or len(reader.fieldnames) != len(required) or set(reader.fieldnames) != required:
         raise ValueError(f"CSV header must contain exactly: {', '.join(sorted(required))}")
+    rows = list(reader)
+    for row_number, row in enumerate(rows, start=2):
+        if None in row or any(row.get(column) is None for column in required):
+            raise ValueError(f"CSV row {row_number} has missing or extra fields")
     result = analyze_cluster_rows(
-        reader,
+        rows,
         superiority_margin=superiority_margin,
         retention_margin=retention_margin,
         alpha=alpha,
