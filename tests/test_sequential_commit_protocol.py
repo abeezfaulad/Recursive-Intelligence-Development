@@ -951,3 +951,177 @@ def test_sequential_ids_are_unicode_normalized_and_casefolded(tmp_path):
                 source=" study-source ",
             )
         assert len(store.sequential_rounds) == 1
+
+
+def _create_pre_canonical_ledger(path, source_ids, unit_records):
+    """Create a database using the legacy raw-string uniqueness schema."""
+    import sqlite3
+
+    connection = sqlite3.connect(path)
+    try:
+        connection.execute("PRAGMA foreign_keys=ON")
+        connection.executescript(
+            """
+            CREATE TABLE versions(
+                version INTEGER PRIMARY KEY,
+                parent_version INTEGER,
+                change_id TEXT NOT NULL,
+                state_json TEXT NOT NULL,
+                checksum TEXT NOT NULL
+            );
+            CREATE TABLE metadata(key TEXT PRIMARY KEY,value TEXT NOT NULL);
+            CREATE TABLE sequential_rounds(
+                round_index INTEGER PRIMARY KEY AUTOINCREMENT,
+                candidate_digest TEXT NOT NULL,
+                evaluator_digest TEXT NOT NULL,
+                validation_source_id TEXT NOT NULL UNIQUE,
+                expected_version INTEGER NOT NULL,
+                status TEXT NOT NULL CHECK(status IN ('reserved','committed','abstained'))
+            );
+            CREATE TABLE sequential_units(
+                unit_id TEXT PRIMARY KEY,
+                round_index INTEGER NOT NULL,
+                role TEXT NOT NULL CHECK(role IN ('future_gain','old_task_damage')),
+                FOREIGN KEY(round_index) REFERENCES sequential_rounds(round_index)
+            );
+            """
+        )
+        state_payload = "{}"
+        state_digest = hashlib.sha256(state_payload.encode("utf-8")).hexdigest()
+        frozen_digest = hashlib.sha256(b"legacy-frozen-config").hexdigest()
+        evaluator_digest = hashlib.sha256(b"legacy-evaluator").hexdigest()
+        connection.execute(
+            "INSERT INTO versions VALUES(0,NULL,'initial',?,?)",
+            (state_payload, state_digest),
+        )
+        connection.executemany(
+            "INSERT INTO metadata(key,value) VALUES(?,?)",
+            (
+                ("current_version", "0"),
+                ("sequential_engine_config_digest", frozen_digest),
+            ),
+        )
+        for round_index, source_id in enumerate(source_ids, start=1):
+            connection.execute(
+                """INSERT INTO sequential_rounds
+                   (round_index,candidate_digest,evaluator_digest,
+                    validation_source_id,expected_version,status)
+                   VALUES(?,?,?,?,0,'abstained')""",
+                (
+                    round_index,
+                    hashlib.sha256(f"candidate-{round_index}".encode()).hexdigest(),
+                    evaluator_digest,
+                    source_id,
+                ),
+            )
+        connection.executemany(
+            "INSERT INTO sequential_units(unit_id,round_index,role) VALUES(?,?,?)",
+            [
+                (unit_id, round_index, "future_gain" if i % 2 == 0 else "old_task_damage")
+                for i, (unit_id, round_index) in enumerate(unit_records)
+            ],
+        )
+        connection.commit()
+    finally:
+        connection.close()
+
+
+@pytest.mark.parametrize(
+    ("source_ids", "unit_records"),
+    [
+        (["Study-Source", "study-source"], []),
+        (["Café-Source", "Cafe\\u0301-Source"], []),
+        (
+            ["legacy-source-a", "legacy-source-b"],
+            [("Café-Unit", 1), ("Cafe\\u0301-Unit", 2)],
+        ),
+        (
+            ["legacy-source-a", "legacy-source-b"],
+            [("Study-Unit", 1), ("study-unit", 2)],
+        ),
+    ],
+)
+def test_legacy_canonical_identifier_collisions_fail_closed_and_rollback(
+    tmp_path, source_ids, unit_records
+):
+    import sqlite3
+
+    database = tmp_path / "legacy-identifier-collision.sqlite"
+    _create_pre_canonical_ledger(database, source_ids, unit_records)
+
+    with pytest.raises(RuntimeError, match="canonical identifier collision"):
+        SQLiteKnowledgeStore(database)
+
+    # The migration's DDL and backfill are one transaction: a rejected
+    # migration must leave the original legacy schema and records untouched.
+    with sqlite3.connect(database) as connection:
+        source_columns = {
+            row[1] for row in connection.execute("PRAGMA table_info(sequential_rounds)")
+        }
+        unit_columns = {
+            row[1] for row in connection.execute("PRAGMA table_info(sequential_units)")
+        }
+        assert "validation_source_key" not in source_columns
+        assert "unit_key" not in unit_columns
+        assert connection.execute(
+            "SELECT validation_source_id FROM sequential_rounds ORDER BY round_index"
+        ).fetchall() == [(value,) for value in source_ids]
+
+
+def test_legacy_identifier_migration_preserves_history_and_blocks_canonical_replay(
+    tmp_path,
+):
+    database = tmp_path / "legacy-identifier-upgrade.sqlite"
+    _create_pre_canonical_ledger(
+        database,
+        ["Study-Source"],
+        [("Café-Unit", 1), ("Legacy-Old-Unit", 1)],
+    )
+
+    with SQLiteKnowledgeStore(database) as store:
+        assert store.verify_integrity()
+        # Keep the original historical identifiers for auditability.
+        assert store._db.execute(
+            "SELECT validation_source_id FROM sequential_rounds"
+        ).fetchone() == ("Study-Source",)
+        assert store._db.execute(
+            "SELECT unit_id FROM sequential_units WHERE unit_key='café-unit'"
+        ).fetchone() == ("Café-Unit",)
+        assert store._db.execute(
+            "SELECT validation_source_key FROM sequential_rounds"
+        ).fetchone() == ("study-source",)
+
+        digest = hashlib.sha256(b"legacy-evaluator").hexdigest()
+        engine_digest = hashlib.sha256(b"legacy-frozen-config").hexdigest()
+        candidate_digest = hashlib.sha256(b"new-candidate").hexdigest()
+
+        with pytest.raises(ValueError, match="already been consumed"):
+            store.reserve_sequential_round(
+                candidate_digest=candidate_digest,
+                evaluator_digest=digest,
+                engine_config_digest=engine_digest,
+                validation_source_id=" study-source ",
+                expected_version=0,
+                sample_units=(
+                    ("fresh-future-source-check", "future_gain"),
+                    ("fresh-old-source-check", "old_task_damage"),
+                ),
+                decision_config=_decision_config(),
+            )
+
+        with pytest.raises(ValueError, match="already been consumed"):
+            store.reserve_sequential_round(
+                candidate_digest=candidate_digest,
+                evaluator_digest=digest,
+                engine_config_digest=engine_digest,
+                validation_source_id="new-source",
+                expected_version=0,
+                sample_units=(
+                    ("Cafe\\u0301-Unit", "future_gain"),
+                    ("fresh-old-unit-check", "old_task_damage"),
+                ),
+                decision_config=_decision_config(),
+            )
+
+        assert store.sequential_rounds[0]["validation_source_id"] == "Study-Source"
+        assert store.verify_integrity()
