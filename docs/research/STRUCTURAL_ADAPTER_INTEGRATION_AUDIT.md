@@ -43,7 +43,7 @@ The repository contains only the client contract and synthetic fake-custodian te
 - Dataset-specific PyG runtime adapter is retired; the historical GOOD-PCBA/PyG adapters remain absent from the runtime package.
 - The older `RIDStructure` and benchmark `StructuralGraph` types remain distinct; no implicit conversion is allowed.
 - `RIDFramework` remains a candidate evaluation/state-management component; the ridge adapter is a separate benchmark learner path.
-- The matched runner now enforces candidate-count, measurement-call, query-call, wall-clock, and in-process CPU budgets and returns a hash-linked usage record. It still does not cover candidate generation before the runner, GPU kernels/memory, child processes, peak RSS, energy, optimizer-step limits, or immutable run-manifest enforcement.
+- The matched runner now enforces candidate-count, measurement-call, query-call, wall-clock, and in-process CPU budgets and returns a hash-linked usage record and a partial usage snapshot on budget failure. It still does not cover candidate generation before the runner, GPU kernels/memory, child processes, peak RSS, energy, optimizer-step limits, or immutable run-manifest enforcement.
 
 ## Required next steps
 
