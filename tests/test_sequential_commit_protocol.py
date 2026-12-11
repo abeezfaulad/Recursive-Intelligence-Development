@@ -17,6 +17,19 @@ def _framework(store):
     )
 
 
+def _decision_config(**overrides):
+    config = {
+        "confidence_method": "hoeffding",
+        "confidence_z": 1.645,
+        "retention_weight": 1.0,
+        "retention_budget": 0.1,
+        "future_gain_bounds": (0.0, 1.0),
+        "old_task_damage_bounds": (0.0, 0.2),
+    }
+    config.update(overrides)
+    return config
+
+
 def _discovery(_candidate):
     return {
         "future_gains": [0.95] * 30,
@@ -110,6 +123,7 @@ def test_familywise_alpha_is_immutable_across_sequential_rounds(tmp_path):
             engine_config_digest=engine_config_digest,
             validation_source_id="family-alpha-source-one",
             expected_version=0,
+            decision_config=_decision_config(),
             sample_units=(
                 ("family-alpha-one-future", "future_gain"),
                 ("family-alpha-one-retention", "old_task_damage"),
@@ -123,6 +137,7 @@ def test_familywise_alpha_is_immutable_across_sequential_rounds(tmp_path):
             engine_config_digest=engine_config_digest,
             validation_source_id="family-alpha-source-two",
             expected_version=0,
+            decision_config=_decision_config(),
             sample_units=(
                 ("family-alpha-two-future", "future_gain"),
                 ("family-alpha-two-retention", "old_task_damage"),
@@ -405,6 +420,7 @@ def test_store_rejects_candidate_changed_after_reservation(tmp_path):
             engine_config_digest=hashlib.sha256(b"engine-config").hexdigest(),
             validation_source_id="frozen-source",
             expected_version=0,
+            decision_config=_decision_config(),
             sample_units=(
                 ("frozen-future", "future_gain"),
                 ("frozen-retention", "old_task_damage"),
@@ -467,6 +483,7 @@ def test_store_recomputes_acceptance_instead_of_trusting_forged_evaluation(tmp_p
             validation_source_id="forged-source",
             expected_version=0,
             sample_units=units,
+            decision_config=_decision_config(),
         )
         allocation = store.record_sequential_alpha(
             reservation["round_index"], familywise_alpha=0.05
@@ -506,6 +523,69 @@ def test_store_recomputes_acceptance_instead_of_trusting_forged_evaluation(tmp_p
         assert store.sequential_rounds[0]["status"] == "abstained"
         assert len(store.sequential_units) == 60
 
+
+
+def test_store_rejects_decision_parameter_substitution_after_reservation(tmp_path):
+    from rid.core.evaluation import evaluate_candidate
+
+    with SQLiteKnowledgeStore(tmp_path / "decision-config-freeze.sqlite", {}) as store:
+        candidate = Candidate("decision-config-freeze", "gate config must remain frozen")
+        units = tuple(
+            (f"decision-future-{i}", "future_gain") for i in range(30)
+        ) + tuple(
+            (f"decision-retention-{i}", "old_task_damage") for i in range(30)
+        )
+        digest = RIDFramework._candidate_digest(candidate)
+        evaluator_digest = hashlib.sha256(b"frozen-evaluator-v1").hexdigest()
+        engine_config_digest = hashlib.sha256(b"engine-config").hexdigest()
+        reservation = store.reserve_sequential_round(
+            candidate_digest=digest,
+            evaluator_digest=evaluator_digest,
+            engine_config_digest=engine_config_digest,
+            validation_source_id="decision-config-source",
+            expected_version=0,
+            sample_units=units,
+            decision_config=_decision_config(),
+        )
+        allocation = store.record_sequential_alpha(
+            reservation["round_index"], familywise_alpha=0.05
+        )
+        gains = [0.95] * 30
+        damages = [0.001] * 30
+        evaluation = evaluate_candidate(
+            candidate,
+            gains,
+            damages,
+            confidence_method="hoeffding",
+            confidence_alpha=allocation["per_claim_alpha"],
+            confidence_z=1.645,
+            retention_weight=1.0,
+            retention_budget=0.1,
+            future_gain_bounds=(0.0, 1.0),
+            old_task_damage_bounds=(0.0, 0.2),
+        )
+        assert evaluation.accepted
+        with pytest.raises(ValueError, match="decision configuration does not match"):
+            store.apply_sequential_transaction(
+                reservation["round_index"],
+                evaluation,
+                lambda _state, _version: {"must_not_commit": True},
+                candidate_digest=digest,
+                evaluator_digest=evaluator_digest,
+                engine_config_digest=engine_config_digest,
+                sample_units=units,
+                future_gains=gains,
+                old_task_damages=damages,
+                retention_weight=1.0,
+                retention_budget=0.1,
+                confidence_z=1.645,
+                future_gain_bounds=(0.0, 2.0),
+                old_task_damage_bounds=(0.0, 0.2),
+            )
+        assert store.current.version == 0
+        assert store.sequential_rounds[0]["status"] == "reserved"
+        store.abstain_sequential_round(reservation["round_index"])
+        assert store.verify_integrity()
 
 def test_in_memory_and_sqlite_stores_reject_forged_accepted_evaluations(tmp_path):
     from dataclasses import replace
