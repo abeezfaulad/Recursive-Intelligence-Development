@@ -92,6 +92,7 @@ class SQLiteKnowledgeStore:
         if "committed_version" not in round_columns:
             self._db.execute("ALTER TABLE sequential_rounds ADD COLUMN committed_version INTEGER")
         self._migrate_sequential_alpha_family()
+        self._migrate_sequential_evaluator_identity()
         if self._db.execute("SELECT COUNT(*) FROM versions").fetchone()[0]==0:
             if initial_state is None: raise ValueError("initial_state required for a new database")
             self._insert_initial(initial_state)
@@ -131,6 +132,36 @@ class SQLiteKnowledgeStore:
             if values and values != {alpha}:
                 raise RuntimeError(
                     "sequential rounds disagree with the immutable familywise alpha"
+                )
+
+    def _migrate_sequential_evaluator_identity(self):
+        """Recover a single evaluator identity from pre-freeze sequential ledgers."""
+        stored = self._db.execute(
+            "SELECT value FROM metadata WHERE key='sequential_evaluator_digest'"
+        ).fetchone()
+        values = {
+            row[0]
+            for row in self._db.execute(
+                "SELECT DISTINCT evaluator_digest FROM sequential_rounds"
+            )
+        }
+        if len(values) > 1:
+            raise RuntimeError(
+                "sequential ledger contains multiple evaluator identities"
+            )
+        if stored is None and values:
+            value = next(iter(values))
+            self._validate_digest(value, "stored evaluator_digest")
+            self._db.execute(
+                "INSERT INTO metadata(key,value) VALUES('sequential_evaluator_digest',?)",
+                (value,),
+            )
+            stored = (value,)
+        if stored is not None:
+            self._validate_digest(stored[0], "stored evaluator_digest")
+            if values and values != {stored[0]}:
+                raise RuntimeError(
+                    "sequential rounds disagree with the immutable evaluator identity"
                 )
 
     def _check_payload_size(self,payload):
