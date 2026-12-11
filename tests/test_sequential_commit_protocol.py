@@ -1030,10 +1030,10 @@ def _create_pre_canonical_ledger(path, source_ids, unit_records):
     ("source_ids", "unit_records"),
     [
         (["Study-Source", "study-source"], []),
-        (["Café-Source", "Cafe\\u0301-Source"], []),
+        (["Café-Source", "Cafe\u0301-Source"], []),
         (
             ["legacy-source-a", "legacy-source-b"],
-            [("Café-Unit", 1), ("Cafe\\u0301-Unit", 2)],
+            [("Café-Unit", 1), ("Cafe\u0301-Unit", 2)],
         ),
         (
             ["legacy-source-a", "legacy-source-b"],
@@ -1117,7 +1117,7 @@ def test_legacy_identifier_migration_preserves_history_and_blocks_canonical_repl
                 validation_source_id="new-source",
                 expected_version=0,
                 sample_units=(
-                    ("Cafe\\u0301-Unit", "future_gain"),
+                    ("Cafe\u0301-Unit", "future_gain"),
                     ("fresh-old-unit-check", "old_task_damage"),
                 ),
                 decision_config=_decision_config(),
