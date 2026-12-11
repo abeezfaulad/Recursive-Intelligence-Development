@@ -73,3 +73,66 @@ def test_validation_uses_joint_critical_value_for_two_gate_bounds():
     assert run.committed_version is None
     assert rid.knowledge.current.version == 0
     assert "future_gain_not_confidently_positive" in run.evaluations[-1].reasons
+
+
+def test_validated_api_enforces_per_task_retention_on_fresh_validation():
+    rid = RIDFramework(
+        {"version": "initial"},
+        retention_budget=0.15,
+        per_task_retention_budgets={"task-a": 0.15, "task-b": 0.15},
+    )
+    candidate = Candidate("candidate-task-validation", "fresh task-wise validation")
+
+    def discovery(_candidate):
+        return {
+            **_good(_candidate),
+            "old_task_damage_by_task": {
+                "task-a": [0.02] * 20,
+                "task-b": [0.03] * 20,
+            },
+        }
+
+    def fresh_validation(_candidate):
+        return {
+            "future_gains": [0.8, 0.9, 0.85, 0.88],
+            "old_task_damages": [0.1] * 20,
+            "old_task_damage_by_task": {
+                "task-a": [0.30] * 20,
+                "task-b": [-0.10] * 20,
+            },
+        }
+
+    run = rid.evaluate_and_apply_validated(
+        [candidate], discovery, fresh_validation
+    )
+    validation = run.evaluations[-1]
+    assert validation.old_task_damage_ucb < 0.15
+    assert not validation.accepted
+    assert "per_task_retention_budget_exceeded:task-a" in validation.reasons
+    assert run.selected is None
+    assert run.committed_version is None
+    assert rid.knowledge.current.version == 0
+
+
+def test_validated_api_rejects_missing_fresh_per_task_evidence_without_commit():
+    rid = RIDFramework(
+        {"version": "initial"},
+        retention_budget=0.15,
+        per_task_retention_budgets={"task-a": 0.15},
+    )
+    candidate = Candidate("candidate-missing-task-validation", "missing fresh evidence")
+
+    def discovery(_candidate):
+        return {
+            **_good(_candidate),
+            "old_task_damage_by_task": {"task-a": [0.02] * 20},
+        }
+
+    run_before = rid.knowledge.current.version
+    try:
+        rid.evaluate_and_apply_validated([candidate], discovery, _good)
+    except ValueError as exc:
+        assert "per-task samples and budgets" in str(exc)
+    else:
+        raise AssertionError("missing task-wise validation evidence must be rejected")
+    assert rid.knowledge.current.version == run_before

@@ -5,10 +5,10 @@ import json
 from copy import deepcopy
 from dataclasses import dataclass, replace
 from math import isfinite
-from statistics import NormalDist
 
 from rid.asse.selection import rank_candidates
 from rid.sfs import CandidateEvaluation, evaluate_candidate
+from rid.core.evaluation import upper_normal_quantile
 from rid.lkr.protocol import KnowledgeStoreProtocol
 from rid.lkr.store import ConcurrentKnowledgeUpdate, VersionedKnowledgeStore
 from rid.core.sequential import sequential_hoeffding_bounds
@@ -121,7 +121,7 @@ class RIDFramework:
         # Allocate one future-gain claim and one aggregate plus each task-wise
         # retention claim. evaluate_candidate splits the damage alpha equally.
         per_bound_alpha = self.familywise_alpha / (2 * len(candidates))
-        adjusted_z = NormalDist().inv_cdf(1 - per_bound_alpha)
+        adjusted_z = upper_normal_quantile(per_bound_alpha)
         reports = []
         for candidate in candidates:
             samples = evaluator(candidate)
@@ -749,6 +749,10 @@ class RIDFramework:
         """Commit only after discovery selection and a fresh validation pass.
 
         Both evaluators return future_gains and old_task_damages vectors.
+        When per-task retention budgets are configured, both evaluators must
+        additionally return old_task_damage_by_task with exactly the configured
+        task IDs. Fresh validation applies the same multiplicity-adjusted
+        per-task gates before commit.
         Each vector is paired internally between baseline and candidate
         measurements; the two vectors may have different sample counts because
         future and retention observations come from distinct partitions.
@@ -773,7 +777,7 @@ class RIDFramework:
         validation_alpha = self.familywise_alpha / 2
         validation_z = max(
             self.confidence_z,
-            NormalDist().inv_cdf(1 - validation_alpha),
+            upper_normal_quantile(validation_alpha),
         )
         validation = evaluate_candidate(
             proposed.candidate,
@@ -786,6 +790,14 @@ class RIDFramework:
             confidence_alpha=validation_alpha,
             future_gain_bounds=self.future_gain_bounds,
             old_task_damage_bounds=self.old_task_damage_bounds,
+            per_task_old_task_damage_samples=(
+                validation_samples.get("old_task_damage_by_task")
+                if self.per_task_retention_budgets else None
+            ),
+            per_task_retention_budgets=(
+                self.per_task_retention_budgets or None
+            ),
+            per_task_old_task_damage_bounds=self.per_task_old_task_damage_bounds,
         )
         reports = discovery_reports + (validation,)
         if not validation.accepted:

@@ -106,3 +106,11 @@ def test_validated_framework_uses_two_claim_hoeffding_allocation():
     validation = run.evaluations[-1]
     assert validation.confidence_method == "hoeffding"
     assert validation.confidence_alpha == pytest.approx(0.025)
+
+def test_normal_upper_quantile_handles_extreme_positive_alpha():
+    from rid.core.evaluation import upper_normal_quantile
+
+    for alpha in (1e-20, 1e-100, 1e-300, float.fromhex("0x0.0000000000001p-1022")):
+        value = upper_normal_quantile(alpha)
+        assert math.isfinite(value)
+        assert value > 0.0

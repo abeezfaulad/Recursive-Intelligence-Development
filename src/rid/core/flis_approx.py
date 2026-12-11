@@ -86,6 +86,23 @@ def _mul_up(left: float, right: float) -> float:
     return _up(product)
 
 
+def _div_up(numerator: float, denominator: float) -> float:
+    """Divide non-negative bounds with outward rounding, preserving underflow."""
+    if (
+        not isfinite(numerator)
+        or not isfinite(denominator)
+        or numerator < 0.0
+        or denominator <= 0.0
+    ):
+        raise ValueError("outward-rounded division requires a finite non-negative numerator and positive denominator")
+    if numerator == 0.0:
+        return 0.0
+    quotient = numerator / denominator
+    if quotient == 0.0:
+        return nextafter(0.0, inf)
+    return _up(quotient)
+
+
 def _add_up(left: float, right: float) -> float:
     return _up(left + right)
 
@@ -179,7 +196,7 @@ def _interaction_error_bound(order: int, third_derivative_bound: float) -> float
             for size in range(1, order + 1)
         ]
         corner_norm_sum = _up(fsum(terms))
-        bound = _up(third_derivative_bound * _up(corner_norm_sum / 6.0))
+        bound = _mul_up(third_derivative_bound, _div_up(corner_norm_sum, 6.0))
     except OverflowError as exc:
         raise ValueError("requested interaction order exceeds finite bound range") from exc
     if not isfinite(bound):
@@ -232,14 +249,14 @@ def _local_interaction_error_bound(
     """Return a conditional face-local bound when partial bounds are supplied."""
     if len(members) == 1:
         value = bounds.get((members[0],) * 3)
-        return None if value is None else _up(value / 6.0)
+        return None if value is None else _div_up(value, 6.0)
     if len(members) == 2:
         left, right = members
         first = bounds.get((left, left, right))
         second = bounds.get((left, right, right))
         if first is None or second is None:
             return None
-        return _add_up(_up(first / 2.0), _up(second / 2.0))
+        return _add_up(_div_up(first, 2.0), _div_up(second, 2.0))
     if len(members) == 3:
         value = bounds.get(members)
         return None if value is None else _up(value)
