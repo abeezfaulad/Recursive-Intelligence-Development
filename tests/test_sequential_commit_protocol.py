@@ -1159,7 +1159,7 @@ def test_sequential_commit_rejects_corrupted_persisted_decision_payload(tmp_path
             )
 
         assert store.current.version == 0
-        assert len(store.versions) == 1
+        assert store._db.execute("SELECT COUNT(*) FROM versions").fetchone()[0] == 1
         assert store.sequential_rounds[0]["status"] == "abstained"
         assert store.sequential_rounds[0]["committed_version"] is None
 
