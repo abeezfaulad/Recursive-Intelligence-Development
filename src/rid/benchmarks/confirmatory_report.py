@@ -11,9 +11,10 @@ import hashlib
 import json
 import re
 from pathlib import Path
+import math
 from typing import Any
 
-from rid.benchmarks.paired_cluster_analysis import analyze_csv
+from rid.benchmarks.paired_cluster_analysis import analyze_csv_bytes
 
 
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
@@ -25,6 +26,22 @@ def _required_text(value: Any, field: str) -> str:
     if not isinstance(value, str) or value.strip().lower() in _PLACEHOLDERS:
         raise ValueError(f"manifest field {field!r} must be a resolved non-empty string")
     return value.strip()
+
+
+def _unique_object(pairs: list[tuple[str, Any]]) -> dict:
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON object key: {key!r}")
+        result[key] = value
+    return result
+
+
+def _load_json(raw: bytes, field: str) -> Any:
+    try:
+        return json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_object)
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError(f"{field} must be valid UTF-8 JSON without duplicate keys") from exc
 
 
 def _mapping(value: Any, field: str) -> dict:
