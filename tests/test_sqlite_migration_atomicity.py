@@ -121,6 +121,10 @@ def _legacy_database(path, *, collision, has_alpha_columns=True):
 def _database_snapshot(path):
     """Capture every schema object and every row in every table."""
     with sqlite3.connect(path) as db:
+        database_settings = (
+            db.execute("PRAGMA journal_mode").fetchone()[0],
+            db.execute("PRAGMA user_version").fetchone()[0],
+        )
         schema = tuple(
             db.execute(
                 "SELECT type,name,tbl_name,sql FROM sqlite_master ORDER BY type,name"
