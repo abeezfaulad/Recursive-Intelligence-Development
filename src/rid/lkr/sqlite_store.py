@@ -578,6 +578,11 @@ class SQLiteKnowledgeStore:
         from .store import ConcurrentKnowledgeUpdate
         if not isinstance(evaluation, CandidateEvaluation):
             raise TypeError("evaluation must be a CandidateEvaluation")
+        validate_candidate_evaluation_decision(
+            evaluation,
+            retention_weight=retention_weight,
+            retention_budget=retention_budget,
+        )
         if not evaluation.accepted:
             raise ValueError("cannot apply a candidate that failed evaluation gates")
         if not callable(patch_factory):
