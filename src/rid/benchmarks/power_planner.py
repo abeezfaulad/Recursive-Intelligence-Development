@@ -112,7 +112,9 @@ def hoeffding_joint_required_clusters(
     retention_range = _range(retention_bounds, "retention_bounds")
     for value, bounds, field in (
         (benefit_effect, benefit_bounds, "benefit_effect"),
+        (benefit_margin, benefit_bounds, "benefit_margin"),
         (retention_mean, retention_bounds, "retention_mean"),
+        (retention_margin, retention_bounds, "retention_margin"),
     ):
         if value < bounds[0] or value > bounds[1]:
             raise ValueError(f"{field} lies outside its declared bounds")
