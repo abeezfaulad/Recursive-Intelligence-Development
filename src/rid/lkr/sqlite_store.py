@@ -66,8 +66,9 @@ class SQLiteKnowledgeStore:
         self.path=str(path)
         Path(self.path).parent.mkdir(parents=True,exist_ok=True)
         self._db=sqlite3.connect(self.path,timeout=30,isolation_level=None)
-        self._db.execute("PRAGMA journal_mode=WAL")
-        self._db.execute("PRAGMA synchronous=FULL")
+        # Connection-local settings are safe before the transaction.  The
+        # persistent journal-mode change is deferred until migration commits,
+        # so a rejected legacy upgrade leaves even that database setting alone.
         self._db.execute("PRAGMA foreign_keys=ON")
         # All schema and metadata upgrades run in one transaction.  In
         # autocommit mode (isolation_level=None), every statement otherwise
@@ -161,6 +162,11 @@ class SQLiteKnowledgeStore:
             # Release it here to permit immediate repair/retry of the database.
             self._db.close()
             raise
+
+        # Journal mode is persistent database state, not part of the schema
+        # migration. Change it only after the atomic upgrade has committed.
+        self._db.execute("PRAGMA journal_mode=WAL")
+        self._db.execute("PRAGMA synchronous=FULL")
 
     def _migrate_sequential_identifier_keys(self):
         """Backfill canonical replay keys inside the constructor transaction.
