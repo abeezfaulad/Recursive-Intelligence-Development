@@ -40,6 +40,10 @@ def _run(framework, candidate, validation, *, source="source-one"):
         lambda _candidate: validation,
         evaluator_digest=hashlib.sha256(b"frozen-evaluator-v1").hexdigest(),
         validation_source_id=source,
+        validation_unit_manifest={
+            "future_unit_ids": validation["future_unit_ids"],
+            "old_task_unit_ids": validation["old_task_unit_ids"],
+        },
     )
 
 
@@ -86,6 +90,10 @@ def test_alpha_allocation_is_durable_before_validation_callback(tmp_path):
             validation,
             evaluator_digest=hashlib.sha256(b"frozen-evaluator-v1").hexdigest(),
             validation_source_id="alpha-source",
+            validation_unit_manifest={
+                "future_unit_ids": _validation("alpha")["future_unit_ids"],
+                "old_task_unit_ids": _validation("alpha")["old_task_unit_ids"],
+            },
         )
         assert run.committed_version == 1
 
@@ -131,6 +139,10 @@ def test_evaluator_digest_is_strict_and_immutable_across_rounds(tmp_path):
                 lambda _candidate: _validation("evaluator-two"),
                 evaluator_digest=hashlib.sha256(b"different-evaluator").hexdigest(),
                 validation_source_id="evaluator-source-two",
+                validation_unit_manifest={
+                    "future_unit_ids": _validation("evaluator-two")["future_unit_ids"],
+                    "old_task_unit_ids": _validation("evaluator-two")["old_task_unit_ids"],
+                },
             )
         assert len(store.sequential_rounds) == 1
         assert store.verify_integrity()
@@ -143,6 +155,10 @@ def test_evaluator_digest_is_strict_and_immutable_across_rounds(tmp_path):
                 lambda _candidate: _validation("bad-prefix"),
                 evaluator_digest="0x" + "a" * 62,
                 validation_source_id="bad-prefix-source",
+                validation_unit_manifest={
+                    "future_unit_ids": _validation("bad-prefix")["future_unit_ids"],
+                    "old_task_unit_ids": _validation("bad-prefix")["old_task_unit_ids"],
+                },
             )
         assert store.sequential_rounds == ()
 
@@ -162,6 +178,10 @@ def test_evaluator_configuration_cannot_change_after_round_reservation(tmp_path)
                 mutate_config,
                 evaluator_digest=hashlib.sha256(b"frozen-evaluator-v1").hexdigest(),
                 validation_source_id="config-source",
+                validation_unit_manifest={
+                    "future_unit_ids": _validation("config-change")["future_unit_ids"],
+                    "old_task_unit_ids": _validation("config-change")["old_task_unit_ids"],
+                },
             )
         assert store.current.version == 0
         assert store.sequential_rounds[0]["status"] == "abstained"
@@ -212,9 +232,7 @@ def test_sampling_units_cannot_be_reused_across_sources(tmp_path):
                 source="source-b",
             )
         assert store.current.version == 1
-        assert [item["status"] for item in store.sequential_rounds] == [
-            "committed", "abstained"
-        ]
+        assert [item["status"] for item in store.sequential_rounds] == ["committed"]
 
 
 def test_callback_failure_consumes_reserved_round_and_source(tmp_path):
@@ -231,8 +249,13 @@ def test_callback_failure_consumes_reserved_round_and_source(tmp_path):
                 fail,
                 evaluator_digest=hashlib.sha256(b"frozen-evaluator-v1").hexdigest(),
                 validation_source_id="failed-source",
+                validation_unit_manifest={
+                    "future_unit_ids": _validation("failed")["future_unit_ids"],
+                    "old_task_unit_ids": _validation("failed")["old_task_unit_ids"],
+                },
             )
         assert store.sequential_rounds[0]["status"] == "abstained"
+        assert len(store.sequential_units) == 60
         with pytest.raises(ValueError, match="already been consumed"):
             _run(
                 framework,
@@ -269,6 +292,59 @@ def test_failed_sqlite_commit_abstains_and_keeps_validation_units_consumed(tmp_p
         store._db.execute("DROP TRIGGER fail_sequential_commit")
 
 
+def test_keyboard_interrupt_cannot_release_pre_reserved_validation_units(tmp_path):
+    with SQLiteKnowledgeStore(tmp_path / "interrupt-reservation.sqlite", {}) as store:
+        framework = _framework(store)
+        manifest = _validation("interrupt")
+
+        def interrupt(_candidate):
+            raise KeyboardInterrupt()
+
+        with pytest.raises(KeyboardInterrupt):
+            framework.evaluate_and_apply_sequential(
+                Candidate("interrupt-candidate", "interrupt validation"),
+                _discovery,
+                interrupt,
+                evaluator_digest=hashlib.sha256(b"frozen-evaluator-v1").hexdigest(),
+                validation_source_id="interrupt-source",
+                validation_unit_manifest={
+                    "future_unit_ids": manifest["future_unit_ids"],
+                    "old_task_unit_ids": manifest["old_task_unit_ids"],
+                },
+            )
+        assert store.sequential_rounds[0]["status"] == "abstained"
+        assert len(store.sequential_units) == 60
+        with pytest.raises(ValueError, match="already been consumed"):
+            _run(
+                framework,
+                Candidate("interrupt-retry", "attempt reuse after interrupt"),
+                manifest,
+                source="different-source-after-interrupt",
+            )
+
+
+def test_validation_output_must_match_pre_reserved_unit_manifest(tmp_path):
+    with SQLiteKnowledgeStore(tmp_path / "manifest-mismatch.sqlite", {}) as store:
+        framework = _framework(store)
+        manifest = _validation("declared")
+        returned = _validation("returned")
+        with pytest.raises(ValueError, match="differ from the pre-reserved manifest"):
+            framework.evaluate_and_apply_sequential(
+                Candidate("manifest-mismatch", "mismatched IDs"),
+                _discovery,
+                lambda _candidate: returned,
+                evaluator_digest=hashlib.sha256(b"frozen-evaluator-v1").hexdigest(),
+                validation_source_id="manifest-source",
+                validation_unit_manifest={
+                    "future_unit_ids": manifest["future_unit_ids"],
+                    "old_task_unit_ids": manifest["old_task_unit_ids"],
+                },
+            )
+        assert store.sequential_rounds[0]["status"] == "abstained"
+        assert len(store.sequential_units) == 60
+        assert store.verify_integrity()
+
+
 def test_store_rejects_candidate_changed_after_reservation(tmp_path):
     from rid.core.evaluation import evaluate_candidate
 
@@ -282,6 +358,10 @@ def test_store_rejects_candidate_changed_after_reservation(tmp_path):
             evaluator_digest=evaluator_digest,
             validation_source_id="frozen-source",
             expected_version=0,
+            sample_units=(
+                ("frozen-future", "future_gain"),
+                ("frozen-retention", "old_task_damage"),
+            ),
         )
         store.record_sequential_alpha(
             reservation["round_index"], familywise_alpha=0.05
