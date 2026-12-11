@@ -64,7 +64,7 @@ Before the validation callback is opened, the caller must provide validation_uni
         "old_task_unit_ids": ["retention-cluster-001", "retention-cluster-002"],
     }
 
-Each ID must identify the actual independent sampling unit, not merely a row, episode, random seed, or repeated measurement nested inside a dependent cluster. Future-gain and retention unit IDs must be disjoint. The source ID must identify the holdout/source partition and must not be reused.
+Each ID must identify the actual independent sampling unit, not merely a row, episode, random seed, or repeated measurement nested inside a dependent cluster. IDs are canonicalized using Unicode NFC, surrounding-whitespace removal, and Unicode case-folding before uniqueness checks; identifiers differing only by canonical Unicode form, surrounding whitespace, or case therefore collide. Future-gain and retention unit IDs must be disjoint. The source ID must identify the holdout/source partition and must not be reused.
 
 ## 3. Round state machine
 
@@ -158,7 +158,7 @@ The following remain explicit scientific/protocol obligations:
 
 Standard in-memory and SQLite commit boundaries also verify that accepted/rejected status and reported net gain are arithmetically consistent with the evaluation's reported bounds. The sequential SQLite path goes further by recomputing its decision from raw observations. Neither check authenticates the caller's data source or reported non-sequential bounds.
 
-The guarantee is therefore: conditional time-uniform statistical coverage under fresh independent bounded sampling, with durable local enforcement of round/source/unit non-reuse and atomic local commit. It is not an unconditional guarantee of scientific validity or autonomous self-improvement.
+The guarantee is therefore: conditional time-uniform statistical coverage under fresh independent bounded sampling, with durable local enforcement of round/source/unit non-reuse and atomic local commit. The ledger is not rollback-resistant against an attacker able to restore or rewrite the SQLite database and its metadata; no externally anchored append-only hash chain or signed checkpoint is provided. It is not an unconditional guarantee of scientific validity or autonomous self-improvement.
 
 ## 7. Tests
 
