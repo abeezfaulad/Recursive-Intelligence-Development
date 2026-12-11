@@ -223,7 +223,7 @@ No tag or publication is authorised by this status update.
 
 ## Final execution update — 2026-12-11
 
-- Current main: `ab5e8e0f86f679928da5d90121dd34d2f92e7aff32cc253b2560f2ab83624eef`.
+- Last code-bearing main commit before PR #199's documentation-only status refresh: `ab5e8e0f86f679928da5d90121dd34d2f92e7aff32cc253b2560f2ab83624eef`.
 - PR #190 merged the synthetic query-custodian client contract and corrected the S1 benefit sign convention. The external custodian service and cryptographic deployment remain unimplemented.
 - PR #192 merged stable alpha calculations for one-shot task-wise and sequential inference; PR #196 extended this to power planning and paired-cluster inference.
 - PR #194 exported the query-custodian protocols. PR #198 merged runner-level candidate/measurement/query count, wall-clock, and process-CPU budgets, partial usage snapshots on budget failure, and a budget hash/value binding in the frozen selection artifact.
