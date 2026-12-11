@@ -163,6 +163,27 @@ def test_evaluator_digest_is_strict_and_immutable_across_rounds(tmp_path):
         assert store.sequential_rounds == ()
 
 
+def test_canonical_engine_configuration_is_frozen_across_rounds(tmp_path):
+    with SQLiteKnowledgeStore(tmp_path / "frozen-engine-config.sqlite", {}) as store:
+        framework = _framework(store)
+        _run(
+            framework,
+            Candidate("engine-config-round-one", "first config round"),
+            _validation("engine-config-one"),
+            source="engine-config-source-one",
+        )
+        framework.retention_budget = 0.2
+        with pytest.raises(ValueError, match="immutable sequential configuration"):
+            _run(
+                framework,
+                Candidate("engine-config-round-two", "changed config round"),
+                _validation("engine-config-two"),
+                source="engine-config-source-two",
+            )
+        assert len(store.sequential_rounds) == 1
+        assert store.verify_integrity()
+
+
 def test_evaluator_configuration_cannot_change_after_round_reservation(tmp_path):
     with SQLiteKnowledgeStore(tmp_path / "config-change.sqlite", {}) as store:
         framework = _framework(store)
@@ -356,6 +377,7 @@ def test_store_rejects_candidate_changed_after_reservation(tmp_path):
         reservation = store.reserve_sequential_round(
             candidate_digest=digest,
             evaluator_digest=evaluator_digest,
+            engine_config_digest=hashlib.sha256(b"engine-config").hexdigest(),
             validation_source_id="frozen-source",
             expected_version=0,
             sample_units=(
@@ -382,6 +404,7 @@ def test_store_rejects_candidate_changed_after_reservation(tmp_path):
                 lambda _state, _version: {"committed": True},
                 candidate_digest=digest,
                 evaluator_digest=evaluator_digest,
+                engine_config_digest=hashlib.sha256(b"engine-config").hexdigest(),
                 sample_units=(
                     ("frozen-future", "future_gain"),
                     ("frozen-retention", "old_task_damage"),
@@ -415,6 +438,7 @@ def test_store_recomputes_acceptance_instead_of_trusting_forged_evaluation(tmp_p
         reservation = store.reserve_sequential_round(
             candidate_digest=digest,
             evaluator_digest=evaluator_digest,
+            engine_config_digest=hashlib.sha256(b"engine-config").hexdigest(),
             validation_source_id="forged-source",
             expected_version=0,
             sample_units=units,
@@ -441,6 +465,7 @@ def test_store_recomputes_acceptance_instead_of_trusting_forged_evaluation(tmp_p
                 lambda _state, _version: {"forged_commit": True},
                 candidate_digest=digest,
                 evaluator_digest=evaluator_digest,
+                engine_config_digest=hashlib.sha256(b"engine-config").hexdigest(),
                 sample_units=units,
                 future_gains=gains,
                 old_task_damages=damages,
