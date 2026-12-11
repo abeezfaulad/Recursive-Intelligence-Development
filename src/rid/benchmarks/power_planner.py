@@ -43,7 +43,7 @@ def required_clusters(effect: float, margin: float, sd: float,
                       alpha: float = 0.025, target_power: float = 0.80) -> int:
     """Normal-approximation n for H0: mean <= margin vs mean = effect."""
     _validate(effect, margin, sd, alpha, target_power)
-    return max(2, math.ceil(((_ppf(1-alpha)+_ppf(target_power))*sd/(effect-margin))**2))
+    return max(2, math.ceil(((-_ppf(alpha)+_ppf(target_power))*sd/(effect-margin))**2))
 
 
 def approximate_power(n: int, effect: float, margin: float, sd: float,
@@ -54,7 +54,7 @@ def approximate_power(n: int, effect: float, margin: float, sd: float,
         raise ValueError("effect and margin must be finite; sd must be finite and > 0")
     if not 0 < alpha < 1:
         raise ValueError("alpha must be strictly between 0 and 1")
-    z = (effect-margin)*math.sqrt(n)/sd - _ppf(1-alpha)
+    z = (effect-margin)*math.sqrt(n)/sd + _ppf(alpha)
     return 0.5*(1+math.erf(z/math.sqrt(2)))
 
 
@@ -64,7 +64,7 @@ def hoeffding_radius(n: int, alpha: float = 0.025,
         raise ValueError("n must be an integer >= 1")
     if not 0 < alpha < 1 or not math.isfinite(lower+upper) or lower >= upper:
         raise ValueError("require 0 < alpha < 1 and finite lower < upper")
-    return (upper-lower)*math.sqrt(math.log(1/alpha)/(2*n))
+    return (upper-lower)*math.sqrt(-math.log(alpha)/(2*n))
 
 
 def hoeffding_required_clusters(radius: float, alpha: float = 0.025,
@@ -73,7 +73,7 @@ def hoeffding_required_clusters(radius: float, alpha: float = 0.025,
         raise ValueError("radius must be finite and > 0")
     if not 0 < alpha < 1 or not math.isfinite(lower+upper) or lower >= upper:
         raise ValueError("require 0 < alpha < 1 and finite lower < upper")
-    return max(1, math.ceil((upper-lower)**2*math.log(1/alpha)/(2*radius**2)))
+    return max(1, math.ceil((upper-lower)**2*-math.log(alpha)/(2*radius**2)))
 
 
 def hoeffding_joint_required_clusters(
@@ -121,9 +121,11 @@ def hoeffding_joint_required_clusters(
 
     alpha_each = alpha / 2.0
     beta_each = (1.0 - target_power) / 2.0
+    if alpha_each <= 0.0 or beta_each <= 0.0:
+        raise ValueError("joint alpha or power allocation underflowed")
     multiplier = (
-        math.sqrt(math.log(1.0 / alpha_each))
-        + math.sqrt(math.log(1.0 / beta_each))
+        math.sqrt(-math.log(alpha_each))
+        + math.sqrt(-math.log(beta_each))
     ) ** 2 / 2.0
 
     def _n(width, gap):

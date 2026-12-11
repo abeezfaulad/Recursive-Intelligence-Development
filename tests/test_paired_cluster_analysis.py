@@ -1,6 +1,8 @@
+import math
+
 import pytest
 
-from rid.benchmarks.paired_cluster_analysis import analyze_cluster_rows
+from rid.benchmarks.paired_cluster_analysis import analyze_cluster_rows, hoeffding_radius
 
 
 def _rows():
@@ -86,3 +88,15 @@ def test_csv_rejects_ragged_rows(tmp_path):
     )
     with pytest.raises(ValueError, match="missing or extra"):
         analyze_csv(path, superiority_margin=0.0, retention_margin=0.5)
+
+
+def test_paired_cluster_hoeffding_radius_handles_subnormal_alpha():
+    assert math.isfinite(hoeffding_radius(3, 1e-309, (-1.0, 1.0)))
+
+
+def test_paired_cluster_analysis_fails_closed_when_bonferroni_alpha_underflows():
+    with pytest.raises(ValueError, match="allocation underflowed"):
+        analyze_cluster_rows(
+            _rows(), superiority_margin=0.0, retention_margin=0.5,
+            alpha=float.fromhex("0x0.0000000000001p-1022"),
+        )

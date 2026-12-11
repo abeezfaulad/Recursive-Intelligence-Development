@@ -43,7 +43,7 @@ def hoeffding_radius(n: int, alpha: float, bounds: tuple[float, float]) -> float
     low, high = bounds
     if not math.isfinite(low) or not math.isfinite(high) or low >= high:
         raise ValueError("bounds must be finite with lower < upper")
-    return (high - low) * math.sqrt(math.log(1.0 / alpha) / (2.0 * n))
+    return (high - low) * math.sqrt(-math.log(alpha) / (2.0 * n))
 
 
 def analyze_cluster_rows(
@@ -91,6 +91,8 @@ def analyze_cluster_rows(
 
     n = len(parsed)
     alpha_each = alpha / 2.0
+    if alpha_each <= 0.0:
+        raise ValueError("Bonferroni alpha allocation underflowed; refusing an uncertifiable analysis")
     benefit_mean = math.fsum(item[1] for item in parsed) / n
     retention_mean = math.fsum(item[2] for item in parsed) / n
     benefit_radius = hoeffding_radius(n, alpha_each, benefit_bounds)
