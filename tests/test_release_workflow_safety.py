@@ -64,6 +64,10 @@ def test_pypi_publisher_is_manual_protected_tag_bound_and_sha_pinned():
     assert '.type == "deletion"' in lowered
     assert "bypass_actors" in lowered
     assert "git merge-base --is-ancestor" in workflow
+    assert "RIDPY_V2_RELEASE_SHA" in workflow
+    assert "APPROVED_RELEASE_SHA" in workflow
+    assert 'TAG_SHA" != "$APPROVED_RELEASE_SHA"' in workflow
+    assert "^[0-9a-f]{64}$" in workflow
     assert 'git cat-file -t "refs/tags/$release_tag"' in lowered
     assert "environment:" in lowered and "name: pypi" in lowered
     assert "id-token: write" in lowered
