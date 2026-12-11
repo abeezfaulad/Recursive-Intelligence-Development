@@ -350,7 +350,7 @@ class SQLiteKnowledgeStore:
 
     def reserve_sequential_round(
         self, *, candidate_digest, evaluator_digest, validation_source_id,
-        expected_version,
+        expected_version, sample_units,
     ):
         """Durably reserve a frozen candidate/source before validation is opened.
 
@@ -396,6 +396,10 @@ class SQLiteKnowledgeStore:
                 (candidate_digest, evaluator_digest, validation_source_id, expected_version),
             )
             round_index = int(cursor.lastrowid)
+            # The complete validation-unit manifest is consumed in the same
+            # durable transaction as the source and round reservation. A crash
+            # after this point cannot make these units available to another round.
+            self._insert_sequential_units(round_index, sample_units)
             self._db.execute("COMMIT")
             return {
                 "round_index": round_index,
@@ -483,6 +487,23 @@ class SQLiteKnowledgeStore:
                 rows,
             )
 
+    def _verify_reserved_units(self, round_index, sample_units):
+        expected = {
+            (unit_id, role)
+            for unit_id, _round, role in self._validated_unit_rows(round_index, sample_units)
+        }
+        actual = {
+            (row[0], row[1])
+            for row in self._db.execute(
+                "SELECT unit_id,role FROM sequential_units WHERE round_index=?",
+                (round_index,),
+            )
+        }
+        if expected != actual:
+            raise ValueError(
+                "validation sampling-unit IDs do not match the pre-reserved manifest"
+            )
+
     def abstain_sequential_round(self, round_index, *, sample_units=()):
         """Consume a reserved round and its source even when no commit occurs."""
         if isinstance(round_index, bool) or not isinstance(round_index, int) or round_index < 1:
@@ -495,7 +516,8 @@ class SQLiteKnowledgeStore:
             ).fetchone()
             if row is None or row[0] != "reserved":
                 raise ValueError("sequential round is missing or already finalized")
-            self._insert_sequential_units(round_index, sample_units)
+            if sample_units:
+                self._verify_reserved_units(round_index, sample_units)
             self._db.execute(
                 "UPDATE sequential_rounds SET status='abstained' WHERE round_index=?",
                 (round_index,),
@@ -543,6 +565,7 @@ class SQLiteKnowledgeStore:
                 evaluation.confidence_alpha, float(round_row[3]), rel_tol=1e-12, abs_tol=0.0
             ):
                 raise ValueError("evaluation confidence level does not match the reserved alpha allocation")
+            self._verify_reserved_units(round_index, sample_units)
             expected_version = int(round_row[1])
             current_row = self._db.execute(
                 "SELECT value FROM metadata WHERE key='current_version'"
@@ -579,7 +602,6 @@ class SQLiteKnowledgeStore:
             state.update(dict(patch))
             payload = _canonical(state)
             self._check_payload_size(payload)
-            self._insert_sequential_units(round_index, sample_units)
             self._db.execute(
                 "INSERT INTO versions VALUES(?,?,?,?,?)",
                 (next_version, expected_version, candidate_id, payload, _checksum(payload)),
