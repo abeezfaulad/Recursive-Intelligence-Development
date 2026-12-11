@@ -11,7 +11,6 @@ import pytest
 from rid.lkr.sqlite_store import SQLiteKnowledgeStore
 
 
-ENGINE_DIGEST = hashlib.sha256(b"legacy-engine").hexdigest()
 EVALUATOR_DIGEST = hashlib.sha256(b"legacy-evaluator").hexdigest()
 STATE_PAYLOAD = "{}"
 STATE_DIGEST = hashlib.sha256(STATE_PAYLOAD.encode("utf-8")).hexdigest()
@@ -137,10 +136,16 @@ def _database_snapshot(path):
             )
         ]
         tables = {}
+        table_info = {}
         for name in table_names:
             quoted = '"' + name.replace('"', '""') + '"'
-            tables[name] = tuple(db.execute(f"SELECT * FROM {quoted} ORDER BY rowid").fetchall())
-        return schema, tables
+            table_info[name] = tuple(
+                db.execute(f"PRAGMA table_info({quoted})").fetchall()
+            )
+            tables[name] = tuple(
+                db.execute(f"SELECT * FROM {quoted} ORDER BY rowid").fetchall()
+            )
+        return database_settings, schema, table_info, tables
 
 
 @pytest.mark.parametrize("collision", ["source", "unit"])
