@@ -135,23 +135,26 @@ This is a systems theorem, not a claim about probability or model quality. It st
 
 Represent a ledger state as
 \[
-S=(q,\delta,h_{\rm cfg},h_{\rm eval},R,U,C,v),
+S=(q,\delta,h_{\rm cfg},h_{\rm eval},R,U,Q,C,v),
 \]
 where:
 
 - \(q\) is the next reservable round index;
 - \(\delta\) is the immutable familywise error budget;
 - \(h_{\rm cfg}\) and \(h_{\rm eval}\) are frozen configuration/evaluator identities;
-- \(R\) is the set of reserved round IDs;
+- \(R\) maps each round ID to its frozen manifest and one-way status (reserved, committed, or abstained);
 - \(U\) is the set of consumed validation-unit IDs;
+- \(Q\) is the set of consumed validation-source IDs;
 - \(C\) is the set of committed round IDs;
 - \(v\) is the current candidate-state version.
 
 The abstract protocol has three state-changing operations.
 
-**Reserve(t, manifest, hashes).** In one atomic transaction, require \(t=q\), require the frozen hashes and alpha to match, require every manifest unit/source ID to be well-formed and absent from the consumed sets, insert the reservation and all consumed IDs, then set \(q\leftarrow q+1\).
+**Reserve(t, manifest, hashes).** In one atomic transaction, require \(t=q\), require the frozen hashes and alpha to match, require every manifest unit ID to be well-formed and absent from \(U\), require every source ID to be well-formed and absent from \(Q\), insert the reservation and all consumed IDs, then set \(q\leftarrow q+1\).
 
-**Commit(t, raw, evaluation, parent).** In one atomic transaction, require an existing uncommitted reservation, verify that the returned raw unit/source IDs and counts exactly match the reserved manifest, recompute the statistical decision from the stored raw observations and frozen per-claim allocation, require the evaluator result to agree with that recomputation, require \(parent=v\), insert exactly one commit, and advance \(v\) by one. If any check fails, the transaction aborts without changing the committed state.
+**Commit(t, raw, evaluation, parent).** In one atomic transaction, require that round \(t\) is reserved and not finalized, verify that the returned raw unit/source IDs and counts exactly match the reserved manifest, recompute the statistical decision from the stored raw observations and frozen per-claim allocation, require the evaluator result to agree with that recomputation, require \(parent=v\), insert exactly one commit, transition the round to committed, and advance \(v\) by one. If any check fails, the commit transaction aborts without partially inserting a commit or advancing the version.
+
+**Abandon(t).** In one atomic transaction, transition a still-reserved round to abstained without releasing its consumed source or unit IDs. An abstained round cannot be reopened or committed.
 
 ### 4.2 Invariant theorem
 
