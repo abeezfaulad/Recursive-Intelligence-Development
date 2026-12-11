@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import math
 import statistics
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Sequence
 
 
@@ -32,6 +32,9 @@ def _validated_range(bounds, samples, name):
     if any(value < lower or value > upper for value in samples):
         raise ValueError(f"observations fall outside declared {name}")
     return lower, upper
+
+
+_EVALUATION_ISSUER = object()
 
 
 @dataclass(frozen=True)
@@ -65,6 +68,7 @@ class CandidateEvaluation:
     confidence_alpha: float = 0.05
     future_observations: int = 0
     old_task_damage_observations: int = 0
+    _issuer: object | None = field(default=None, init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         # Preserve the legacy observations field as the future-sample count.
@@ -85,6 +89,10 @@ def validate_candidate_evaluation_decision(
     # trusted evaluator.
     if not isinstance(evaluation, CandidateEvaluation):
         raise TypeError("evaluation must be a CandidateEvaluation")
+    if evaluation._issuer is not _EVALUATION_ISSUER:
+        raise ValueError(
+            "CandidateEvaluation was not issued by evaluate_candidate"
+        )
     if not math.isfinite(retention_weight) or retention_weight < 0:
         raise ValueError("invalid retention_weight")
     if math.isnan(retention_budget) or retention_budget < 0:
@@ -194,7 +202,7 @@ def evaluate_candidate(
         reasons.append("retention_budget_exceeded")
     if net <= 0:
         reasons.append("conservative_net_gain_not_positive")
-    return CandidateEvaluation(
+    result = CandidateEvaluation(
         candidate=candidate,
         observations=len(gains),
         mean_future_gain=gm,
@@ -211,3 +219,5 @@ def evaluate_candidate(
         future_observations=len(gains),
         old_task_damage_observations=len(damage),
     )
+    object.__setattr__(result, "_issuer", _EVALUATION_ISSUER)
+    return result
