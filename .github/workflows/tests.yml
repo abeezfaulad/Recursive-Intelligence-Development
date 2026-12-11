@@ -34,19 +34,19 @@ jobs:
       - name: Run exact-versus-approximate FLIS scaling audit
         run: python -m rid.benchmarks.flis_scaling --max-interventions 10 --output-dir flis-scaling-results
       - name: Upload FLIS scaling results
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rid-flis-scaling-results
           path: flis-scaling-results/
           if-no-files-found: error
       - name: Upload synthetic benchmark results
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rid-synthetic-benchmark-results
           path: benchmark-results/
           if-no-files-found: error
       - name: Upload structural transfer simulation results
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rid-structural-transfer-results
           path: structural-results/
