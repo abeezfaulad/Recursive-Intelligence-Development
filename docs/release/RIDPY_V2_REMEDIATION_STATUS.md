@@ -187,3 +187,10 @@ No tag or publication is authorised by this status update.
 - PR #173 (FLIS underflow correction) and PR #175 (one-shot task-wise retention gates) are merged. Each passed Python compatibility, benchmark/tests, PyTorch, optional GCN/GAT, and package-build workflows on its exact PR head.
 - The task-wise evaluator preserves the aggregate gate and adds Bonferroni-adjusted per-task upper bounds. Sequential SQLite validation rejects this configuration until per-task IDs, observations, bounds, and budgets are durably reserved and recomputed inside the transaction; see issue #176.
 - No V2 tag or PyPI publication exists. S1–S6 remain NOT PASSED; general FLIS F-13 and independent mathematical/security review remain outstanding.
+
+
+## 2026-12-11 PR rebasing update
+
+- The older PR #172 (release documentation) and PR #161 (Rust dependency update) were closed unmerged because their base commits were stale.
+- Their work was ported to current main: documentation is now PR #179 and the `serde_json_canonicalizer 0.4.1` update is PR #180.
+- Both replacement PRs have exact-head CI in progress. PR #159 remains a draft research-branch proof register, not a release approval.
