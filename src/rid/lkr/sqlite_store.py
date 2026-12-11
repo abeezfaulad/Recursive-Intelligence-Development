@@ -3,7 +3,7 @@ from __future__ import annotations
 import hashlib, json, math, sqlite3
 from pathlib import Path
 from typing import Any, Mapping
-from rid.core.evaluation import CandidateEvaluation
+from rid.core.evaluation import CandidateEvaluation, evaluate_candidate
 from .store import KnowledgeVersion
 
 def _canonical(value):
@@ -530,6 +530,9 @@ class SQLiteKnowledgeStore:
     def apply_sequential_transaction(
         self, round_index, evaluation, patch_factory, *,
         candidate_digest, evaluator_digest, sample_units=(),
+        future_gains, old_task_damages, retention_weight,
+        retention_budget, confidence_z, future_gain_bounds,
+        old_task_damage_bounds,
     ):
         """Atomically consume validation units, commit state, and finalize a round."""
         from rid.core.evaluation import CandidateEvaluation
@@ -566,6 +569,29 @@ class SQLiteKnowledgeStore:
             ):
                 raise ValueError("evaluation confidence level does not match the reserved alpha allocation")
             self._verify_reserved_units(round_index, sample_units)
+            # Never trust the caller-constructible CandidateEvaluation as the
+            # commit authorization. Recompute every gate from the supplied raw
+            # observations and the alpha/configuration frozen for this round.
+            recomputed = evaluate_candidate(
+                evaluation.candidate,
+                future_gains,
+                old_task_damages,
+                retention_weight=retention_weight,
+                retention_budget=retention_budget,
+                confidence_z=confidence_z,
+                confidence_method="hoeffding",
+                confidence_alpha=float(round_row[3]),
+                future_gain_bounds=future_gain_bounds,
+                old_task_damage_bounds=old_task_damage_bounds,
+            )
+            if not recomputed.accepted:
+                raise ValueError(
+                    "recomputed validation evidence fails the sequential commit gates"
+                )
+            if evaluation != recomputed:
+                raise ValueError(
+                    "CandidateEvaluation does not match recomputed validation evidence"
+                )
             expected_version = int(round_row[1])
             current_row = self._db.execute(
                 "SELECT value FROM metadata WHERE key='current_version'"
