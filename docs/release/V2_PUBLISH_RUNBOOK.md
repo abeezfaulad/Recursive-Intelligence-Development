@@ -24,7 +24,7 @@ In the PyPI `ridpy` project publishing settings, add a Trusted Publisher with:
 
 Do not add a long-lived PyPI API token to GitHub secrets. The workflow uses GitHub OIDC through the pinned PyPA publisher action.
 
-## 3. Release candidate checks
+## 3. Stable release checks
 
 Before tagging:
 
