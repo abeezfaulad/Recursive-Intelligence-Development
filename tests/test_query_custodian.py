@@ -163,10 +163,10 @@ def test_custodied_runner_rejects_labelled_query_batch():
         retention=retention,
         partition_identity={
             "support": {"graph_ids": ["g-s"], "cluster_ids": ["c-s"]},
-            "discovery": {"graph_ids": ["g-d"], "cluster_ids": ["c-d"]},
-            "validation": {"graph_ids": ["g-v"], "cluster_ids": ["c-v"]},
+            "discovery": {"graph_ids": ["g-d1", "g-d2"], "cluster_ids": ["c-d1", "c-d2"]},
+            "validation": {"graph_ids": ["g-v1", "g-v2"], "cluster_ids": ["c-v1", "c-v2"]},
             "query": {"graph_ids": ["g-q"], "cluster_ids": ["c-q"]},
-            "retention": {"graph_ids": ["g-r"], "cluster_ids": ["c-r"]},
+            "retention": {"graph_ids": ["g-r1", "g-r2"], "cluster_ids": ["c-r1", "c-r2"]},
         },
     )
     custodian = _SyntheticCustodian({"no-change": 0.4, "add-support": 0.3}, [])
