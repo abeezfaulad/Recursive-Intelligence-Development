@@ -281,3 +281,173 @@ def test_concurrent_canonically_equivalent_reservations_have_one_winner(tmp_path
     with SQLiteKnowledgeStore(database) as final:
         assert len(final.sequential_rounds) == 1
         assert final.verify_integrity()
+
+
+@pytest.mark.parametrize("bad_index", ["non_unique", "wrong_column", "partial", "wrong_table"])
+def test_incompatible_same_named_canonical_index_fails_closed_and_rolls_back(
+    tmp_path, bad_index
+):
+    database = tmp_path / f"bad-index-{bad_index}.sqlite"
+    _legacy_database(database, collision=None, has_alpha_columns=True)
+    with sqlite3.connect(database) as db:
+        db.execute(
+            "ALTER TABLE sequential_rounds ADD COLUMN validation_source_key TEXT"
+        )
+        db.execute("ALTER TABLE sequential_units ADD COLUMN unit_key TEXT")
+        if bad_index == "non_unique":
+            db.execute(
+                "CREATE INDEX idx_sequential_rounds_source_key "
+                "ON sequential_rounds(validation_source_key)"
+            )
+        elif bad_index == "wrong_column":
+            db.execute(
+                "CREATE UNIQUE INDEX idx_sequential_rounds_source_key "
+                "ON sequential_rounds(validation_source_id)"
+            )
+        elif bad_index == "partial":
+            db.execute(
+                "CREATE UNIQUE INDEX idx_sequential_rounds_source_key "
+                "ON sequential_rounds(validation_source_key) "
+                "WHERE validation_source_key IS NOT NULL"
+            )
+        else:
+            db.execute("CREATE TABLE unrelated_index_owner(value TEXT)")
+            db.execute(
+                "CREATE UNIQUE INDEX idx_sequential_rounds_source_key "
+                "ON unrelated_index_owner(value)"
+            )
+    before = _database_snapshot(database)
+
+    with pytest.raises(RuntimeError, match="canonical replay index"):
+        SQLiteKnowledgeStore(database)
+
+    assert _database_snapshot(database) == before
+
+
+def test_correct_preexisting_canonical_indexes_are_accepted(tmp_path):
+    database = tmp_path / "correct-indexes.sqlite"
+    _legacy_database(database, collision=None, has_alpha_columns=True)
+    with sqlite3.connect(database) as db:
+        db.execute(
+            "ALTER TABLE sequential_rounds ADD COLUMN validation_source_key TEXT"
+        )
+        db.execute("ALTER TABLE sequential_units ADD COLUMN unit_key TEXT")
+        db.execute(
+            "UPDATE sequential_rounds SET validation_source_key="
+            "lower(trim(validation_source_id))"
+        )
+        db.execute(
+            "UPDATE sequential_units SET unit_key=lower(trim(unit_id))"
+        )
+        db.execute(
+            "CREATE UNIQUE INDEX idx_sequential_rounds_source_key "
+            "ON sequential_rounds(validation_source_key)"
+        )
+        db.execute(
+            "CREATE UNIQUE INDEX idx_sequential_units_unit_key "
+            "ON sequential_units(unit_key)"
+        )
+
+    with SQLiteKnowledgeStore(database) as store:
+        assert store.verify_integrity()
+
+
+class _FailingMigrationConnection(sqlite3.Connection):
+    failure_predicate = None
+
+    def execute(self, sql, parameters=()):
+        predicate = type(self).failure_predicate
+        if predicate is not None and predicate("execute", sql):
+            raise sqlite3.OperationalError("injected migration-stage failure")
+        return super().execute(sql, parameters)
+
+    def executemany(self, sql, seq_of_parameters):
+        predicate = type(self).failure_predicate
+        if predicate is not None and predicate("executemany", sql):
+            raise sqlite3.OperationalError("injected migration-stage failure")
+        return super().executemany(sql, seq_of_parameters)
+
+
+@pytest.mark.parametrize(
+    "stage,has_alpha_columns,empty_database",
+    [
+        ("legacy_table_creation", True, True),
+        ("legacy_column_addition", False, False),
+        ("protocol_version_migration", True, False),
+        ("source_key_backfill", True, False),
+        ("unit_key_backfill", True, False),
+        ("unique_index_creation", True, False),
+        ("alpha_family_migration", True, False),
+        ("evaluator_identity_migration", True, False),
+        ("initial_root_creation", True, True),
+        ("integrity_verification", True, False),
+    ],
+)
+def test_each_migration_stage_failure_preserves_complete_database(
+    tmp_path, monkeypatch, stage, has_alpha_columns, empty_database
+):
+    database = tmp_path / f"fault-{stage}.sqlite"
+    if not empty_database:
+        _legacy_database(
+            database, collision=None, has_alpha_columns=has_alpha_columns
+        )
+    # A snapshot opens an otherwise absent SQLite file before the constructor.
+    before = _database_snapshot(database)
+
+    execute_fragments = {
+        "legacy_table_creation": "CREATE TABLE IF NOT EXISTS versions",
+        "legacy_column_addition": "ALTER TABLE sequential_rounds ADD COLUMN familywise_alpha",
+        "protocol_version_migration": "ADD COLUMN protocol_version",
+        "unique_index_creation": "CREATE UNIQUE INDEX IF NOT EXISTS idx_sequential_rounds_source_key",
+        "alpha_family_migration": "sequential_familywise_alpha",
+        "evaluator_identity_migration": "sequential_evaluator_digest",
+        "initial_root_creation": "INSERT INTO versions VALUES(0,NULL,?,?,?)",
+    }
+    executemany_fragments = {
+        "source_key_backfill": "UPDATE sequential_rounds SET validation_source_key",
+        "unit_key_backfill": "UPDATE sequential_units SET unit_key",
+    }
+
+    original_connect = sqlite3.connect
+    with monkeypatch.context() as patch:
+        if stage == "integrity_verification":
+            original_verify = SQLiteKnowledgeStore.verify_integrity
+
+            def fail_after_integrity(self):
+                original_verify(self)
+                raise sqlite3.OperationalError("injected integrity verification failure")
+
+            patch.setattr(SQLiteKnowledgeStore, "verify_integrity", fail_after_integrity)
+        else:
+            def predicate(operation, sql):
+                if stage in execute_fragments and operation == "execute":
+                    return execute_fragments[stage] in sql
+                if stage in executemany_fragments and operation == "executemany":
+                    return executemany_fragments[stage] in sql
+                if stage in {"alpha_family_migration", "evaluator_identity_migration"}:
+                    return (
+                        operation == "execute"
+                        and "INSERT INTO metadata(key,value)" in sql
+                        and execute_fragments[stage] in sql
+                    )
+                return False
+
+            _FailingMigrationConnection.failure_predicate = predicate
+
+            def connect_with_fault(*args, **kwargs):
+                kwargs["factory"] = _FailingMigrationConnection
+                return original_connect(*args, **kwargs)
+
+            patch.setattr(sqlite3, "connect", connect_with_fault)
+
+        with pytest.raises(sqlite3.OperationalError, match="injected"):
+            if stage in {"legacy_table_creation", "initial_root_creation"}:
+                SQLiteKnowledgeStore(database, {})
+            else:
+                SQLiteKnowledgeStore(database)
+
+    _FailingMigrationConnection.failure_predicate = None
+    assert _database_snapshot(database) == before
+    # A separate connection must be able to reopen the unchanged file.
+    with sqlite3.connect(database) as reopened:
+        assert reopened.execute("PRAGMA integrity_check").fetchone() == ("ok",)
