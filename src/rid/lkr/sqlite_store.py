@@ -355,7 +355,7 @@ class SQLiteKnowledgeStore:
             value = float(value)
             if math.isnan(value) or (not allow_infinite and not math.isfinite(value)):
                 raise ValueError(f"{name} must be finite")
-            if allow_infinite and value < 0:
+            if (allow_infinite or name in {"confidence_z", "retention_weight"}) and value < 0:
                 raise ValueError(f"{name} must be non-negative")
             return repr(value)
 
@@ -497,7 +497,12 @@ class SQLiteKnowledgeStore:
         self, *, candidate_digest, evaluator_digest, engine_config_digest,
         validation_source_id, expected_version, sample_units, decision_config,
     ):
-        """Durably reserve a frozen candidate/source and exact gate configuration before validation is opened.
+        """Durably reserve a candidate/source and exact gate configuration.
+
+        decision_config is mandatory for protocol-v1 reservations. The
+        canonical configuration and its digest are persisted atomically with
+        the reservation. Existing protocol-v0 rows remain readable as legacy
+        history, but new reservations never use that protocol.
 
         A reserved round is never recycled. If the process crashes before
         finalization, the source remains consumed and the next reservation
