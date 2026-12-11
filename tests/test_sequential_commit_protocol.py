@@ -382,10 +382,78 @@ def test_store_rejects_candidate_changed_after_reservation(tmp_path):
                 lambda _state, _version: {"committed": True},
                 candidate_digest=digest,
                 evaluator_digest=evaluator_digest,
+                sample_units=(
+                    ("frozen-future", "future_gain"),
+                    ("frozen-retention", "old_task_damage"),
+                ),
+                future_gains=[0.95] * 30,
+                old_task_damages=[0.001] * 30,
+                retention_weight=1.0,
+                retention_budget=0.1,
+                confidence_z=1.645,
+                future_gain_bounds=(0.0, 1.0),
+                old_task_damage_bounds=(0.0, 0.2),
             )
         store.abstain_sequential_round(reservation["round_index"])
         assert store.current.version == 0
         assert store.sequential_rounds[0]["status"] == "abstained"
+
+
+def test_store_recomputes_acceptance_instead_of_trusting_forged_evaluation(tmp_path):
+    from dataclasses import replace
+    from rid.core.evaluation import evaluate_candidate
+
+    with SQLiteKnowledgeStore(tmp_path / "forged-evaluation.sqlite", {}) as store:
+        candidate = Candidate("forged-acceptance", "must fail recomputed gate")
+        units = tuple(
+            (f"forged-future-{i}", "future_gain") for i in range(30)
+        ) + tuple(
+            (f"forged-retention-{i}", "old_task_damage") for i in range(30)
+        )
+        digest = RIDFramework._candidate_digest(candidate)
+        evaluator_digest = hashlib.sha256(b"frozen-evaluator-v1").hexdigest()
+        reservation = store.reserve_sequential_round(
+            candidate_digest=digest,
+            evaluator_digest=evaluator_digest,
+            validation_source_id="forged-source",
+            expected_version=0,
+            sample_units=units,
+        )
+        allocation = store.record_sequential_alpha(
+            reservation["round_index"], familywise_alpha=0.05
+        )
+        gains = [0.20] * 30
+        damages = [0.001] * 30
+        rejected = evaluate_candidate(
+            candidate,
+            gains,
+            damages,
+            confidence_method="hoeffding",
+            confidence_alpha=allocation["per_claim_alpha"],
+            future_gain_bounds=(0.0, 1.0),
+            old_task_damage_bounds=(0.0, 0.2),
+        )
+        forged = replace(rejected, accepted=True, reasons=())
+        with pytest.raises(ValueError, match="recomputed validation evidence fails"):
+            store.apply_sequential_transaction(
+                reservation["round_index"],
+                forged,
+                lambda _state, _version: {"forged_commit": True},
+                candidate_digest=digest,
+                evaluator_digest=evaluator_digest,
+                sample_units=units,
+                future_gains=gains,
+                old_task_damages=damages,
+                retention_weight=1.0,
+                retention_budget=0.1,
+                confidence_z=1.645,
+                future_gain_bounds=(0.0, 1.0),
+                old_task_damage_bounds=(0.0, 0.2),
+            )
+        store.abstain_sequential_round(reservation["round_index"])
+        assert store.current.version == 0
+        assert store.sequential_rounds[0]["status"] == "abstained"
+        assert len(store.sequential_units) == 60
 
 
 def test_sequential_api_requires_durable_store_and_sha256_digests(tmp_path):
@@ -402,6 +470,10 @@ def test_sequential_api_requires_durable_store_and_sha256_digests(tmp_path):
             lambda _candidate: _validation(),
             evaluator_digest="a" * 64,
             validation_source_id="memory-source",
+            validation_unit_manifest={
+                "future_unit_ids": _validation("memory")["future_unit_ids"],
+                "old_task_unit_ids": _validation("memory")["old_task_unit_ids"],
+            },
         )
 
     with SQLiteKnowledgeStore(tmp_path / "digest.sqlite", {}) as store:
@@ -412,5 +484,9 @@ def test_sequential_api_requires_durable_store_and_sha256_digests(tmp_path):
                 lambda _candidate: _validation(),
                 evaluator_digest="not-a-digest",
                 validation_source_id="digest-source",
+                validation_unit_manifest={
+                    "future_unit_ids": _validation("digest")["future_unit_ids"],
+                    "old_task_unit_ids": _validation("digest")["old_task_unit_ids"],
+                },
             )
         assert store.sequential_rounds == ()
