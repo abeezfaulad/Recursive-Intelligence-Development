@@ -221,6 +221,52 @@ class RIDFramework:
         return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
     @staticmethod
+    def _sequential_configuration_digest(configuration):
+        """Hash the canonical RID-side configuration frozen for a sequential family."""
+        transform = configuration["candidate_commit_transform"]
+        transform_identity = None
+        if transform is not None:
+            function_code = getattr(transform, "__code__", None)
+            constants = None
+            bytecode_digest = None
+            if function_code is not None:
+                constants = [
+                    value if isinstance(value, (str, int, float, bool)) or value is None
+                    else type(value).__name__
+                    for value in function_code.co_consts
+                ]
+                bytecode_digest = hashlib.sha256(function_code.co_code).hexdigest()
+            transform_identity = {
+                "module": getattr(transform, "__module__", type(transform).__module__),
+                "qualname": getattr(transform, "__qualname__", type(transform).__qualname__),
+                "bytecode_sha256": bytecode_digest,
+                "constants": constants,
+            }
+        canonical = {
+            "confidence_method": configuration["confidence_method"],
+            "familywise_alpha": repr(float(configuration["familywise_alpha"])),
+            "future_gain_bounds": [repr(float(value)) for value in configuration["future_gain_bounds"]],
+            "old_task_damage_bounds": [repr(float(value)) for value in configuration["old_task_damage_bounds"]],
+            "confidence_z": repr(float(configuration["confidence_z"])),
+            "retention_weight": repr(float(configuration["retention_weight"])),
+            "retention_budget": repr(float(configuration["retention_budget"])),
+            "cumulative_retention_budget": (
+                None if configuration["cumulative_retention_budget"] is None
+                else repr(float(configuration["cumulative_retention_budget"]))
+            ),
+            "retention_reference_id": configuration["retention_reference_id"],
+            "candidate_commit_transform": transform_identity,
+        }
+        payload = json.dumps(
+            canonical,
+            sort_keys=True,
+            separators=(",", ":"),
+            ensure_ascii=False,
+            allow_nan=False,
+        )
+        return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+    @staticmethod
     def _sequential_unit_manifest(manifest):
         required = {"future_unit_ids", "old_task_unit_ids"}
         if not isinstance(manifest, Mapping) or not required.issubset(manifest):
@@ -305,6 +351,18 @@ class RIDFramework:
         cumulative_retention_budget = self.cumulative_retention_budget
         retention_reference_id = self.retention_reference_id
         commit_transform = self.candidate_commit_transform
+        engine_config_digest = self._sequential_configuration_digest({
+            "confidence_method": confidence_method,
+            "familywise_alpha": familywise_alpha,
+            "future_gain_bounds": future_gain_bounds,
+            "old_task_damage_bounds": old_task_damage_bounds,
+            "confidence_z": confidence_z,
+            "retention_weight": retention_weight,
+            "retention_budget": retention_budget,
+            "cumulative_retention_budget": cumulative_retention_budget,
+            "retention_reference_id": retention_reference_id,
+            "candidate_commit_transform": commit_transform,
+        })
 
         def configuration_unchanged():
             return (
@@ -349,6 +407,7 @@ class RIDFramework:
         reservation = store.reserve_sequential_round(
             candidate_digest=candidate_digest,
             evaluator_digest=evaluator_digest,
+            engine_config_digest=engine_config_digest,
             validation_source_id=validation_source_id,
             expected_version=expected_version,
             sample_units=unit_manifest,
@@ -440,6 +499,7 @@ class RIDFramework:
                 build_patch,
                 candidate_digest=candidate_digest,
                 evaluator_digest=evaluator_digest,
+                engine_config_digest=engine_config_digest,
                 sample_units=sample_units,
                 future_gains=gains,
                 old_task_damages=damages,
