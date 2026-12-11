@@ -354,6 +354,8 @@ class SQLiteKnowledgeStore:
             value = float(value)
             if math.isnan(value) or (not allow_infinite and not math.isfinite(value)):
                 raise ValueError(f"{name} must be finite")
+            if allow_infinite and value < 0:
+                raise ValueError(f"{name} must be non-negative")
             return repr(value)
 
         def bounds(value, name):
