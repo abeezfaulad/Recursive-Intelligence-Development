@@ -1,6 +1,6 @@
 """Crash-conscious SQLite persistence adapter for LKR."""
 from __future__ import annotations
-import hashlib, json, math, sqlite3
+import hashlib, json, math, sqlite3, unicodedata
 from pathlib import Path
 from typing import Any, Mapping
 from rid.core.evaluation import (
@@ -340,7 +340,8 @@ class SQLiteKnowledgeStore:
     def _validate_source_id(value):
         if not isinstance(value, str) or not value.strip():
             raise ValueError("validation_source_id must be a non-empty string")
-        return value.strip()
+        # Canonical identity prevents Unicode/case variants evading replay checks.
+        return unicodedata.normalize("NFC", value.strip()).casefold()
 
     @staticmethod
     def _validated_unit_rows(round_index, sample_units):
@@ -352,7 +353,10 @@ class SQLiteKnowledgeStore:
             unit_id, role = item
             if not isinstance(unit_id, str) or not unit_id.strip():
                 raise ValueError("sampling-unit identifiers must be non-empty strings")
-            unit_id = unit_id.strip()
+            # Canonicalize persisted IDs before uniqueness and replay checks.
+            unit_id = unicodedata.normalize("NFC", unit_id.strip()).casefold()
+            if not unit_id:
+                raise ValueError("sampling-unit identifiers must remain non-empty after normalization")
             if role not in {"future_gain", "old_task_damage"}:
                 raise ValueError("sampling-unit role must be future_gain or old_task_damage")
             if unit_id in seen:
