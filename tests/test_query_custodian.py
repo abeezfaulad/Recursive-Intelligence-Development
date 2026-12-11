@@ -228,3 +228,10 @@ def test_custodied_runner_rejects_mismatched_custodian_identity():
             protocol_sha256="b" * 64,
             random_seed=1,
         )
+
+
+def test_custodian_protocols_are_exported_from_benchmarks_package():
+    from rid.benchmarks import QueryCustodian, QueryReceiptVerifier
+
+    assert QueryCustodian.__name__ == "QueryCustodian"
+    assert QueryReceiptVerifier.__name__ == "QueryReceiptVerifier"
