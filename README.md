@@ -21,7 +21,7 @@ RID is an experimental research framework exploring whether structured knowledge
 representations can be evaluated and reorganized to improve learning on future,
 previously unseen tasks while controlling retention risk, uncertainty, and cost.
 
-> **Current status: public RIDPy 1.0.0 software release; RIDPy 2.0.0 is NOT READY.** The default branch carries an unpublished `2.0.0a1` alpha candidate for build and integration testing; it is not a PyPI release and does not imply stable V2 readiness. PR #143 is the current consolidated structural-integration and documentation review; its CI and review must finish before it can enter `main`. The `v1.0.0` GitHub Release is published with wheel and source distribution, and the tag-triggered workflow completed its build, test, optional-extra, and PyPI Trusted Publishing jobs successfully. A post-merge clean-environment verification against public PyPI historically passed for the core package and the then-published GNN and OGB optional install paths; OGB is not part of the V2 candidate. RID remains an experimental research framework: it is not a production autonomous intelligence system and has not been shown to outperform established AI frameworks.
+> **RIDPy V2 — release preparation in progress; not yet published.** The default `main` branch remains `2.0.0a1`; PR #144 prepares `2.0.0` metadata and a protected PyPI publisher but is not merged or published. PyPI remains at `1.0.0` until a separately authorized release. S1–S6 remain unpassed, and no scientific superiority or production-readiness claim is made. The `v1.0.0` GitHub Release is published with wheel and source distribution, and the tag-triggered workflow completed its build, test, optional-extra, and PyPI Trusted Publishing jobs successfully. A post-merge clean-environment verification against public PyPI historically passed for the core package and the then-published GNN and OGB optional install paths; OGB is not part of the V2 release scope. RID remains an experimental research framework: it is not a production autonomous intelligence system and has not been shown to outperform established AI frameworks.
 
 ## Research objective
 
@@ -181,7 +181,7 @@ from rid.api import (
 )
 ```
 
-See [Python packaging and installation](docs/architecture/PACKAGING.md) for the package boundaries and install commands. Optional GNN dependencies are not required for importing the core API.
+See [Python packaging and installation](docs/architecture/PACKAGING.md) for the package boundaries and install commands, [the V2 migration guide](docs/release/V2_MIGRATION.md) for changes from RIDPy 1.x, and [the protected V2 publication runbook](docs/release/V2_PUBLISH_RUNBOOK.md) for the guarded release procedure. Optional GNN dependencies are not required for importing the core API.
 
 ## Install and run
 

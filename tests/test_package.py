@@ -3,7 +3,7 @@ import rid.api
 
 
 def test_package_has_version():
-    assert rid.__version__ == "2.0.0a1"
+    assert rid.__version__ == "2.0.0"
 
 
 def test_public_api_is_exported():

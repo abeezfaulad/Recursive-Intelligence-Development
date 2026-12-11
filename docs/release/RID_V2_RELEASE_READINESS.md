@@ -8,7 +8,7 @@ This document reconciles the repository's current implementation and evidence wi
 
 ## 1. Release identity and claims
 
-RID is an experimental research framework exploring structural interventions for future-task learning. The public PyPI distribution currently has RIDPy 1.0.0; the current default-branch source metadata carries an unpublished RIDPy 2.0.0a1 alpha candidate. The 2.0.0a1 candidate is not published. Neither that alpha nor the published `research-v2.1.0` research-generation tag is a stable `ridpy==2.0.0` release, and neither means that the five modules have complete implementations in every language.
+RID is an experimental research framework exploring structural interventions for future-task learning. The public PyPI distribution remains RIDPy 1.0.0. The default `main` branch carries unpublished `2.0.0a1` metadata. PR #144 on `release/ridpy-v2.0.0-preparation` aligns package, import, and citation metadata at `2.0.0` and adds a guarded manual publisher, but the PR is not merged and no `v2.0.0` tag, GitHub Release, or PyPI upload exists. Neither the alpha nor the research-generation tag implies that the five modules have complete implementations in every language.
 
 V2 must use one of these explicit labels:
 
@@ -352,7 +352,7 @@ This section supersedes stale branch/PR status snapshots in sections 13–14 whe
 - The Scientific Validation Bridge PR #139 is merged into `main`. It defines the few-shot transfer estimand and S1–S6 evidence boundaries; it does not pass any scientific gate.
 - PR #128 was closed without merging. The current `.github/workflows/release.yml` is a manual, read-only stable-tag validation workflow and does not publish artifacts. Repository-wide release-safety tests reject automatic package publication and mutable release-tag operations.
 - Public PyPI currently lists `ridpy==1.0.0`; current `main` source metadata is `2.0.0a1` in `pyproject.toml` and `rid.__version__`. The V2 alpha candidate is not published. Do not describe it as stable `2.0.0`.
-- PR #140's latest exact-head CI completed successfully after a transient stale-commit documentation assertion failure. PR #143 consolidates its retired-dataset documentation corrections with a deterministic structural-to-ridge learner integration. PR #143 is still under CI/review and must not be treated as merged.
+- PR #140's latest exact-head CI completed successfully after a transient stale-commit documentation assertion failure. PR #143 consolidated the retired-dataset documentation corrections with a deterministic structural-to-ridge learner integration; it has since been merged. PR #143 was still under CI/review at this snapshot; it has since been merged. See section 16 for the current release-preparation state.
 
 ### Engineering integration scope
 
@@ -362,7 +362,7 @@ The five modules remain evaluator-driven research components. Rust and TypeScrip
 
 ### Remaining publication blockers
 
-1. **PR #143 must pass exact-head CI and receive review.** Its new adapter and documentation changes are not yet in `main`.
+1. **PR #143 integration is complete.** It was merged to `main`; its exact-head CI and post-merge workflows passed. The remaining open software PR is #144.
 2. **Repository administration:** `main` is not protected and the repository rulesets endpoint has no active ruleset. The stable validation workflow intentionally fails closed unless required PR review, strict checks, administrator enforcement, force-push/deletion restrictions, and the read-only `RID_PROTECTION_AUDIT_TOKEN` secret are configured. The connected GitHub capability can read repository metadata and modify code but does not expose branch-protection/ruleset administration writes. A repository administrator must complete this step.
 3. **Publication workflow:** the current stable validation workflow is non-publishing. Before a V2 package upload, add or authorize a narrowly scoped, protected, tag-bound Trusted Publishing workflow, and verify its PyPI Trusted Publisher configuration. Do not reintroduce an unguarded legacy tag publisher.
 4. **Release candidate:** align `pyproject.toml`, `src/rid/__init__.py`, `CITATION.cff`, changelog, and release notes at stable `2.0.0` only after the release candidate is frozen. Build and test the exact wheel and sdist in clean environments.
@@ -372,4 +372,25 @@ The five modules remain evaluator-driven research components. Rust and TypeScrip
 
 ### Release decision
 
-**RIDPy V2 is not yet publishable as stable `2.0.0`.** The next software-release path is an experimental software release, with explicit limitations, after PR #143 is merged, the administrator-only protection requirements are satisfied, the protected Trusted Publishing path is verified, and exact-tag clean-install validation passes. Scientific validation remains a separate, unfinished program.
+**RIDPy V2 is not yet publishable as stable `2.0.0`.** The next software-release path is an experimental software release, with explicit limitations, after PR #144 passes exact-head CI and review, repository protections and PyPI Trusted Publishing are configured, the exact-tag clean-install validation passes, and the owner explicitly authorizes publication. Scientific validation remains a separate, unfinished program.
+
+
+## 16. V2 release-preparation branch (2026-12-10)
+
+PR #143 has been merged into `main` at commit `99cc9ecd8170d0357e6e27ac72202f2d51c87fe846b9ab67df3c1092364dea28`. Its exact-head PR checks passed for Python 3.10–3.13 compatibility, package build and wheel installation, benchmark/tests, PyTorch backend, and optional GCN/GAT smoke. The post-merge workflows completed successfully on merge commit `99cc9ecd8170d0357e6e27ac72202f2d51c87fe846b9ab67df3c1092364dea28`: package build, Python 3.10–3.13 compatibility, benchmark/tests, PyTorch backend, optional GCN/GAT smoke, and SBOM plus Python/npm/Rust vulnerability audits all passed.
+
+Release-preparation PR #144 on branch `release/ridpy-v2.0.0-preparation` prepares the stable package version and publication controls:
+
+- `pyproject.toml`, `rid.__version__`, and `CITATION.cff` are aligned at `2.0.0` on the PR #144 release branch; `main` remains at unpublished `2.0.0a1` until PR #144 is merged.
+- Release notes, a V1-to-V2 migration guide, and a protected publication runbook are added.
+- A single manual-only `pypi-publish.yml` workflow is prepared. It requires protected `main`, a tag ruleset blocking updates/deletion, an annotated `v2.0.0` tag reachable from `main`, the read-only `RID_PROTECTION_AUDIT_TOKEN` secret, and human approval through the `pypi` environment. Its third-party actions are pinned to full commit SHAs; the PyPA publisher action is pinned to its verified v1.14.3 commit.
+- The publication workflow is separate from the manual non-publishing validation workflow. No tag has been created and no upload has been triggered.
+
+**Remaining external actions:** configure main branch protection and the release-tag ruleset; add the read-only Actions secret; configure the protected `pypi` environment and PyPI Trusted Publisher identity; review and merge the release-preparation PR; validate the exact tag; then obtain explicit owner approval before publishing. The connected GitHub code-management interface cannot write branch-protection/ruleset settings or create external PyPI Trusted Publisher configuration.
+
+**Research boundary unchanged:** S1–S6 remain NOT PASSED; general FLIS F-13 remains open; no scientific superiority or production-readiness claim is justified.
+
+
+### Snapshot precedence
+
+Sections 13–15 above are historical audit snapshots and must not be used as the current PR/merge status. Section 16 is the current engineering and release-preparation state. In particular, PR #143 is merged; PR #144 is open; the public PyPI version remains 1.0.0; no V2 tag or package publication has occurred.

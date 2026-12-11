@@ -4,20 +4,20 @@ For the current V2 scope and release decision, see [RID V2 release-readiness aud
 
 ## RIDPy V2 stable-release gate — current status (2026-12-10)
 
-**NOT READY — STOP.** The public PyPI package is `ridpy==1.0.0`; current `main` source metadata is an unpublished `2.0.0a1` candidate. No stable V2 tag, GitHub Release, or `2.0.0` wheel/sdist exists.
+**NOT YET PUBLISHED.** The public PyPI package remains `ridpy==1.0.0`. The default branch still has the unpublished `2.0.0a1` candidate. Release-preparation PR #144 aligns metadata at `2.0.0` and adds the guarded publisher; it is not yet merged or tagged.
 
-- **Integration:** parent PR #125 and remediation PR #135 are merged into `main`. Scientific validation bridge PR #139 is also merged. PR #140's audit work and PR #141's adapter work are consolidated in draft PR #143; its exact-head CI and review are still required.
-- **Structural learner path:** PR #143 adds a deterministic backend-independent ridge adapter that materializes graph edits into learner inputs and uses support-only adaptation with delayed query evaluation. It is a synthetic software integration fixture, not a GNN, real-data benchmark, or transfer result.
-- **Publication safety:** `.github/workflows/release.yml` is manual, read-only, and non-publishing. The repository has no active automatic publisher. A narrowly scoped, protected, tag-bound PyPI Trusted Publishing workflow must be authorized and verified before uploading V2; do not restore an unguarded legacy publisher.
-- **Dataset boundary:** GOOD-PCBA is retired; 128 PubChem assay source terms remain unresolved. OGB MolHIV is not an approved confirmatory source. Do not download, execute, package, or redistribute either dataset.
+- **Integration:** PR #125, PR #135, PR #139, and PR #143 are merged into `main`. PR #143 added the source-verified dataset-retirement corrections, structural adapter audit, and deterministic backend-independent graph-to-ridge learner integration. Its exact-head Python 3.10–3.13 compatibility, package build, benchmark/tests, PyTorch backend, and optional GCN/GAT checks passed. Post-merge main CI and the SBOM/Python/npm/Rust vulnerability audit also passed on merge commit `99cc9ecd8170d0357e6e27ac72202f2d51c87fe846b9ab67df3c1092364dea28`.
+- **Release candidate:** PR #144 on branch `release/ridpy-v2.0.0-preparation` aligns `pyproject.toml`, `rid.__version__`, and `CITATION.cff` at `2.0.0`; it adds release notes, a V1-to-V2 migration guide, and a publication runbook. Code/workflow exact-head CI passed on commit `9c1fb402b5ad0e8c2d209a5eb1344ca77365b650893f4c2ecdb8f786a525b010` (Python 3.10–3.13, package/build, benchmark/tests including PyTorch, optional GCN/GAT; runs [Python](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48475909153), [package](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48475909264), [benchmark](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48475909258), [GCN/GAT](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48475909179)). The subsequent checklist update is documentation-only. Independent review remains outstanding.
+- **Publication safety:** `.github/workflows/release.yml` remains manual, read-only, and non-publishing. The release-preparation branch adds one manual-only PyPI Trusted Publishing workflow, pinned to immutable action commits. It requires protected `main`, an active tag ruleset blocking updates/deletion, an annotated `v2.0.0` tag reachable from `main`, the `pypi` environment, and `RID_PROTECTION_AUDIT_TOKEN`. It cannot publish until these conditions are configured and a human approves the environment.
+- **Administrator setup:** configure required PR reviews and strict checks on `main`, administrator enforcement, no force-push/deletion, a tag ruleset for `refs/tags/v*`, the read-only `RID_PROTECTION_AUDIT_TOKEN` Actions secret, and a `pypi` environment with required reviewers. Configure PyPI Trusted Publishing for owner `abeezfaulad`, repository `Recursive-Intelligence-Development`, workflow `pypi-publish.yml`, environment `pypi`.
+- **Dataset boundary:** GOOD-PCBA remains retired; 128 PubChem assay source terms remain unresolved. OGB MolHIV is not an approved confirmatory source. Neither dataset may be downloaded, executed, packaged, or redistributed.
 - **Scientific evidence:** S1–S6 remain NOT PASSED. Synthetic results and historical dataset smoke runs do not prove real-data transfer or superiority.
-- **Numerical proof:** General FLIS F-13 remains open. The proved design-derived third-derivative bound covers affine-logit binary logistic loss only. Caller-supplied baseline gradient/Hessian error, nonlinear logits, neural/GNN models, multiclass losses, and independent mathematical review remain open.
-- **Cross-language scope:** Rust and TypeScript implement the finite-set FLIS kernel only, not all five RID modules.
-- **Independent review:** final integrated code, mathematics, and security still require independent review.
-- **Repository controls:** `main` is confirmed unprotected and no repository rulesets are active. The stable validation workflow fails closed unless required PR review/checks, administrator enforcement, force-push/deletion restrictions, and `RID_PROTECTION_AUDIT_TOKEN` are configured. A repository administrator must perform these settings; the connected GitHub tools cannot change them.
-- **Authorization:** no stable V2 tag or PyPI publication has been performed.
+- **Numerical proof:** general FLIS F-13 remains open outside the affine-logit binary-logistic third-derivative-bound subcase.
+- **Cross-language scope:** Rust and TypeScript remain finite-set FLIS kernel prototypes, not full five-module implementations.
+- **Independent review:** independent mathematical and security review remain open. Supply-chain scans are not a penetration test or a full production audit.
+- **Authorization:** no `v2.0.0` tag, GitHub Release, or PyPI upload has been performed. The owner must explicitly authorize the final manual publisher run.
 
-Proceed only after PR #143 passes exact-head CI and review, an administrator configures and verifies repository protection and the required secret, a protected Trusted Publishing path is tested, version metadata is frozen at `2.0.0`, the exact wheel/sdist pass clean-environment checks, and the owner explicitly authorizes publication.
+Follow [the V2 publication runbook](docs/release/V2_PUBLISH_RUNBOOK.md). Do not create the stable tag or trigger the publisher until all administrative settings, exact-tag validation, and owner approval are complete.
 
 ## RIDPy 1.0.0 software release
 
@@ -35,7 +35,7 @@ Proceed only after PR #143 passes exact-head CI and review, an administrator con
 
 ### Scientific and production limitations — still open
 
-- [ ] Complete the confirmatory GOOD-PCBA multi-seed study with matched baselines and a frozen, untouched test source.
+- [x] Retire GOOD-PCBA from active research and validation because source-specific licensing/attribution terms remain unresolved. Do not run the old confirmatory plan. A future confirmatory study requires a separately reviewed, rights-cleared, untouched dataset.
 - [ ] Complete an independent mathematical review and a comprehensive originality/literature audit.
 - [ ] Validate all five modules independently and end-to-end on real task episodes.
 - [ ] Complete external security, licensing, production database reliability, backup/restore, and operations reviews.
@@ -85,13 +85,13 @@ GOOD-PCBA source-specific licensing and attribution remain unresolved. Do not re
 - [ ] Archive release artifacts, checksums, CI runs, commit SHA, and known limitations.
 
 
-## Current integration-branch checkpoint — 2026-12-10
+## Historical integration-branch checkpoint — superseded 2026-12-10
 
 - Remediation PR #135 was merged into `audit/rid-five-module-integration-2026-12-09` at `cd5ddf495f505923800775af66b63545553546ce67dbc9c2fb905c77671a7a61`. This advanced parent PR #125 only; it did not merge into `main`.
 - The principal integration branch has since advanced with CI fixes and documentation reconciliation. The Python 3.10 `tomllib` failure on an older commit was fixed with a `tomli` fallback and the conditional development dependency; the exact-head Python 3.10 job passed.
 - On integration commit `af9b1a562e1ff9574c4f6b4959d4fc45d9e485ba08e5ec0c758530fdba7b31a`, all six push workflows subsequently completed successfully: Python compatibility, multi-language FLIS, remediation conformance, package build, benchmark/tests (including PyTorch backend), and optional GCN/GAT. The matching pull-request checks also completed successfully.
 - Documentation changes to the LKR transaction contract, v1-versus-V2 compatibility boundary, and remediation merge state have been committed to the integration branch. A fresh Actions wave was queued for those exact changes. Always use the newest Actions run associated with the current PR head; never substitute a green run from an earlier SHA.
-- Parent PR #125 remains open and draft. PR #128 remains open and draft; its release-safety change is present in the integration branch, but `main` still has the legacy tag-triggered publisher until an authorized change is merged into `main`.
+- Parent PR #125 and remediation PR #135 are merged. PR #128 was closed without merging; its release-safety intent was replaced by the merged non-publishing validation workflow and the separate guarded publisher prepared in PR #144. `main` does not contain the V2 publisher until PR #144 is merged.
 - No branch-protection mutation, merge into `main`, stable tag, GitHub Release, TestPyPI upload, or PyPI publication was performed.
 
 

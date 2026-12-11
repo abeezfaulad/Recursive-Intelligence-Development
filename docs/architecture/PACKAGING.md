@@ -14,7 +14,10 @@ Optional capabilities are installed through extras:
 |---|---|---|
 | none | Core engine, ASSE, SDPE, SFS, LKR, CKEE, FLIS | Lightweight framework |
 | `[dev]` | Tests, linting, build and release tools | Contributors |
-| `[gnn]` | PyTorch and PyTorch Geometric | GCN/GAT research lab |
+| `[gnn]` | NumPy, PyTorch, PyTorch Geometric, scikit-learn | GCN/GAT research lab |
+| `[structural]` | NumPy | Structural benchmark utilities |
+| `[nn]` | NumPy | NumPy MLP backend |
+| `[torch]` | NumPy and PyTorch | Optional PyTorch MLP backend |
 
 The core package must not import PyTorch, PyTorch Geometric, OGB, or other
 optional research dependencies during a normal `import rid`.
@@ -86,7 +89,7 @@ from rid.api import (
 Specialist APIs remain available from their module namespaces, for example
 `rid.sfs`, `rid.lkr`, `rid.sdpe`, `rid.ckee`, and `rid.core`; these are experimental
 unless re-exported by `rid.api.__all__`. See the [v1 API compatibility policy](API_COMPATIBILITY.md)
-for the supported surface and compatibility guarantees.
+and [V2 API compatibility policy](API_COMPATIBILITY_V2.md) for the supported surfaces.
 
 ## Package boundaries
 
@@ -131,7 +134,7 @@ both the wheel and source distribution before every release to confirm that
 no local dataset or generated data artifact has entered the package.
 
 
-## Dataset restrictions for the V2 candidate
+## Dataset restrictions for the V2 release scope
 
 GOOD-PCBA is retired from active research and release validation because 128
 PubChem assay source terms remain unresolved and the linked dataset licence
@@ -141,3 +144,8 @@ extra or `rid-ogb-molhiv` console entry point, and automated workflows do not
 download, train on, or upload either dataset. Historical adapter code and
 engineering smoke results are not permission, confirmatory evidence, or a
 supported data-use path.
+
+
+## V2 publication status snapshot — 2026-12-10
+
+The public PyPI package remains `ridpy==1.0.0`. The default branch currently carries unpublished `2.0.0a1` development metadata; a separate release-preparation branch aligns metadata at `2.0.0` and prepares a protected manual PyPI publisher. No V2 tag or package upload has been created. See the [V2 release checklist](../release/RID_V2_RELEASE_READINESS.md) and [protected publication runbook](../release/V2_PUBLISH_RUNBOOK.md). A successful software release will not imply that S1–S6 have passed.

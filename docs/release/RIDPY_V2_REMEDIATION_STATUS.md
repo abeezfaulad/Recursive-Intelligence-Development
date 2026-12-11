@@ -1,7 +1,7 @@
 # RIDPy V2 remediation status
 
 **Branch:** `remediation/ridpy-v2-blockers`  
-**Remediation PR:** #135 (draft; targets the RIDPy V2 integration branch in PR #125)  
+**Remediation PR:** #135 (merged into parent PR #125, subsequently merged into `main`)  
 **Baseline integration commit:** `b47257bba746a8aa041dd32b91a15961534847e187402fcc34b7547bfb38eac1`
 
 This record separates repository changes from external proof obligations. A software change must not be represented as scientific validation or legal clearance.
@@ -34,7 +34,7 @@ A successful conformance workflow does not certify mathematical assumptions, res
 |---|---|---|
 | RID-02 — FLIS F-13 derivative-bound certification | **PARTIALLY CLOSED FOR AFFINE-LOGIT BINARY LOGISTIC LOSS; GENERAL CASE OPEN** | Added a proved uniform operator-norm bound computed from the intervention design matrix for mean binary logistic loss with affine logits. It is outward-rounded and regression-tested. It does not cover nonlinear logits, arbitrary neural/GNN losses, multiclass softmax, or different objectives; baseline gradient/Hessian and their numerical estimation-error bounds still require justified inputs. Independent mathematical review remains outstanding. |
 | RID-03 — S1–S6 scientific acceptance | **OPEN** | Frozen protocols, rights-cleared datasets, preregistered baselines/ablations, confirmatory experiments, complete results including negative outcomes, reproducibility artifacts, and independent replication. No confirmatory pass is claimed. |
-| RID-05 — V2 package version | **ALPHA CANDIDATE BUILD PASSED; STABLE RELEASE OPEN** | An unpublished `2.0.0a1` candidate is aligned across `pyproject.toml`, `rid.__version__`, and `CITATION.cff`. The wheel/sdist build, metadata validation, and isolated wheel installation passed in remediation CI. Stable `2.0.0` remains blocked pending the remaining gates and API compatibility review. |
+| RID-05 — V2 package version | **ALPHA CANDIDATE BUILD PASSED; STABLE RELEASE OPEN** | The default branch carries an unpublished `2.0.0a1` candidate. The release-preparation branch now aligns `pyproject.toml`, `rid.__version__`, and `CITATION.cff` at `2.0.0` and adds a V2 API compatibility policy; no stable V2 package has been published. |
 | RID-09 — cross-language canonical serialization | **FINITE-SET FLIS V2 PROFILE IMPLEMENTED; FULL LANGUAGE PARITY OPEN** | Python, Rust, and TypeScript expose the common snake_case result envelope and JCS byte serialization. A shared invalid-request corpus is run by all three runtimes and checks matching error categories. TypeScript accepts parsed objects, so raw duplicate JSON keys must be rejected by its upstream parser. This is not five-module parity or bit-identical floating-point output. |
 | RID-10 — supply-chain hardening | **VULNERABILITY SCANS PASSED AT PRIOR EXACT HEAD; LOCK COVERAGE IMPROVED, STILL PARTIAL** | All workflow actions are immutable 40-character SHA pins; regression tests reject mutable refs and write-scoped contents/packages permissions. The audited 3606e9b6 environment had zero known vulnerabilities reported by pip-audit, npm audit, and cargo audit. Rust `Cargo.lock` and TypeScript `package-lock.json` are committed and CI uses `cargo --locked` and `npm ci`; Python's JCS dependency is exact-pinned. Added `requirements/python-audit-py311-linux.lock`, a 103-distribution pinned CPython 3.11/Linux snapshot used by the supply-chain job. It improves repeatability for that audit environment but is not a cross-platform/full Python-version lock and does not include package hashes. Exact latest-head SBOM/audit and external security assessment remain open.
 | RID-11 — branch protection | **CONFIRMED BLOCKER: MAIN IS UNPROTECTED** | GitHub branch metadata for `main` reports `protected: false` and `protection.enabled: false`; the repository rulesets query returned an empty list. The protection endpoint is not writable through this integration and no branch-protection write tool is available. A repository administrator must enable required reviews/checks, disallow force-pushes, and restrict bypass before stable release. |
@@ -42,7 +42,7 @@ A successful conformance workflow does not certify mathematical assumptions, res
 ## Release decision
 
 - **Software remediation branch:** release-safety, dataset-runtime removal, FLIS wire conformance and scoped F-13 work are implemented. Conformance passed at `b8f1b45c...`; the current head's latest conformance, multi-language and supply-chain checks are pending.
-- **RIDPy V2 stable:** NOT READY. PR #135 is draft and unmerged; integration into PR #125 is pending.
+- **RIDPy V2 stable:** NOT READY. PR #135 and parent PR #125 have since been merged into `main`; PR #143 completed the structural learner integration audit. Current stable package preparation is tracked in PR #144.
 - **Research validated:** NOT VALIDATED. The third-derivative-bound component of F-13 is partially closed for affine-logit binary logistic loss only; general F-13 remains open. S1–S6 remain NOT PASSED.
 - **Dataset rights:** GOOD-PCBA and OGB remain unapproved for new RID experiments or redistribution. Their runtime adapters, dataset-specific tests, and OGB workflow were removed from the V2 source/test/workflow trees. This is a software quarantine, not legal clearance.
 - **Publication:** no stable tag, GitHub Release, TestPyPI publication, or PyPI publication was performed.
@@ -139,3 +139,14 @@ At current PR #135 head `524d35d32a6d725c66284c80a00235799753dfc6cfc988769638cf9
 - Locked supply-chain audit [run 48392998926](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48392998926) is still in progress. It installs the committed 103-entry Python 3.11 Linux lock, generates SBOMs, and audits Python/npm/Rust. Do not mark the latest-head supply audit passed until artifacts are uploaded and inspected.
 
 The stable-release preflight is intentionally blocked until `RID_PROTECTION_AUDIT_TOKEN` is configured with read-only repository administration access and main's protection rules satisfy the policy. This secret is not present in the repository by default; no token has been created or inserted by this remediation run. Main itself remains unprotected, so the default-branch publisher risk is still real until the dedicated safety PR #128 is authorized and merged.
+
+
+## Current status reconciliation (2026-12-10)
+
+This file records the historical remediation work and exact-head evidence above. Subsequent repository state:
+
+- PR #135 and parent integration PR #125 are merged into `main`.
+- PR #139's scientific validation bridge and PR #143's structural learner integration/audit are merged into `main`.
+- PR #144 prepares stable `2.0.0` metadata, the V2 API compatibility contract, migration notes, and a guarded manual PyPI Trusted Publishing workflow. It does not create a tag or publish.
+- The stable release remains blocked on administrator-configured branch protection and release-tag ruleset, the read-only `RID_PROTECTION_AUDIT_TOKEN` secret, the protected `pypi` environment, PyPI Trusted Publisher configuration, exact-head CI/review, and explicit owner authorization.
+- S1–S6 remain NOT PASSED; general F-13 remains open; independent mathematical/security review remains outstanding.

@@ -100,10 +100,8 @@ remain in the research documentation.
 ## RIDPy V2 candidate boundary
 
 This document remains the compatibility policy for the published RIDPy 1.0.0
-release and its 1.x API. It does not grant a compatibility promise to the V2
-candidate. The principal V2 integration branch currently carries an unpublished
-`2.0.0a1` alpha candidate; its public API, persistence contract, and packaging
-remain subject to exact-head review. Do not describe the alpha candidate as a
-stable `2.0.0` release or infer a V2 compatibility guarantee from this 1.x
-policy. A separate V2 compatibility policy must be approved before stable
-publication.
+release and its 1.x API. It does not grant a compatibility promise to V2. The
+V2 release-preparation branch carries the unpublished stable `2.0.0` candidate;
+no V2 package has been published. The separate [RIDPy V2 API compatibility
+policy](API_COMPATIBILITY_V2.md) defines the supported 2.x surface and its
+limitations. Do not infer a V2 compatibility guarantee from this 1.x policy.
