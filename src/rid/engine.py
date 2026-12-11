@@ -232,7 +232,8 @@ class RIDFramework:
             names = None
             if function_code is not None:
                 constants = [
-                    value if isinstance(value, (str, int, float, bool)) or value is None
+                    repr(value) if isinstance(value, float)
+                    else value if isinstance(value, (str, int, bool)) or value is None
                     else type(value).__name__
                     for value in function_code.co_consts
                 ]
