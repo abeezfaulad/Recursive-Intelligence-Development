@@ -362,8 +362,8 @@ class SQLiteKnowledgeStore:
         return rows
 
     def reserve_sequential_round(
-        self, *, candidate_digest, evaluator_digest, validation_source_id,
-        expected_version, sample_units,
+        self, *, candidate_digest, evaluator_digest, engine_config_digest,
+        validation_source_id, expected_version, sample_units,
     ):
         """Durably reserve a frozen candidate/source before validation is opened.
 
@@ -373,6 +373,7 @@ class SQLiteKnowledgeStore:
         """
         candidate_digest = self._validate_digest(candidate_digest, "candidate_digest")
         evaluator_digest = self._validate_digest(evaluator_digest, "evaluator_digest")
+        engine_config_digest = self._validate_digest(engine_config_digest, "engine_config_digest")
         validation_source_id = self._validate_source_id(validation_source_id)
         if isinstance(expected_version, bool) or not isinstance(expected_version, int) or expected_version < 0:
             raise ValueError("expected_version must be a non-negative integer")
@@ -396,6 +397,18 @@ class SQLiteKnowledgeStore:
                 raise ValueError(
                     "evaluator_digest differs from the immutable sequential evaluator identity"
                 )
+            frozen_config = self._db.execute(
+                "SELECT value FROM metadata WHERE key='sequential_engine_config_digest'"
+            ).fetchone()
+            if frozen_config is None:
+                self._db.execute(
+                    "INSERT INTO metadata(key,value) VALUES('sequential_engine_config_digest',?)",
+                    (engine_config_digest,),
+                )
+            elif frozen_config[0] != engine_config_digest:
+                raise ValueError(
+                    "engine_config_digest differs from the immutable sequential configuration"
+                )
             used_source = self._db.execute(
                 "SELECT 1 FROM sequential_rounds WHERE validation_source_id=?",
                 (validation_source_id,),
@@ -418,6 +431,7 @@ class SQLiteKnowledgeStore:
                 "round_index": round_index,
                 "candidate_digest": candidate_digest,
                 "evaluator_digest": evaluator_digest,
+                "engine_config_digest": engine_config_digest,
                 "validation_source_id": validation_source_id,
                 "expected_version": expected_version,
                 "status": "reserved",
@@ -550,7 +564,7 @@ class SQLiteKnowledgeStore:
 
     def apply_sequential_transaction(
         self, round_index, evaluation, patch_factory, *,
-        candidate_digest, evaluator_digest, sample_units=(),
+        candidate_digest, evaluator_digest, engine_config_digest, sample_units=(),
         future_gains, old_task_damages, retention_weight,
         retention_budget, confidence_z, future_gain_bounds,
         old_task_damage_bounds,
@@ -566,6 +580,7 @@ class SQLiteKnowledgeStore:
             raise TypeError("patch_factory must be callable")
         candidate_digest = self._validate_digest(candidate_digest, "candidate_digest")
         evaluator_digest = self._validate_digest(evaluator_digest, "evaluator_digest")
+        engine_config_digest = self._validate_digest(engine_config_digest, "engine_config_digest")
         if self._candidate_digest(evaluation.candidate) != candidate_digest:
             raise ValueError("evaluation candidate does not match the frozen candidate digest")
         if isinstance(round_index, bool) or not isinstance(round_index, int) or round_index < 1:
@@ -583,6 +598,13 @@ class SQLiteKnowledgeStore:
                 raise ValueError("candidate digest does not match the frozen sequential round")
             if round_row[4] != evaluator_digest:
                 raise ValueError("evaluator digest does not match the frozen sequential round")
+            frozen_config = self._db.execute(
+                "SELECT value FROM metadata WHERE key='sequential_engine_config_digest'"
+            ).fetchone()
+            if frozen_config is None or frozen_config[0] != engine_config_digest:
+                raise ValueError(
+                    "engine configuration digest does not match the frozen sequential family"
+                )
             if round_row[3] is None:
                 raise ValueError("sequential round has no pre-validation alpha allocation")
             if evaluation.confidence_method != "hoeffding" or not math.isclose(
@@ -750,6 +772,19 @@ class SQLiteKnowledgeStore:
             "SELECT 1 FROM sequential_rounds WHERE familywise_alpha IS NOT NULL LIMIT 1"
         ).fetchone() is not None:
             raise RuntimeError("sequential rounds have alpha allocations but no family alpha")
+        frozen_config_row = self._db.execute(
+            "SELECT value FROM metadata WHERE key='sequential_engine_config_digest'"
+        ).fetchone()
+        frozen_config = None if frozen_config_row is None else frozen_config_row[0]
+        has_rounds = self._db.execute(
+            "SELECT 1 FROM sequential_rounds LIMIT 1"
+        ).fetchone() is not None
+        if frozen_config is not None:
+            self._validate_digest(frozen_config, "stored engine_config_digest")
+        elif has_rounds:
+            raise RuntimeError(
+                "sequential ledger has no frozen engine configuration identity"
+            )
         frozen_evaluator_row = self._db.execute(
             "SELECT value FROM metadata WHERE key='sequential_evaluator_digest'"
         ).fetchone()
