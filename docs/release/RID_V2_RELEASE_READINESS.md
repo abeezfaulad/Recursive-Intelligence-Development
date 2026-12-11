@@ -418,3 +418,8 @@ S1–S6 remain NOT PASSED, general F-13 remains open, and independent mathematic
 Follow [the protected publication runbook](V2_PUBLISH_RUNBOOK.md) to configure GitHub branch protection and the immutable no-bypass `refs/tags/v*` ruleset, create the read-only Actions secret, require a human reviewer for the `pypi` environment, and configure the PyPI Trusted Publisher for `abeezfaulad/Recursive-Intelligence-Development`, workflow `pypi-publish.yml`, environment `pypi`.
 
 Do not create the tag or publish until those settings are verified and the owner explicitly authorizes publication.
+
+
+## 2026-12-11 post-merge update — PR #175
+
+Main is now `954ab6ead812944628c38554f79245990394754512e5613b9dc96cab1fc4662c`. PR #173 and PR #175 are merged after all four exact-head workflows passed. Task-wise retention is supported in the one-shot evaluator and store gate; sequential SQLite task-wise retention remains fail-closed pending issue #176. No V2 tag or PyPI publication exists. S1–S6 remain NOT PASSED and general FLIS F-13 remains open.
