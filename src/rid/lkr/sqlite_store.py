@@ -325,6 +325,64 @@ class SQLiteKnowledgeStore:
         return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
     @staticmethod
+    def _sequential_decision_config_digest(configuration):
+        """Fingerprint the exact parameters used by the commit-boundary gate.
+
+        This is deliberately narrower than the engine callback fingerprint:
+        it binds the numeric decision rule that this storage layer independently
+        recomputes. Floats are encoded by repr so an infinite retention budget
+        is representable without non-standard JSON numbers.
+        """
+        if not isinstance(configuration, Mapping):
+            raise TypeError("decision_config must be a mapping")
+        required = {
+            "confidence_method",
+            "confidence_z",
+            "retention_weight",
+            "retention_budget",
+            "future_gain_bounds",
+            "old_task_damage_bounds",
+        }
+        if set(configuration) != required:
+            raise ValueError("decision_config must contain exactly the frozen gate parameters")
+        if configuration["confidence_method"] != "hoeffding":
+            raise ValueError("sequential decision configuration requires Hoeffding confidence")
+
+        def number(value, name, *, allow_infinite=False):
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                raise TypeError(f"{name} must be a real number")
+            value = float(value)
+            if math.isnan(value) or (not allow_infinite and not math.isfinite(value)):
+                raise ValueError(f"{name} must be finite")
+            return repr(value)
+
+        def bounds(value, name):
+            if not isinstance(value, (tuple, list)) or len(value) != 2:
+                raise ValueError(f"{name} must contain exactly two finite bounds")
+            lower = number(value[0], f"{name}[0]")
+            upper = number(value[1], f"{name}[1]")
+            if float(lower) >= float(upper):
+                raise ValueError(f"{name} lower bound must be less than its upper bound")
+            return [lower, upper]
+
+        payload = {
+            "confidence_method": "hoeffding",
+            "confidence_z": number(configuration["confidence_z"], "confidence_z"),
+            "retention_weight": number(configuration["retention_weight"], "retention_weight"),
+            "retention_budget": number(
+                configuration["retention_budget"], "retention_budget", allow_infinite=True
+            ),
+            "future_gain_bounds": bounds(
+                configuration["future_gain_bounds"], "future_gain_bounds"
+            ),
+            "old_task_damage_bounds": bounds(
+                configuration["old_task_damage_bounds"], "old_task_damage_bounds"
+            ),
+        }
+        encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False)
+        return _checksum(encoded)
+
+    @staticmethod
     def _validate_digest(value, name):
         if (
             not isinstance(value, str)
@@ -367,9 +425,9 @@ class SQLiteKnowledgeStore:
 
     def reserve_sequential_round(
         self, *, candidate_digest, evaluator_digest, engine_config_digest,
-        validation_source_id, expected_version, sample_units,
+        validation_source_id, expected_version, sample_units, decision_config,
     ):
-        """Durably reserve a frozen candidate/source before validation is opened.
+        """Durably reserve a frozen candidate/source and exact gate configuration before validation is opened.
 
         A reserved round is never recycled. If the process crashes before
         finalization, the source remains consumed and the next reservation
@@ -378,6 +436,7 @@ class SQLiteKnowledgeStore:
         candidate_digest = self._validate_digest(candidate_digest, "candidate_digest")
         evaluator_digest = self._validate_digest(evaluator_digest, "evaluator_digest")
         engine_config_digest = self._validate_digest(engine_config_digest, "engine_config_digest")
+        decision_config_digest = self._sequential_decision_config_digest(decision_config)
         validation_source_id = self._validate_source_id(validation_source_id)
         if isinstance(expected_version, bool) or not isinstance(expected_version, int) or expected_version < 0:
             raise ValueError("expected_version must be a non-negative integer")
@@ -426,6 +485,10 @@ class SQLiteKnowledgeStore:
                 (candidate_digest, evaluator_digest, validation_source_id, expected_version),
             )
             round_index = int(cursor.lastrowid)
+            self._db.execute(
+                "INSERT INTO metadata(key,value) VALUES(?,?)",
+                (f"sequential_decision_config:{round_index}", decision_config_digest),
+            )
             # The complete validation-unit manifest is consumed in the same
             # durable transaction as the source and round reservation. A crash
             # after this point cannot make these units available to another round.
@@ -590,6 +653,14 @@ class SQLiteKnowledgeStore:
         candidate_digest = self._validate_digest(candidate_digest, "candidate_digest")
         evaluator_digest = self._validate_digest(evaluator_digest, "evaluator_digest")
         engine_config_digest = self._validate_digest(engine_config_digest, "engine_config_digest")
+        decision_config_digest = self._sequential_decision_config_digest({
+            "confidence_method": "hoeffding",
+            "confidence_z": confidence_z,
+            "retention_weight": retention_weight,
+            "retention_budget": retention_budget,
+            "future_gain_bounds": future_gain_bounds,
+            "old_task_damage_bounds": old_task_damage_bounds,
+        })
         if self._candidate_digest(evaluation.candidate) != candidate_digest:
             raise ValueError("evaluation candidate does not match the frozen candidate digest")
         if isinstance(round_index, bool) or not isinstance(round_index, int) or round_index < 1:
@@ -613,6 +684,14 @@ class SQLiteKnowledgeStore:
             if frozen_config is None or frozen_config[0] != engine_config_digest:
                 raise ValueError(
                     "engine configuration digest does not match the frozen sequential family"
+                )
+            frozen_decision_config = self._db.execute(
+                "SELECT value FROM metadata WHERE key=?",
+                (f"sequential_decision_config:{round_index}",),
+            ).fetchone()
+            if frozen_decision_config is None or frozen_decision_config[0] != decision_config_digest:
+                raise ValueError(
+                    "decision configuration does not match the parameters frozen at reservation"
                 )
             if round_row[3] is None:
                 raise ValueError("sequential round has no pre-validation alpha allocation")
