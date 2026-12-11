@@ -110,3 +110,7 @@ See [RID theory priority closure](RID_THEORY_PRIORITY_CLOSURE_2026-12-10.md) for
 ## Durable sequential commit protocol
 
 See [durable sequential validation and atomic commit protocol](DURABLE_SEQUENTIAL_VALIDATION_PROTOCOL.md) for the SQLite-backed round/source/unit ledger, pre-validation alpha allocation, replay prevention, and atomic commit integration. The new RIDFramework.evaluate_and_apply_sequential API enforces these local persistence invariants; statistical independence, holdout freshness, range validity, and evaluator-digest correctness remain caller obligations.
+
+## Consolidated proof-obligation register
+
+See [RID proof obligations and formal guarantees](RID_PROOF_OBLIGATION_REGISTER_2026-12-11.md) for the theorem inventory, the sequential two-claim alpha-spending proof, the sequential-ledger state-machine invariant theorem, implementation boundaries, and the complete open-obligation register. This is a consolidation and conditional extension of existing work, not independent certification. S1–S6 remain empirical acceptance gates.
