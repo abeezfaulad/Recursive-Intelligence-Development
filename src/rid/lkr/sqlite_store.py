@@ -77,6 +77,7 @@ class SQLiteKnowledgeStore:
           familywise_alpha REAL,
           per_claim_alpha REAL,
           committed_version INTEGER,
+          protocol_version INTEGER NOT NULL DEFAULT 0,
           status TEXT NOT NULL CHECK(status IN ('reserved','committed','abstained'))
         );
         CREATE TABLE IF NOT EXISTS sequential_units(
@@ -95,6 +96,12 @@ class SQLiteKnowledgeStore:
             self._db.execute("ALTER TABLE sequential_rounds ADD COLUMN per_claim_alpha REAL")
         if "committed_version" not in round_columns:
             self._db.execute("ALTER TABLE sequential_rounds ADD COLUMN committed_version INTEGER")
+        if "protocol_version" not in round_columns:
+            # Existing rows predate decision-configuration binding and remain
+            # explicitly tagged as legacy protocol 0.
+            self._db.execute(
+                "ALTER TABLE sequential_rounds ADD COLUMN protocol_version INTEGER NOT NULL DEFAULT 0"
+            )
         self._migrate_sequential_alpha_family()
         self._migrate_sequential_evaluator_identity()
         if self._db.execute("SELECT COUNT(*) FROM versions").fetchone()[0]==0:
@@ -325,6 +332,127 @@ class SQLiteKnowledgeStore:
         return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
     @staticmethod
+    def _sequential_decision_config_payload(configuration):
+        """Return the canonical, validated representation of the frozen gate."""
+        if not isinstance(configuration, Mapping):
+            raise TypeError("decision_config must be a mapping")
+        required = {
+            "confidence_method",
+            "confidence_z",
+            "retention_weight",
+            "retention_budget",
+            "future_gain_bounds",
+            "old_task_damage_bounds",
+        }
+        if set(configuration) != required:
+            raise ValueError("decision_config must contain exactly the frozen gate parameters")
+        if configuration["confidence_method"] != "hoeffding":
+            raise ValueError("sequential decision configuration requires Hoeffding confidence")
+
+        def number(value, name, *, allow_infinite=False):
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                raise TypeError(f"{name} must be a real number")
+            value = float(value)
+            if math.isnan(value) or (not allow_infinite and not math.isfinite(value)):
+                raise ValueError(f"{name} must be finite")
+            if (allow_infinite or name in {"confidence_z", "retention_weight"}) and value < 0:
+                raise ValueError(f"{name} must be non-negative")
+            return repr(value)
+
+        def bounds(value, name):
+            if not isinstance(value, (tuple, list)) or len(value) != 2:
+                raise ValueError(f"{name} must contain exactly two finite bounds")
+            lower = number(value[0], f"{name}[0]")
+            upper = number(value[1], f"{name}[1]")
+            # A zero-width interval is valid for bounded inference: its
+            # Hoeffding range width is exactly zero.
+            if float(lower) > float(upper):
+                raise ValueError(f"{name} lower bound must not exceed its upper bound")
+            return [lower, upper]
+
+        return {
+            "confidence_method": "hoeffding",
+            "confidence_z": number(configuration["confidence_z"], "confidence_z"),
+            "retention_weight": number(configuration["retention_weight"], "retention_weight"),
+            "retention_budget": number(
+                configuration["retention_budget"], "retention_budget", allow_infinite=True
+            ),
+            "future_gain_bounds": bounds(
+                configuration["future_gain_bounds"], "future_gain_bounds"
+            ),
+            "old_task_damage_bounds": bounds(
+                configuration["old_task_damage_bounds"], "old_task_damage_bounds"
+            ),
+        }
+
+    @classmethod
+    def _sequential_decision_config_fingerprint(cls, configuration):
+        payload = cls._sequential_decision_config_payload(configuration)
+        encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False)
+        return _checksum(encoded), encoded
+
+    @classmethod
+    def _sequential_decision_config_digest(cls, configuration):
+        """Fingerprint the exact parameters used by the commit-boundary gate."""
+        return cls._sequential_decision_config_fingerprint(configuration)[0]
+
+    @classmethod
+    def _validate_sequential_decision_config_record(cls, round_index, digest, payload):
+        """Check both the stored digest and the canonical config it represents."""
+        try:
+            parsed = json.loads(payload)
+        except (TypeError, ValueError) as exc:
+            raise RuntimeError(
+                f"sequential round {round_index} decision configuration payload is malformed"
+            ) from exc
+        if not isinstance(parsed, dict):
+            raise RuntimeError(
+                f"sequential round {round_index} decision configuration payload is malformed"
+            )
+        expected = {
+            "confidence_method",
+            "confidence_z",
+            "retention_weight",
+            "retention_budget",
+            "future_gain_bounds",
+            "old_task_damage_bounds",
+        }
+        if set(parsed) != expected or parsed.get("confidence_method") != "hoeffding":
+            raise RuntimeError(
+                f"sequential round {round_index} decision configuration payload is malformed"
+            )
+        try:
+            canonical = json.dumps(
+                parsed, sort_keys=True, separators=(",", ":"), allow_nan=False
+            )
+            cls._validate_digest(digest, "stored decision_config_digest")
+        except (TypeError, ValueError) as exc:
+            raise RuntimeError(
+                f"sequential round {round_index} decision configuration payload is malformed"
+            ) from exc
+        if _checksum(canonical) != digest:
+            raise RuntimeError(
+                f"sequential round {round_index} decision configuration digest mismatch"
+            )
+        try:
+            normalized = cls._sequential_decision_config_payload({
+                "confidence_method": parsed["confidence_method"],
+                "confidence_z": float(parsed["confidence_z"]),
+                "retention_weight": float(parsed["retention_weight"]),
+                "retention_budget": float(parsed["retention_budget"]),
+                "future_gain_bounds": tuple(float(v) for v in parsed["future_gain_bounds"]),
+                "old_task_damage_bounds": tuple(float(v) for v in parsed["old_task_damage_bounds"]),
+            })
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise RuntimeError(
+                f"sequential round {round_index} decision configuration payload is invalid"
+            ) from exc
+        if normalized != parsed:
+            raise RuntimeError(
+                f"sequential round {round_index} decision configuration payload is not canonical"
+            )
+
+    @staticmethod
     def _validate_digest(value, name):
         if (
             not isinstance(value, str)
@@ -371,9 +499,14 @@ class SQLiteKnowledgeStore:
 
     def reserve_sequential_round(
         self, *, candidate_digest, evaluator_digest, engine_config_digest,
-        validation_source_id, expected_version, sample_units,
+        validation_source_id, expected_version, sample_units, decision_config,
     ):
-        """Durably reserve a frozen candidate/source before validation is opened.
+        """Durably reserve a candidate/source and exact gate configuration.
+
+        decision_config is mandatory for protocol-v1 reservations. The
+        canonical configuration and its digest are persisted atomically with
+        the reservation. Existing protocol-v0 rows remain readable as legacy
+        history, but new reservations never use that protocol.
 
         A reserved round is never recycled. If the process crashes before
         finalization, the source remains consumed and the next reservation
@@ -382,6 +515,9 @@ class SQLiteKnowledgeStore:
         candidate_digest = self._validate_digest(candidate_digest, "candidate_digest")
         evaluator_digest = self._validate_digest(evaluator_digest, "evaluator_digest")
         engine_config_digest = self._validate_digest(engine_config_digest, "engine_config_digest")
+        decision_config_digest, decision_config_payload = (
+            self._sequential_decision_config_fingerprint(decision_config)
+        )
         validation_source_id = self._validate_source_id(validation_source_id)
         if isinstance(expected_version, bool) or not isinstance(expected_version, int) or expected_version < 0:
             raise ValueError("expected_version must be a non-negative integer")
@@ -425,11 +561,19 @@ class SQLiteKnowledgeStore:
                 raise ValueError("validation_source_id has already been consumed")
             cursor = self._db.execute(
                 """INSERT INTO sequential_rounds
-                   (candidate_digest,evaluator_digest,validation_source_id,expected_version,status)
-                   VALUES(?,?,?,?, 'reserved')""",
+                   (candidate_digest,evaluator_digest,validation_source_id,expected_version,
+                    protocol_version,status)
+                   VALUES(?,?,?,?,1,'reserved')""",
                 (candidate_digest, evaluator_digest, validation_source_id, expected_version),
             )
             round_index = int(cursor.lastrowid)
+            self._db.executemany(
+                "INSERT INTO metadata(key,value) VALUES(?,?)",
+                (
+                    (f"sequential_decision_config:{round_index}", decision_config_digest),
+                    (f"sequential_decision_config_payload:{round_index}", decision_config_payload),
+                ),
+            )
             # The complete validation-unit manifest is consumed in the same
             # durable transaction as the source and round reservation. A crash
             # after this point cannot make these units available to another round.
@@ -594,6 +738,14 @@ class SQLiteKnowledgeStore:
         candidate_digest = self._validate_digest(candidate_digest, "candidate_digest")
         evaluator_digest = self._validate_digest(evaluator_digest, "evaluator_digest")
         engine_config_digest = self._validate_digest(engine_config_digest, "engine_config_digest")
+        decision_config_digest = self._sequential_decision_config_digest({
+            "confidence_method": "hoeffding",
+            "confidence_z": confidence_z,
+            "retention_weight": retention_weight,
+            "retention_budget": retention_budget,
+            "future_gain_bounds": future_gain_bounds,
+            "old_task_damage_bounds": old_task_damage_bounds,
+        })
         if self._candidate_digest(evaluation.candidate) != candidate_digest:
             raise ValueError("evaluation candidate does not match the frozen candidate digest")
         if isinstance(round_index, bool) or not isinstance(round_index, int) or round_index < 1:
@@ -617,6 +769,14 @@ class SQLiteKnowledgeStore:
             if frozen_config is None or frozen_config[0] != engine_config_digest:
                 raise ValueError(
                     "engine configuration digest does not match the frozen sequential family"
+                )
+            frozen_decision_config = self._db.execute(
+                "SELECT value FROM metadata WHERE key=?",
+                (f"sequential_decision_config:{round_index}",),
+            ).fetchone()
+            if frozen_decision_config is None or frozen_decision_config[0] != decision_config_digest:
+                raise ValueError(
+                    "decision configuration does not match the parameters frozen at reservation"
                 )
             if round_row[3] is None:
                 raise ValueError("sequential round has no pre-validation alpha allocation")
@@ -816,10 +976,38 @@ class SQLiteKnowledgeStore:
             "SELECT 1 FROM sequential_rounds LIMIT 1"
         ).fetchone() is not None:
             raise RuntimeError("sequential rounds have no immutable evaluator identity")
-        for round_index, expected_version, family_alpha, claim_alpha, status, committed_version in self._db.execute(
+        decision_metadata_keys = set()
+        for round_index, expected_version, family_alpha, claim_alpha, status, committed_version, protocol_version in self._db.execute(
             """SELECT round_index,expected_version,familywise_alpha,per_claim_alpha,
-                      status,committed_version FROM sequential_rounds ORDER BY round_index"""
+                      status,committed_version,protocol_version
+               FROM sequential_rounds ORDER BY round_index"""
         ):
+            digest_key = f"sequential_decision_config:{round_index}"
+            payload_key = f"sequential_decision_config_payload:{round_index}"
+            digest_row = self._db.execute(
+                "SELECT value FROM metadata WHERE key=?", (digest_key,)
+            ).fetchone()
+            payload_row = self._db.execute(
+                "SELECT value FROM metadata WHERE key=?", (payload_key,)
+            ).fetchone()
+            if protocol_version == 0:
+                if digest_row is not None or payload_row is not None:
+                    raise RuntimeError(
+                        f"legacy sequential round {round_index} has unexpected decision metadata"
+                    )
+            elif protocol_version == 1:
+                if digest_row is None or payload_row is None:
+                    raise RuntimeError(
+                        f"sequential round {round_index} is missing decision configuration metadata"
+                    )
+                self._validate_sequential_decision_config_record(
+                    round_index, digest_row[0], payload_row[0]
+                )
+                decision_metadata_keys.update((digest_key, payload_key))
+            else:
+                raise RuntimeError(
+                    f"sequential round {round_index} has unsupported protocol version {protocol_version}"
+                )
             if status not in {"reserved", "committed", "abstained"}:
                 raise RuntimeError(f"invalid sequential status for round {round_index}")
             if (family_alpha is None) != (claim_alpha is None):
@@ -844,6 +1032,14 @@ class SQLiteKnowledgeStore:
                     raise RuntimeError(f"sequential round {round_index} commit/version mismatch")
             elif committed_version is not None:
                 raise RuntimeError(f"non-committed sequential round {round_index} has a commit version")
+        actual_decision_keys = {
+            row[0] for row in self._db.execute(
+                "SELECT key FROM metadata WHERE key LIKE 'sequential_decision_config:%' "
+                "OR key LIKE 'sequential_decision_config_payload:%'"
+            )
+        }
+        if actual_decision_keys != decision_metadata_keys:
+            raise RuntimeError("sequential decision configuration metadata has orphaned or malformed records")
         return True
 
     def backup(self,destination:str|Path):

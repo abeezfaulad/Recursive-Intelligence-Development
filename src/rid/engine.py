@@ -572,6 +572,14 @@ class RIDFramework:
 
         candidate_digest = self._candidate_digest(proposed.candidate)
 
+        decision_config = {
+            "confidence_method": confidence_method,
+            "confidence_z": confidence_z,
+            "retention_weight": retention_weight,
+            "retention_budget": retention_budget,
+            "future_gain_bounds": future_gain_bounds,
+            "old_task_damage_bounds": old_task_damage_bounds,
+        }
         reservation = store.reserve_sequential_round(
             candidate_digest=candidate_digest,
             evaluator_digest=evaluator_digest,
@@ -579,6 +587,7 @@ class RIDFramework:
             validation_source_id=validation_source_id,
             expected_version=expected_version,
             sample_units=unit_manifest,
+            decision_config=decision_config,
         )
         round_index = reservation["round_index"]
         try:
