@@ -286,9 +286,11 @@ class RIDFramework:
 
         This API requires SQLiteKnowledgeStore. The caller must supply a SHA-256
         digest of the frozen evaluator/configuration and a unique validation
-        source ID before validation is opened. The validation callback must
-        return one unique ID per independent sampling unit. These identifiers
-        and caller-declared independence remain protocol assertions; software
+        source ID and a complete validation_unit_manifest before validation
+        is opened. The manifest's unit IDs are durably consumed at reservation;
+        the callback must return exactly those IDs with its observations. These
+        identifiers and caller-declared independence remain protocol assertions;
+        software
         cannot infer scientific independence from strings.
         """
         unit_manifest = self._sequential_unit_manifest(validation_unit_manifest)
@@ -374,7 +376,7 @@ class RIDFramework:
         try:
             validation_samples = validation_evaluator(proposed.candidate)
             gains, damages, sample_units = self._sequential_sample_units(validation_samples)
-            if sample_units != unit_manifest:
+            if set(sample_units) != set(unit_manifest):
                 raise ValueError(
                     "validation evaluator returned sampling-unit IDs that differ from "
                     "the pre-reserved manifest"
