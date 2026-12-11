@@ -243,7 +243,7 @@ class SQLiteKnowledgeStore:
                 f"CREATE UNIQUE INDEX IF NOT EXISTS {index_name} "
                 f"ON {table}({key_column})"
             )
-            self._verify_sequential_identifier_indexes()
+        self._verify_sequential_identifier_indexes()
 
     def _verify_sequential_identifier_indexes(self):
         """Require the canonical replay indexes to have their exact SQLite definition."""
