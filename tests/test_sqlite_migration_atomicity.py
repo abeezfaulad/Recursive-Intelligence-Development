@@ -847,3 +847,90 @@ def test_migration_commit_waits_for_existing_reader_to_finish(tmp_path, monkeypa
     assert migration_finished.is_set()
     with SQLiteKnowledgeStore(database) as reopened:
         assert reopened.verify_integrity()
+
+
+def test_reservation_opening_during_migration_waits_for_migration_commit(
+    tmp_path, monkeypatch
+):
+    database = tmp_path / "reservation-during-migration.sqlite"
+    with SQLiteKnowledgeStore(database, {}):
+        pass
+
+    migration_held = threading.Event()
+    release_migration = threading.Event()
+    reservation_started = threading.Event()
+    reservation_finished = threading.Event()
+    errors = []
+    original_migrate = SQLiteKnowledgeStore._migrate_sequential_identifier_keys
+
+    def pause_after_key_migration(self):
+        result = original_migrate(self)
+        if threading.current_thread().name == "migration-holder":
+            migration_held.set()
+            if not release_migration.wait(timeout=10):
+                raise TimeoutError("test did not release migration transaction")
+        return result
+
+    monkeypatch.setattr(
+        SQLiteKnowledgeStore,
+        "_migrate_sequential_identifier_keys",
+        pause_after_key_migration,
+    )
+
+    def migrate():
+        try:
+            with SQLiteKnowledgeStore(database):
+                pass
+        except BaseException as exc:
+            errors.append(exc)
+
+    def reserve():
+        reservation_started.set()
+        decision_config = {
+            "confidence_method": "hoeffding",
+            "confidence_z": 1.645,
+            "retention_weight": 1.0,
+            "retention_budget": 0.1,
+            "future_gain_bounds": (0.0, 1.0),
+            "old_task_damage_bounds": (0.0, 0.2),
+        }
+        try:
+            with SQLiteKnowledgeStore(database) as store:
+                store.reserve_sequential_round(
+                    candidate_digest=hashlib.sha256(b"during-migration").hexdigest(),
+                    evaluator_digest=hashlib.sha256(b"migration-race-evaluator").hexdigest(),
+                    engine_config_digest=hashlib.sha256(b"migration-race-engine").hexdigest(),
+                    validation_source_id="migration-race-source",
+                    expected_version=0,
+                    sample_units=(
+                        ("migration-race-future", "future_gain"),
+                        ("migration-race-old", "old_task_damage"),
+                    ),
+                    decision_config=decision_config,
+                )
+        except BaseException as exc:
+            errors.append(exc)
+        finally:
+            reservation_finished.set()
+
+    migration_thread = threading.Thread(
+        target=migrate, name="migration-holder"
+    )
+    migration_thread.start()
+    assert migration_held.wait(timeout=5)
+
+    reservation_thread = threading.Thread(target=reserve, name="reservation-waiter")
+    reservation_thread.start()
+    assert reservation_started.wait(timeout=5)
+    assert not reservation_finished.wait(timeout=0.1)
+
+    release_migration.set()
+    migration_thread.join(timeout=10)
+    reservation_thread.join(timeout=10)
+    assert not migration_thread.is_alive()
+    assert not reservation_thread.is_alive()
+    assert not errors
+    assert reservation_finished.is_set()
+    with SQLiteKnowledgeStore(database) as store:
+        assert len(store.sequential_rounds) == 1
+        assert store.verify_integrity()
