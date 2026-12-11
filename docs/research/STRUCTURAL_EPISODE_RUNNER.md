@@ -111,3 +111,14 @@ caller remains responsible for aligning the identity lists with the data.
 The raw identity mapping is an initialization-only argument and is not retained
 on the episode object. This guard verifies recorded identity disjointness; it
 does not prove statistical independence or detect unrecorded leakage paths.
+
+
+## Custodian-controlled query mode
+
+For a confirmatory workflow, do not place query labels in `StructuralEpisode.query`. Use `QueryCustodyReference` from `rid.benchmarks.query_custodian` and call `run_custodied_confirmatory_structural_episode`. The opaque reference contains only a custodian reference ID and query-manifest hash.
+
+The matched runner invokes its pre-query freeze hook only after all selected methods have completed validation. The custodied wrapper hashes the complete policy-to-candidate mapping, validation summaries, protocol hash, partition manifest, query manifest, and random seed. The external custodian receives this frozen selection plus the opaque query reference and returns a scalar-only signed receipt. The selection process verifies the receipt and receives no per-example query labels or predictions.
+
+The repository provides the client contract and synthetic fake-custodian tests only. Confirmatory use still requires a separately administered service, an independently pinned public key, authenticated transport, immutable custodian access logs, and independent verification that the query labels were not previously exposed. A fake in-process custodian is not a security boundary.
+
+The optional `before_query_evaluation` hook is called after validation and before the first query callback. Do not use it to inspect or export query labels; it is intended to freeze the selection artifact.

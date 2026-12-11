@@ -108,6 +108,10 @@ MeasureCandidate = Callable[
     Mapping[str, Sequence[float]],
 ]
 QueryEvaluator = Callable[[Candidate, Any, Any], float]
+BeforeQueryEvaluation = Callable[
+    [tuple[tuple[str, Candidate | None], ...], Mapping[str, tuple[float, float]]],
+    None,
+]
 
 
 def _sample_means(samples: Mapping[str, Sequence[float]]) -> tuple[float, float]:
@@ -134,6 +138,7 @@ def run_matched_structural_episode(
     retention_budget: float = 0.1,
     confidence_z: float = 1.645,
     familywise_alpha: float = 0.05,
+    before_query_evaluation: BeforeQueryEvaluation | None = None,
 ) -> StructuralEpisodeResult:
     """Run no-change, random, one-step-greedy, and RID policies on one episode.
 
@@ -158,11 +163,18 @@ def run_matched_structural_episode(
     forward selection. No-change is the ordinary few-shot adaptation
     baseline, not an additional duplicate baseline.
 
+    If supplied, before_query_evaluation receives the complete selected
+    policy-to-candidate mapping and validation summaries after all validation
+    calls finish but before the first query callback. It can freeze a selection
+    manifest for an external query custodian.
+
     This function enforces callback data flow, not callback correctness or
     independence of the supplied partitions.
     """
     if isinstance(random_seed, bool) or not isinstance(random_seed, Integral) or random_seed < 0:
         raise ValueError("random_seed must be a non-negative integer")
+    if before_query_evaluation is not None and not callable(before_query_evaluation):
+        raise TypeError("before_query_evaluation must be callable")
     items = tuple(candidates)
     if not items:
         raise ValueError("at least one candidate is required")
@@ -231,6 +243,9 @@ def run_matched_structural_episode(
     for _, candidate in selected:
         if candidate is not None:
             validation_summary[candidate.candidate_id] = _sample_means(validation(candidate))
+
+    if before_query_evaluation is not None:
+        before_query_evaluation(selected, dict(validation_summary))
 
     query_cache: dict[str, float] = {}
     outcomes: list[MethodOutcome] = []

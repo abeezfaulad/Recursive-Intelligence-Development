@@ -14,6 +14,7 @@ from rid.benchmarks.structural_episode import (
     QueryEvaluator,
     StructuralEpisode,
     StructuralEpisodeResult,
+    BeforeQueryEvaluation,
     run_matched_structural_episode,
 )
 from rid.benchmarks.episode_integrity import EpisodePartitionAudit
@@ -32,6 +33,7 @@ def run_confirmatory_structural_episode(
     retention_budget: float = 0.1,
     confidence_z: float = 1.645,
     familywise_alpha: float = 0.05,
+    before_query_evaluation: BeforeQueryEvaluation | None = None,
 ) -> StructuralEpisodeResult:
     """Run a matched episode only when a five-role identity audit is attached.
 
@@ -89,6 +91,7 @@ def run_confirmatory_structural_episode(
         retention_budget=retention_budget,
         confidence_z=confidence_z,
         familywise_alpha=familywise_alpha,
+        before_query_evaluation=before_query_evaluation,
     )
 
 

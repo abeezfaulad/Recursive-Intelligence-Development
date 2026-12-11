@@ -12,14 +12,24 @@ from .structural_episode import (
     StructuralEpisodeResult,
     run_matched_structural_episode,
 )
+from .query_custodian import (
+    FrozenQuerySelection,
+    QueryCustodianReceipt,
+    QueryCustodyReference,
+    run_custodied_confirmatory_structural_episode,
+)
 
 __all__ = [
     "AdaptationTrace",
+    "FrozenQuerySelection",
     "MethodOutcome",
+    "QueryCustodianReceipt",
+    "QueryCustodyReference",
     "RegressionBatch",
     "StructuralRidgeAdapter",
     "StructuralEpisode",
     "StructuralEpisodeResult",
+    "run_custodied_confirmatory_structural_episode",
     "run_gnn_fewshot_benchmark",
     "run_matched_structural_episode",
 ]

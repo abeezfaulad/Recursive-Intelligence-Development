@@ -13,11 +13,11 @@ Primary research question:
 The primary effect is paired, per independent task-cluster:
 
 \[
-D_c = L_{\mathrm{query},c}(\mathrm{RID}) -
-      L_{\mathrm{query},c}(\mathrm{matched\ control}).
+D_c = L_{\mathrm{query},c}(\mathrm{matched\ control}) -
+      L_{\mathrm{query},c}(\mathrm{RID}).
 \]
 
-Negative values favor RID. The target estimand (equal-cluster mean or observation-weighted mean) MUST be selected before outcome inspection and must match the intended deployment population. The primary minimum practically meaningful benefit is \(\delta_{\min}>0\), fixed before confirmatory access.
+Positive values favor RID. The target estimand (equal-cluster mean or observation-weighted mean) MUST be selected before outcome inspection and must match the intended deployment population. The primary minimum practically meaningful benefit is \(\delta_{\min}>0\), fixed before confirmatory access.
 
 This is a test of a specific frozen RID policy, model family, task population, intervention class, and compute budget. It is not a universal proof that every RID configuration outperforms other AI systems.
 
@@ -94,7 +94,7 @@ Mandatory secondary outcomes:
 - subgroup and distribution-shift outcomes fixed in advance.
 
 A positive confirmatory conclusion requires BOTH:
-1. the multiplicity-adjusted upper confidence bound for the primary RID-minus-control loss difference is below \(-\delta_{\min}\); and
+1. the multiplicity-adjusted lower confidence bound for the primary control-minus-RID loss difference is above \(\delta_{\min}\); and
 2. the multiplicity-adjusted upper confidence bound for retention damage is below \(\epsilon_{\mathrm{ret}}\).
 
 If the first condition fails, do not claim meaningful few-shot superiority. If the second fails, do not claim safe improvement even if query loss improves. If RID abstains on every task, coverage is zero and the experiment cannot count as a success. Report every abstention and failed run.
