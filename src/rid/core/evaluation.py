@@ -74,6 +74,56 @@ class CandidateEvaluation:
             object.__setattr__(self, "old_task_damage_observations", self.observations)
 
 
+def validate_candidate_evaluation_decision(
+    evaluation: CandidateEvaluation,
+    *,
+    retention_weight: float = 1.0,
+    retention_budget: float = math.inf,
+) -> None:
+    # This catches a caller flipping only the accepted flag. It does not
+    # authenticate observations or prove the reported bounds came from a
+    # trusted evaluator.
+    if not isinstance(evaluation, CandidateEvaluation):
+        raise TypeError("evaluation must be a CandidateEvaluation")
+    if not math.isfinite(retention_weight) or retention_weight < 0:
+        raise ValueError("invalid retention_weight")
+    if math.isnan(retention_budget) or retention_budget < 0:
+        raise ValueError("invalid retention_budget")
+    values = (
+        evaluation.future_gain_lcb,
+        evaluation.old_task_damage_ucb,
+        evaluation.conservative_net_gain,
+        evaluation.candidate.cost,
+    )
+    if any(not math.isfinite(value) for value in values):
+        raise ValueError("evaluation bounds and net gain must be finite")
+    expected_net = (
+        evaluation.future_gain_lcb
+        - retention_weight * evaluation.old_task_damage_ucb
+        - evaluation.candidate.cost
+    )
+    reasons = []
+    if evaluation.future_gain_lcb <= 0:
+        reasons.append("future_gain_not_confidently_positive")
+    if evaluation.old_task_damage_ucb > retention_budget:
+        reasons.append("retention_budget_exceeded")
+    if expected_net <= 0:
+        reasons.append("conservative_net_gain_not_positive")
+    if (
+        evaluation.accepted != (not reasons)
+        or evaluation.reasons != tuple(reasons)
+        or not math.isclose(
+            evaluation.conservative_net_gain,
+            expected_net,
+            rel_tol=1e-12,
+            abs_tol=1e-12,
+        )
+    ):
+        raise ValueError(
+            "CandidateEvaluation decision is inconsistent with its reported bounds"
+        )
+
+
 def evaluate_candidate(
     candidate: Candidate,
     future_gain_samples: Sequence[float],
