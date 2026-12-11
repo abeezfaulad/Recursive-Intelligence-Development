@@ -14,6 +14,18 @@ For paired cluster differences D_i = loss(comparator) - loss(RID), plan a one-si
 
 This is a normal approximation, not an exact small-sample t-test. Run sensitivity grids over plausible effects, SDs, cluster imbalance, missingness, and multiplicity before freezing the design.
 
+## Analyzer-compatible distribution-free power bound
+
+The confirmatory analyzer does not use the normal test above. It uses two one-sided Hoeffding bounds with Bonferroni alpha/2 for future-task benefit and retention. The planner therefore also computes a conservative sufficient cluster count for the *actual analyzer decision rule*.
+
+For one bounded claim with range width R, true mean separated from its decision margin by gap g, analyzer error allocation alpha/2, and power-failure allocation beta/2 where beta = 1 - target_power, Hoeffding gives the sufficient condition
+
+    n > (R^2 / (2 g^2)) * (sqrt(log(2/alpha)) + sqrt(log(2/beta)))^2
+
+The joint count is the maximum of the benefit and retention counts. The strict inequality is intentional because the analyzer requires its lower/upper bound to be strictly beyond the margin. This guarantees at least the requested joint pass probability only if clusters are independent, both outcomes are within the declared bounds, the planning means are correct, and the same fixed two-claim Bonferroni procedure is used. It is a conservative sufficient bound, not a prediction of realized power.
+
+The normal-approximation result remains exploratory and must never be presented as the required sample size for the Hoeffding analyzer.
+
 ## Distribution-free Hoeffding precision
 
 For independent paired differences known to lie in [a,b], the one-sided Hoeffding radius is:
@@ -24,7 +36,7 @@ The reported sample count makes this radius no larger than the requested value. 
 
 ## Usage
 
-    python tools/rid_power_planner.py --effect 0.20 --margin 0.05 --sd 0.50 --alpha 0.025 --target-power 0.80 --hoeffding-radius 0.10
+    python tools/rid_power_planner.py --effect 0.20 --margin 0.05 --sd 0.50 --alpha 0.025 --target-power 0.80 --retention-mean 0.01 --retention-margin 0.10 --hoeffding-radius 0.10
 
 All numbers above are illustrative, not approved RID protocol decisions or nuisance estimates.
 
