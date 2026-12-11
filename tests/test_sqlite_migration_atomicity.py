@@ -560,13 +560,13 @@ def test_verify_integrity_rejects_index_definition_changed_after_open(tmp_path):
     database = tmp_path / "tampered-index-definition.sqlite"
     with SQLiteKnowledgeStore(database, {}):
         pass
-    with sqlite3.connect(database) as db:
-        db.execute("DROP INDEX idx_sequential_rounds_source_key")
-        db.execute(
-            "CREATE INDEX idx_sequential_rounds_source_key "
-            "ON sequential_rounds(validation_source_id)"
-        )
     with SQLiteKnowledgeStore(database) as store:
+        with sqlite3.connect(database) as db:
+            db.execute("DROP INDEX idx_sequential_rounds_source_key")
+            db.execute(
+                "CREATE INDEX idx_sequential_rounds_source_key "
+                "ON sequential_rounds(validation_source_id)"
+            )
         with pytest.raises(RuntimeError, match="canonical replay index"):
             store.verify_integrity()
 
