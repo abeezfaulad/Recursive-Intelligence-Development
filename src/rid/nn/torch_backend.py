@@ -19,16 +19,16 @@ class RIDTorchModel:
         device: str = "auto",
     ) -> None:
         torch = self._torch()
-        if not isinstance(input_dim, int) or input_dim < 1:
+        if not isinstance(input_dim, int) or isinstance(input_dim, bool) or input_dim < 1:
             raise ValueError("input_dim must be a positive integer")
-        if not isinstance(output_dim, int) or output_dim < 1:
+        if not isinstance(output_dim, int) or isinstance(output_dim, bool) or output_dim < 1:
             raise ValueError("output_dim must be a positive integer")
         if task not in {"classification", "regression"}:
             raise ValueError("task must be 'classification' or 'regression'")
         if task == "classification" and output_dim < 2:
             raise ValueError("classification requires output_dim >= 2")
         dims = tuple(hidden_dims)
-        if any(not isinstance(width, int) or width < 1 for width in dims):
+        if any(not isinstance(width, int) or isinstance(width, bool) or width < 1 for width in dims):
             raise ValueError("hidden_dims must contain positive integers")
         if device == "auto":
             device = "cuda" if torch.cuda.is_available() else "cpu"

@@ -57,17 +57,26 @@ class ModelState:
     schema_version: int = 1
 
     def __post_init__(self) -> None:
-        if self.schema_version != 1:
+        if (
+            not isinstance(self.schema_version, int)
+            or isinstance(self.schema_version, bool)
+            or self.schema_version != 1
+        ):
             raise ValueError("unsupported model-state schema version")
         if not isinstance(self.hidden_dims, tuple) or not isinstance(self.layers, tuple):
             raise TypeError("hidden_dims and layers must be immutable tuples")
-        if self.input_dim < 1 or self.output_dim < 1:
-            raise ValueError("model dimensions must be positive")
+        dimensions = (self.input_dim, *self.hidden_dims, self.output_dim)
+        if any(
+            not isinstance(value, int) or isinstance(value, bool) or value < 1
+            for value in dimensions
+        ):
+            raise ValueError("model dimensions must be positive integers")
         if self.task not in {"classification", "regression"}:
             raise ValueError("invalid model task")
-        if any(width < 1 for width in self.hidden_dims):
-            raise ValueError("hidden dimensions must be positive")
-        dimensions = (self.input_dim, *self.hidden_dims, self.output_dim)
+        if self.task == "classification" and self.output_dim < 2:
+            raise ValueError("classification model-state output_dim must be >= 2")
+        if any(not isinstance(layer, LayerState) for layer in self.layers):
+            raise TypeError("layers must contain LayerState instances")
         if len(self.layers) != len(dimensions) - 1:
             raise ValueError("model-state layer count does not match architecture")
         for index, layer in enumerate(self.layers):
