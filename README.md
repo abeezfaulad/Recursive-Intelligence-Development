@@ -21,7 +21,7 @@ RID is an experimental research framework exploring whether structured knowledge
 representations can be evaluated and reorganized to improve learning on future,
 previously unseen tasks while controlling retention risk, uncertainty, and cost.
 
-> **RIDPy V2 — release preparation in progress; not yet published.** The default `main` branch remains `2.0.0a1`; PR #144 prepares `2.0.0` metadata and a protected PyPI publisher but is not merged or published. PyPI remains at `1.0.0` until a separately authorized release. S1–S6 remain unpassed, and no scientific superiority or production-readiness claim is made. The `v1.0.0` GitHub Release is published with wheel and source distribution, and the tag-triggered workflow completed its build, test, optional-extra, and PyPI Trusted Publishing jobs successfully. A post-merge clean-environment verification against public PyPI historically passed for the core package and the then-published GNN and OGB optional install paths; OGB is not part of the V2 release scope. RID remains an experimental research framework: it is not a production autonomous intelligence system and has not been shown to outperform established AI frameworks.
+> **RIDPy V2 — software integration finalisation; stable publication is not yet authorised.** The current `main` branch is at `9b7b4403c2e6e5ff2bb81f65bf1eb1bc65f9268131a2f195d86aa0afba5958a2`; the package source metadata is aligned at `2.0.0`. The integration PR backlog is clear and the Python compatibility, benchmark/tests, PyTorch, optional GCN/GAT, and package-build workflows passed on this commit. The exact-head supply-chain/SBOM audit is still running and must finish before its result can be reported. No `v2.0.0` tag or stable GitHub/PyPI release has been created; public PyPI remains at `1.0.0`. Repository branch/tag protections and protected PyPI Trusted Publishing configuration still require administrator setup. S1–S6 remain NOT PASSED and general FLIS F-13 remains open; this software release would be experimental and makes no scientific-superiority, production-readiness, or validated-autonomous-intelligence claim.
 
 ## Research objective
 
@@ -404,7 +404,7 @@ The corrected v2.1 synthetic benchmark completed 500-seed classical and neural r
 
 The results do **not** show RID superiority: risk-adjusted-single has higher mean utility and coverage in the two shifted scenarios, while adaptive FLIS has lower coverage and often abstains entirely in stationary scenarios. The neural scorer uses privileged synthetic supervision and its predicted spread is not a calibrated confidence interval. These experiments do not prove real-world transfer or general safety.
 
-**Versioning:** “RID research v2.1.0” labels the research protocol/results generation. The Python distribution remains `ridpy==1.0.0`; no `ridpy==2.0.0` package is implied or published.
+**Versioning:** “RID research v2.1.0” labels the research protocol/results generation. The current source package metadata on `main` is `ridpy==2.0.0`, but that version has not been tagged or published; public PyPI remains at `ridpy==1.0.0` until the separately protected and explicitly authorised stable release.
 
 ## Multi-language direction
 
