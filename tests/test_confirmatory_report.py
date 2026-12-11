@@ -17,7 +17,7 @@ def _study(tmp_path):
         encoding="utf-8",
     )
     prereg = tmp_path / "preregistration.md"
-    prereg.write_text("# Frozen protocol\n", encoding="utf-8")
+    prereg.write_text(json.dumps({"design": {\n        "superiority_margin": 0.0, "retention_margin": 0.2,\n        "familywise_alpha": 0.05, "benefit_bounds": [-1.0, 1.0],\n        "retention_bounds": [0.0, 1.0],\n        "multiplicity_method": "bonferroni_two_primary",\n    }}), encoding="utf-8")
     environment_lock = tmp_path / "requirements.lock"
     environment_lock.write_text("ridpy==2.0.0\\n", encoding="utf-8")
     outcomes_hash = hashlib.sha256(outcomes.read_bytes()).hexdigest()
