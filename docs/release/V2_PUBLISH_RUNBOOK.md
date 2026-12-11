@@ -9,9 +9,10 @@ In the repository's Settings:
 1. Protect `main` with pull requests required, at least one approving review, strict required status checks, administrator enforcement, and no force-push or branch deletion.
 2. Create an active tag ruleset matching `refs/tags/v*` that blocks tag updates and deletion, with **no bypass actors**. The publisher rejects rulesets that grant a bypass.
 3. Create the Actions secret `RID_PROTECTION_AUDIT_TOKEN` using a fine-grained token with read-only repository administration access. The release workflow uses it only to read branch protection and rulesets.
-4. Create the `pypi` GitHub Actions environment and require a human reviewer for deployments.
+4. After the exact release commit has passed review and exact-head CI, set the Actions secret `RIDPY_V2_RELEASE_SHA` to that exact 64-character commit SHA. The publisher refuses to proceed unless the annotated `v2.0.0` tag resolves to exactly this SHA; do not set it before the release commit is selected and audited.
+5. Create the `pypi` GitHub Actions environment and require a human reviewer for deployments.
 
-The publisher workflow fails closed if branch protection or the release-tag ruleset is absent.
+The publisher workflow fails closed if branch protection or the release-tag ruleset is absent, or if the `v2.0.0` tag does not point to the exact SHA in `RIDPY_V2_RELEASE_SHA`.
 
 ## 2. PyPI Trusted Publishing
 
