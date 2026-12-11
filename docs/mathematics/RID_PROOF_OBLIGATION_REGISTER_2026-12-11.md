@@ -248,6 +248,7 @@ The theorem does **not** itself certify that every code path satisfies its premi
 | O-10 | S2 retention, S3 attribution, S4 efficiency, S5 operational risk, S6 cross-domain | These are claims about performance in real environments, not consequences of the definitions. | Complete each milestone's separate protocol and acceptance criteria; no theorem can replace the experiments. |
 | O-11 | Novelty/originality | Novelty is a comparison against prior art, not an algebraic property. | Systematic literature/patent/code review and precise differentiation; independent review. |
 | O-12 | Safety, security, and governance effectiveness | Design principles and rollback mechanisms do not imply absolute safety. | Threat models, formal properties for bounded components, independent security review, and deployment-specific assurance. |
+| O-13 | Store-level decision-parameter binding | The SQLite commit method checks a frozen digest token but accepts decision parameters separately; the normal framework path supplies the matching values. | Bind the exact ranges, retention settings, and inference parameters to the persisted digest inside the store boundary, or explicitly restrict low-level invocation. |
 
 ## 6. Claims RID must not make
 
