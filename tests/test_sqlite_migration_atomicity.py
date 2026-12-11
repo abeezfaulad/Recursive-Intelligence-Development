@@ -215,7 +215,7 @@ def test_successful_legacy_migration_is_idempotent_and_preserves_history(tmp_pat
 def test_legacy_schema_with_alpha_columns_migrates_without_changing_allocations(tmp_path):
     database = tmp_path / "legacy-alpha.sqlite"
     _legacy_database(database, collision=None, has_alpha_columns=True)
-    before_rows = _database_snapshot(database)[1]["sequential_rounds"]
+    before_rows = _database_snapshot(database)[3]["sequential_rounds"]
 
     with SQLiteKnowledgeStore(database) as migrated:
         assert migrated.verify_integrity()
