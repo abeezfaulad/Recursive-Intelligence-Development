@@ -43,7 +43,7 @@ The repository contains only the client contract and synthetic fake-custodian te
 - Dataset-specific PyG runtime adapter is retired; the historical GOOD-PCBA/PyG adapters remain absent from the runtime package.
 - The older `RIDStructure` and benchmark `StructuralGraph` types remain distinct; no implicit conversion is allowed.
 - `RIDFramework` remains a candidate evaluation/state-management component; the ridge adapter is a separate benchmark learner path.
-- Matched compute budgets, optimizer/accelerator instrumentation, resource overrun handling, and immutable run-manifest enforcement are not yet implemented end-to-end.
+- The matched runner now enforces candidate-count, measurement-call, query-call, wall-clock, and in-process CPU budgets and returns a hash-linked usage record. It still does not cover candidate generation before the runner, GPU kernels/memory, child processes, peak RSS, energy, optimizer-step limits, or immutable run-manifest enforcement.
 
 ## Required next steps
 
@@ -51,7 +51,7 @@ The repository contains only the client contract and synthetic fake-custodian te
 2. Implement and deploy an independently administered query-custodian service with authenticated requests, pinned signing keys, immutable access logs, and scalar-only receipts.
 3. Add an external-custodian integration test in a non-confirmatory environment; do not use query labels in the selection process.
 4. Add a study execution wrapper that verifies a frozen preregistration/run manifest and exact code/environment/split hashes.
-5. Add instrumented matched compute accounting across discovery, candidate search, validation, adaptation, and query evaluation.
+5. Extend the current CPU/wall/callback meter with platform-specific GPU/memory/child-process telemetry and bind the final usage record into the immutable run manifest.
 6. Independently review the learner adapter, custodian protocol, data provenance, and statistical design before any confirmatory access.
 
 ## Disposition
@@ -63,7 +63,7 @@ The repository contains only the client contract and synthetic fake-custodian te
 - Custodian client contract and frozen selection hash: implemented.
 - External custodian service and cryptographic deployment: not established.
 - Query-label separation in a real confirmatory environment: not established.
-- Matched compute enforcement and frozen run-manifest enforcement: incomplete.
+- Matched candidate/measurement/query count, wall-clock, and process-CPU budget enforcement: implemented; GPU/memory/candidate-generation coverage and frozen run-manifest enforcement: incomplete.
 - Real-data future-task transfer: not demonstrated.
 - S1–S6: remain **NOT PASSED**.
 

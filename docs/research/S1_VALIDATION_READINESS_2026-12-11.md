@@ -66,13 +66,13 @@ The code does not deploy the external service or provide a production public-key
 
 **Required correction before confirmatory use:** deploy a separately administered custodian service; use authenticated transport and pinned public keys; retain immutable access logs; prove that selection workers have no query data, paths, credentials, or alternate retrieval route; independently verify source custody and prior exposure.
 
-### 2.5 Freeze-manifest and compute enforcement gap
+### 2.5 Runner-level compute budgets implemented; frozen study manifest still missing
 
-The preregistration utility is separate from the confirmatory episode entry point. The current confirmatory wrapper does not require a verified preregistration manifest, bind execution to its protocol hash/code revision, or verify a source/split manifest before it runs. Likewise, the generic runner accepts callback functions but does not enforce a shared compute budget or account for RID's candidate search and validation overhead.
+The preregistration utility is separate from the confirmatory episode entry point. The current confirmatory wrapper still does not require a verified preregistration manifest, bind execution to its protocol hash/code revision, or verify a source/split manifest before it runs. The matched runner now enforces candidate count, measurement/query callback counts, wall-clock seconds, and in-process CPU seconds; it records usage and binds the compute-budget digest into the custodian selection. Candidate generation before the runner, GPU/memory, child-process use, peak RSS, energy, and optimizer-step limits remain outside the meter.
 
-The protocol describes matched compute, but the current entry point does not technically guarantee it.
+The current meter enforces only the declared runner-level limits; it does not guarantee full matched compute across all resource dimensions or prove that a caller's candidate-generation work was counted.
 
-**Required correction before confirmatory use:** add a study-level execution entry point that requires a verified, write-once preregistration manifest and exact code revision; validates protocol/data/split/config hashes; rejects a run if any frozen field differs; and writes an immutable run manifest. Add instrumented resource accounting for every arm, including candidate generation, RID discovery, validation, adaptation, and query evaluation. Enforce a prespecified budget or report an explicitly defined overrun/failure outcome. Do not rely on callback claims alone.
+**Required correction before confirmatory use:** add a study-level execution entry point that requires a verified, write-once preregistration manifest and exact code revision; validates protocol/data/split/config hashes; rejects a run if any frozen field differs; and writes an immutable run manifest. Extend the current meter with candidate-generation, GPU/memory, child-process, optimizer-step, and external-service accounting. Enforce a prespecified budget or report an explicitly defined overrun/failure outcome. Do not rely on callback claims alone.
 
 ### 2.6 Retention endpoint alignment gap (still open)
 
@@ -197,7 +197,7 @@ The following must be completed using synthetic fixtures only:
 - production query-label isolation through a separately administered custodian service (client contract and synthetic receipt tests implemented; deployment remains open);
 - candidate and partition hashes recorded in a run manifest;
 - correct cluster mapping and no cross-role identity overlap;
-- matched compute accounting, including RID search and validation overhead;
+- full matched compute accounting across candidate generation, RID search, validation, adaptation, CPU/GPU, memory, and custodian calls (runner-level CPU/wall/callback limits now exist);
 - deterministic replay from a frozen manifest;
 - preservation of exceptions, failures, abstentions and incomplete episodes;
 - rollback and no-mutation tests for rejected/failed candidates;
@@ -221,7 +221,7 @@ These are hard blockers and must be supplied by the research owner, domain exper
 | Retention outcome and margin `epsilon_ret` | BLOCKED — domain justification required |
 | Alpha, multiplicity family and interval procedure | BLOCKED |
 | Development-only nuisance estimates and power simulation | BLOCKED |
-| Episode sizes, seed policy, candidate budget and compute budget | BLOCKED |
+| Episode sizes, seed policy, candidate budget and full hardware compute budget | PARTIAL |
 | Missingness, exclusions, failures and stopping rules | BLOCKED |
 | Frozen code/environment/data-manifest hashes | BLOCKED — only after all prior choices |
 | Independent reviewer and custodian sign-off | BLOCKED |
@@ -276,3 +276,13 @@ The current research branch adds:
 - synthetic tests proving all policy validation completes before custodian release, labelled query batches are rejected by the custodied entry point, and invalid receipts are rejected.
 
 This is an API boundary and synthetic integration test, not a deployed security boundary. Production confirmation still requires a separate custodian service and independently pinned key material.
+
+
+## 10.2 Compute-budget engineering update
+
+The current research branch adds an explicit budget for candidate count, measurement calls, query calls, wall time, and in-process CPU time. Candidate-count and query-call limits are checked before query release; measurement-call and time limits abort the run. The resulting usage record includes the budget digest and callback timing/counters. This is not yet complete hardware accounting or immutable study-manifest enforcement.
+
+
+## 10.3 Resource-accounting update
+
+The current runner enforces and records candidate count, measurement/query callback counts, wall-clock time, and in-process CPU time. The compute-budget hash is included in the frozen query-selection artifact, and query-call capacity is checked before the first query release. This improves reproducibility and prevents unbounded callback counts, but does not replace a complete immutable study run manifest or GPU/memory/child-process accounting.
