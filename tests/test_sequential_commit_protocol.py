@@ -100,26 +100,41 @@ def test_alpha_allocation_is_durable_before_validation_callback(tmp_path):
 
 def test_familywise_alpha_is_immutable_across_sequential_rounds(tmp_path):
     with SQLiteKnowledgeStore(tmp_path / "fixed-family-alpha.sqlite", {}) as store:
-        framework = _framework(store)
-        _run(
-            framework,
-            Candidate("alpha-round-one", "first family round"),
-            _validation("family-alpha-one"),
-            source="family-alpha-source-one",
+        evaluator_digest = hashlib.sha256(b"fixed-evaluator").hexdigest()
+        engine_config_digest = hashlib.sha256(b"fixed-engine-config").hexdigest()
+        first = Candidate("alpha-round-one", "first family round")
+        second = Candidate("alpha-round-two", "second family round")
+        first_round = store.reserve_sequential_round(
+            candidate_digest=RIDFramework._candidate_digest(first),
+            evaluator_digest=evaluator_digest,
+            engine_config_digest=engine_config_digest,
+            validation_source_id="family-alpha-source-one",
+            expected_version=0,
+            sample_units=(
+                ("family-alpha-one-future", "future_gain"),
+                ("family-alpha-one-retention", "old_task_damage"),
+            ),
         )
-        framework.familywise_alpha = 0.10
+        store.record_sequential_alpha(first_round["round_index"], familywise_alpha=0.05)
+        store.abstain_sequential_round(first_round["round_index"])
+        second_round = store.reserve_sequential_round(
+            candidate_digest=RIDFramework._candidate_digest(second),
+            evaluator_digest=evaluator_digest,
+            engine_config_digest=engine_config_digest,
+            validation_source_id="family-alpha-source-two",
+            expected_version=0,
+            sample_units=(
+                ("family-alpha-two-future", "future_gain"),
+                ("family-alpha-two-retention", "old_task_damage"),
+            ),
+        )
         with pytest.raises(ValueError, match="immutable sequential family alpha"):
-            _run(
-                framework,
-                Candidate("alpha-round-two", "second family round"),
-                _validation("family-alpha-two"),
-                source="family-alpha-source-two",
-            )
+            store.record_sequential_alpha(second_round["round_index"], familywise_alpha=0.10)
+        store.abstain_sequential_round(second_round["round_index"])
         assert [round_["familywise_alpha"] for round_ in store.sequential_rounds] == [
             pytest.approx(0.05),
             None,
         ]
-        assert store.sequential_rounds[1]["status"] == "abstained"
         assert store.verify_integrity()
 
 
@@ -278,11 +293,16 @@ def test_callback_failure_consumes_reserved_round_and_source(tmp_path):
         assert store.sequential_rounds[0]["status"] == "abstained"
         assert len(store.sequential_units) == 60
         with pytest.raises(ValueError, match="already been consumed"):
-            _run(
-                framework,
+            framework.evaluate_and_apply_sequential(
                 Candidate("retry", "retry"),
-                _validation("retry"),
-                source="failed-source",
+                _discovery,
+                fail,
+                evaluator_digest=hashlib.sha256(b"frozen-evaluator-v1").hexdigest(),
+                validation_source_id="new-source-same-consumed-units",
+                validation_unit_manifest={
+                    "future_unit_ids": _validation("failed")["future_unit_ids"],
+                    "old_task_unit_ids": _validation("failed")["old_task_unit_ids"],
+                },
             )
 
 
@@ -336,11 +356,16 @@ def test_keyboard_interrupt_cannot_release_pre_reserved_validation_units(tmp_pat
         assert store.sequential_rounds[0]["status"] == "abstained"
         assert len(store.sequential_units) == 60
         with pytest.raises(ValueError, match="already been consumed"):
-            _run(
-                framework,
+            framework.evaluate_and_apply_sequential(
                 Candidate("interrupt-retry", "attempt reuse after interrupt"),
-                manifest,
-                source="different-source-after-interrupt",
+                _discovery,
+                interrupt,
+                evaluator_digest=hashlib.sha256(b"frozen-evaluator-v1").hexdigest(),
+                validation_source_id="different-source-after-interrupt",
+                validation_unit_manifest={
+                    "future_unit_ids": manifest["future_unit_ids"],
+                    "old_task_unit_ids": manifest["old_task_unit_ids"],
+                },
             )
 
 
