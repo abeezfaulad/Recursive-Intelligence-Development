@@ -226,6 +226,7 @@ The following source mapping is a static inspection of the PR branch. It is not 
 - The caller-supplied unit/source IDs are identifiers, not proof of independent clusters, freshness, representative sampling, or provenance.
 - The engine checks observed values against declared ranges; it cannot establish that the ranges cover the target population.
 - Callback closures, mutable globals, imported/native code, remote services, and external side effects are not fully authenticated by the configuration digest.
+- The low-level `apply_sequential_transaction` method checks the supplied engine-configuration digest against frozen metadata, but receives decision parameters (including outcome ranges and retention settings) as separate arguments; it does not independently reconstruct the full engine digest from those arguments. The normal `RIDFramework` path computes/freezes the digest and checks configuration stability, but the store-level guarantee assumes callers do not bypass that framework contract. A stronger store-level refinement would bind the exact gate parameters to the reserved digest or make the low-level commit method inaccessible as a supported public entry point.
 - \`patch_factory\`/commit transforms must be side-effect-free; SQLite cannot roll back external effects.
 - A local transaction proof does not establish multi-host or distributed correctness.
 
