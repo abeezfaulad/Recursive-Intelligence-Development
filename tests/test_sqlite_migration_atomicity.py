@@ -2,6 +2,7 @@
 
 import hashlib
 import math
+import multiprocessing
 import sqlite3
 import subprocess
 import sys
@@ -691,3 +692,73 @@ def test_pre_transaction_constructor_failure_closes_connection(
 
     assert CloseTrackingConnection.was_closed
     assert _database_snapshot(database) == before
+
+
+def _reserve_from_separate_process(
+    database, source_id, future_unit_id, suffix, start_event, result_queue
+):
+    start_event.wait(timeout=15)
+    decision_config = {
+        "confidence_method": "hoeffding",
+        "confidence_z": 1.645,
+        "retention_weight": 1.0,
+        "retention_budget": 0.1,
+        "future_gain_bounds": (0.0, 1.0),
+        "old_task_damage_bounds": (0.0, 0.2),
+    }
+    try:
+        with SQLiteKnowledgeStore(database) as store:
+            store.reserve_sequential_round(
+                candidate_digest=hashlib.sha256(suffix.encode()).hexdigest(),
+                evaluator_digest=hashlib.sha256(b"process-evaluator").hexdigest(),
+                engine_config_digest=hashlib.sha256(b"process-engine").hexdigest(),
+                validation_source_id=source_id,
+                expected_version=0,
+                sample_units=(
+                    (future_unit_id, "future_gain"),
+                    (f"old-process-unit-{suffix}", "old_task_damage"),
+                ),
+                decision_config=decision_config,
+            )
+        result_queue.put(("accepted", suffix))
+    except ValueError as exc:
+        result_queue.put(("rejected", str(exc)))
+    except BaseException as exc:
+        result_queue.put(("error", repr(exc)))
+
+
+@pytest.mark.parametrize("identity_kind", ["source", "unit"])
+def test_separate_processes_cannot_reserve_canonical_equivalent_ids(
+    tmp_path, identity_kind
+):
+    database = str(tmp_path / f"process-reservation-{identity_kind}.sqlite")
+    with SQLiteKnowledgeStore(database, {}):
+        pass
+    context = multiprocessing.get_context("spawn")
+    start_event = context.Event()
+    result_queue = context.Queue()
+    if identity_kind == "source":
+        first = ("Concurrent-Process-Source", "future-process-one", "one")
+        second = ("concurrent-process-source", "future-process-two", "two")
+    else:
+        first = ("process-source-one", "Concurrent-Process-Unit", "one")
+        second = ("process-source-two", "concurrent-process-unit", "two")
+    processes = [
+        context.Process(
+            target=_reserve_from_separate_process,
+            args=(database, *item, start_event, result_queue),
+        )
+        for item in (first, second)
+    ]
+    for process in processes:
+        process.start()
+    start_event.set()
+    results = [result_queue.get(timeout=30) for _ in processes]
+    for process in processes:
+        process.join(timeout=30)
+        assert not process.is_alive()
+        assert process.exitcode == 0
+    assert sorted(result[0] for result in results) == ["accepted", "rejected"]
+    with SQLiteKnowledgeStore(database) as store:
+        assert len(store.sequential_rounds) == 1
+        assert store.verify_integrity()
