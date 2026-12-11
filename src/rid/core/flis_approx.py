@@ -65,6 +65,27 @@ def _up(value: float) -> float:
     return result
 
 
+def _mul_up(left: float, right: float) -> float:
+    """Multiply non-negative finite bounds with outward rounding.
+
+    A positive exact product can underflow to binary64 zero. Preserve a
+    positive upper bound in that case instead of treating it as exact zero.
+    """
+    if (
+        not isfinite(left)
+        or not isfinite(right)
+        or left < 0.0
+        or right < 0.0
+    ):
+        raise ValueError("outward-rounded multiplication requires finite non-negative operands")
+    if left == 0.0 or right == 0.0:
+        return 0.0
+    product = left * right
+    if product == 0.0:
+        return nextafter(0.0, inf)
+    return _up(product)
+
+
 def _add_up(left: float, right: float) -> float:
     return _up(left + right)
 
@@ -340,7 +361,7 @@ def approximate_flis_from_loss_derivatives(
             bound_methods[subset] = "global_operator_norm_taylor"
         if len(members) == 1:
             i = members[0]
-            derivative_uncertainty = _add_up(gradient_errors[i], _up(0.5 * hessian_errors[i][i]))
+            derivative_uncertainty = _add_up(gradient_errors[i], _mul_up(0.5, hessian_errors[i][i]))
         elif len(members) == 2:
             i, j = members
             derivative_uncertainty = hessian_errors[i][j]
