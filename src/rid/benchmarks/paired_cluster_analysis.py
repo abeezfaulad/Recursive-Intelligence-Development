@@ -133,6 +133,43 @@ def analyze_cluster_rows(
     }
 
 
+def analyze_csv_bytes(
+    raw: bytes,
+    *,
+    filename: str = "outcomes.csv",
+    superiority_margin: float,
+    retention_margin: float,
+    alpha: float = 0.05,
+    benefit_bounds: tuple[float, float] = (-1.0, 1.0),
+    retention_bounds: tuple[float, float] = (0.0, 1.0),
+) -> dict:
+    """Analyze the exact byte sequence whose digest is reported."""
+    try:
+        decoded = raw.decode("utf-8-sig")
+    except UnicodeDecodeError as exc:
+        raise ValueError("CSV must be valid UTF-8") from exc
+    reader = csv.DictReader(io.StringIO(decoded, newline=""))
+    required = {"cluster_id", "comparator_loss", "rid_loss", "retention_damage"}
+    if reader.fieldnames is None or len(reader.fieldnames) != len(required) or set(reader.fieldnames) != required:
+        raise ValueError(f"CSV header must contain exactly: {', '.join(sorted(required))}")
+    rows = list(reader)
+    for row_number, row in enumerate(rows, start=2):
+        if None in row or any(row.get(column) is None for column in required):
+            raise ValueError(f"CSV row {row_number} has missing or extra fields")
+    result = analyze_cluster_rows(
+        rows,
+        superiority_margin=superiority_margin,
+        retention_margin=retention_margin,
+        alpha=alpha,
+        benefit_bounds=benefit_bounds,
+        retention_bounds=retention_bounds,
+    )
+    result["input"] = {"filename": filename, "sha256": hashlib.sha256(raw).hexdigest()}
+    return result
+
+
+
+
 def analyze_csv(
     path: str | Path,
     *,
@@ -143,33 +180,15 @@ def analyze_csv(
     retention_bounds: tuple[float, float] = (0.0, 1.0),
 ) -> dict:
     source = Path(path)
-    raw = source.read_bytes()
-    try:
-        decoded = raw.decode("utf-8-sig")
-    except UnicodeDecodeError as exc:
-        raise ValueError("CSV must be valid UTF-8") from exc
-    required = ["cluster_id", "comparator_loss", "rid_loss", "retention_damage"]
-    reader = csv.DictReader(io.StringIO(decoded, newline=""), strict=True)
-    if reader.fieldnames is None or reader.fieldnames != required:
-        raise ValueError(f"CSV header must contain exactly these columns in order: {', '.join(required)}")
-    rows = []
-    try:
-        for line_number, row in enumerate(reader, start=2):
-            if None in row or any(value is None for value in row.values()):
-                raise ValueError(f"CSV row {line_number} has missing or extra fields")
-            rows.append(row)
-    except csv.Error as exc:
-        raise ValueError(f"malformed CSV: {exc}") from exc
-    result = analyze_cluster_rows(
-        rows,
+    return analyze_csv_bytes(
+        source.read_bytes(),
+        filename=source.name,
         superiority_margin=superiority_margin,
         retention_margin=retention_margin,
         alpha=alpha,
         benefit_bounds=benefit_bounds,
         retention_bounds=retention_bounds,
     )
-    result["input"] = {"filename": source.name, "sha256": hashlib.sha256(raw).hexdigest()}
-    return result
 
 
 def main() -> None:
