@@ -202,6 +202,33 @@ For Rollback, the precondition \(w\in V\) ensures the target exists. Only the cu
 
 PR #150 adds a durable sequential-validation reservation/commit path, immutable alpha/configuration/evaluator identities, manifest checks, commit-boundary recomputation, and regression tests. This theorem is the formal contract against which that implementation must be audited.
 
+### 4.4 Code-to-model refinement map for PR #150
+
+The following source mapping is a static inspection of the PR branch. It is not an independent review and does not replace execution of the fault matrix.
+
+| Abstract transition / invariant | Implementation location | Observed enforcement |
+|---|---|---|
+| Reserve | \`src/rid/lkr/sqlite_store.py::reserve_sequential_round\` | \`BEGIN IMMEDIATE\`; checks expected current version; freezes evaluator/configuration digests; rejects reused source IDs; inserts round and complete unit manifest in the same transaction. |
+| Unique units | \`_validated_unit_rows\`, \`_insert_sequential_units\` | Rejects malformed/duplicate IDs and roles; database primary key on \`sequential_units.unit_id\` plus transactional precheck prevents reuse. |
+| AllocateAlpha | \`record_sequential_alpha\` | Separate \`BEGIN IMMEDIATE\` transaction; freezes one familywise alpha in metadata; writes per-claim alpha only once for a still-reserved round; checks the round row count. |
+| Abandon | \`abstain_sequential_round\` | Requires status \`reserved\`; optionally checks returned units against the manifest; changes status to \`abstained\` without deleting consumed IDs. |
+| SequentialCommit | \`apply_sequential_transaction\` | Requires a \`CandidateEvaluation\`; checks candidate/evaluator/configuration identities, stored alpha, manifest, observation counts, recomputes Hoeffding decision from raw observations, compares full evaluation, checks current/expected version, then appends version and marks round committed in one transaction. |
+| OtherAppend | \`apply_transaction\` / \`apply\` | Uses \`BEGIN IMMEDIATE\`, expected-version guard, appends a fresh version ID and updates the current pointer in one transaction. |
+| Rollback | \`rollback\` | Uses \`BEGIN IMMEDIATE\`; verifies the target version/checksum and changes the current pointer without deleting version history. |
+| Reopen integrity | \`verify_integrity\` | Checks version checksums/parent order, sequential alpha schedule, frozen family alpha/evaluator identity, and committed-round to version-parent linkage. |
+| Engine ordering | \`src/rid/engine.py::evaluate_and_apply_sequential\` | Discovery precedes reservation; reservation and alpha persistence precede validation callback; returned unit IDs are checked; commit delegates raw observations and frozen identities to the SQLite transaction. |
+
+**Refinement conclusion.** The inspected code has a direct implementation point for each abstract transition, and the SQL schema supplies primary/unique keys for round, source, unit, and version identities. The alpha allocation is intentionally a separate durable transaction after reservation; the abstract model therefore includes \`AllocateAlpha\` as its own transition. Ordinary commits and rollback are also represented because they can change the current-version pointer while a sequential round is pending.
+
+**Remaining code-level qualifications.**
+
+- The database connection is a local SQLite connection. The argument assumes all writes occur through the store API and does not cover a hostile process directly editing the database file or private connection.
+- The caller-supplied unit/source IDs are identifiers, not proof of independent clusters, freshness, representative sampling, or provenance.
+- The engine checks observed values against declared ranges; it cannot establish that the ranges cover the target population.
+- Callback closures, mutable globals, imported/native code, remote services, and external side effects are not fully authenticated by the configuration digest.
+- \`patch_factory\`/commit transforms must be side-effect-free; SQLite cannot roll back external effects.
+- A local transaction proof does not establish multi-host or distributed correctness.
+
 The theorem does **not** itself certify that every code path satisfies its premises. The implementation audit must verify transaction boundaries, schema uniqueness, transaction isolation, exception/crash behavior, all write paths, and reopen/recovery behavior. CI and fault-injection tests are supporting evidence, not substitutes for this code-to-model refinement proof. SQLite on one local database is not a distributed transaction service, and filesystem/controller corruption is outside the abstract crash model unless separately tested.
 
 ## 5. Remaining proof obligations: what is still genuinely open
