@@ -575,3 +575,88 @@ def test_sequential_api_requires_durable_store_and_sha256_digests(tmp_path):
                 },
             )
         assert store.sequential_rounds == ()
+
+
+def _sequential_digest_for_callbacks(discovery, validation, transform=None):
+    return RIDFramework._sequential_configuration_digest({
+        "confidence_method": "hoeffding",
+        "familywise_alpha": 0.05,
+        "future_gain_bounds": (0.0, 1.0),
+        "old_task_damage_bounds": (0.0, 0.2),
+        "confidence_z": 1.645,
+        "retention_weight": 1.0,
+        "retention_budget": 0.1,
+        "cumulative_retention_budget": None,
+        "retention_reference_id": None,
+        "candidate_commit_transform": transform,
+        "discovery_evaluator": discovery,
+        "validation_evaluator": validation,
+    })
+
+
+def test_sequential_callback_fingerprint_covers_nested_code_and_defaults():
+    def nested_v1(candidate):
+        return (lambda value: value + 1)(candidate)
+
+    def nested_v2(candidate):
+        return (lambda value: value + 2)(candidate)
+
+    assert _sequential_digest_for_callbacks(nested_v1, _validation) != (
+        _sequential_digest_for_callbacks(nested_v2, _validation)
+    )
+
+    def positional_default(candidate, offset=1):
+        return candidate + offset
+
+    def keyword_default(candidate, *, offset=1):
+        return candidate + offset
+
+    def positional_default_changed(candidate, offset=2):
+        return candidate + offset
+
+    def keyword_default_changed(candidate, *, offset=2):
+        return candidate + offset
+
+    assert _sequential_digest_for_callbacks(positional_default, _validation) != (
+        _sequential_digest_for_callbacks(positional_default_changed, _validation)
+    )
+    assert _sequential_digest_for_callbacks(keyword_default, _validation) != (
+        _sequential_digest_for_callbacks(keyword_default_changed, _validation)
+    )
+
+
+def test_sequential_callback_fingerprint_covers_partials_and_callable_instances():
+    from functools import partial
+
+    def evaluator(candidate, scale=1):
+        return candidate * scale
+
+    class StatefulEvaluator:
+        def __init__(self, offset):
+            self.offset = offset
+
+        def __call__(self, candidate):
+            return candidate + self.offset
+
+    assert _sequential_digest_for_callbacks(
+        partial(evaluator, scale=2), _validation
+    ) != _sequential_digest_for_callbacks(
+        partial(evaluator, scale=3), _validation
+    )
+    assert _sequential_digest_for_callbacks(
+        StatefulEvaluator(1), _validation
+    ) != _sequential_digest_for_callbacks(
+        StatefulEvaluator(2), _validation
+    )
+
+
+@pytest.mark.parametrize("bad_collection", ["abcd", b"abcd", {"unit-a": True}])
+@pytest.mark.parametrize("field", ["future_unit_ids", "old_task_unit_ids"])
+def test_sequential_manifest_rejects_non_collection_unit_inputs(bad_collection, field):
+    manifest = {
+        "future_unit_ids": ["future-1", "future-2"],
+        "old_task_unit_ids": ["old-1", "old-2"],
+    }
+    manifest[field] = bad_collection
+    with pytest.raises(ValueError, match="explicit collection"):
+        RIDFramework._sequential_unit_manifest(manifest)
