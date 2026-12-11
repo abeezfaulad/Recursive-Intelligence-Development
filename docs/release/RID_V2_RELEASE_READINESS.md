@@ -398,35 +398,23 @@ Sections 13–15 above are historical audit snapshots and must not be used as th
 
 ## 2026-12-11 finalisation reconciliation — authoritative current state
 
-This section supersedes the historical PR and branch snapshots above for current software integration status. Scientific and legal evidence boundaries remain unchanged.
+This section supersedes historical PR and branch snapshots above for current software integration status. Scientific and legal evidence boundaries remain unchanged.
 
 ### Current mainline
 
 - Main commit: `d8227203082eb256c06f675efdf02a4306d721ff31922cea26ba265a79ee5526`.
-- PR #169 and #171 are merged. PR #173 (FLIS underflow correction) is merged after all four exact-head workflows passed. PR #175 (task-wise retention) is open with CI in progress. PR #161 and PR #172 have stale base commits; PR #159 remains a draft on a research branch.
+- PR #169 and #171 are merged. PR #173 (FLIS underflow correction) is merged after all four exact-head workflows passed. PR #175 (task-wise retention) is open with exact-head CI in progress. PR #161 and #172 have stale base commits; PR #159 remains a draft research-branch PR.
 - Package metadata is aligned at `2.0.0` in `pyproject.toml`, `src/rid/__init__.py`, and `CITATION.cff`.
-- Exact-main Python compatibility, benchmark/tests, PyTorch, optional GCN/GAT, and package-build workflows passed.
-- Exact-main supply-chain/SBOM run [48836766970](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48836766970) completed successfully and its uploaded artifact was inspected. Python, npm, and Rust audit exit-code files are all `0`; the Python CycloneDX SBOM contains 103 components and zero vulnerability records; npm reports zero vulnerabilities across all severities; Rust reports no known advisories. This is a known-advisory snapshot, not a guarantee against unknown or future vulnerabilities.
 - No stable `v2.0.0` tag, GitHub Release, or PyPI publication exists; public PyPI remains at `1.0.0`.
 
 ### Release decision
 
-**Software integration is ready for final documentation and release-control checks; publication is not yet ready.** The outstanding gates are the exact-head supply-chain audit, GitHub main/tag protections, the read-only `RID_PROTECTION_AUDIT_TOKEN` secret, protected `pypi` environment, PyPI Trusted Publisher configuration, exact-tag build/clean-install validation, and explicit owner authorization.
+**Software integration is not yet release-ready.** PR #175 requires exact-head CI and technical review; stale PRs require reconciliation; administrator branch/tag protections, the read-only `RID_PROTECTION_AUDIT_TOKEN` secret, protected `pypi` environment, PyPI Trusted Publisher configuration, exact-tag build/clean-install validation, and explicit owner authorization remain outstanding.
 
-S1–S6 remain NOT PASSED, general F-13 remains open, and independent mathematical/security review remains outstanding. These do not prevent an accurately labelled experimental software release, but they prohibit validated-research, superiority, safety, or production-readiness claims.
+S1–S6 remain NOT PASSED, general F-13 remains open, and independent mathematical/security review remains outstanding. These do not necessarily prevent an accurately labelled experimental software release, but they prohibit validated-research, superiority, safety, or production-readiness claims.
 
 ### Owner/admin actions
 
 Follow [the protected publication runbook](V2_PUBLISH_RUNBOOK.md) to configure GitHub branch protection and the immutable no-bypass `refs/tags/v*` ruleset, create the read-only Actions secret, require a human reviewer for the `pypi` environment, and configure the PyPI Trusted Publisher for `abeezfaulad/Recursive-Intelligence-Development`, workflow `pypi-publish.yml`, environment `pypi`.
 
 Do not create the tag or publish until those settings are verified and the owner explicitly authorizes publication.
-
-
-## 2026-12-11 follow-up — post-FLIS-fix state
-
-- Current main: `d8227203082eb256c06f675efdf02a4306d721ff31922cea26ba265a79ee5526` (PR #173 merged).
-- PR #173 exact-head Python compatibility, benchmark/tests, PyTorch, optional GCN/GAT, and package-build workflows all passed before merge.
-- PR #175 implements one-shot task-wise retention bounds and commit-gate validation. Its sequential SQLite mode is explicitly rejected until task IDs and per-task observations are durably reserved and recomputed in the commit transaction. Follow-up tracked in issue #176.
-- PR #174 was closed unmerged because its base became stale after PR #173; the work was ported onto current main in PR #175.
-- PR #172 and PR #161 still require rebase/retest; PR #159 is a research-only draft and is not a release approval.
-- No V2 tag, GitHub Release, or PyPI publication has been created. Administrator release protections and explicit authorization remain required.
