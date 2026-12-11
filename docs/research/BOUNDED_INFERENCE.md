@@ -108,3 +108,16 @@ recorded inference metadata, candidate-level Bonferroni allocation, and the
 validated two-claim allocation. These tests verify implementation behavior;
 they do not certify a researcher's declared outcome ranges or the experiment's
 independence assumptions.
+
+
+## Durable sequential commit integration
+
+The standalone alpha-spending helper remains useful for calculating one
+round's bounds. Repeated adaptive commits should instead use
+RIDFramework.evaluate_and_apply_sequential with a persistent
+SQLiteKnowledgeStore. The engine reserves a unique source and round, persists
+the alpha allocation before validation, records sampling-unit IDs, and commits
+the knowledge version and round ledger atomically. This local enforcement
+does not prove sample independence, holdout freshness, range validity, or
+target-population representativeness. See
+[the durable sequential validation protocol](../mathematics/DURABLE_SEQUENTIAL_VALIDATION_PROTOCOL.md).

@@ -34,6 +34,8 @@ class KnowledgeStoreProtocol(Protocol):
         patch_factory: Callable[[Mapping[str, Any], int], Mapping[str, Any]],
         *,
         expected_version: int | None = None,
+        retention_weight: float = 1.0,
+        retention_budget: float = float("inf"),
     ) -> KnowledgeVersion:
         """Build a derived patch under the store lock/transaction and append under a version guard.
 
@@ -48,6 +50,8 @@ class KnowledgeStoreProtocol(Protocol):
         patch: Mapping[str, Any],
         *,
         expected_version: int | None = None,
+        retention_weight: float = 1.0,
+        retention_budget: float = float("inf"),
     ) -> KnowledgeVersion:
         """Atomically append a fixed patch guarded by an optional version."""
         ...

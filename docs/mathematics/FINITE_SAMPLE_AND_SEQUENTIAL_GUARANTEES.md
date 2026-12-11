@@ -201,6 +201,13 @@ On the event of Theorem 3.1, every accepted commit has true positive future gain
 
 This theorem is a mathematical design, not a claim that the current RID evaluator implements this schedule. The existing normal-approximation path is not this procedure. A software implementation must persist the round index, allocate alpha before validation, reject reused/adaptively exposed validation observations, and record the sampling-unit identity and bounds. If the candidate batch itself is evaluated on discovery data, batchwise discovery coverage also requires the batch to be fixed before that discovery sample or a separate adaptive-inference correction.
 
+### 3.3 Local SQLite implementation
+
+The repository now includes RIDFramework.evaluate_and_apply_sequential for a persistent SQLiteKnowledgeStore. It durably reserves a round and unique validation source, records the alpha allocation before opening the validation callback, checks candidate/evaluator digests and sampling-unit identifiers, and atomically commits the knowledge version with the consumed-unit ledger. Failed validation and failed commits abstain; reserved rounds are never recycled. See [the implementation protocol](DURABLE_SEQUENTIAL_VALIDATION_PROTOCOL.md) and tests/test_sequential_commit_protocol.py.
+
+This closes the local engineering integration gap, not the scientific assumptions. Unit IDs do not prove independence, source IDs do not prove that a holdout was never exposed, caller-supplied evaluator digests are not independently inspected, and local SQLite is not a distributed transaction service. The guarantee remains conditional on fresh independent bounded sampling and a frozen, correctly identified evaluator.
+
+
 ## 4. Distribution-drift adjustment
 
 Let \(P\) be a reference task distribution and \(Q_t\) the round-\(t\) validation distribution. Define total variation distance by
