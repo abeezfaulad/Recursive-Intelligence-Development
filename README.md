@@ -156,11 +156,12 @@ Hoeffding evaluator requires independent, identically distributed outcomes
 inside valid deterministic ranges. The one-shot RIDFramework modes do not provide time-uniform statistical
 coverage across repeated adaptive rounds. For a durable local commit protocol,
 use RIDFramework.evaluate_and_apply_sequential with SQLiteKnowledgeStore:
-it persists the round and alpha allocation before validation, rejects reused
-source and sampling-unit IDs, and atomically records accepted commits. Its
+it atomically reserves the source and a caller-declared unit manifest before
+validation, freezes one familywise alpha and evaluator identity across rounds,
+and recomputes the sequential decision at commit from raw observations. Its
 statistical guarantee still depends on genuinely fresh independent bounded
-sampling and a correctly frozen evaluator; IDs and caller-supplied digests do
-not prove those scientific assumptions. The standalone sequential_hoeffding_bounds
+sampling and a correctly identified evaluator; IDs and caller-supplied digests
+do not prove those scientific assumptions. The standalone sequential_hoeffding_bounds
 helper remains available for calculations without commit enforcement. See
 [durable sequential validation](docs/mathematics/DURABLE_SEQUENTIAL_VALIDATION_PROTOCOL.md)
 and [bounded inference](docs/research/BOUNDED_INFERENCE.md).
