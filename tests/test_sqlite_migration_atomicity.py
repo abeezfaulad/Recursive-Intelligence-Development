@@ -3,6 +3,8 @@
 import hashlib
 import math
 import sqlite3
+import subprocess
+import sys
 import threading
 from concurrent.futures import ThreadPoolExecutor
 
@@ -567,3 +569,90 @@ def test_verify_integrity_rejects_index_definition_changed_after_open(tmp_path):
     with SQLiteKnowledgeStore(database) as store:
         with pytest.raises(RuntimeError, match="canonical replay index"):
             store.verify_integrity()
+
+
+def test_process_termination_mid_migration_restores_pre_migration_database(tmp_path):
+    database = tmp_path / "crash-during-migration.sqlite"
+    _legacy_database(database, collision=None, has_alpha_columns=True)
+    before = _database_snapshot(database)
+    script = r'''
+import os
+import sqlite3
+import sys
+from rid.lkr.sqlite_store import SQLiteKnowledgeStore
+
+real_connect = sqlite3.connect
+
+class CrashConnection(sqlite3.Connection):
+    def execute(self, sql, parameters=()):
+        result = super().execute(sql, parameters)
+        if "ADD COLUMN protocol_version" in sql:
+            os._exit(73)
+        return result
+
+def crash_connect(*args, **kwargs):
+    kwargs["factory"] = CrashConnection
+    return real_connect(*args, **kwargs)
+
+sqlite3.connect = crash_connect
+SQLiteKnowledgeStore(sys.argv[1])
+'''
+    completed = subprocess.run(
+        [sys.executable, "-c", script, str(database)],
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert completed.returncode == 73, completed.stderr
+    assert _database_snapshot(database) == before
+    with SQLiteKnowledgeStore(database) as reopened:
+        assert reopened.verify_integrity()
+
+
+def test_migration_waits_for_an_existing_writer_then_completes(tmp_path):
+    database = tmp_path / "migration-writer-contention.sqlite"
+    _legacy_database(database, collision=None, has_alpha_columns=True)
+    writer = sqlite3.connect(database, timeout=5, isolation_level=None)
+    writer.execute("BEGIN IMMEDIATE")
+    started = threading.Event()
+    finished = threading.Event()
+    errors = []
+
+    def migrate():
+        started.set()
+        try:
+            with SQLiteKnowledgeStore(database):
+                pass
+        except BaseException as exc:
+            errors.append(exc)
+        finally:
+            finished.set()
+
+    worker = threading.Thread(target=migrate)
+    worker.start()
+    assert started.wait(timeout=5)
+    assert not finished.wait(timeout=0.1)
+    writer.execute("ROLLBACK")
+    writer.close()
+    worker.join(timeout=10)
+    assert not worker.is_alive()
+    assert not errors
+    assert finished.is_set()
+    with SQLiteKnowledgeStore(database) as reopened:
+        assert reopened.verify_integrity()
+
+
+def test_simultaneous_database_initialization_is_serialized(tmp_path):
+    database = tmp_path / "simultaneous-initialization.sqlite"
+    barrier = threading.Barrier(2)
+
+    def initialize():
+        barrier.wait(timeout=10)
+        with SQLiteKnowledgeStore(database, {}) as store:
+            return store.verify_integrity()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(lambda _: initialize(), range(2)))
+    assert results == [True, True]
+    with SQLiteKnowledgeStore(database) as reopened:
+        assert reopened.verify_integrity()
