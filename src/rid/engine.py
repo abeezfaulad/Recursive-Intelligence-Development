@@ -435,6 +435,13 @@ class RIDFramework:
                 candidate_digest=candidate_digest,
                 evaluator_digest=evaluator_digest,
                 sample_units=sample_units,
+                future_gains=gains,
+                old_task_damages=damages,
+                retention_weight=retention_weight,
+                retention_budget=retention_budget,
+                confidence_z=confidence_z,
+                future_gain_bounds=future_gain_bounds,
+                old_task_damage_bounds=old_task_damage_bounds,
             )
         except RetentionBudgetExceeded:
             abstain_round(sample_units)
