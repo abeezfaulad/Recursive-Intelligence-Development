@@ -149,10 +149,9 @@ class SQLiteKnowledgeStore:
                 self._db.execute(
                     "INSERT OR REPLACE INTO metadata VALUES('current_version','0')"
                 )
-            else:
-                # Audit the fully upgraded database before making any part of
-                # the migration durable.
-                self.verify_integrity()
+            # Audit the fully upgraded database (including a newly
+            # initialized root version) before making any part durable.
+            self.verify_integrity()
 
             self._db.execute("COMMIT")
         except BaseException:
