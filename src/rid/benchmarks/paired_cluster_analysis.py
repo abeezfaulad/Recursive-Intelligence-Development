@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import csv
 import hashlib
+import io
 import json
 import math
 from pathlib import Path
@@ -128,6 +129,37 @@ def analyze_cluster_rows(
     }
 
 
+def analyze_csv_bytes(
+    raw: bytes,
+    *,
+    filename: str = "outcomes.csv",
+    superiority_margin: float,
+    retention_margin: float,
+    alpha: float = 0.05,
+    benefit_bounds: tuple[float, float] = (-1.0, 1.0),
+    retention_bounds: tuple[float, float] = (0.0, 1.0),
+) -> dict:
+    """Analyze the exact byte sequence whose digest is reported."""
+    try:
+        decoded = raw.decode("utf-8-sig")
+    except UnicodeDecodeError as exc:
+        raise ValueError("CSV must be valid UTF-8") from exc
+    reader = csv.DictReader(io.StringIO(decoded, newline=""))
+    required = {"cluster_id", "comparator_loss", "rid_loss", "retention_damage"}
+    if reader.fieldnames is None or set(reader.fieldnames) != required:
+        raise ValueError(f"CSV header must contain exactly: {', '.join(sorted(required))}")
+    result = analyze_cluster_rows(
+        reader,
+        superiority_margin=superiority_margin,
+        retention_margin=retention_margin,
+        alpha=alpha,
+        benefit_bounds=benefit_bounds,
+        retention_bounds=retention_bounds,
+    )
+    result["input"] = {"filename": filename, "sha256": hashlib.sha256(raw).hexdigest()}
+    return result
+
+
 def analyze_csv(
     path: str | Path,
     *,
@@ -138,22 +170,15 @@ def analyze_csv(
     retention_bounds: tuple[float, float] = (0.0, 1.0),
 ) -> dict:
     source = Path(path)
-    raw = source.read_bytes()
-    with source.open("r", encoding="utf-8-sig", newline="") as stream:
-        reader = csv.DictReader(stream)
-        required = {"cluster_id", "comparator_loss", "rid_loss", "retention_damage"}
-        if reader.fieldnames is None or not required.issubset(reader.fieldnames):
-            raise ValueError(f"CSV must contain columns: {', '.join(sorted(required))}")
-        result = analyze_cluster_rows(
-            reader,
-            superiority_margin=superiority_margin,
-            retention_margin=retention_margin,
-            alpha=alpha,
-            benefit_bounds=benefit_bounds,
-            retention_bounds=retention_bounds,
-        )
-    result["input"] = {"filename": source.name, "sha256": hashlib.sha256(raw).hexdigest()}
-    return result
+    return analyze_csv_bytes(
+        source.read_bytes(),
+        filename=source.name,
+        superiority_margin=superiority_margin,
+        retention_margin=retention_margin,
+        alpha=alpha,
+        benefit_bounds=benefit_bounds,
+        retention_bounds=retention_bounds,
+    )
 
 
 def main() -> None:
