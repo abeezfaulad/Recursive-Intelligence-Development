@@ -135,7 +135,7 @@ This is a systems theorem, not a claim about probability or model quality. It st
 
 Represent a ledger state as
 \[
-S=(q,\delta,h_{\rm cfg},h_{\rm eval},R,U,Q,C,v),
+S=(q,\delta,h_{\rm cfg},h_{\rm eval},R,U,Q,A,C,v),
 \]
 where:
 
@@ -145,20 +145,28 @@ where:
 - \(R\) maps each round ID to its frozen manifest and one-way status (reserved, committed, or abstained);
 - \(U\) is the set of consumed validation-unit IDs;
 - \(Q\) is the set of consumed validation-source IDs;
+- \(A\) maps allocated rounds to their persisted per-claim alpha values;
 - \(C\) is the set of committed round IDs;
 - \(v\) is the current candidate-state version.
 
-The abstract protocol has three state-changing operations.
+The abstract protocol has four state-changing operations.
 
 **Reserve(t, manifest, hashes).** In one atomic transaction, require \(t=q\), require the frozen hashes and alpha to match, require every manifest unit ID to be well-formed and absent from \(U\), require every source ID to be well-formed and absent from \(Q\), insert the reservation and all consumed IDs, then set \(q\leftarrow q+1\).
 
-**Commit(t, raw, evaluation, parent).** In one atomic transaction, require that round \(t\) is reserved and not finalized, verify that the returned raw unit/source IDs and counts exactly match the reserved manifest, recompute the statistical decision from the stored raw observations and frozen per-claim allocation, require the evaluator result to agree with that recomputation, require \(parent=v\), insert exactly one commit, transition the round to committed, and advance \(v\) by one. If any check fails, the commit transaction aborts without partially inserting a commit or advancing the version.
+**AllocateAlpha(t, delta).** In one atomic transaction, require that round \(t\) is reserved and has no allocation. Require \(0<delta<1\), and require it to equal the ledger's already-frozen familywise alpha if one exists. If none exists, freeze it. Persist
+\[
+\delta_t=\frac{6\delta}{\pi^2t^2},\qquad
+\alpha_t=\frac{3\delta}{\pi^2t^2}
+\]
+for that round. A validation callback may be opened only after this transaction succeeds.
+
+**Commit(t, raw, evaluation, parent).** In one atomic transaction, require that round \(t\) is reserved, has an allocated alpha, and is not finalized; verify that the returned raw unit/source IDs and counts exactly match the reserved manifest, recompute the statistical decision from the stored raw observations and frozen per-claim allocation, require the evaluator result to agree with that recomputation, require \(parent=v\), insert exactly one commit, transition the round to committed, and advance \(v\) by one. If any check fails, the commit transaction aborts without partially inserting a commit or advancing the version.
 
 **Abandon(t).** In one atomic transaction, transition a still-reserved round to abstained without releasing its consumed source or unit IDs. An abstained round cannot be reopened or committed.
 
 ### 4.2 Invariant theorem
 
-**Theorem 4.1 — Ledger invariants.** Suppose (i) the database provides atomic transactions with serialized conflicting writes and crash-atomic commit semantics for the configured local storage model; (ii) all ledger mutations pass exclusively through Reserve, Commit, and Abandon; (iii) uniqueness constraints or equivalent transactional checks enforce unique round IDs, source IDs, unit IDs, and commit IDs; and (iv) commit recomputation uses the frozen observations, ranges, alpha allocation, and evaluator/configuration identities. Then every reachable committed state satisfies:
+**Theorem 4.1 — Ledger invariants.** Suppose (i) the database provides atomic transactions with serialized conflicting writes and crash-atomic commit semantics for the configured local storage model; (ii) all ledger mutations pass exclusively through Reserve, AllocateAlpha, Commit, and Abandon; (iii) uniqueness constraints or equivalent transactional checks enforce unique round IDs, source IDs, unit IDs, and commit IDs; and (iv) commit recomputation uses the frozen observations, ranges, alpha allocation, and evaluator/configuration identities. Then every reachable committed state satisfies:
 
 1. **Immutable policy:** the familywise alpha, configuration identity, and evaluator identity never change after initialization.
 2. **No unit reuse:** no validation-unit or source ID is reserved in two distinct rounds.
@@ -169,13 +177,15 @@ The abstract protocol has three state-changing operations.
 7. **Abort atomicity:** a failed reservation or commit leaves no partial reservation/commit/version write; the pre-existing reservation and its consumed IDs remain durable.
 8. **Replay rejection:** a committed or abstained round cannot be committed again.
 
-**Proof.** Initially, the ledger is created with one immutable policy tuple and empty reservation, unit, source, commit, and version-transition sets, so all invariants hold. Assume they hold before an operation.
+**Proof.** Initially, the ledger is created with no rounds, no consumed units/sources, no alpha allocation, no commits, and version zero; the configuration/evaluator identity is frozen on first reservation and the familywise alpha on first successful allocation. Assume the invariants hold before an operation.
 
-For Reserve, the preconditions require the next round index and unchanged policy tuple. The transaction checks that every new unit ID is absent from \(U\) and every source ID is absent from \(Q\) before inserting the reservation and IDs. Atomicity means either all inserts and the counter advance occur or none do. Thus policy immutability and no-reuse are preserved; no commit or candidate version changes.
+For Reserve, the preconditions require the next round index and unchanged evaluator/configuration identity. The transaction checks that every new unit ID is absent from \(U\) and every source ID is absent from \(Q\) before inserting the reservation and IDs. Atomicity means either all inserts and the counter advance occur or none do. Thus identity immutability and no-reuse are preserved; no alpha allocation, commit, or candidate version changes.
 
-For Commit, the transaction requires a reserved, not-yet-finalized round, exact manifest equality, agreement with recomputation, and a parent version equal to the current version. The uniqueness condition prevents a second commit for the same round. The single atomic transaction either inserts the commit, transitions the round to committed, and advances the version once, or changes none of those commit/version fields. Thus manifest integrity, decision integrity, at-most-once commit, monotonic versioning, abort atomicity, and replay rejection are preserved.
+For AllocateAlpha, the preconditions require an existing reserved round without an allocation. The transaction either freezes the familywise alpha for the first time or checks equality with the previously frozen value. It writes the per-claim allocation exactly once for that round. The formula is a deterministic function of the immutable familywise alpha and the immutable round index, so later rounds cannot change an earlier allocation. Atomicity prevents a partially written allocation.
 
-For Abandon, only a reserved round can transition to abstained. The operation does not delete the reservation or release any source/unit ID, so no-reuse is preserved and the round cannot later satisfy Commit's reserved-state precondition. Atomicity prevents a partially finalized status. By induction over the finite sequence of successful operations, all reachable ledger states satisfy the invariants. \(\square\)
+For Commit, the transaction requires a reserved, alpha-allocated, not-yet-finalized round, exact manifest equality, agreement with recomputation, and a parent version equal to the current version. The uniqueness condition prevents a second commit for the same round. The single atomic transaction either inserts the commit, transitions the round to committed, and advances the version once, or changes none of those commit/version fields. Thus manifest integrity, decision integrity, at-most-once commit, monotonic versioning, abort atomicity, and replay rejection are preserved.
+
+For Abandon, only a reserved round can transition to abstained. The operation does not delete the reservation or release any source/unit ID, so no-reuse is preserved and the round cannot later satisfy AllocateAlpha or Commit's reserved-state precondition. Atomicity prevents a partially finalized status. By induction over the finite sequence of successful operations, all reachable ledger states satisfy the invariants. \(\square\)
 
 ### 4.3 Implementation boundary for PR #150
 
