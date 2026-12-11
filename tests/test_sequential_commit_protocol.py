@@ -1125,3 +1125,47 @@ def test_legacy_identifier_migration_preserves_history_and_blocks_canonical_repl
 
         assert store.sequential_rounds[0]["validation_source_id"] == "Study-Source"
         assert store.verify_integrity()
+
+def test_sequential_commit_rejects_corrupted_persisted_decision_payload(tmp_path):
+    database = tmp_path / "corrupted-decision-payload.sqlite"
+    validation = _validation("payload-corruption")
+    with SQLiteKnowledgeStore(database, {}) as store:
+        framework = _framework(store)
+        original_payload = {}
+
+        def corrupt_after_reservation(_candidate):
+            key = "sequential_decision_config_payload:1"
+            original_payload["value"] = store._db.execute(
+                "SELECT value FROM metadata WHERE key=?", (key,)
+            ).fetchone()[0]
+            # Preserve the frozen digest but make the persisted bytes non-canonical.
+            store._db.execute(
+                "UPDATE metadata SET value=? WHERE key=?",
+                (original_payload["value"] + " ", key),
+            )
+            return validation
+
+        with pytest.raises(RuntimeError, match="decision configuration"):
+            framework.evaluate_and_apply_sequential(
+                Candidate("payload-corruption", "reject corrupted durable config"),
+                _discovery,
+                corrupt_after_reservation,
+                evaluator_digest=hashlib.sha256(b"frozen-evaluator-v1").hexdigest(),
+                validation_source_id="payload-corruption-source",
+                validation_unit_manifest={
+                    "future_unit_ids": validation["future_unit_ids"],
+                    "old_task_unit_ids": validation["old_task_unit_ids"],
+                },
+            )
+
+        assert store.current.version == 0
+        assert len(store.versions) == 1
+        assert store.sequential_rounds[0]["status"] == "abstained"
+        assert store.sequential_rounds[0]["committed_version"] is None
+
+        # Restore the test-only corruption so the database can be integrity-checked.
+        store._db.execute(
+            "UPDATE metadata SET value=? WHERE key=?",
+            (original_payload["value"], "sequential_decision_config_payload:1"),
+        )
+        assert store.verify_integrity()
