@@ -28,6 +28,17 @@ def _canonical(value):
 def _checksum(payload:str)->str:
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
+
+def _canonical_sequential_identifier(value, name):
+    """Return the protocol identity for a source or sampling-unit identifier."""
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"{name} must be a non-empty string")
+    canonical = unicodedata.normalize("NFC", value.strip()).casefold()
+    if not canonical:
+        raise ValueError(f"{name} must remain non-empty after normalization")
+    return canonical
+
+
 class SQLiteKnowledgeStore:
     """Versioned JSON state in SQLite WAL mode with FULL synchronous commits.
 
@@ -55,53 +66,292 @@ class SQLiteKnowledgeStore:
         self.path=str(path)
         Path(self.path).parent.mkdir(parents=True,exist_ok=True)
         self._db=sqlite3.connect(self.path,timeout=30,isolation_level=None)
-        self._db.execute("PRAGMA journal_mode=WAL")
-        self._db.execute("PRAGMA synchronous=FULL")
-        self._db.execute("PRAGMA foreign_keys=ON")
-        self._db.executescript("""
-        CREATE TABLE IF NOT EXISTS versions(
-          version INTEGER PRIMARY KEY,
-          parent_version INTEGER,
-          change_id TEXT NOT NULL,
-          state_json TEXT NOT NULL,
-          checksum TEXT NOT NULL,
-          FOREIGN KEY(parent_version) REFERENCES versions(version)
-        );
-        CREATE TABLE IF NOT EXISTS metadata(key TEXT PRIMARY KEY,value TEXT NOT NULL);
-        CREATE TABLE IF NOT EXISTS sequential_rounds(
-          round_index INTEGER PRIMARY KEY AUTOINCREMENT,
-          candidate_digest TEXT NOT NULL,
-          evaluator_digest TEXT NOT NULL,
-          validation_source_id TEXT NOT NULL UNIQUE,
-          expected_version INTEGER NOT NULL,
-          familywise_alpha REAL,
-          per_claim_alpha REAL,
-          committed_version INTEGER,
-          status TEXT NOT NULL CHECK(status IN ('reserved','committed','abstained'))
-        );
-        CREATE TABLE IF NOT EXISTS sequential_units(
-          unit_id TEXT PRIMARY KEY,
-          round_index INTEGER NOT NULL,
-          role TEXT NOT NULL CHECK(role IN ('future_gain','old_task_damage')),
-          FOREIGN KEY(round_index) REFERENCES sequential_rounds(round_index)
-        );
-        """)
-        round_columns = {
-            row[1] for row in self._db.execute("PRAGMA table_info(sequential_rounds)")
-        }
-        if "familywise_alpha" not in round_columns:
-            self._db.execute("ALTER TABLE sequential_rounds ADD COLUMN familywise_alpha REAL")
-        if "per_claim_alpha" not in round_columns:
-            self._db.execute("ALTER TABLE sequential_rounds ADD COLUMN per_claim_alpha REAL")
-        if "committed_version" not in round_columns:
-            self._db.execute("ALTER TABLE sequential_rounds ADD COLUMN committed_version INTEGER")
-        self._migrate_sequential_alpha_family()
-        self._migrate_sequential_evaluator_identity()
-        if self._db.execute("SELECT COUNT(*) FROM versions").fetchone()[0]==0:
-            if initial_state is None: raise ValueError("initial_state required for a new database")
-            self._insert_initial(initial_state)
-        else:
+        # All constructor initialization after connect is guarded so even
+        # failures before BEGIN IMMEDIATE release the newly opened handle.
+        try:
+            # Connection-local settings are safe before the transaction. The
+            # persistent journal-mode change is deferred until migration commits.
+            self._db.execute("PRAGMA foreign_keys=ON")
+            # All schema and metadata upgrades run in one transaction. In
+            # autocommit mode, executescript() is avoided because it may commit.
+            self._db.execute("BEGIN IMMEDIATE")
+            schema_statements = (
+                """CREATE TABLE IF NOT EXISTS versions(
+                    version INTEGER PRIMARY KEY,
+                    parent_version INTEGER,
+                    change_id TEXT NOT NULL,
+                    state_json TEXT NOT NULL,
+                    checksum TEXT NOT NULL,
+                    FOREIGN KEY(parent_version) REFERENCES versions(version)
+                )""",
+                "CREATE TABLE IF NOT EXISTS metadata(key TEXT PRIMARY KEY,value TEXT NOT NULL)",
+                """CREATE TABLE IF NOT EXISTS sequential_rounds(
+                    round_index INTEGER PRIMARY KEY AUTOINCREMENT,
+                    candidate_digest TEXT NOT NULL,
+                    evaluator_digest TEXT NOT NULL,
+                    validation_source_id TEXT NOT NULL UNIQUE,
+                    expected_version INTEGER NOT NULL,
+                    familywise_alpha REAL,
+                    per_claim_alpha REAL,
+                    committed_version INTEGER,
+                    protocol_version INTEGER NOT NULL DEFAULT 0,
+                    status TEXT NOT NULL CHECK(status IN ('reserved','committed','abstained'))
+                )""",
+                """CREATE TABLE IF NOT EXISTS sequential_units(
+                    unit_id TEXT PRIMARY KEY,
+                    round_index INTEGER NOT NULL,
+                    role TEXT NOT NULL CHECK(role IN ('future_gain','old_task_damage')),
+                    FOREIGN KEY(round_index) REFERENCES sequential_rounds(round_index)
+                )""",
+            )
+            for statement in schema_statements:
+                self._db.execute(statement)
+
+            round_columns = {
+                row[1] for row in self._db.execute("PRAGMA table_info(sequential_rounds)")
+            }
+            if "familywise_alpha" not in round_columns:
+                self._db.execute(
+                    "ALTER TABLE sequential_rounds ADD COLUMN familywise_alpha REAL"
+                )
+            if "per_claim_alpha" not in round_columns:
+                self._db.execute(
+                    "ALTER TABLE sequential_rounds ADD COLUMN per_claim_alpha REAL"
+                )
+            if "committed_version" not in round_columns:
+                self._db.execute(
+                    "ALTER TABLE sequential_rounds ADD COLUMN committed_version INTEGER"
+                )
+            if "protocol_version" not in round_columns:
+                # Existing rows predate decision-configuration binding and remain
+                # explicitly tagged as legacy protocol 0.
+                self._db.execute(
+                    "ALTER TABLE sequential_rounds ADD COLUMN "
+                    "protocol_version INTEGER NOT NULL DEFAULT 0"
+                )
+
+            # These metadata migrations can write rows.  They deliberately
+            # execute inside the same transaction as the schema changes and
+            # canonical identifier backfill below.
+            self._migrate_sequential_alpha_family()
+            self._migrate_sequential_evaluator_identity()
+            self._migrate_sequential_identifier_keys()
+
+            if self._db.execute("SELECT COUNT(*) FROM versions").fetchone()[0] == 0:
+                if initial_state is None:
+                    raise ValueError("initial_state required for a new database")
+                payload = _canonical(dict(initial_state))
+                self._check_payload_size(payload)
+                self._db.execute(
+                    "INSERT INTO versions VALUES(0,NULL,?,?,?)",
+                    ("initial", payload, _checksum(payload)),
+                )
+                self._db.execute(
+                    "INSERT OR REPLACE INTO metadata VALUES('current_version','0')"
+                )
+            # Audit the fully upgraded database (including a newly
+            # initialized root version) before making any part durable.
             self.verify_integrity()
+
+            self._db.execute("COMMIT")
+        except BaseException:
+            # A rollback failure must not prevent handle cleanup. Closing an
+            # active SQLite connection also causes SQLite to roll back any
+            # still-open transaction.
+            try:
+                if self._db.in_transaction:
+                    self._db.execute("ROLLBACK")
+            except BaseException:
+                pass
+            try:
+                self._db.close()
+            except BaseException:
+                pass
+            raise
+
+        # Journal mode is persistent database state, not part of the schema
+        # migration. Change it only after the atomic upgrade has committed.
+        # If post-commit connection setup fails, the migration remains committed,
+        # but the incomplete constructor must still release its SQLite handle.
+        try:
+            self._db.execute("PRAGMA journal_mode=WAL")
+            self._db.execute("PRAGMA synchronous=FULL")
+        except BaseException:
+            try:
+                self._db.close()
+            except BaseException:
+                pass
+            raise
+
+    def _migrate_sequential_identifier_keys(self):
+        """Backfill canonical replay keys inside the constructor transaction.
+
+        This method intentionally owns no transaction boundary: all schema,
+        data, and metadata migrations must commit or roll back together.
+        Historical raw identifiers remain unchanged for auditability.
+        """
+        if not self._db.in_transaction:
+            raise RuntimeError(
+                "sequential identifier migration requires the outer migration transaction"
+            )
+        migrations = (
+            (
+                "sequential_rounds",
+                "validation_source_id",
+                "validation_source_key",
+                "idx_sequential_rounds_source_key",
+                "validation source",
+            ),
+            (
+                "sequential_units",
+                "unit_id",
+                "unit_key",
+                "idx_sequential_units_unit_key",
+                "sampling unit",
+            ),
+        )
+        for table, raw_column, key_column, index_name, label in migrations:
+            columns = {
+                row[1] for row in self._db.execute(f"PRAGMA table_info({table})")
+            }
+            if key_column not in columns:
+                self._db.execute(
+                    f"ALTER TABLE {table} ADD COLUMN {key_column} TEXT"
+                )
+
+            seen = {}
+            updates = []
+            rows = self._db.execute(
+                f"SELECT rowid,{raw_column},{key_column} FROM {table} ORDER BY rowid"
+            ).fetchall()
+            for rowid, raw_value, stored_key in rows:
+                try:
+                    canonical = _canonical_sequential_identifier(raw_value, label)
+                except ValueError as exc:
+                    raise RuntimeError(
+                        f"legacy {label} identifier is invalid; refusing migration"
+                    ) from exc
+                previous = seen.get(canonical)
+                if previous is not None:
+                    raise RuntimeError(
+                        f"legacy {label} canonical identifier collision: "
+                        f"{previous!r} and {raw_value!r}"
+                    )
+                seen[canonical] = raw_value
+                if stored_key is not None and stored_key != canonical:
+                    raise RuntimeError(
+                        f"stored canonical {label} key does not match its historical identifier"
+                    )
+                updates.append((canonical, rowid))
+
+            self._db.executemany(
+                f"UPDATE {table} SET {key_column}=? WHERE rowid=?",
+                updates,
+            )
+            self._db.execute(
+                f"CREATE UNIQUE INDEX IF NOT EXISTS {index_name} "
+                f"ON {table}({key_column})"
+            )
+        self._verify_sequential_identifier_indexes()
+
+    def _verify_sequential_identifier_indexes(self):
+        """Require the canonical replay indexes to have their exact SQLite definition."""
+        for table, key_column, index_name in (
+            (
+                "sequential_rounds",
+                "validation_source_key",
+                "idx_sequential_rounds_source_key",
+            ),
+            (
+                "sequential_units",
+                "unit_key",
+                "idx_sequential_units_unit_key",
+            ),
+        ):
+            quoted_table = '"' + table.replace('"', '""') + '"'
+            listed = self._db.execute(
+                f"PRAGMA index_list({quoted_table})"
+            ).fetchall()
+            matches = [row for row in listed if row[1] == index_name]
+            if len(matches) != 1:
+                raise RuntimeError(
+                    f"canonical replay index {index_name} is missing or ambiguous"
+                )
+            index = matches[0]
+            # index_list: seq, name, unique, origin, partial
+            if index[2] != 1 or index[3] != "c" or index[4] != 0:
+                raise RuntimeError(
+                    f"canonical replay index {index_name} must be a full, "
+                    "unique, explicitly-created index"
+                )
+
+            schema_row = self._db.execute(
+                "SELECT type,tbl_name,sql FROM sqlite_master WHERE name=?",
+                (index_name,),
+            ).fetchone()
+            if (
+                schema_row is None
+                or schema_row[0] != "index"
+                or schema_row[1] != table
+                or not isinstance(schema_row[2], str)
+            ):
+                raise RuntimeError(
+                    f"canonical replay index {index_name} has invalid schema ownership"
+                )
+
+            quoted_index = '"' + index_name.replace('"', '""') + '"'
+            xinfo = self._db.execute(
+                f"PRAGMA index_xinfo({quoted_index})"
+            ).fetchall()
+            key_parts = [row for row in xinfo if row[5] == 1]
+            if len(key_parts) != 1:
+                raise RuntimeError(
+                    f"canonical replay index {index_name} must index exactly one column"
+                )
+            part = key_parts[0]
+            # index_xinfo: seqno, cid, name, desc, coll, key
+            if (
+                part[1] < 0
+                or part[2] != key_column
+                or part[3] != 0
+                or part[4].upper() != "BINARY"
+            ):
+                raise RuntimeError(
+                    f"canonical replay index {index_name} has an unexpected "
+                    "column, expression, sort order, or collation"
+                )
+
+    def _verify_sequential_identifier_keys(self):
+        """Audit canonical replay keys and reject missing or altered identities."""
+        for table, raw_column, key_column, label in (
+            (
+                "sequential_rounds",
+                "validation_source_id",
+                "validation_source_key",
+                "validation source",
+            ),
+            ("sequential_units", "unit_id", "unit_key", "sampling unit"),
+        ):
+            seen = set()
+            rows = self._db.execute(
+                f"SELECT {raw_column},{key_column} FROM {table}"
+            ).fetchall()
+            for raw_value, stored_key in rows:
+                try:
+                    canonical = _canonical_sequential_identifier(raw_value, label)
+                except ValueError as exc:
+                    raise RuntimeError(
+                        f"stored {label} identifier is invalid"
+                    ) from exc
+                if stored_key != canonical:
+                    raise RuntimeError(
+                        f"stored canonical {label} key is missing or inconsistent"
+                    )
+                if canonical in seen:
+                    raise RuntimeError(
+                        f"duplicate canonical {label} identity in sequential ledger"
+                    )
+                seen.add(canonical)
 
     def _migrate_sequential_alpha_family(self):
         """Recover and validate the immutable familywise alpha for older ledgers."""
@@ -325,6 +575,130 @@ class SQLiteKnowledgeStore:
         return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
     @staticmethod
+    def _sequential_decision_config_payload(configuration):
+        """Return the canonical, validated representation of the frozen gate."""
+        if not isinstance(configuration, Mapping):
+            raise TypeError("decision_config must be a mapping")
+        required = {
+            "confidence_method",
+            "confidence_z",
+            "retention_weight",
+            "retention_budget",
+            "future_gain_bounds",
+            "old_task_damage_bounds",
+        }
+        if set(configuration) != required:
+            raise ValueError("decision_config must contain exactly the frozen gate parameters")
+        if configuration["confidence_method"] != "hoeffding":
+            raise ValueError("sequential decision configuration requires Hoeffding confidence")
+
+        def number(value, name, *, allow_infinite=False):
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                raise TypeError(f"{name} must be a real number")
+            value = float(value)
+            if math.isnan(value) or (not allow_infinite and not math.isfinite(value)):
+                raise ValueError(f"{name} must be finite")
+            if (allow_infinite or name in {"confidence_z", "retention_weight"}) and value < 0:
+                raise ValueError(f"{name} must be non-negative")
+            return repr(value)
+
+        def bounds(value, name):
+            if not isinstance(value, (tuple, list)) or len(value) != 2:
+                raise ValueError(f"{name} must contain exactly two finite bounds")
+            lower = number(value[0], f"{name}[0]")
+            upper = number(value[1], f"{name}[1]")
+            # A zero-width interval is valid for bounded inference: its
+            # Hoeffding range width is exactly zero.
+            if float(lower) > float(upper):
+                raise ValueError(f"{name} lower bound must not exceed its upper bound")
+            return [lower, upper]
+
+        return {
+            "confidence_method": "hoeffding",
+            "confidence_z": number(configuration["confidence_z"], "confidence_z"),
+            "retention_weight": number(configuration["retention_weight"], "retention_weight"),
+            "retention_budget": number(
+                configuration["retention_budget"], "retention_budget", allow_infinite=True
+            ),
+            "future_gain_bounds": bounds(
+                configuration["future_gain_bounds"], "future_gain_bounds"
+            ),
+            "old_task_damage_bounds": bounds(
+                configuration["old_task_damage_bounds"], "old_task_damage_bounds"
+            ),
+        }
+
+    @classmethod
+    def _sequential_decision_config_fingerprint(cls, configuration):
+        payload = cls._sequential_decision_config_payload(configuration)
+        encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False)
+        return _checksum(encoded), encoded
+
+    @classmethod
+    def _sequential_decision_config_digest(cls, configuration):
+        """Fingerprint the exact parameters used by the commit-boundary gate."""
+        return cls._sequential_decision_config_fingerprint(configuration)[0]
+
+    @classmethod
+    def _validate_sequential_decision_config_record(cls, round_index, digest, payload):
+        """Check the stored bytes, unique JSON keys, and canonical gate config."""
+        def reject_duplicate_keys(pairs):
+            result = {}
+            for key, value in pairs:
+                if key in result:
+                    raise ValueError(f"duplicate JSON object key: {key!r}")
+                result[key] = value
+            return result
+
+        try:
+            parsed = json.loads(payload, object_pairs_hook=reject_duplicate_keys)
+        except (TypeError, ValueError) as exc:
+            raise RuntimeError(
+                f"sequential round {round_index} decision configuration payload is malformed"
+            ) from exc
+        if not isinstance(parsed, dict):
+            raise RuntimeError(
+                f"sequential round {round_index} decision configuration payload is malformed"
+            )
+        expected = {
+            "confidence_method",
+            "confidence_z",
+            "retention_weight",
+            "retention_budget",
+            "future_gain_bounds",
+            "old_task_damage_bounds",
+        }
+        if set(parsed) != expected or parsed.get("confidence_method") != "hoeffding":
+            raise RuntimeError(
+                f"sequential round {round_index} decision configuration payload is malformed"
+            )
+        try:
+            cls._validate_digest(digest, "stored decision_config_digest")
+            normalized = cls._sequential_decision_config_payload({
+                "confidence_method": parsed["confidence_method"],
+                "confidence_z": float(parsed["confidence_z"]),
+                "retention_weight": float(parsed["retention_weight"]),
+                "retention_budget": float(parsed["retention_budget"]),
+                "future_gain_bounds": tuple(float(v) for v in parsed["future_gain_bounds"]),
+                "old_task_damage_bounds": tuple(float(v) for v in parsed["old_task_damage_bounds"]),
+            })
+            canonical = json.dumps(
+                normalized, sort_keys=True, separators=(",", ":"), allow_nan=False
+            )
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise RuntimeError(
+                f"sequential round {round_index} decision configuration payload is invalid"
+            ) from exc
+        if normalized != parsed or canonical != payload:
+            raise RuntimeError(
+                f"sequential round {round_index} decision configuration payload is not canonical"
+            )
+        if _checksum(canonical) != digest:
+            raise RuntimeError(
+                f"sequential round {round_index} decision configuration digest mismatch"
+            )
+
+    @staticmethod
     def _validate_digest(value, name):
         if (
             not isinstance(value, str)
@@ -338,10 +712,8 @@ class SQLiteKnowledgeStore:
 
     @staticmethod
     def _validate_source_id(value):
-        if not isinstance(value, str) or not value.strip():
-            raise ValueError("validation_source_id must be a non-empty string")
         # Canonical identity prevents Unicode/case variants evading replay checks.
-        return unicodedata.normalize("NFC", value.strip()).casefold()
+        return _canonical_sequential_identifier(value, "validation_source_id")
 
     @staticmethod
     def _validated_unit_rows(round_index, sample_units):
@@ -351,12 +723,10 @@ class SQLiteKnowledgeStore:
             if not isinstance(item, (tuple, list)) or len(item) != 2:
                 raise ValueError("sample_units must contain (unit_id, role) pairs")
             unit_id, role = item
-            if not isinstance(unit_id, str) or not unit_id.strip():
-                raise ValueError("sampling-unit identifiers must be non-empty strings")
             # Canonicalize persisted IDs before uniqueness and replay checks.
-            unit_id = unicodedata.normalize("NFC", unit_id.strip()).casefold()
-            if not unit_id:
-                raise ValueError("sampling-unit identifiers must remain non-empty after normalization")
+            unit_id = _canonical_sequential_identifier(
+                unit_id, "sampling-unit identifier"
+            )
             if role not in {"future_gain", "old_task_damage"}:
                 raise ValueError("sampling-unit role must be future_gain or old_task_damage")
             if unit_id in seen:
@@ -371,9 +741,14 @@ class SQLiteKnowledgeStore:
 
     def reserve_sequential_round(
         self, *, candidate_digest, evaluator_digest, engine_config_digest,
-        validation_source_id, expected_version, sample_units,
+        validation_source_id, expected_version, sample_units, decision_config,
     ):
-        """Durably reserve a frozen candidate/source before validation is opened.
+        """Durably reserve a candidate/source and exact gate configuration.
+
+        decision_config is mandatory for protocol-v1 reservations. The
+        canonical configuration and its digest are persisted atomically with
+        the reservation. Existing protocol-v0 rows remain readable as legacy
+        history, but new reservations never use that protocol.
 
         A reserved round is never recycled. If the process crashes before
         finalization, the source remains consumed and the next reservation
@@ -382,6 +757,9 @@ class SQLiteKnowledgeStore:
         candidate_digest = self._validate_digest(candidate_digest, "candidate_digest")
         evaluator_digest = self._validate_digest(evaluator_digest, "evaluator_digest")
         engine_config_digest = self._validate_digest(engine_config_digest, "engine_config_digest")
+        decision_config_digest, decision_config_payload = (
+            self._sequential_decision_config_fingerprint(decision_config)
+        )
         validation_source_id = self._validate_source_id(validation_source_id)
         if isinstance(expected_version, bool) or not isinstance(expected_version, int) or expected_version < 0:
             raise ValueError("expected_version must be a non-negative integer")
@@ -418,18 +796,32 @@ class SQLiteKnowledgeStore:
                     "engine_config_digest differs from the immutable sequential configuration"
                 )
             used_source = self._db.execute(
-                "SELECT 1 FROM sequential_rounds WHERE validation_source_id=?",
+                "SELECT 1 FROM sequential_rounds WHERE validation_source_key=?",
                 (validation_source_id,),
             ).fetchone()
             if used_source is not None:
                 raise ValueError("validation_source_id has already been consumed")
             cursor = self._db.execute(
                 """INSERT INTO sequential_rounds
-                   (candidate_digest,evaluator_digest,validation_source_id,expected_version,status)
-                   VALUES(?,?,?,?, 'reserved')""",
-                (candidate_digest, evaluator_digest, validation_source_id, expected_version),
+                   (candidate_digest,evaluator_digest,validation_source_id,
+                    validation_source_key,expected_version,protocol_version,status)
+                   VALUES(?,?,?,?,?,1,'reserved')""",
+                (
+                    candidate_digest,
+                    evaluator_digest,
+                    validation_source_id,
+                    validation_source_id,
+                    expected_version,
+                ),
             )
             round_index = int(cursor.lastrowid)
+            self._db.executemany(
+                "INSERT INTO metadata(key,value) VALUES(?,?)",
+                (
+                    (f"sequential_decision_config:{round_index}", decision_config_digest),
+                    (f"sequential_decision_config_payload:{round_index}", decision_config_payload),
+                ),
+            )
             # The complete validation-unit manifest is consumed in the same
             # durable transaction as the source and round reservation. A crash
             # after this point cannot make these units available to another round.
@@ -511,15 +903,17 @@ class SQLiteKnowledgeStore:
         rows = self._validated_unit_rows(round_index, sample_units)
         for unit_id, _round_index, _role in rows:
             used = self._db.execute(
-                "SELECT 1 FROM sequential_units WHERE unit_id=?",
+                "SELECT 1 FROM sequential_units WHERE unit_key=?",
                 (unit_id,),
             ).fetchone()
             if used is not None:
                 raise ValueError(f"sampling unit {unit_id!r} has already been consumed")
         if rows:
             self._db.executemany(
-                "INSERT INTO sequential_units(unit_id,round_index,role) VALUES(?,?,?)",
-                rows,
+                """INSERT INTO sequential_units(unit_id,unit_key,round_index,role)
+                   VALUES(?,?,?,?)""",
+                [(unit_id, unit_id, round_index, role)
+                 for unit_id, round_index, role in rows],
             )
 
     def _verify_reserved_units(self, round_index, sample_units):
@@ -594,6 +988,14 @@ class SQLiteKnowledgeStore:
         candidate_digest = self._validate_digest(candidate_digest, "candidate_digest")
         evaluator_digest = self._validate_digest(evaluator_digest, "evaluator_digest")
         engine_config_digest = self._validate_digest(engine_config_digest, "engine_config_digest")
+        decision_config_digest = self._sequential_decision_config_digest({
+            "confidence_method": "hoeffding",
+            "confidence_z": confidence_z,
+            "retention_weight": retention_weight,
+            "retention_budget": retention_budget,
+            "future_gain_bounds": future_gain_bounds,
+            "old_task_damage_bounds": old_task_damage_bounds,
+        })
         if self._candidate_digest(evaluation.candidate) != candidate_digest:
             raise ValueError("evaluation candidate does not match the frozen candidate digest")
         if isinstance(round_index, bool) or not isinstance(round_index, int) or round_index < 1:
@@ -617,6 +1019,31 @@ class SQLiteKnowledgeStore:
             if frozen_config is None or frozen_config[0] != engine_config_digest:
                 raise ValueError(
                     "engine configuration digest does not match the frozen sequential family"
+                )
+            decision_config_record = self._db.execute(
+                """SELECT digest.value,payload.value
+                   FROM metadata AS digest
+                   JOIN metadata AS payload ON payload.key=?
+                   WHERE digest.key=?""",
+                (
+                    f"sequential_decision_config_payload:{round_index}",
+                    f"sequential_decision_config:{round_index}",
+                ),
+            ).fetchone()
+            if decision_config_record is None:
+                raise RuntimeError(
+                    f"sequential round {round_index} is missing decision configuration metadata"
+                )
+            stored_decision_digest, stored_decision_payload = decision_config_record
+            # Validate the durable record inside this same write transaction.
+            # Rechecking only the digest key would allow a corrupted payload to
+            # survive a successful commit and fail only on a later reopen.
+            self._validate_sequential_decision_config_record(
+                round_index, stored_decision_digest, stored_decision_payload
+            )
+            if stored_decision_digest != decision_config_digest:
+                raise ValueError(
+                    "decision configuration does not match the parameters frozen at reservation"
                 )
             if round_row[3] is None:
                 raise ValueError("sequential round has no pre-validation alpha allocation")
@@ -757,6 +1184,8 @@ class SQLiteKnowledgeStore:
         return self.current
 
     def verify_integrity(self)->bool:
+        self._verify_sequential_identifier_indexes()
+        self._verify_sequential_identifier_keys()
         rows=self._db.execute("SELECT version,parent_version,change_id,state_json,checksum FROM versions ORDER BY version").fetchall()
         known={row[0] for row in rows}
         if not rows or rows[0][0]!=0 or rows[0][1] is not None:
@@ -816,10 +1245,38 @@ class SQLiteKnowledgeStore:
             "SELECT 1 FROM sequential_rounds LIMIT 1"
         ).fetchone() is not None:
             raise RuntimeError("sequential rounds have no immutable evaluator identity")
-        for round_index, expected_version, family_alpha, claim_alpha, status, committed_version in self._db.execute(
+        decision_metadata_keys = set()
+        for round_index, expected_version, family_alpha, claim_alpha, status, committed_version, protocol_version in self._db.execute(
             """SELECT round_index,expected_version,familywise_alpha,per_claim_alpha,
-                      status,committed_version FROM sequential_rounds ORDER BY round_index"""
+                      status,committed_version,protocol_version
+               FROM sequential_rounds ORDER BY round_index"""
         ):
+            digest_key = f"sequential_decision_config:{round_index}"
+            payload_key = f"sequential_decision_config_payload:{round_index}"
+            digest_row = self._db.execute(
+                "SELECT value FROM metadata WHERE key=?", (digest_key,)
+            ).fetchone()
+            payload_row = self._db.execute(
+                "SELECT value FROM metadata WHERE key=?", (payload_key,)
+            ).fetchone()
+            if protocol_version == 0:
+                if digest_row is not None or payload_row is not None:
+                    raise RuntimeError(
+                        f"legacy sequential round {round_index} has unexpected decision metadata"
+                    )
+            elif protocol_version == 1:
+                if digest_row is None or payload_row is None:
+                    raise RuntimeError(
+                        f"sequential round {round_index} is missing decision configuration metadata"
+                    )
+                self._validate_sequential_decision_config_record(
+                    round_index, digest_row[0], payload_row[0]
+                )
+                decision_metadata_keys.update((digest_key, payload_key))
+            else:
+                raise RuntimeError(
+                    f"sequential round {round_index} has unsupported protocol version {protocol_version}"
+                )
             if status not in {"reserved", "committed", "abstained"}:
                 raise RuntimeError(f"invalid sequential status for round {round_index}")
             if (family_alpha is None) != (claim_alpha is None):
@@ -844,6 +1301,14 @@ class SQLiteKnowledgeStore:
                     raise RuntimeError(f"sequential round {round_index} commit/version mismatch")
             elif committed_version is not None:
                 raise RuntimeError(f"non-committed sequential round {round_index} has a commit version")
+        actual_decision_keys = {
+            row[0] for row in self._db.execute(
+                "SELECT key FROM metadata WHERE key LIKE 'sequential_decision_config:%' "
+                "OR key LIKE 'sequential_decision_config_payload:%'"
+            )
+        }
+        if actual_decision_keys != decision_metadata_keys:
+            raise RuntimeError("sequential decision configuration metadata has orphaned or malformed records")
         return True
 
     def backup(self,destination:str|Path):
