@@ -222,13 +222,14 @@ class RIDFramework:
 
     @staticmethod
     def _sequential_configuration_digest(configuration):
-        """Hash the canonical RID-side configuration frozen for a sequential family."""
-        transform = configuration["candidate_commit_transform"]
-        transform_identity = None
-        if transform is not None:
-            function_code = getattr(transform, "__code__", None)
+        """Hash canonical RID settings and the inspectable callback code identities."""
+        def callable_identity(callback):
+            if callback is None:
+                return None
+            function_code = getattr(callback, "__code__", None)
             constants = None
             bytecode_digest = None
+            names = None
             if function_code is not None:
                 constants = [
                     value if isinstance(value, (str, int, float, bool)) or value is None
@@ -236,12 +237,16 @@ class RIDFramework:
                     for value in function_code.co_consts
                 ]
                 bytecode_digest = hashlib.sha256(function_code.co_code).hexdigest()
-            transform_identity = {
-                "module": getattr(transform, "__module__", type(transform).__module__),
-                "qualname": getattr(transform, "__qualname__", type(transform).__qualname__),
+                names = list(function_code.co_names)
+            return {
+                "module": getattr(callback, "__module__", type(callback).__module__),
+                "qualname": getattr(callback, "__qualname__", type(callback).__qualname__),
                 "bytecode_sha256": bytecode_digest,
                 "constants": constants,
+                "names": names,
             }
+
+        transform_identity = callable_identity(configuration["candidate_commit_transform"])
         canonical = {
             "confidence_method": configuration["confidence_method"],
             "familywise_alpha": repr(float(configuration["familywise_alpha"])),
@@ -256,6 +261,8 @@ class RIDFramework:
             ),
             "retention_reference_id": configuration["retention_reference_id"],
             "candidate_commit_transform": transform_identity,
+            "discovery_evaluator": callable_identity(configuration["discovery_evaluator"]),
+            "validation_evaluator": callable_identity(configuration["validation_evaluator"]),
         }
         payload = json.dumps(
             canonical,
@@ -362,6 +369,8 @@ class RIDFramework:
             "cumulative_retention_budget": cumulative_retention_budget,
             "retention_reference_id": retention_reference_id,
             "candidate_commit_transform": commit_transform,
+            "discovery_evaluator": discovery_evaluator,
+            "validation_evaluator": validation_evaluator,
         })
 
         def configuration_unchanged():
@@ -377,6 +386,20 @@ class RIDFramework:
                 and self.cumulative_retention_budget == cumulative_retention_budget
                 and self.retention_reference_id == retention_reference_id
                 and self.candidate_commit_transform is commit_transform
+                and self._sequential_configuration_digest({
+                    "confidence_method": confidence_method,
+                    "familywise_alpha": familywise_alpha,
+                    "future_gain_bounds": future_gain_bounds,
+                    "old_task_damage_bounds": old_task_damage_bounds,
+                    "confidence_z": confidence_z,
+                    "retention_weight": retention_weight,
+                    "retention_budget": retention_budget,
+                    "cumulative_retention_budget": cumulative_retention_budget,
+                    "retention_reference_id": retention_reference_id,
+                    "candidate_commit_transform": commit_transform,
+                    "discovery_evaluator": discovery_evaluator,
+                    "validation_evaluator": validation_evaluator,
+                }) == engine_config_digest
             )
 
         if confidence_method != "hoeffding":
