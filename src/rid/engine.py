@@ -1,5 +1,5 @@
 """Integrated, evaluator-driven RID research loop."""
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 import hashlib
 import json
 from copy import deepcopy
@@ -222,32 +222,147 @@ class RIDFramework:
 
     @staticmethod
     def _sequential_configuration_digest(configuration):
-        """Hash canonical RID settings and the inspectable callback code identities."""
+        """Hash RID settings and inspectable callback implementation identities.
+
+        Python cannot authenticate arbitrary callback behavior: closure cells,
+        mutable globals, native extensions, remote services, and external
+        dependencies remain caller-attested. This fingerprint nevertheless
+        includes nested Python code objects, function defaults, partial
+        arguments, and inspectable callable-instance state.
+        """
+        import functools
+        import types
+
+        def value_identity(value, seen=None):
+            """Return a deterministic, JSON-compatible description of a value."""
+            if seen is None:
+                seen = set()
+            if value is None or isinstance(value, (bool, int, str)):
+                return {"type": type(value).__name__, "value": value}
+            if isinstance(value, float):
+                return {"type": "float", "value": repr(value)}
+            if isinstance(value, bytes):
+                return {"type": "bytes", "hex": value.hex()}
+            if isinstance(value, complex):
+                return {"type": "complex", "value": repr(value)}
+            if isinstance(value, types.CodeType):
+                return code_identity(value)
+
+            object_id = id(value)
+            if object_id in seen:
+                return {"type": type(value).__qualname__, "cycle": True}
+            seen.add(object_id)
+            try:
+                if isinstance(value, tuple):
+                    return {
+                        "type": "tuple",
+                        "items": [value_identity(item, seen) for item in value],
+                    }
+                if isinstance(value, list):
+                    return {
+                        "type": "list",
+                        "items": [value_identity(item, seen) for item in value],
+                    }
+                if isinstance(value, (set, frozenset)):
+                    items = [value_identity(item, seen) for item in value]
+                    items.sort(key=lambda item: json.dumps(item, sort_keys=True, default=str))
+                    return {"type": type(value).__name__, "items": items}
+                if isinstance(value, Mapping):
+                    items = [
+                        (value_identity(key, seen), value_identity(item, seen))
+                        for key, item in value.items()
+                    ]
+                    items.sort(key=lambda pair: json.dumps(pair[0], sort_keys=True, default=str))
+                    return {"type": type(value).__qualname__, "items": items}
+                if isinstance(value, type):
+                    return {
+                        "type": "type",
+                        "module": value.__module__,
+                        "qualname": value.__qualname__,
+                    }
+
+                state = getattr(value, "__dict__", None)
+                slots = {}
+                for cls in type(value).__mro__:
+                    declared = getattr(cls, "__slots__", ())
+                    if isinstance(declared, str):
+                        declared = (declared,)
+                    for name in declared:
+                        if name in {"__dict__", "__weakref__"}:
+                            continue
+                        try:
+                            slots[name] = getattr(value, name)
+                        except AttributeError:
+                            pass
+                if state is not None or slots:
+                    return {
+                        "type": type(value).__module__ + "." + type(value).__qualname__,
+                        "state": value_identity(state or {}, seen),
+                        "slots": value_identity(slots, seen),
+                    }
+                return {
+                    "type": type(value).__module__ + "." + type(value).__qualname__,
+                    "inspectable_state": False,
+                }
+            finally:
+                seen.discard(object_id)
+
+        def code_identity(code):
+            constants = [
+                value_identity(value)
+                for value in code.co_consts
+            ]
+            return {
+                "bytecode_sha256": hashlib.sha256(code.co_code).hexdigest(),
+                "constants": constants,
+                "names": list(code.co_names),
+                "varnames": list(code.co_varnames),
+                "freevars": list(code.co_freevars),
+                "cellvars": list(code.co_cellvars),
+                "argcount": code.co_argcount,
+                "posonlyargcount": code.co_posonlyargcount,
+                "kwonlyargcount": code.co_kwonlyargcount,
+                "flags": code.co_flags,
+                "exceptiontable_sha256": hashlib.sha256(
+                    getattr(code, "co_exceptiontable", b"")
+                ).hexdigest(),
+            }
+
         def callable_identity(callback):
             if callback is None:
                 return None
-            function_code = getattr(callback, "__code__", None)
-            constants = None
-            bytecode_digest = None
-            names = None
-            if function_code is not None:
-                constants = [
-                    repr(value) if isinstance(value, float)
-                    else value if isinstance(value, (str, int, bool)) or value is None
-                    else type(value).__name__
-                    for value in function_code.co_consts
-                ]
-                bytecode_digest = hashlib.sha256(function_code.co_code).hexdigest()
-                names = list(function_code.co_names)
-            return {
+
+            if isinstance(callback, functools.partial):
+                return {
+                    "kind": "functools.partial",
+                    "function": callable_identity(callback.func),
+                    "args": value_identity(callback.args),
+                    "keywords": value_identity(callback.keywords or {}),
+                }
+
+            bound_self = getattr(callback, "__self__", None)
+            function = getattr(callback, "__func__", callback)
+            function_code = getattr(function, "__code__", None)
+
+            if function_code is None and not isinstance(callback, (types.BuiltinFunctionType, types.BuiltinMethodType)):
+                call_method = getattr(type(callback), "__call__", None)
+                function = call_method
+                function_code = getattr(call_method, "__code__", None)
+
+            identity = {
                 "module": getattr(callback, "__module__", type(callback).__module__),
                 "qualname": getattr(callback, "__qualname__", type(callback).__qualname__),
-                "bytecode_sha256": bytecode_digest,
-                "constants": constants,
-                "names": names,
+                "callable_type": type(callback).__module__ + "." + type(callback).__qualname__,
+                "code": code_identity(function_code) if function_code is not None else None,
+                "defaults": value_identity(getattr(function, "__defaults__", None)),
+                "keyword_defaults": value_identity(getattr(function, "__kwdefaults__", None)),
             }
+            if bound_self is not None:
+                identity["bound_instance_state"] = value_identity(bound_self)
+            elif not isinstance(callback, (types.FunctionType, types.BuiltinFunctionType, types.BuiltinMethodType)):
+                identity["callable_instance_state"] = value_identity(callback)
+            return identity
 
-        transform_identity = callable_identity(configuration["candidate_commit_transform"])
         canonical = {
             "confidence_method": configuration["confidence_method"],
             "familywise_alpha": repr(float(configuration["familywise_alpha"])),
@@ -267,7 +382,7 @@ class RIDFramework:
                 else repr(float(configuration["cumulative_retention_budget"]))
             ),
             "retention_reference_id": configuration["retention_reference_id"],
-            "candidate_commit_transform": transform_identity,
+            "candidate_commit_transform": callable_identity(configuration["candidate_commit_transform"]),
             "discovery_evaluator": callable_identity(configuration["discovery_evaluator"]),
             "validation_evaluator": callable_identity(configuration["validation_evaluator"]),
         }
@@ -288,10 +403,22 @@ class RIDFramework:
                 "validation_unit_manifest must declare future_unit_ids and old_task_unit_ids "
                 "before validation is opened"
             )
-        future_ids = tuple(manifest["future_unit_ids"])
-        old_ids = tuple(manifest["old_task_unit_ids"])
-        all_ids = tuple(value.strip() if isinstance(value, str) else value
-                        for value in (*future_ids, *old_ids))
+        future_collection = manifest["future_unit_ids"]
+        old_collection = manifest["old_task_unit_ids"]
+        for name, collection in (
+            ("future_unit_ids", future_collection),
+            ("old_task_unit_ids", old_collection),
+        ):
+            if isinstance(collection, (str, bytes, bytearray, Mapping)) or not isinstance(collection, Sequence):
+                raise ValueError(
+                    f"manifest {name} must be an explicit collection of sampling-unit IDs"
+                )
+        future_ids = tuple(future_collection)
+        old_ids = tuple(old_collection)
+        all_ids = tuple(
+            value.strip() if isinstance(value, str) else value
+            for value in (*future_ids, *old_ids)
+        )
         if len(future_ids) < 2 or len(old_ids) < 2:
             raise ValueError(
                 "validation unit manifest requires at least two IDs for each Hoeffding claim"
