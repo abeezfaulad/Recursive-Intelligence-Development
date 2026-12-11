@@ -200,8 +200,8 @@ No tag or publication is authorised by this status update.
 
 - Current main at the start of this documentation refresh: `a888ad64b787abe5870dd98987d6c2c816feae0c5e2b482e4f6aa8b6211b7471`.
 - PR #173 and #175 remain merged. PR #180 is merged after five exact-head workflows passed.
-- PR #183 merged the P1 correctness remediation: FLIS outward rounding, fresh task-wise validation, and extreme-alpha numerical stability. All exact-head engineering workflows passed before merge. PR #184 adds exact approved-SHA binding to the PyPI publisher and remains under CI.
-- PR #179's original documentation patch contained contradictory historical snapshots and was superseded by this refreshed documentation branch (PR #182).
+- PR #183 merged the P1 correctness remediation: FLIS outward rounding, fresh task-wise validation, and extreme-alpha numerical stability. All exact-head engineering workflows passed before merge. PR #186 merged exact approved-SHA binding to the PyPI publisher.
+- PR #179's original documentation patch contained contradictory historical snapshots and was superseded by the final documentation reconciliation (PR #188).
 - Sequential SQLite task-wise retention remains fail-closed under issue #176. S1–S6 remain NOT PASSED; no research claim is upgraded.
 - No V2 tag or PyPI publication is authorised.
 
@@ -210,7 +210,7 @@ No tag or publication is authorised by this status update.
 
 - Current main: `ef4b6cf8f4639f6768683343a0a9388d67bed36cd4d0e85cdf47d1785c0515cf`.
 - PR #183 is merged. The merged fix covers FLIS positive-subnormal division/multiplication paths, fresh task-wise retention validation, and stable extreme-alpha handling.
-- PR #184 is open for exact approved-release-SHA binding. Do not set `RIDPY_V2_RELEASE_SHA` until an exact release commit is selected and independently audited.
+- PR #186 merged exact approved-release-SHA binding. Set `RIDPY_V2_RELEASE_SHA` only after an exact release commit is selected and independently audited.
 - Sequential SQLite task-wise retention remains fail-closed under issue #176. S1–S6 remain NOT PASSED. No tag or publication is authorised.
 
 
@@ -219,3 +219,14 @@ No tag or publication is authorised by this status update.
 - Current main: `069486daa2788c076aacfb005cf5754dbd00b4b013215e8eeb26ad8e73fa76b8`.
 - PR #186 merged the exact approved-release-SHA check. The publisher now fails closed unless `v2.0.0` resolves to the owner-approved `RIDPY_V2_RELEASE_SHA` value.
 - Administrator configuration and a non-publishing exact-tag test remain outstanding. No tag or publication is authorised.
+
+
+## Final execution update — 2026-12-11
+
+- Current main: `ab5e8e0f86f679928da5d90121dd34d2f92e7aff32cc253b2560f2ab83624eef`.
+- PR #190 merged the synthetic query-custodian client contract and corrected the S1 benefit sign convention. The external custodian service and cryptographic deployment remain unimplemented.
+- PR #192 merged stable alpha calculations for one-shot task-wise and sequential inference; PR #196 extended this to power planning and paired-cluster inference.
+- PR #194 exported the query-custodian protocols. PR #198 merged runner-level candidate/measurement/query count, wall-clock, and process-CPU budgets, partial usage snapshots on budget failure, and a budget hash/value binding in the frozen selection artifact.
+- The compute meter does not cover candidate generation before the runner, GPU/memory, child processes, peak RSS, energy, optimizer-step counts, or external infrastructure costs. A frozen study run manifest is still required.
+- Sequential SQLite task-wise retention remains fail-closed (issue #176). S1–S6 remain NOT PASSED. No confirmatory dataset was accessed and no confirmatory experiment was run.
+- No `v2.0.0` tag or PyPI publication is authorised. The exact release SHA secret, protected PyPI environment, Trusted Publisher configuration, and branch/tag protections require administrator verification. No independent human review is recorded.

@@ -435,7 +435,7 @@ Main is now `954ab6ead812944628c38554f79245990394754512e5613b9dc96cab1fc4662c`. 
 
 - Main at the start of this refresh: `a888ad64b787abe5870dd98987d6c2c816feae0c5e2b482e4f6aa8b6211b7471` (historical pre-PR #183 snapshot).
 - PR #180 is merged; its exact-head Python compatibility, benchmark/tests, optional GCN/GAT, package-build, and multi-language workflows passed.
-- PR #183 merged conservative FLIS subnormal handling, task-wise gates during fresh validation, and stable extreme-alpha quantiles after exact-head CI passed. PR #184 is adding exact approved-release-SHA binding to the PyPI publisher.
+- PR #183 merged conservative FLIS subnormal handling, task-wise gates during fresh validation, and stable extreme-alpha quantiles after exact-head CI passed. PR #186 merged exact approved-release-SHA binding to the PyPI publisher.
 - Sequential SQLite task-wise retention remains explicitly unsupported and fail-closed (issue #176).
 - S1–S6 remain NOT PASSED. The release, if eventually authorised, must be described as experimental software and must not claim scientific superiority.
 - No `v2.0.0` tag or package publication is authorised.
@@ -445,7 +445,7 @@ Main is now `954ab6ead812944628c38554f79245990394754512e5613b9dc96cab1fc4662c`. 
 
 - Current main: `ef4b6cf8f4639f6768683343a0a9388d67bed36cd4d0e85cdf47d1785c0515cf`.
 - PR #183 is merged; the FLIS, validated task-wise retention, and extreme-alpha defects are addressed in main.
-- PR #184 is open for exact SHA binding in the PyPI publisher. Administrator setup of `RIDPY_V2_RELEASE_SHA` remains pending until the release commit is selected and audited.
+- PR #186 merged exact SHA binding in the PyPI publisher. Administrator setup of `RIDPY_V2_RELEASE_SHA` remains pending until the release commit is selected and audited.
 - Sequential SQLite task-wise retention remains fail-closed (issue #176). S1–S6 remain NOT PASSED. No stable tag or publication is authorised.
 
 
@@ -454,3 +454,14 @@ Main is now `954ab6ead812944628c38554f79245990394754512e5613b9dc96cab1fc4662c`. 
 - Current main: `069486daa2788c076aacfb005cf5754dbd00b4b013215e8eeb26ad8e73fa76b8`.
 - PR #186 merged the publisher's exact SHA binding. Owner configuration of `RIDPY_V2_RELEASE_SHA`, protected environment and rulesets, and a non-publishing exact-tag test remain outstanding.
 - No release tag or package publication is authorised.
+
+
+## Final execution update — 2026-12-11
+
+- Current main: `ab5e8e0f86f679928da5d90121dd34d2f92e7aff32cc253b2560f2ab83624eef`.
+- PR #190 merged the synthetic query-custodian client boundary and S1 sign-convention correction; production custodian service and pinned-key deployment remain open.
+- PR #192 and #196 hardened extreme-alpha inference, sequential bounds, power planning, and paired-cluster analysis.
+- PR #194 exported custodian protocols. PR #198 added candidate-count, measurement/query-call, wall-clock and in-process CPU budgets; partial usage snapshots; and a hash-bound budget in the custodian selection artifact.
+- GPU/memory/child-process/energy accounting and a frozen study run manifest remain open. Candidate generation before the runner is not included in the meter.
+- Sequential SQLite task-wise retention remains fail-closed under issue #176. S1–S6 remain NOT PASSED; no confirmatory experiment was run.
+- No `v2.0.0` tag or stable package publication is authorised. Administrator protections and PyPI Trusted Publisher configuration remain unverified. No independent human review is recorded.
