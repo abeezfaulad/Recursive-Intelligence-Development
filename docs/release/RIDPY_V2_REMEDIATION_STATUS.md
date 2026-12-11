@@ -179,3 +179,11 @@ This section supersedes earlier PR/branch snapshots above for current repository
 6. Only after explicit owner authorization, create the protected annotated `v2.0.0` tag and separately authorize publication.
 
 No tag or publication is authorised by this status update.
+
+
+## 2026-12-11 post-merge update — PR #175
+
+- Current main: `954ab6ead812944628c38554f79245990394754512e5613b9dc96cab1fc4662c`.
+- PR #173 (FLIS underflow correction) and PR #175 (one-shot task-wise retention gates) are merged. Each passed Python compatibility, benchmark/tests, PyTorch, optional GCN/GAT, and package-build workflows on its exact PR head.
+- The task-wise evaluator preserves the aggregate gate and adds Bonferroni-adjusted per-task upper bounds. Sequential SQLite validation rejects this configuration until per-task IDs, observations, bounds, and budgets are durably reserved and recomputed inside the transaction; see issue #176.
+- No V2 tag or PyPI publication exists. S1–S6 remain NOT PASSED; general FLIS F-13 and independent mathematical/security review remain outstanding.
