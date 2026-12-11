@@ -601,6 +601,9 @@ def test_sequential_callback_fingerprint_covers_nested_code_and_defaults():
     def nested_v2(candidate):
         return (lambda value: value + 2)(candidate)
 
+    # Equalize the outer callable identity so this assertion exercises the
+    # recursively fingerprinted nested code object rather than its name.
+    nested_v2.__qualname__ = nested_v1.__qualname__
     assert _sequential_digest_for_callbacks(nested_v1, _validation) != (
         _sequential_digest_for_callbacks(nested_v2, _validation)
     )
@@ -617,6 +620,8 @@ def test_sequential_callback_fingerprint_covers_nested_code_and_defaults():
     def keyword_default_changed(candidate, *, offset=2):
         return candidate + offset
 
+    positional_default_changed.__qualname__ = positional_default.__qualname__
+    keyword_default_changed.__qualname__ = keyword_default.__qualname__
     assert _sequential_digest_for_callbacks(positional_default, _validation) != (
         _sequential_digest_for_callbacks(positional_default_changed, _validation)
     )
