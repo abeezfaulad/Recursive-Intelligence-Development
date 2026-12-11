@@ -166,12 +166,12 @@ The abstract protocol has three state-changing operations.
 4. **Monotone version:** each successful commit advances the candidate version by exactly one from its declared parent; stale-parent commits fail.
 5. **Manifest integrity:** a committed round's observed IDs and counts equal its reservation manifest.
 6. **Decision integrity:** the committed decision equals the decision recomputed from the stored raw observations and frozen rule.
-7. **Abort atomicity:** a failed reservation or commit leaves no partial reservation/commit/version write; a previously committed reservation and its consumed IDs remain durable.
+7. **Abort atomicity:** a failed reservation or commit leaves no partial reservation/commit/version write; the pre-existing reservation and its consumed IDs remain durable.
 8. **Replay rejection:** a committed or abstained round cannot be committed again.
 
 **Proof.** Initially, the ledger is created with one immutable policy tuple and empty reservation, unit, source, commit, and version-transition sets, so all invariants hold. Assume they hold before an operation.
 
-For Reserve, the preconditions require the next round index and unchanged policy tuple. The transaction checks that every new unit ID is absent from \\(U\\) and every source ID is absent from \\(Q\\) before inserting the reservation and IDs. Atomicity means either all inserts and the counter advance occur or none do. Thus policy immutability and no-reuse are preserved; no commit or candidate version changes.
+For Reserve, the preconditions require the next round index and unchanged policy tuple. The transaction checks that every new unit ID is absent from \(U\) and every source ID is absent from \(Q\) before inserting the reservation and IDs. Atomicity means either all inserts and the counter advance occur or none do. Thus policy immutability and no-reuse are preserved; no commit or candidate version changes.
 
 For Commit, the transaction requires a reserved, not-yet-finalized round, exact manifest equality, agreement with recomputation, and a parent version equal to the current version. The uniqueness condition prevents a second commit for the same round. The single atomic transaction either inserts the commit, transitions the round to committed, and advances the version once, or changes none of those commit/version fields. Thus manifest integrity, decision integrity, at-most-once commit, monotonic versioning, abort atomicity, and replay rejection are preserved.
 
