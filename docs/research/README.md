@@ -28,9 +28,12 @@ Use this directory for literature reviews, originality audits, research question
 - [GOOD-PCBA intervention adapter](GOODPCBA_INTERVENTION_ADAPTER.md): archived adapter design for a retired benchmark; not an active or supported RID data path.
 - [GOOD-PCBA paired episode callbacks](GOODPCBA_PAIRED_EPISODE_CALLBACKS.md): historical callbacks for a retired benchmark; do not execute or treat as current evidence.
 - [Multi-seed structural episode aggregation](STRUCTURAL_EPISODE_AGGREGATION.md): seed-averaged paired outcomes, equal-cluster and observation-weighted estimands, abstention coverage, and descriptive cluster-bootstrap intervals.
+- [RID theory audit and replacement programme](../mathematics/RID_THEORY_AUDIT_AND_REPLACEMENT_2026-12-10.md): claim-by-claim proof disposition, finite-horizon nonconvex stability theorem, and explicit open obligations.
 - [Independent mathematical review packet](../mathematics/INDEPENDENT_REVIEW_PACKET.md): conditional proof checkpoints, counterexamples, and a preliminary non-exhaustive literature overlap map.
 - [Internal adversarial proof review](../mathematics/INTERNAL_PROOF_REVIEW_2026-12-06.md): M1–M6 proof dispositions, two material findings, the validation fix, and remaining statistical assumptions.
 
 The separate [M1–M6 mathematical specification](../mathematics/M1_M6_FORMAL_SPECIFICATION.md)
 formalises the theorem milestones; its numbering is distinct from the engineering
 execution milestones in M1_M6_EXECUTION_STATUS.md.
+
+- [Six-priority RID theory closure](../mathematics/RID_THEORY_PRIORITY_CLOSURE_2026-12-10.md): graph-to-gradient stability for learned encoders, FLIS tail certificates, sequential inference/commit requirements, recursive potential bounds, and a confirmatory future-task protocol. Conditional mathematics only; current model certificates, sequential integration, independent review, and empirical benefit remain open.

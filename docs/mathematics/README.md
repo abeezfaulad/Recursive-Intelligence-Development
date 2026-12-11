@@ -95,3 +95,13 @@ the protocol.
 
 
 - [S2 conditional local retention bound v2](S2_LOCAL_RETENTION_BOUND_V2.md): standard smoothness/descent-lemma upper bound for one fixed-parameter update, conditional on a valid uniform smoothness constant and a certified old-task gradient-error bound. This is a design utility, not an empirical S2 result or a novel RID theorem.
+
+
+## RID theory audit and nonconvex transfer stability
+
+See [RID theory audit and replacement programme](RID_THEORY_AUDIT_AND_REPLACEMENT_2026-12-10.md) for the claim-by-claim proof ledger, explicit open obligations, and a finite-horizon stability theorem for potentially nonconvex adaptation without a contraction assumption. The theorem remains conditional on uniform gradient smoothness and cross-structure gradient discrepancy; independent review is pending.
+
+
+## Six-priority theory closure
+
+See [RID theory priority closure](RID_THEORY_PRIORITY_CLOSURE_2026-12-10.md) for the learned-encoder graph-to-gradient theorem, certified high-order FLIS tail bound, exact-versus-approximate FLIS decision rule, sequential commit-path requirements, bounded-potential finite-commit theorem, and confirmatory future-task protocol. These are conditional results; the document explicitly records which assumptions are not certified by the current implementation.

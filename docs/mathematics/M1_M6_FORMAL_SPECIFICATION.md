@@ -482,6 +482,8 @@ This is a finite-query deterministic inequality. It is not a population generali
 
 ## 4.7 M4 scope and missing extension
 
+A finite-horizon nonconvex perturbation theorem that removes the contraction/strong-convexity premise is now recorded in [RID theory audit and replacement programme](RID_THEORY_AUDIT_AND_REPLACEMENT_2026-12-10.md). It still requires uniform gradient smoothness and cross-structure gradient discrepancy over the trajectory region; it does not establish the graph-to-gradient bridge for learned RID encoders.
+
 The results above concern regularised linear readouts with a common support-label vector. They do not establish stability for arbitrary ReLU GNNs, attention networks, nonconvex optimisers, stochastic training, or arbitrary task distributions. A population few-shot claim needs a separate task-sampling/generalisation theorem and an explicit relationship between graph/representation distance and the support/query feature distances.
 
 ---
