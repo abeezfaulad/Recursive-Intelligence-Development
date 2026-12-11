@@ -11,6 +11,7 @@ import pytest
 from rid.lkr.sqlite_store import SQLiteKnowledgeStore
 
 
+ENGINE_DIGEST = hashlib.sha256(b"legacy-engine").hexdigest()
 EVALUATOR_DIGEST = hashlib.sha256(b"legacy-evaluator").hexdigest()
 STATE_PAYLOAD = "{}"
 STATE_DIGEST = hashlib.sha256(STATE_PAYLOAD.encode("utf-8")).hexdigest()
