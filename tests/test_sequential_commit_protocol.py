@@ -448,7 +448,6 @@ def test_store_rejects_candidate_changed_after_reservation(tmp_path):
 
 
 def test_store_recomputes_acceptance_instead_of_trusting_forged_evaluation(tmp_path):
-    from dataclasses import replace
     from rid.core.evaluation import evaluate_candidate
 
     with SQLiteKnowledgeStore(tmp_path / "forged-evaluation.sqlite", {}) as store:
@@ -460,10 +459,11 @@ def test_store_recomputes_acceptance_instead_of_trusting_forged_evaluation(tmp_p
         )
         digest = RIDFramework._candidate_digest(candidate)
         evaluator_digest = hashlib.sha256(b"frozen-evaluator-v1").hexdigest()
+        engine_config_digest = hashlib.sha256(b"engine-config").hexdigest()
         reservation = store.reserve_sequential_round(
             candidate_digest=digest,
             evaluator_digest=evaluator_digest,
-            engine_config_digest=hashlib.sha256(b"engine-config").hexdigest(),
+            engine_config_digest=engine_config_digest,
             validation_source_id="forged-source",
             expected_version=0,
             sample_units=units,
@@ -471,28 +471,29 @@ def test_store_recomputes_acceptance_instead_of_trusting_forged_evaluation(tmp_p
         allocation = store.record_sequential_alpha(
             reservation["round_index"], familywise_alpha=0.05
         )
-        gains = [0.20] * 30
+        approved_gains = [0.95] * 30
         damages = [0.001] * 30
-        rejected = evaluate_candidate(
+        approved_evaluation = evaluate_candidate(
             candidate,
-            gains,
+            approved_gains,
             damages,
             confidence_method="hoeffding",
             confidence_alpha=allocation["per_claim_alpha"],
             future_gain_bounds=(0.0, 1.0),
             old_task_damage_bounds=(0.0, 0.2),
         )
-        forged = replace(rejected, accepted=True, reasons=())
+        assert approved_evaluation.accepted
+        substituted_gains = [0.20] * 30
         with pytest.raises(ValueError, match="recomputed validation evidence fails"):
             store.apply_sequential_transaction(
                 reservation["round_index"],
-                forged,
+                approved_evaluation,
                 lambda _state, _version: {"forged_commit": True},
                 candidate_digest=digest,
                 evaluator_digest=evaluator_digest,
-                engine_config_digest=hashlib.sha256(b"engine-config").hexdigest(),
+                engine_config_digest=engine_config_digest,
                 sample_units=units,
-                future_gains=gains,
+                future_gains=substituted_gains,
                 old_task_damages=damages,
                 retention_weight=1.0,
                 retention_budget=0.1,
@@ -530,12 +531,12 @@ def test_in_memory_and_sqlite_stores_reject_forged_accepted_evaluations(tmp_path
     )
 
     memory = VersionedKnowledgeStore({"initial": True})
-    with pytest.raises(ValueError, match="decision is inconsistent"):
+    with pytest.raises(ValueError, match="not issued by evaluate_candidate"):
         memory.apply(forged, {"forged": True})
     assert memory.current.version == 0
 
     with SQLiteKnowledgeStore(tmp_path / "forged-standard-commit.sqlite", {}) as store:
-        with pytest.raises(ValueError, match="decision is inconsistent"):
+        with pytest.raises(ValueError, match="not issued by evaluate_candidate"):
             store.apply(forged, {"forged": True})
         assert store.current.version == 0
 
