@@ -525,10 +525,22 @@ def test_store_recomputes_acceptance_instead_of_trusting_forged_evaluation(tmp_p
 
 
 
-def test_store_rejects_decision_parameter_substitution_after_reservation(tmp_path):
+@pytest.mark.parametrize(
+    ("field", "substituted"),
+    [
+        ("confidence_z", 1.7),
+        ("retention_weight", 0.5),
+        ("retention_budget", 0.2),
+        ("future_gain_bounds", (0.0, 2.0)),
+        ("old_task_damage_bounds", (0.0, 0.3)),
+    ],
+)
+def test_store_rejects_each_decision_parameter_substitution_after_reservation(
+    tmp_path, field, substituted
+):
     from rid.core.evaluation import evaluate_candidate
 
-    with SQLiteKnowledgeStore(tmp_path / "decision-config-freeze.sqlite", {}) as store:
+    with SQLiteKnowledgeStore(tmp_path / f"decision-config-{field}.sqlite", {}) as store:
         candidate = Candidate("decision-config-freeze", "gate config must remain frozen")
         units = tuple(
             (f"decision-future-{i}", "future_gain") for i in range(30)
@@ -542,7 +554,7 @@ def test_store_rejects_decision_parameter_substitution_after_reservation(tmp_pat
             candidate_digest=digest,
             evaluator_digest=evaluator_digest,
             engine_config_digest=engine_config_digest,
-            validation_source_id="decision-config-source",
+            validation_source_id=f"decision-config-source-{field}",
             expected_version=0,
             sample_units=units,
             decision_config=_decision_config(),
@@ -565,6 +577,14 @@ def test_store_rejects_decision_parameter_substitution_after_reservation(tmp_pat
             old_task_damage_bounds=(0.0, 0.2),
         )
         assert evaluation.accepted
+        commit_parameters = {
+            "retention_weight": 1.0,
+            "retention_budget": 0.1,
+            "confidence_z": 1.645,
+            "future_gain_bounds": (0.0, 1.0),
+            "old_task_damage_bounds": (0.0, 0.2),
+        }
+        commit_parameters[field] = substituted
         with pytest.raises(ValueError, match="decision configuration does not match"):
             store.apply_sequential_transaction(
                 reservation["round_index"],
@@ -576,16 +596,117 @@ def test_store_rejects_decision_parameter_substitution_after_reservation(tmp_pat
                 sample_units=units,
                 future_gains=gains,
                 old_task_damages=damages,
-                retention_weight=1.0,
-                retention_budget=0.1,
-                confidence_z=1.645,
-                future_gain_bounds=(0.0, 2.0),
-                old_task_damage_bounds=(0.0, 0.2),
+                **commit_parameters,
             )
         assert store.current.version == 0
         assert store.sequential_rounds[0]["status"] == "reserved"
         store.abstain_sequential_round(reservation["round_index"])
         assert store.verify_integrity()
+
+
+def test_decision_configuration_persists_and_is_audited_after_reopen(tmp_path):
+    database = tmp_path / "decision-config-reopen.sqlite"
+    candidate = Candidate("decision-config-reopen", "persist frozen gate")
+    units = tuple(
+        (f"reopen-future-{i}", "future_gain") for i in range(2)
+    ) + tuple(
+        (f"reopen-retention-{i}", "old_task_damage") for i in range(2)
+    )
+    with SQLiteKnowledgeStore(database, {}) as store:
+        reservation = store.reserve_sequential_round(
+            candidate_digest=RIDFramework._candidate_digest(candidate),
+            evaluator_digest=hashlib.sha256(b"reopen-evaluator").hexdigest(),
+            engine_config_digest=hashlib.sha256(b"reopen-engine").hexdigest(),
+            validation_source_id="reopen-source",
+            expected_version=0,
+            sample_units=units,
+            decision_config=_decision_config(),
+        )
+        round_index = reservation["round_index"]
+        assert store.verify_integrity()
+
+    with SQLiteKnowledgeStore(database, {}) as reopened:
+        assert reopened.verify_integrity()
+        digest = reopened._db.execute(
+            "SELECT value FROM metadata WHERE key=?",
+            (f"sequential_decision_config:{round_index}",),
+        ).fetchone()
+        payload = reopened._db.execute(
+            "SELECT value FROM metadata WHERE key=?",
+            (f"sequential_decision_config_payload:{round_index}",),
+        ).fetchone()
+        assert digest is not None and payload is not None
+        assert reopened.sequential_rounds[0]["status"] == "reserved"
+
+
+@pytest.mark.parametrize("corruption", ["missing_digest", "malformed_digest", "mismatch"])
+def test_integrity_audit_rejects_corrupt_decision_configuration_metadata(
+    tmp_path, corruption
+):
+    database = tmp_path / f"decision-config-corrupt-{corruption}.sqlite"
+    candidate = Candidate("decision-config-corrupt", "audit corrupt metadata")
+    units = (
+        ("corrupt-future-1", "future_gain"),
+        ("corrupt-future-2", "future_gain"),
+        ("corrupt-old-1", "old_task_damage"),
+        ("corrupt-old-2", "old_task_damage"),
+    )
+    with SQLiteKnowledgeStore(database, {}) as store:
+        reservation = store.reserve_sequential_round(
+            candidate_digest=RIDFramework._candidate_digest(candidate),
+            evaluator_digest=hashlib.sha256(b"corrupt-evaluator").hexdigest(),
+            engine_config_digest=hashlib.sha256(b"corrupt-engine").hexdigest(),
+            validation_source_id="corrupt-source",
+            expected_version=0,
+            sample_units=units,
+            decision_config=_decision_config(),
+        )
+        key = f"sequential_decision_config:{reservation['round_index']}"
+        if corruption == "missing_digest":
+            store._db.execute("DELETE FROM metadata WHERE key=?", (key,))
+        elif corruption == "malformed_digest":
+            store._db.execute("UPDATE metadata SET value='not-a-digest' WHERE key=?", (key,))
+        else:
+            store._db.execute("UPDATE metadata SET value=? WHERE key=?", ("0" * 64, key))
+        with pytest.raises(RuntimeError, match="decision configuration"):
+            store.verify_integrity()
+
+
+def test_legacy_sequential_round_is_explicitly_supported_without_decision_metadata(tmp_path):
+    database = tmp_path / "legacy-sequential-protocol.sqlite"
+    candidate = Candidate("legacy-round", "legacy protocol compatibility")
+    units = (
+        ("legacy-future-1", "future_gain"),
+        ("legacy-future-2", "future_gain"),
+        ("legacy-old-1", "old_task_damage"),
+        ("legacy-old-2", "old_task_damage"),
+    )
+    with SQLiteKnowledgeStore(database, {}) as store:
+        reservation = store.reserve_sequential_round(
+            candidate_digest=RIDFramework._candidate_digest(candidate),
+            evaluator_digest=hashlib.sha256(b"legacy-evaluator").hexdigest(),
+            engine_config_digest=hashlib.sha256(b"legacy-engine").hexdigest(),
+            validation_source_id="legacy-source",
+            expected_version=0,
+            sample_units=units,
+            decision_config=_decision_config(),
+        )
+        round_index = reservation["round_index"]
+        store._db.execute(
+            "UPDATE sequential_rounds SET protocol_version=0 WHERE round_index=?",
+            (round_index,),
+        )
+        store._db.execute(
+            "DELETE FROM metadata WHERE key IN (?, ?)",
+            (
+                f"sequential_decision_config:{round_index}",
+                f"sequential_decision_config_payload:{round_index}",
+            ),
+        )
+
+    with SQLiteKnowledgeStore(database, {}) as reopened:
+        assert reopened.verify_integrity()
+        assert reopened.sequential_rounds[0]["round_index"] == round_index
 
 def test_in_memory_and_sqlite_stores_reject_forged_accepted_evaluations(tmp_path):
     from dataclasses import replace
