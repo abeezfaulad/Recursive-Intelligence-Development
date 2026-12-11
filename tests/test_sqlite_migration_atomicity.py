@@ -656,3 +656,38 @@ def test_simultaneous_database_initialization_is_serialized(tmp_path):
     assert results == [True, True]
     with SQLiteKnowledgeStore(database) as reopened:
         assert reopened.verify_integrity()
+
+
+@pytest.mark.parametrize("failing_statement", ["PRAGMA foreign_keys=ON", "BEGIN IMMEDIATE"])
+def test_pre_transaction_constructor_failure_closes_connection(
+    tmp_path, monkeypatch, failing_statement
+):
+    database = tmp_path / "pre-transaction-cleanup.sqlite"
+    _legacy_database(database, collision=None, has_alpha_columns=True)
+    before = _database_snapshot(database)
+    original_connect = sqlite3.connect
+
+    class CloseTrackingConnection(sqlite3.Connection):
+        was_closed = False
+
+        def execute(self, sql, parameters=()):
+            if sql.strip().upper() == failing_statement.upper():
+                raise sqlite3.OperationalError("injected pre-transaction failure")
+            return super().execute(sql, parameters)
+
+        def close(self):
+            type(self).was_closed = True
+            return super().close()
+
+    def connect_tracking(*args, **kwargs):
+        kwargs["factory"] = CloseTrackingConnection
+        return original_connect(*args, **kwargs)
+
+    CloseTrackingConnection.was_closed = False
+    with monkeypatch.context() as patch:
+        patch.setattr(sqlite3, "connect", connect_tracking)
+        with pytest.raises(sqlite3.OperationalError, match="pre-transaction"):
+            SQLiteKnowledgeStore(database)
+
+    assert CloseTrackingConnection.was_closed
+    assert _database_snapshot(database) == before
