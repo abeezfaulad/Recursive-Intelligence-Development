@@ -165,8 +165,14 @@ class SQLiteKnowledgeStore:
 
         # Journal mode is persistent database state, not part of the schema
         # migration. Change it only after the atomic upgrade has committed.
-        self._db.execute("PRAGMA journal_mode=WAL")
-        self._db.execute("PRAGMA synchronous=FULL")
+        # If post-commit connection setup fails, the migration remains committed,
+        # but the incomplete constructor must still release its SQLite handle.
+        try:
+            self._db.execute("PRAGMA journal_mode=WAL")
+            self._db.execute("PRAGMA synchronous=FULL")
+        except BaseException:
+            self._db.close()
+            raise
 
     def _migrate_sequential_identifier_keys(self):
         """Backfill canonical replay keys inside the constructor transaction.
@@ -237,6 +243,74 @@ class SQLiteKnowledgeStore:
                 f"CREATE UNIQUE INDEX IF NOT EXISTS {index_name} "
                 f"ON {table}({key_column})"
             )
+            self._verify_sequential_identifier_indexes()
+
+    def _verify_sequential_identifier_indexes(self):
+        """Require the canonical replay indexes to have their exact SQLite definition."""
+        for table, key_column, index_name in (
+            (
+                "sequential_rounds",
+                "validation_source_key",
+                "idx_sequential_rounds_source_key",
+            ),
+            (
+                "sequential_units",
+                "unit_key",
+                "idx_sequential_units_unit_key",
+            ),
+        ):
+            quoted_table = '"' + table.replace('"', '""') + '"'
+            listed = self._db.execute(
+                f"PRAGMA index_list({quoted_table})"
+            ).fetchall()
+            matches = [row for row in listed if row[1] == index_name]
+            if len(matches) != 1:
+                raise RuntimeError(
+                    f"canonical replay index {index_name} is missing or ambiguous"
+                )
+            index = matches[0]
+            # index_list: seq, name, unique, origin, partial
+            if index[2] != 1 or index[3] != "c" or index[4] != 0:
+                raise RuntimeError(
+                    f"canonical replay index {index_name} must be a full, "
+                    "unique, explicitly-created index"
+                )
+
+            schema_row = self._db.execute(
+                "SELECT type,tbl_name,sql FROM sqlite_master WHERE name=?",
+                (index_name,),
+            ).fetchone()
+            if (
+                schema_row is None
+                or schema_row[0] != "index"
+                or schema_row[1] != table
+                or not isinstance(schema_row[2], str)
+            ):
+                raise RuntimeError(
+                    f"canonical replay index {index_name} has invalid schema ownership"
+                )
+
+            quoted_index = '"' + index_name.replace('"', '""') + '"'
+            xinfo = self._db.execute(
+                f"PRAGMA index_xinfo({quoted_index})"
+            ).fetchall()
+            key_parts = [row for row in xinfo if row[5] == 1]
+            if len(key_parts) != 1:
+                raise RuntimeError(
+                    f"canonical replay index {index_name} must index exactly one column"
+                )
+            part = key_parts[0]
+            # index_xinfo: seqno, cid, name, desc, coll, key
+            if (
+                part[1] < 0
+                or part[2] != key_column
+                or part[3] != 0
+                or part[4].upper() != "BINARY"
+            ):
+                raise RuntimeError(
+                    f"canonical replay index {index_name} has an unexpected "
+                    "column, expression, sort order, or collation"
+                )
 
     def _verify_sequential_identifier_keys(self):
         """Audit canonical replay keys and reject missing or altered identities."""
@@ -1084,6 +1158,7 @@ class SQLiteKnowledgeStore:
         return self.current
 
     def verify_integrity(self)->bool:
+        self._verify_sequential_identifier_indexes()
         self._verify_sequential_identifier_keys()
         rows=self._db.execute("SELECT version,parent_version,change_id,state_json,checksum FROM versions ORDER BY version").fetchall()
         known={row[0] for row in rows}
