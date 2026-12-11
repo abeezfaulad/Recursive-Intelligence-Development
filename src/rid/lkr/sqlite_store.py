@@ -359,6 +359,10 @@ class SQLiteKnowledgeStore:
                 raise ValueError("sampling-unit identifiers must be unique within a round")
             seen.add(unit_id)
             rows.append((unit_id, round_index, role))
+        if not rows or {row[2] for row in rows} != {"future_gain", "old_task_damage"}:
+            raise ValueError(
+                "validation manifest must reserve at least one unit for each claim"
+            )
         return rows
 
     def reserve_sequential_round(
