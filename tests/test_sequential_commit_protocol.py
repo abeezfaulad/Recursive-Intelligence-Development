@@ -456,6 +456,40 @@ def test_store_recomputes_acceptance_instead_of_trusting_forged_evaluation(tmp_p
         assert len(store.sequential_units) == 60
 
 
+def test_in_memory_and_sqlite_stores_reject_forged_accepted_evaluations(tmp_path):
+    from dataclasses import replace
+    from rid.core.evaluation import evaluate_candidate
+    from rid.lkr.store import VersionedKnowledgeStore
+
+    candidate = Candidate("forged-store-evaluation", "forged store commit")
+    valid = evaluate_candidate(
+        candidate,
+        [0.95] * 30,
+        [0.001] * 30,
+        confidence_method="hoeffding",
+        confidence_alpha=0.05,
+        future_gain_bounds=(0.0, 1.0),
+        old_task_damage_bounds=(0.0, 0.2),
+    )
+    forged = replace(
+        valid,
+        future_gain_lcb=-99.0,
+        conservative_net_gain=-100.0,
+        accepted=True,
+        reasons=(),
+    )
+
+    memory = VersionedKnowledgeStore({"initial": True})
+    with pytest.raises(ValueError, match="decision is inconsistent"):
+        memory.apply(forged, {"forged": True})
+    assert memory.current.version == 0
+
+    with SQLiteKnowledgeStore(tmp_path / "forged-standard-commit.sqlite", {}) as store:
+        with pytest.raises(ValueError, match="decision is inconsistent"):
+            store.apply(forged, {"forged": True})
+        assert store.current.version == 0
+
+
 def test_sequential_api_requires_durable_store_and_sha256_digests(tmp_path):
     in_memory = RIDFramework(
         {},
