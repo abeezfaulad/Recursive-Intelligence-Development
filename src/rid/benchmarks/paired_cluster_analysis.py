@@ -11,6 +11,8 @@ import csv
 import hashlib
 import json
 import math
+import io
+import unicodedata
 from pathlib import Path
 from typing import Iterable
 
@@ -71,8 +73,11 @@ def analyze_cluster_rows(
         cluster = row.get("cluster_id", "")
         if not isinstance(cluster, str) or not cluster.strip():
             raise ValueError(f"row {index}: cluster_id must be non-empty")
+        cluster = unicodedata.normalize("NFC", cluster.strip()).casefold()
+        if not cluster:
+            raise ValueError(f"row {index}: cluster_id must be non-empty after normalization")
         if cluster in seen:
-            raise ValueError(f"duplicate cluster_id {cluster!r}; aggregate nested observations first")
+            raise ValueError(f"duplicate cluster_id {cluster!r} after NFC/casefold normalization; aggregate nested observations first")
         seen.add(cluster)
         comparator = _finite(row.get("comparator_loss"), "comparator_loss")
         rid = _finite(row.get("rid_loss"), "rid_loss")
@@ -139,19 +144,30 @@ def analyze_csv(
 ) -> dict:
     source = Path(path)
     raw = source.read_bytes()
-    with source.open("r", encoding="utf-8-sig", newline="") as stream:
-        reader = csv.DictReader(stream)
-        required = {"cluster_id", "comparator_loss", "rid_loss", "retention_damage"}
-        if reader.fieldnames is None or not required.issubset(reader.fieldnames):
-            raise ValueError(f"CSV must contain columns: {', '.join(sorted(required))}")
-        result = analyze_cluster_rows(
-            reader,
-            superiority_margin=superiority_margin,
-            retention_margin=retention_margin,
-            alpha=alpha,
-            benefit_bounds=benefit_bounds,
-            retention_bounds=retention_bounds,
-        )
+    try:
+        decoded = raw.decode("utf-8-sig")
+    except UnicodeDecodeError as exc:
+        raise ValueError("CSV must be valid UTF-8") from exc
+    required = ["cluster_id", "comparator_loss", "rid_loss", "retention_damage"]
+    reader = csv.DictReader(io.StringIO(decoded, newline=""), strict=True)
+    if reader.fieldnames is None or reader.fieldnames != required:
+        raise ValueError(f"CSV header must contain exactly these columns in order: {', '.join(required)}")
+    rows = []
+    try:
+        for line_number, row in enumerate(reader, start=2):
+            if None in row or any(value is None for value in row.values()):
+                raise ValueError(f"CSV row {line_number} has missing or extra fields")
+            rows.append(row)
+    except csv.Error as exc:
+        raise ValueError(f"malformed CSV: {exc}") from exc
+    result = analyze_cluster_rows(
+        rows,
+        superiority_margin=superiority_margin,
+        retention_margin=retention_margin,
+        alpha=alpha,
+        benefit_bounds=benefit_bounds,
+        retention_bounds=retention_bounds,
+    )
     result["input"] = {"filename": source.name, "sha256": hashlib.sha256(raw).hexdigest()}
     return result
 
