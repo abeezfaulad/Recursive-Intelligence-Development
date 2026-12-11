@@ -37,6 +37,27 @@ their existing sequential rounds. Such rows remain readable as legacy
 history; they are not silently upgraded to v1 and do not acquire a fabricated
 decision configuration. All new reservations use protocol v1.
 
+## Identifier identity across upgrades
+
+Source IDs and sampling-unit IDs use the same replay identity:
+Unicode NFC normalization, trimming surrounding whitespace, then Unicode
+case-folding. The SQLite ledger stores this identity in dedicated unique-key
+columns while retaining each historical raw identifier unchanged.
+
+On upgrade, the store backfills those keys in one SQLite transaction. It
+checks the complete legacy source and unit populations before committing the
+unique indexes. If two historical values collapse to the same canonical
+identity (including case-only or composed/decomposed Unicode variants), the
+migration raises an error and rolls back its schema and data changes. It does
+not merge, delete, or rewrite historical evidence. The operator must resolve
+the historical ambiguity explicitly before reopening the ledger.
+
+All new reservations query and insert against the canonical unique keys, so a
+legacy identifier remains consumed even when a later caller supplies a
+different case, surrounding whitespace, or canonically equivalent Unicode
+spelling. Integrity verification also recomputes every stored key from its
+preserved raw identifier and rejects missing or inconsistent keys.
+
 These checks detect missing, malformed, or accidentally mismatched metadata.
 SQLite metadata and SHA-256 values are not an external trust anchor: a party
 able to maliciously rewrite the database can rewrite both the payload and its
