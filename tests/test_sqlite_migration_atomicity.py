@@ -124,6 +124,14 @@ def _database_snapshot(path):
         database_settings = (
             db.execute("PRAGMA journal_mode").fetchone()[0],
             db.execute("PRAGMA user_version").fetchone()[0],
+            db.execute("PRAGMA application_id").fetchone()[0],
+            db.execute("PRAGMA auto_vacuum").fetchone()[0],
+            db.execute("PRAGMA page_size").fetchone()[0],
+            db.execute("PRAGMA encoding").fetchone()[0],
+            db.execute("PRAGMA schema_version").fetchone()[0],
+            db.execute("PRAGMA freelist_count").fetchone()[0],
+            tuple(db.execute("PRAGMA foreign_key_check").fetchall()),
+            db.execute("PRAGMA integrity_check").fetchone()[0],
         )
         schema = tuple(
             db.execute(
@@ -143,8 +151,10 @@ def _database_snapshot(path):
             table_info[name] = tuple(
                 db.execute(f"PRAGMA table_info({quoted})").fetchall()
             )
+            # Sorting fetched rows in Python supports WITHOUT ROWID tables
+            # and avoids relying on an implicit rowid ordering.
             tables[name] = tuple(
-                db.execute(f"SELECT * FROM {quoted} ORDER BY rowid").fetchall()
+                sorted(db.execute(f"SELECT * FROM {quoted}").fetchall(), key=repr)
             )
         return database_settings, schema, table_info, tables
 
