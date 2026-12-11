@@ -403,3 +403,19 @@ def test_binary_logistic_affine_certificate_bounds_third_tensor_contractions():
 def test_binary_logistic_affine_certificate_rejects_integer_float_overflow():
     with pytest.raises(ValueError, match="must be finite"):
         binary_logistic_affine_third_derivative_bound([[10**400]])
+
+
+def test_singleton_hessian_error_bound_does_not_underflow_to_zero():
+    smallest_positive = float.fromhex("0x0.0000000000001p-1022")
+    result = approximate_flis_from_loss_derivatives(
+        [0.0],
+        [[0.0]],
+        third_derivative_bound=0.0,
+        subsets=[(0,)],
+        gradient_error_bounds=[0.0],
+        hessian_error_bounds=[[smallest_positive]],
+    )
+    bound = result.absolute_error_bounds[frozenset({0})]
+    assert bound > 0.0
+    assert bound >= smallest_positive
+
