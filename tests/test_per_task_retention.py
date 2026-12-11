@@ -129,3 +129,36 @@ def test_engine_wires_task_identified_samples_into_candidate_gate():
     )[0]
     assert not result.accepted
     assert "per_task_retention_budget_exceeded:task-a" in result.reasons
+
+
+def test_store_refuses_commit_when_any_protected_task_exceeds_its_budget():
+    from rid.lkr.store import VersionedKnowledgeStore
+
+    store = VersionedKnowledgeStore({"stable": True})
+    result = evaluate_candidate(
+        _candidate(),
+        [1.0] * 20,
+        [0.0] * 20,
+        retention_budget=0.5,
+        per_task_old_task_damage_samples={"task-a": [0.4] * 20},
+        per_task_retention_budgets={"task-a": 0.2},
+    )
+    with pytest.raises(ValueError, match="failed evaluation gates"):
+        store.apply(result, {"changed": True})
+    assert store.current.version == 0
+
+
+def test_store_commits_when_all_protected_tasks_pass():
+    from rid.lkr.store import VersionedKnowledgeStore
+
+    store = VersionedKnowledgeStore({"stable": True})
+    result = evaluate_candidate(
+        _candidate(),
+        [1.0] * 20,
+        [0.0] * 20,
+        retention_budget=0.5,
+        per_task_old_task_damage_samples={"task-a": [0.02] * 20},
+        per_task_retention_budgets={"task-a": 0.2},
+    )
+    committed = store.apply(result, {"changed": True})
+    assert committed.version == 1
