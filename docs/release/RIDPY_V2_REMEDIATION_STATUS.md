@@ -150,3 +150,32 @@ This file records the historical remediation work and exact-head evidence above.
 - PR #144 prepares stable `2.0.0` metadata, the V2 API compatibility contract, migration notes, and a guarded manual PyPI Trusted Publishing workflow. It does not create a tag or publish.
 - The stable release remains blocked on administrator-configured branch protection and release-tag ruleset, the read-only `RID_PROTECTION_AUDIT_TOKEN` secret, the protected `pypi` environment, PyPI Trusted Publisher configuration, exact-head CI/review, and explicit owner authorization.
 - S1–S6 remain NOT PASSED; general F-13 remains open; independent mathematical/security review remains outstanding.
+
+
+## 2026-12-11 mainline reconciliation — current authoritative software status
+
+This section supersedes earlier PR/branch snapshots above for current repository integration status. Historical research findings and limitations remain unchanged.
+
+- **Main:** `d8227203082eb256c06f675efdf02a4306d721ff31922cea26ba265a79ee5526`.
+- **Integration:** PR #169 and #171 are merged. PR #173 (FLIS underflow correction) is also merged after all four exact-head workflows passed. PR #175 (task-wise retention) is open with CI in progress. PR #161 (Rust dependency update) and PR #172 (older release-doc snapshot) have stale base commits; PR #159 remains a draft on a research branch.
+- **Package metadata:** `pyproject.toml`, `src/rid/__init__.py`, and `CITATION.cff` are aligned at `2.0.0`.
+- **Publication:** no `v2.0.0` tag, GitHub Release, or PyPI upload has been created. Public PyPI remains at `1.0.0`.
+- **Administration:** main branch protection, a no-bypass immutable `refs/tags/v*` ruleset, the read-only `RID_PROTECTION_AUDIT_TOKEN` Actions secret, the protected `pypi` environment, and the PyPI Trusted Publisher identity remain owner/admin actions.
+- **Research:** S1–S6 remain NOT PASSED; general F-13 remains open; independent mathematical and security review remain outstanding. A software release must be labelled experimental and must not claim validated research, superiority, or production readiness.
+
+### Follow-up fixes
+
+- PR #173 fixed the positive-subnormal multiplication underflow in the singleton FLIS uncertainty path. All four exact-head workflows passed before merge.
+- PR #175 adds one-shot per-task retention upper bounds and revalidates the resulting decision at the store gate. Its sequential SQLite path is deliberately fail-closed pending durable task-identity and per-task evidence binding; see issue #176.
+- PR #174 was closed unmerged after its base became stale. Its changes were ported to current main in PR #175.
+
+### Remaining sequence
+
+1. Complete exact-head CI and adversarial review for PR #175.
+2. Rebase/retest the stale Rust dependency PR #161 and the documentation reconciliation PR #172 (or replace the latter with the current documentation branch).
+3. Keep PR #159 as a research-branch proof register until reconciled and independently reviewed.
+4. Verify GitHub branch/tag protections, PyPI environment and Trusted Publisher settings.
+5. Recheck exact main SHA, package artifacts, clean installation and non-publishing release workflow.
+6. Only after explicit owner authorization, create the protected annotated `v2.0.0` tag and separately authorize publication.
+
+No tag or publication is authorised by this status update.
