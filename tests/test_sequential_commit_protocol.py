@@ -115,6 +115,38 @@ def test_familywise_alpha_is_immutable_across_sequential_rounds(tmp_path):
         assert store.verify_integrity()
 
 
+def test_evaluator_digest_is_strict_and_immutable_across_rounds(tmp_path):
+    with SQLiteKnowledgeStore(tmp_path / "fixed-evaluator.sqlite", {}) as store:
+        framework = _framework(store)
+        _run(
+            framework,
+            Candidate("evaluator-round-one", "first evaluator round"),
+            _validation("evaluator-one"),
+            source="evaluator-source-one",
+        )
+        with pytest.raises(ValueError, match="immutable sequential evaluator identity"):
+            framework.evaluate_and_apply_sequential(
+                Candidate("evaluator-round-two", "second evaluator round"),
+                _discovery,
+                lambda _candidate: _validation("evaluator-two"),
+                evaluator_digest=hashlib.sha256(b"different-evaluator").hexdigest(),
+                validation_source_id="evaluator-source-two",
+            )
+        assert len(store.sequential_rounds) == 1
+        assert store.verify_integrity()
+
+    with SQLiteKnowledgeStore(tmp_path / "strict-digest.sqlite", {}) as store:
+        with pytest.raises(ValueError, match="lowercase hexadecimal"):
+            _framework(store).evaluate_and_apply_sequential(
+                Candidate("bad-prefix", "prefixed digest"),
+                _discovery,
+                lambda _candidate: _validation("bad-prefix"),
+                evaluator_digest="0x" + "a" * 62,
+                validation_source_id="bad-prefix-source",
+            )
+        assert store.sequential_rounds == ()
+
+
 def test_evaluator_configuration_cannot_change_after_round_reservation(tmp_path):
     with SQLiteKnowledgeStore(tmp_path / "config-change.sqlite", {}) as store:
         framework = _framework(store)
