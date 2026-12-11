@@ -398,9 +398,17 @@ class SQLiteKnowledgeStore:
 
     @classmethod
     def _validate_sequential_decision_config_record(cls, round_index, digest, payload):
-        """Check both the stored digest and the canonical config it represents."""
+        """Check the stored bytes, unique JSON keys, and canonical gate config."""
+        def reject_duplicate_keys(pairs):
+            result = {}
+            for key, value in pairs:
+                if key in result:
+                    raise ValueError(f"duplicate JSON object key: {key!r}")
+                result[key] = value
+            return result
+
         try:
-            parsed = json.loads(payload)
+            parsed = json.loads(payload, object_pairs_hook=reject_duplicate_keys)
         except (TypeError, ValueError) as exc:
             raise RuntimeError(
                 f"sequential round {round_index} decision configuration payload is malformed"
@@ -422,19 +430,7 @@ class SQLiteKnowledgeStore:
                 f"sequential round {round_index} decision configuration payload is malformed"
             )
         try:
-            canonical = json.dumps(
-                parsed, sort_keys=True, separators=(",", ":"), allow_nan=False
-            )
             cls._validate_digest(digest, "stored decision_config_digest")
-        except (TypeError, ValueError) as exc:
-            raise RuntimeError(
-                f"sequential round {round_index} decision configuration payload is malformed"
-            ) from exc
-        if _checksum(canonical) != digest:
-            raise RuntimeError(
-                f"sequential round {round_index} decision configuration digest mismatch"
-            )
-        try:
             normalized = cls._sequential_decision_config_payload({
                 "confidence_method": parsed["confidence_method"],
                 "confidence_z": float(parsed["confidence_z"]),
@@ -443,13 +439,20 @@ class SQLiteKnowledgeStore:
                 "future_gain_bounds": tuple(float(v) for v in parsed["future_gain_bounds"]),
                 "old_task_damage_bounds": tuple(float(v) for v in parsed["old_task_damage_bounds"]),
             })
+            canonical = json.dumps(
+                normalized, sort_keys=True, separators=(",", ":"), allow_nan=False
+            )
         except (TypeError, ValueError, OverflowError) as exc:
             raise RuntimeError(
                 f"sequential round {round_index} decision configuration payload is invalid"
             ) from exc
-        if normalized != parsed:
+        if normalized != parsed or canonical != payload:
             raise RuntimeError(
                 f"sequential round {round_index} decision configuration payload is not canonical"
+            )
+        if _checksum(canonical) != digest:
+            raise RuntimeError(
+                f"sequential round {round_index} decision configuration digest mismatch"
             )
 
     @staticmethod
