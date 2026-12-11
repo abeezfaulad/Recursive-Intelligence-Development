@@ -69,131 +69,166 @@ class SQLiteKnowledgeStore:
         self._db.execute("PRAGMA journal_mode=WAL")
         self._db.execute("PRAGMA synchronous=FULL")
         self._db.execute("PRAGMA foreign_keys=ON")
-        self._db.executescript("""
-        CREATE TABLE IF NOT EXISTS versions(
-          version INTEGER PRIMARY KEY,
-          parent_version INTEGER,
-          change_id TEXT NOT NULL,
-          state_json TEXT NOT NULL,
-          checksum TEXT NOT NULL,
-          FOREIGN KEY(parent_version) REFERENCES versions(version)
-        );
-        CREATE TABLE IF NOT EXISTS metadata(key TEXT PRIMARY KEY,value TEXT NOT NULL);
-        CREATE TABLE IF NOT EXISTS sequential_rounds(
-          round_index INTEGER PRIMARY KEY AUTOINCREMENT,
-          candidate_digest TEXT NOT NULL,
-          evaluator_digest TEXT NOT NULL,
-          validation_source_id TEXT NOT NULL UNIQUE,
-          expected_version INTEGER NOT NULL,
-          familywise_alpha REAL,
-          per_claim_alpha REAL,
-          committed_version INTEGER,
-          protocol_version INTEGER NOT NULL DEFAULT 0,
-          status TEXT NOT NULL CHECK(status IN ('reserved','committed','abstained'))
-        );
-        CREATE TABLE IF NOT EXISTS sequential_units(
-          unit_id TEXT PRIMARY KEY,
-          round_index INTEGER NOT NULL,
-          role TEXT NOT NULL CHECK(role IN ('future_gain','old_task_damage')),
-          FOREIGN KEY(round_index) REFERENCES sequential_rounds(round_index)
-        );
-        """)
-        round_columns = {
-            row[1] for row in self._db.execute("PRAGMA table_info(sequential_rounds)")
-        }
-        if "familywise_alpha" not in round_columns:
-            self._db.execute("ALTER TABLE sequential_rounds ADD COLUMN familywise_alpha REAL")
-        if "per_claim_alpha" not in round_columns:
-            self._db.execute("ALTER TABLE sequential_rounds ADD COLUMN per_claim_alpha REAL")
-        if "committed_version" not in round_columns:
-            self._db.execute("ALTER TABLE sequential_rounds ADD COLUMN committed_version INTEGER")
-        if "protocol_version" not in round_columns:
-            # Existing rows predate decision-configuration binding and remain
-            # explicitly tagged as legacy protocol 0.
-            self._db.execute(
-                "ALTER TABLE sequential_rounds ADD COLUMN protocol_version INTEGER NOT NULL DEFAULT 0"
-            )
-        self._migrate_sequential_identifier_keys()
-        self._migrate_sequential_alpha_family()
-        self._migrate_sequential_evaluator_identity()
-        if self._db.execute("SELECT COUNT(*) FROM versions").fetchone()[0]==0:
-            if initial_state is None: raise ValueError("initial_state required for a new database")
-            self._insert_initial(initial_state)
-        else:
-            self.verify_integrity()
-
-    def _migrate_sequential_identifier_keys(self):
-        """Backfill canonical replay keys without rewriting historical IDs.
-
-        The migration is atomic. If two historical identifiers collapse to the
-        same NFC/case-folded identity, opening the ledger fails closed and the
-        schema/data changes are rolled back. Original identifier bytes remain
-        untouched for auditability.
-        """
+        # All schema and metadata upgrades run in one transaction.  In
+        # autocommit mode (isolation_level=None), every statement otherwise
+        # commits independently; executescript() is intentionally avoided
+        # because it may commit an active transaction.
         self._db.execute("BEGIN IMMEDIATE")
         try:
-            migrations = (
-                (
-                    "sequential_rounds",
-                    "validation_source_id",
-                    "validation_source_key",
-                    "idx_sequential_rounds_source_key",
-                    "validation source",
-                ),
-                (
-                    "sequential_units",
-                    "unit_id",
-                    "unit_key",
-                    "idx_sequential_units_unit_key",
-                    "sampling unit",
-                ),
+            schema_statements = (
+                """CREATE TABLE IF NOT EXISTS versions(
+                    version INTEGER PRIMARY KEY,
+                    parent_version INTEGER,
+                    change_id TEXT NOT NULL,
+                    state_json TEXT NOT NULL,
+                    checksum TEXT NOT NULL,
+                    FOREIGN KEY(parent_version) REFERENCES versions(version)
+                )""",
+                "CREATE TABLE IF NOT EXISTS metadata(key TEXT PRIMARY KEY,value TEXT NOT NULL)",
+                """CREATE TABLE IF NOT EXISTS sequential_rounds(
+                    round_index INTEGER PRIMARY KEY AUTOINCREMENT,
+                    candidate_digest TEXT NOT NULL,
+                    evaluator_digest TEXT NOT NULL,
+                    validation_source_id TEXT NOT NULL UNIQUE,
+                    expected_version INTEGER NOT NULL,
+                    familywise_alpha REAL,
+                    per_claim_alpha REAL,
+                    committed_version INTEGER,
+                    protocol_version INTEGER NOT NULL DEFAULT 0,
+                    status TEXT NOT NULL CHECK(status IN ('reserved','committed','abstained'))
+                )""",
+                """CREATE TABLE IF NOT EXISTS sequential_units(
+                    unit_id TEXT PRIMARY KEY,
+                    round_index INTEGER NOT NULL,
+                    role TEXT NOT NULL CHECK(role IN ('future_gain','old_task_damage')),
+                    FOREIGN KEY(round_index) REFERENCES sequential_rounds(round_index)
+                )""",
             )
-            for table, raw_column, key_column, index_name, label in migrations:
-                columns = {
-                    row[1] for row in self._db.execute(f"PRAGMA table_info({table})")
-                }
-                if key_column not in columns:
-                    self._db.execute(
-                        f"ALTER TABLE {table} ADD COLUMN {key_column} TEXT"
-                    )
+            for statement in schema_statements:
+                self._db.execute(statement)
 
-                seen = {}
-                updates = []
-                rows = self._db.execute(
-                    f"SELECT rowid,{raw_column},{key_column} FROM {table} ORDER BY rowid"
-                ).fetchall()
-                for rowid, raw_value, stored_key in rows:
-                    try:
-                        canonical = _canonical_sequential_identifier(raw_value, label)
-                    except ValueError as exc:
-                        raise RuntimeError(
-                            f"legacy {label} identifier is invalid; refusing migration"
-                        ) from exc
-                    previous = seen.get(canonical)
-                    if previous is not None:
-                        raise RuntimeError(
-                            f"legacy {label} canonical identifier collision: "
-                            f"{previous!r} and {raw_value!r}"
-                        )
-                    seen[canonical] = raw_value
-                    if stored_key is not None and stored_key != canonical:
-                        raise RuntimeError(
-                            f"stored canonical {label} key does not match its historical identifier"
-                        )
-                    updates.append((canonical, rowid))
+            round_columns = {
+                row[1] for row in self._db.execute("PRAGMA table_info(sequential_rounds)")
+            }
+            if "familywise_alpha" not in round_columns:
+                self._db.execute(
+                    "ALTER TABLE sequential_rounds ADD COLUMN familywise_alpha REAL"
+                )
+            if "per_claim_alpha" not in round_columns:
+                self._db.execute(
+                    "ALTER TABLE sequential_rounds ADD COLUMN per_claim_alpha REAL"
+                )
+            if "committed_version" not in round_columns:
+                self._db.execute(
+                    "ALTER TABLE sequential_rounds ADD COLUMN committed_version INTEGER"
+                )
+            if "protocol_version" not in round_columns:
+                # Existing rows predate decision-configuration binding and remain
+                # explicitly tagged as legacy protocol 0.
+                self._db.execute(
+                    "ALTER TABLE sequential_rounds ADD COLUMN "
+                    "protocol_version INTEGER NOT NULL DEFAULT 0"
+                )
 
-                self._db.executemany(
-                    f"UPDATE {table} SET {key_column}=? WHERE rowid=?",
-                    updates,
+            # These metadata migrations can write rows.  They deliberately
+            # execute inside the same transaction as the schema changes and
+            # canonical identifier backfill below.
+            self._migrate_sequential_alpha_family()
+            self._migrate_sequential_evaluator_identity()
+            self._migrate_sequential_identifier_keys()
+
+            if self._db.execute("SELECT COUNT(*) FROM versions").fetchone()[0] == 0:
+                if initial_state is None:
+                    raise ValueError("initial_state required for a new database")
+                payload = _canonical(dict(initial_state))
+                self._check_payload_size(payload)
+                self._db.execute(
+                    "INSERT INTO versions VALUES(0,NULL,?,?,?)",
+                    ("initial", payload, _checksum(payload)),
                 )
                 self._db.execute(
-                    f"CREATE UNIQUE INDEX IF NOT EXISTS {index_name} "
-                    f"ON {table}({key_column})"
+                    "INSERT OR REPLACE INTO metadata VALUES('current_version','0')"
                 )
+            else:
+                # Audit the fully upgraded database before making any part of
+                # the migration durable.
+                self.verify_integrity()
+
             self._db.execute("COMMIT")
         except BaseException:
-            self._db.execute("ROLLBACK")
+            if self._db.in_transaction:
+                self._db.execute("ROLLBACK")
             raise
+
+    def _migrate_sequential_identifier_keys(self):
+        """Backfill canonical replay keys inside the constructor transaction.
+
+        This method intentionally owns no transaction boundary: all schema,
+        data, and metadata migrations must commit or roll back together.
+        Historical raw identifiers remain unchanged for auditability.
+        """
+        if not self._db.in_transaction:
+            raise RuntimeError(
+                "sequential identifier migration requires the outer migration transaction"
+            )
+        migrations = (
+            (
+                "sequential_rounds",
+                "validation_source_id",
+                "validation_source_key",
+                "idx_sequential_rounds_source_key",
+                "validation source",
+            ),
+            (
+                "sequential_units",
+                "unit_id",
+                "unit_key",
+                "idx_sequential_units_unit_key",
+                "sampling unit",
+            ),
+        )
+        for table, raw_column, key_column, index_name, label in migrations:
+            columns = {
+                row[1] for row in self._db.execute(f"PRAGMA table_info({table})")
+            }
+            if key_column not in columns:
+                self._db.execute(
+                    f"ALTER TABLE {table} ADD COLUMN {key_column} TEXT"
+                )
+
+            seen = {}
+            updates = []
+            rows = self._db.execute(
+                f"SELECT rowid,{raw_column},{key_column} FROM {table} ORDER BY rowid"
+            ).fetchall()
+            for rowid, raw_value, stored_key in rows:
+                try:
+                    canonical = _canonical_sequential_identifier(raw_value, label)
+                except ValueError as exc:
+                    raise RuntimeError(
+                        f"legacy {label} identifier is invalid; refusing migration"
+                    ) from exc
+                previous = seen.get(canonical)
+                if previous is not None:
+                    raise RuntimeError(
+                        f"legacy {label} canonical identifier collision: "
+                        f"{previous!r} and {raw_value!r}"
+                    )
+                seen[canonical] = raw_value
+                if stored_key is not None and stored_key != canonical:
+                    raise RuntimeError(
+                        f"stored canonical {label} key does not match its historical identifier"
+                    )
+                updates.append((canonical, rowid))
+
+            self._db.executemany(
+                f"UPDATE {table} SET {key_column}=? WHERE rowid=?",
+                updates,
+            )
+            self._db.execute(
+                f"CREATE UNIQUE INDEX IF NOT EXISTS {index_name} "
+                f"ON {table}({key_column})"
+            )
 
     def _verify_sequential_identifier_keys(self):
         """Audit canonical replay keys and reject missing or altered identities."""
