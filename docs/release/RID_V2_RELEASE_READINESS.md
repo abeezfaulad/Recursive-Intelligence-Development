@@ -406,7 +406,7 @@ This section supersedes the historical PR and branch snapshots above for current
 - The integration PR backlog is clear. PR #169 (confirmatory reporting) and PR #171 (durable sequential validation ledger) are merged.
 - Package metadata is aligned at `2.0.0` in `pyproject.toml`, `src/rid/__init__.py`, and `CITATION.cff`.
 - Exact-main Python compatibility, benchmark/tests, PyTorch, optional GCN/GAT, and package-build workflows passed.
-- Exact-main supply-chain/SBOM run [48836766970](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48836766970) was still running at the time of this update. Do not report the scan as passed until completion and artifact inspection.
+- Exact-main supply-chain/SBOM run [48836766970](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/48836766970) completed successfully and its uploaded artifact was inspected. Python, npm, and Rust audit exit-code files are all `0`; the Python CycloneDX SBOM contains 103 components and zero vulnerability records; npm reports zero vulnerabilities across all severities; Rust reports no known advisories. This is a known-advisory snapshot, not a guarantee against unknown or future vulnerabilities.
 - No stable `v2.0.0` tag, GitHub Release, or PyPI publication exists; public PyPI remains at `1.0.0`.
 
 ### Release decision
