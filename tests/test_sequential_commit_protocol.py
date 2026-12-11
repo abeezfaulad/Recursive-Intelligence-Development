@@ -90,6 +90,31 @@ def test_alpha_allocation_is_durable_before_validation_callback(tmp_path):
         assert run.committed_version == 1
 
 
+def test_familywise_alpha_is_immutable_across_sequential_rounds(tmp_path):
+    with SQLiteKnowledgeStore(tmp_path / "fixed-family-alpha.sqlite", {}) as store:
+        framework = _framework(store)
+        _run(
+            framework,
+            Candidate("alpha-round-one", "first family round"),
+            _validation("family-alpha-one"),
+            source="family-alpha-source-one",
+        )
+        framework.familywise_alpha = 0.10
+        with pytest.raises(ValueError, match="immutable sequential family alpha"):
+            _run(
+                framework,
+                Candidate("alpha-round-two", "second family round"),
+                _validation("family-alpha-two"),
+                source="family-alpha-source-two",
+            )
+        assert [round_["familywise_alpha"] for round_ in store.sequential_rounds] == [
+            pytest.approx(0.05),
+            None,
+        ]
+        assert store.sequential_rounds[1]["status"] == "abstained"
+        assert store.verify_integrity()
+
+
 def test_evaluator_configuration_cannot_change_after_round_reservation(tmp_path):
     with SQLiteKnowledgeStore(tmp_path / "config-change.sqlite", {}) as store:
         framework = _framework(store)
