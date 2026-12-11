@@ -66,16 +66,15 @@ class SQLiteKnowledgeStore:
         self.path=str(path)
         Path(self.path).parent.mkdir(parents=True,exist_ok=True)
         self._db=sqlite3.connect(self.path,timeout=30,isolation_level=None)
-        # Connection-local settings are safe before the transaction.  The
-        # persistent journal-mode change is deferred until migration commits,
-        # so a rejected legacy upgrade leaves even that database setting alone.
-        self._db.execute("PRAGMA foreign_keys=ON")
-        # All schema and metadata upgrades run in one transaction.  In
-        # autocommit mode (isolation_level=None), every statement otherwise
-        # commits independently; executescript() is intentionally avoided
-        # because it may commit an active transaction.
-        self._db.execute("BEGIN IMMEDIATE")
+        # All constructor initialization after connect is guarded so even
+        # failures before BEGIN IMMEDIATE release the newly opened handle.
         try:
+            # Connection-local settings are safe before the transaction. The
+            # persistent journal-mode change is deferred until migration commits.
+            self._db.execute("PRAGMA foreign_keys=ON")
+            # All schema and metadata upgrades run in one transaction. In
+            # autocommit mode, executescript() is avoided because it may commit.
+            self._db.execute("BEGIN IMMEDIATE")
             schema_statements = (
                 """CREATE TABLE IF NOT EXISTS versions(
                     version INTEGER PRIMARY KEY,
