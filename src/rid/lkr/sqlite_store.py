@@ -155,11 +155,18 @@ class SQLiteKnowledgeStore:
 
             self._db.execute("COMMIT")
         except BaseException:
-            if self._db.in_transaction:
-                self._db.execute("ROLLBACK")
-            # __init__ did not complete, so no caller can close this handle.
-            # Release it here to permit immediate repair/retry of the database.
-            self._db.close()
+            # A rollback failure must not prevent handle cleanup. Closing an
+            # active SQLite connection also causes SQLite to roll back any
+            # still-open transaction.
+            try:
+                if self._db.in_transaction:
+                    self._db.execute("ROLLBACK")
+            except BaseException:
+                pass
+            try:
+                self._db.close()
+            except BaseException:
+                pass
             raise
 
         # Journal mode is persistent database state, not part of the schema
@@ -170,7 +177,10 @@ class SQLiteKnowledgeStore:
             self._db.execute("PRAGMA journal_mode=WAL")
             self._db.execute("PRAGMA synchronous=FULL")
         except BaseException:
-            self._db.close()
+            try:
+                self._db.close()
+            except BaseException:
+                pass
             raise
 
     def _migrate_sequential_identifier_keys(self):
