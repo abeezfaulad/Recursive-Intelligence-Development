@@ -166,7 +166,7 @@ The abstract protocol has two state-changing operations.
 7. **Abort atomicity:** a failed reservation or commit leaves no partial state transition.
 8. **Replay rejection:** a previously committed round cannot be committed again.
 
-**Proof.** Initially, the ledger is created with one immutable policy tuple and empty reservation, unit, commit, and version-transition sets, so all invariants hold. Assume they hold before an operation.
+**Proof.** Initially, the ledger is created with one immutable policy tuple and empty reservation, unit, source, commit, and version-transition sets, so all invariants hold. Assume they hold before an operation.
 
 For Reserve, the preconditions require the next round index and unchanged policy tuple. The transaction checks that every new unit/source ID is absent before inserting the reservation and IDs. Atomicity means either all inserts and the counter advance occur or none do. Thus policy immutability and no-reuse are preserved; no commit or candidate version changes.
 
