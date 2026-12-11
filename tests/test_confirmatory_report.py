@@ -11,9 +11,9 @@ from rid.benchmarks.confirmatory_report import build_confirmatory_analysis_repor
 def _study(tmp_path):
     outcomes = tmp_path / "outcomes.csv"
     outcomes.write_text(
-        "cluster_id,comparator_loss,rid_loss,retention_damage\\n"
-        "c1,0.8,0.2,0.01\\n"
-        "c2,0.9,0.3,0.02\\n",
+        "cluster_id,comparator_loss,rid_loss,retention_damage\n"
+        "c1,0.8,0.2,0.01\n"
+        "c2,0.9,0.3,0.02\n",
         encoding="utf-8",
     )
     prereg = tmp_path / "preregistration.json"
@@ -26,7 +26,7 @@ def _study(tmp_path):
         "multiplicity_method": "bonferroni_two_primary",
     }}), encoding="utf-8")
     environment_lock = tmp_path / "requirements.lock"
-    environment_lock.write_text("ridpy==2.0.0\\n", encoding="utf-8")
+    environment_lock.write_text("ridpy==2.0.0\n", encoding="utf-8")
     outcomes_hash = hashlib.sha256(outcomes.read_bytes()).hexdigest()
     prereg_hash = hashlib.sha256(prereg.read_bytes()).hexdigest()
     environment_hash = hashlib.sha256(environment_lock.read_bytes()).hexdigest()
@@ -100,7 +100,7 @@ def test_rejects_unresolved_preregistration_field(tmp_path):
 
 def test_rejects_outcome_hash_mismatch(tmp_path):
     manifest_path, _, outcomes, _ = _study(tmp_path)
-    outcomes.write_text(outcomes.read_text(encoding="utf-8") + "c3,0.8,0.2,0.01\\n", encoding="utf-8")
+    outcomes.write_text(outcomes.read_text(encoding="utf-8") + "c3,0.8,0.2,0.01\n", encoding="utf-8")
     with pytest.raises(ValueError, match="SHA-256 mismatch"):
         build_confirmatory_analysis_report(manifest_path)
 
