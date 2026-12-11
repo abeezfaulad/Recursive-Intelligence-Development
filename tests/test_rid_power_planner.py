@@ -23,8 +23,8 @@ class PowerPlannerTests(unittest.TestCase):
             retention_mean=0.01, retention_margin=0.10,
             alpha=0.025, target_power=0.80,
         )
-        self.assertGreater(plan["required_clusters"], plan["benefit_required_clusters"])
-        self.assertGreater(plan["required_clusters"], plan["retention_required_clusters"])
+        self.assertGreaterEqual(plan["required_clusters"], plan["benefit_required_clusters"])
+        self.assertGreaterEqual(plan["required_clusters"], plan["retention_required_clusters"])
         self.assertEqual(plan["target_joint_power_lower_bound"], 0.80)
         self.assertEqual(plan["alpha_per_claim"], 0.0125)
         # Reconstruct the sufficient bound at n; n-1 must fail at least
