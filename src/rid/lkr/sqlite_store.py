@@ -158,6 +158,9 @@ class SQLiteKnowledgeStore:
         except BaseException:
             if self._db.in_transaction:
                 self._db.execute("ROLLBACK")
+            # __init__ did not complete, so no caller can close this handle.
+            # Release it here to permit immediate repair/retry of the database.
+            self._db.close()
             raise
 
     def _migrate_sequential_identifier_keys(self):
