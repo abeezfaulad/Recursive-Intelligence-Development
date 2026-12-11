@@ -639,7 +639,10 @@ def test_decision_configuration_persists_and_is_audited_after_reopen(tmp_path):
         assert reopened.sequential_rounds[0]["status"] == "reserved"
 
 
-@pytest.mark.parametrize("corruption", ["missing_digest", "malformed_digest", "mismatch"])
+@pytest.mark.parametrize(
+    "corruption",
+    ["missing_digest", "malformed_digest", "mismatch", "missing_payload", "malformed_payload"],
+)
 def test_integrity_audit_rejects_corrupt_decision_configuration_metadata(
     tmp_path, corruption
 ):
@@ -666,10 +669,44 @@ def test_integrity_audit_rejects_corrupt_decision_configuration_metadata(
             store._db.execute("DELETE FROM metadata WHERE key=?", (key,))
         elif corruption == "malformed_digest":
             store._db.execute("UPDATE metadata SET value='not-a-digest' WHERE key=?", (key,))
-        else:
+        elif corruption == "mismatch":
             store._db.execute("UPDATE metadata SET value=? WHERE key=?", ("0" * 64, key))
+        elif corruption == "missing_payload":
+            store._db.execute(
+                "DELETE FROM metadata WHERE key=?",
+                (f"sequential_decision_config_payload:{reservation['round_index']}",),
+            )
+        else:
+            store._db.execute(
+                "UPDATE metadata SET value='not-json' WHERE key=?",
+                (f"sequential_decision_config_payload:{reservation['round_index']}",),
+            )
         with pytest.raises(RuntimeError, match="decision configuration"):
             store.verify_integrity()
+
+
+def test_zero_width_outcome_bounds_are_valid_for_sequential_configuration():
+    from rid.core.evaluation import evaluate_candidate
+
+    config = _decision_config(
+        future_gain_bounds=(0.5, 0.5),
+        old_task_damage_bounds=(0.0, 0.0),
+    )
+    digest = SQLiteKnowledgeStore._sequential_decision_config_digest(config)
+    assert len(digest) == 64
+    result = evaluate_candidate(
+        Candidate("constant-range", "zero-width bounded outcomes"),
+        [0.5, 0.5],
+        [0.0, 0.0],
+        confidence_method="hoeffding",
+        confidence_z=config["confidence_z"],
+        retention_weight=config["retention_weight"],
+        retention_budget=config["retention_budget"],
+        confidence_alpha=0.05,
+        future_gain_bounds=config["future_gain_bounds"],
+        old_task_damage_bounds=config["old_task_damage_bounds"],
+    )
+    assert result.accepted
 
 
 def test_legacy_sequential_round_is_explicitly_supported_without_decision_metadata(tmp_path):
