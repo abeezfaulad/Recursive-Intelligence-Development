@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "record_type": "initial_template",
+  "framework": "RID Assurance Framework",
+  "framework_version": "RIDPy-V2-proposal",
+  "candidate": {
+    "source_commit_sha": null,
+    "source_tree_digest": null,
+    "artifact_digests": []
+  },
+  "overall_status": "PENDING",
+  "gates": [
+    {"id": "RAF-1", "name": "Mathematical and contract integrity", "status": "PENDING", "requirements": [], "evidence": [], "reviewers": [], "restrictions": []},
+    {"id": "RAF-2", "name": "Algorithmic and implementation correctness", "status": "PENDING", "requirements": [], "evidence": [], "reviewers": [], "restrictions": []},
+    {"id": "RAF-3", "name": "Knowledge preservation, transactions, and recovery", "status": "PENDING", "requirements": [], "evidence": [], "reviewers": [], "restrictions": []},
+    {"id": "RAF-4", "name": "Adaptation utility and regression characterization", "status": "PENDING", "requirements": [], "evidence": [], "reviewers": [], "restrictions": []},
+    {"id": "RAF-5", "name": "Safety, governance, and abuse resistance", "status": "PENDING", "requirements": [], "evidence": [], "reviewers": [], "restrictions": []},
+    {"id": "RAF-6", "name": "Reproducibility, compatibility, and release operations", "status": "PENDING", "requirements": [], "evidence": [], "reviewers": [], "restrictions": []}
+  ],
+  "release_authorization": {
+    "authorized": false,
+    "authorized_by": null,
+    "authorized_at": null,
+    "approved_source_commit_sha": null,
+    "approved_artifact_digests": []
+  },
+  "notes": [
+    "Template only; no RAF gate has passed.",
+    "A workflow result must not automatically change a gate status.",
+    "Every evidence item must identify an immutable artifact and exact candidate.",
+    "CONDITIONAL is permitted only for technically excluded and disclosed scope; it cannot waive a mandatory control for an available capability.",
+    "Scientific S1-S6 statuses are maintained separately and must never be copied into RAF gate statuses."
+  ]
+}
