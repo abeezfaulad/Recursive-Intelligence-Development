@@ -1,7 +1,7 @@
 # RIDPy threat model and trust-boundary register
 
-**Status:** Initial threat-model inventory; not a completed security audit  
-**Gate:** RAF-5  
+**Status:** Initial threat-model inventory; not a completed security audit
+**Gate:** RAF-5
 **Scope:** RIDPy software contracts and local validation/persistence boundaries; deployment-specific systems require separate threat models.
 
 ## 1. Security objective
