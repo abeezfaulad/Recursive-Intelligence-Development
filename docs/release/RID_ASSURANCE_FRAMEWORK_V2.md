@@ -81,7 +81,7 @@ Mandatory requirements:
 - Run all required tests against the exact release candidate SHA.
 - Cover public API contracts, determinism where promised, property-based behavior, malformed/adversarial inputs, numerical boundaries, regression paths, and error handling.
 - Test clean installation, import, minimal end-to-end use, and package metadata.
-- Maintain a versioned support matrix. The current project metadata declares Python `>=3.10` and classifiers for Python 3.10–3.13; this is a declaration to verify, not proof that every runtime passes. List only operating systems, architectures, dependency combinations, storage backends, and optional features actually tested and supported.
+- Maintain the versioned [RIDPy V2 support matrix](RIDPY_V2_SUPPORT_MATRIX.md). The current project metadata declares Python `>=3.10` and classifiers for Python 3.10–3.13; this is a declaration to verify, not proof that every runtime passes. List only operating systems, architectures, dependency combinations, storage backends, and optional features actually tested and supported.
 - Test schema migrations and supported historical read formats.
 - Preserve the stated scope of Rust/TypeScript finite-set FLIS kernels; do not describe them as full RID or five-module ports.
 - Define defect severity and disposition consistently: resolved; non-critical with documented mitigation; feature disabled and excluded; or critical in an available supported capability.
@@ -146,7 +146,7 @@ Mandatory requirements:
 
 Mandatory requirements:
 
-- Maintain a threat-model register identifying assets, trust boundaries, adversary capabilities, authorization, protected operations, resource limits, failure behavior, residual risks, and tests.
+- Maintain the [threat-model and trust-boundary register](RID_THREAT_MODEL.md), identifying assets, trust boundaries, adversary capabilities, authorization, protected operations, resource limits, failure behavior, residual risks, and tests.
 - Distinguish:
   1. **Observation integrity:** supplied values are parsed and not silently altered.
   2. **Statistical recomputation:** the decision rule is recomputed from supplied raw observations.
@@ -173,7 +173,7 @@ Mandatory requirements:
 
 Mandatory requirements:
 
-- Use the release evidence manifest defined in `RID_RELEASE_EVIDENCE_MANIFEST.md`.
+- Use the [release evidence manifest](RID_RELEASE_EVIDENCE_MANIFEST.md) and the [executable acceptance matrix](RAF_EXECUTABLE_ACCEPTANCE_MATRIX.md).
 - Bind source commit and tree digest, build environment, dependency/lock digest, workflow run IDs, test-result digests, wheel/sdist digests, SBOM, provenance attestation, supported platforms, review records, and release authorization.
 - State the reproducibility target honestly: bit-for-bit reproducible output if demonstrated; otherwise reproducible inputs/procedure plus independently verified artifact provenance. Do not conflate these.
 - Verify the artifact being published is the exact artifact built and tested from the approved candidate. A source SHA alone does not prove artifact identity.
@@ -235,7 +235,7 @@ For release-critical requirements:
 
 S1–S6 remain the sequential RID Architecture scientific acceptance programme. Their original protocols, evidence, dataset restrictions, findings, failures, mixed outcomes, and unresolved dependencies remain authoritative. RAF adds a separate RIDPy software qualification programme.
 
-Use `RID_S1_S6_TO_RAF_CROSSWALK.md` to map evidence without changing scientific status. Each evidence item is classified as software-only, scientific-only, shared infrastructure, or prohibited for reuse. No retired, consumed, unlicensed, exposed, or otherwise disqualified evaluation data may be reused to manufacture a software or scientific pass.
+Use the [S1–S6 to RAF crosswalk](RID_S1_S6_TO_RAF_CROSSWALK.md), [mathematical claim register](RID_MATHEMATICAL_CLAIM_REGISTER.md), [threat model](RID_THREAT_MODEL.md), and [support matrix](RIDPY_V2_SUPPORT_MATRIX.md) to make evidence boundaries and scope explicit. Each evidence item is classified as software-only, scientific-only, shared infrastructure, or prohibited for reuse. No retired, consumed, unlicensed, exposed, or otherwise disqualified evaluation data may be reused to manufacture a software or scientific pass.
 
 ## 9. Initial status
 
