@@ -83,18 +83,8 @@ def test_pypi_publisher_is_manual_protected_tag_bound_and_sha_pinned():
     assert "actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0" in lowered
     assert "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9" in lowered
     assert "sha256sum dist/* > sha256sums" not in lowered
-    assert "sha256sum dist/* > sha256sums" not in lowered
-    assert "sha256sum dist/* > sha256sums" not in lowered
-    assert "sha256sum dist/* > sha256sums" not in lowered
-    assert "sha256sum dist/* > sha256sums" not in lowered
-    assert "sha256sum dist/* > sha256sums" not in lowered
-    assert "sha256sum dist/* > sha256sums" not in lowered
-    assert "sha256sum dist/* > sha256sums" not in lowered
-    assert "sha256sum dist/* > sha256sums" not in lowered
     assert "sha256sum dist/* > SHA256SUMS" in lowered
     assert "sha256sum dist/* > dist/" not in lowered
-    assert "cat sha256sums" not in lowered
-    assert "cat sha256sums" not in lowered
     assert "cat sha256sums" not in lowered
     assert "cat SHA256SUMS" in lowered
     assert "name: ridpy-2.0.0-checksums" in lowered
