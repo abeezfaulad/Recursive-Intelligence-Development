@@ -1,6 +1,6 @@
 # RIDPy release evidence manifest — specification and template
 
-**Gate:** RAF-6  
+**Gate:** RAF-6
 **Status:** Required format proposed; no release candidate or artifact is approved by this document.
 
 ## 1. Purpose
