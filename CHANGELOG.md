@@ -20,7 +20,7 @@ These notes describe the V2 release scope proposed by PR #144 only. RIDPy 2.0.0 
 
 - The package release candidate is tested on Python 3.10–3.13, with package build, wheel installation, optional GNN smoke, PyTorch backend tests, and benchmark/integration workflows.
 - The structural ridge adapter is a synthetic integration fixture, not a GNN adapter, real-world experiment, or evidence of transfer improvement.
-- S1–S6 scientific validation gates remain NOT PASSED. General FLIS F-13 remains open outside the proved affine-logit binary-logistic subcase.
+- S1–S6 are archived as NOT PROVEN / NOT PASSED; their historical evidence and limitations are preserved in `docs/research/archive/S1_S6_ARCHIVE.md`. They are not prerequisites for an experimental software release and do not support validated-research or superiority claims. General FLIS F-13 remains open outside the proved affine-logit binary-logistic subcase.
 - Rust and TypeScript remain finite-set FLIS kernel prototypes, not full five-module RID implementations.
 - RIDPy 2.0.0 is an experimental research framework. No superiority, production-readiness, or general safety claim is made.
 
