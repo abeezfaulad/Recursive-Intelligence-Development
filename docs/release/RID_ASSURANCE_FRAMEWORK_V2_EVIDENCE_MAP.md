@@ -1,55 +1,75 @@
 # RIDPy V2 — RAF Evidence Mapping and Migration Register
 
-**Status:** Initial mapping; pending verification  
+**Status:** Initial mapping; all gate statuses PENDING  
 **Date:** 2026-12-12  
-**Framework:** [RID Assurance Framework (RAF)](RID_ASSURANCE_FRAMEWORK_V2.md)
+**Framework:** [RID Assurance Framework](RID_ASSURANCE_FRAMEWORK_V2.md)  
+**Crosswalk:** [S1–S6 to RAF evidence crosswalk](RID_S1_S6_TO_RAF_CROSSWALK.md)
 
-## 1. Why this register exists
+## 1. Purpose and interpretation
 
-This register prevents the new software qualification framework from overwriting the scientific record. It maps existing evidence to the new gate structure while preserving the original meaning and limitations of that evidence.
+RAF is a separate RIDPy software qualification programme. S1–S6 remain the sequential RID Architecture scientific acceptance programme. This register maps candidate evidence; a reference is not a pass.
 
-A reference in this table means "candidate evidence to inspect", not "gate passed".
+No RAF gate is passed by this register. No scientific status is changed by this register. Every item must be rechecked against an exact candidate SHA and immutable evidence artifact before it can support a gate decision.
 
-## 2. Gate-by-gate initial mapping
+## 2. Gate status baseline
 
-| RAF gate | Existing evidence to inspect | Initial status | Known limitation / next proof required |
+| Gate | Initial status | Candidate evidence | Required next verification |
 |---|---|---|---|
-| RAF-1 Mathematical and contract integrity | Formal proof-obligation register; FLIS bounds and certificates; stability and retention derivations; public API contracts | PENDING | Review every public guarantee against its assumptions and implementation. General FLIS F-13 remains open; narrow certificates must not be generalized. |
-| RAF-2 Algorithmic correctness | Python test suite; Rust/TypeScript FLIS conformance tests; package build and compatibility workflows; adversarial/numerical tests | PENDING | Re-run all required tests on one exact candidate SHA. Verify clean installation and supported runtime matrix; CI success on another SHA is not candidate evidence. |
-| RAF-3 Knowledge preservation | One-shot task-wise retention implementation; sequential SQLite ledger; issue #176; transaction and rollback tests | PENDING | Sequential SQLite per-task retention is explicitly unsupported/fail-closed until issue #176 acceptance criteria are implemented and tested. Verify every backend separately. |
-| RAF-4 Adaptation utility | Synthetic benchmarks; baseline comparisons; structural transfer experiments; runtime/resource measurements | PENDING | Synthetic results are engineering/research evidence only within their workload. No scientific superiority claim. Report neutral, negative, and low-coverage results. |
-| RAF-5 Safety and governance | Fail-closed validation paths; alpha-spending ledger; query-custodian client contract; resource budgets; audit records | PENDING | Client contracts do not prove an independent custodian exists. Sampling identifiers do not prove independence or source authenticity. Test actual deployment trust boundaries. |
-| RAF-6 Reproducibility and release operations | CI workflows; build artifacts; SBOM/supply-chain workflow; release readiness records; PyPI publishing configuration | PENDING | Verify exact artifact/commit, protected publishing environment, trusted publisher, tag/branch protections, and release authorization. Historical workflow passes do not qualify a new candidate. |
+| RAF-1 Mathematical and contract integrity | PENDING | FLIS identities/bounds, stability and retention derivations, API contracts, proof-obligation records | Complete claim register; verify proof assumptions against runtime/API; independent mathematical review; numerical error analysis |
+| RAF-2 Algorithmic and implementation correctness | PENDING | Python tests; Rust/TypeScript finite-set FLIS conformance; package build; compatibility workflows | Freeze exact supported matrix; run clean install and all required tests on exact candidate; verify public API/schema compatibility |
+| RAF-3 Knowledge preservation and recovery | PENDING | One-shot per-task retention; sequential SQLite ledger; issue #176; transaction/recovery tests | Complete backend-specific matrix; #176 remains fail-closed until its acceptance criteria and tests pass |
+| RAF-4 Adaptation utility and regression | PENDING | Functional tests, synthetic benchmarks, baselines, resource measurements | Label each artifact FUNCTIONAL/ENGINEERING/SYNTHETIC/SCIENTIFIC; prespecify baselines for advertised advantages; preserve negative outcomes |
+| RAF-5 Safety and governance | PENDING | Fail-closed paths, alpha-spending ledger, query-custodian client contract, partial resource budgets, audit records | Threat model; distinguish recomputation from authenticity/independence; verify deployed custodian only if claimed; prespecify coverage/risk criteria where applicable |
+| RAF-6 Reproducibility and release operations | PENDING | CI workflows, package artifacts, SBOM/supply-chain workflow, release-readiness records | Exact release manifest; artifact provenance; independent human review; verify owner/admin publication protections and authorization |
 
-## 3. Evidence that must retain its original scientific meaning
+## 3. Scientific status preservation
 
-- **S1:** Remains NOT PASSED unless its original scientific protocol is genuinely completed and reviewed. Retired or consumed datasets must not be recycled as fresh confirmatory evidence. Synthetic adapter tests do not establish real-world learner integration or future-task superiority.
-- **S2:** Retention evidence remains mixed/negative where previously reported. A software retention invariant can be tested under RAF-3, but it does not retroactively make the S2 scientific result positive.
-- **S3:** Synthetic-only evidence remains synthetic-only. It may support a narrowly scoped engineering test, not generalization.
-- **S4–S6:** Exploratory/protocol evidence remains exploratory/protocol evidence until their original scientific requirements are met.
-- **FLIS:** A valid narrow certificate remains narrow. It does not prove arbitrary neural-network, multiclass, ReLU, or general third-derivative guarantees.
+The following are the repository's existing research dispositions as represented in the scientific evidence records. This migration does not alter them:
 
-## 4. Known release and operational blockers to carry forward
+- **S1:** NOT PASSED. Synthetic adapter tests and software contracts do not establish real-world future-task superiority. Previously consumed/exposed holdout identities remain permanently ineligible for fresh confirmatory use.
+- **S2:** NOT PASSED; prior retention evidence remains mixed/negative where recorded. Software transaction correctness is not a positive scientific retention result.
+- **S3:** NOT PASSED; synthetic-only attribution evidence remains synthetic-only and does not establish generalization.
+- **S4:** NOT PASSED; exploratory efficiency evidence does not establish the scientific efficiency claim.
+- **S5:** NOT PASSED; storage/fail-closed tests do not establish calibrated harmful-admission risk with useful coverage.
+- **S6:** NOT PASSED; protocol/exploratory work does not establish independent cross-domain replication.
+- **FLIS:** narrow certificates remain limited to their proved assumptions and domains. General F-13 remains open.
 
-1. Issue #176: durable per-task retention in sequential SQLite validation is not implemented; the affected mode must remain fail-closed.
-2. General FLIS F-13 remains open; do not advertise a universal third-derivative certificate.
-3. External query-custodian service and pinned-key deployment are not established by the client-side contract alone.
-4. Exact release SHA secret, protected `pypi` environment, Trusted Publisher configuration, and administrator branch/tag protections require owner verification as recorded in the release-readiness documentation.
-5. Independent human review is not replaced by CI or AI review.
-6. No stable `ridpy==2.0.0` publication, tag, or release is authorized by this mapping.
+The authoritative scientific protocols and tracker remain the source of truth for exact milestone status and sequencing.
 
-This list is a carry-forward checklist, not an exhaustive audit. Recheck current repository state before making a release decision.
+## 4. Evidence classification
 
-## 5. Migration rules
+Every artifact mapped into RAF must receive exactly one primary classification:
 
-- Do not delete, rename, or rewrite the original S1–S6 research records as part of this migration.
-- Do not modify their result labels to make RAF appear to pass.
-- Do not merge unrelated research or implementation branches as a side effect of introducing RAF.
-- Map each evidence item to an immutable commit, artifact digest, command, environment, and date before assigning a gate outcome.
-- A missing evidence item is PENDING, not PASS.
-- A contradicted guarantee is FAIL until the claim is narrowed or corrected and retested.
-- If a feature is excluded from the V2 supported scope, document that exclusion in public API/release documentation and verify it is not accidentally enabled.
+| Classification | Meaning | Permitted use |
+|---|---|---|
+| SOFTWARE-ONLY | Tests implementation, contracts, packaging, transactions, or operational behavior | May support specified RAF requirements; cannot support scientific outcomes |
+| SCIENTIFIC-ONLY | Experiment under an S1–S6 scientific protocol | May support only the corresponding scientific milestone; not a substitute for software contract tests |
+| SHARED-INFRASTRUCTURE | A reusable primitive such as a deterministic executor, ledger, or run-manifest tool | May support a narrowly named software invariant; scientific use still requires its own protocol and validation |
+| PROHIBITED-REUSE | Retired, consumed, unlicensed, exposed, contaminated, or otherwise disqualified evidence/data | Must not be used to qualify either programme or manufacture a new result |
 
-## 6. Initial decision
+Each record must also identify source commit, artifact digest, command/procedure, environment, date, reviewer, and any access/provenance restrictions. Classification does not imply validity or passage.
 
-**No RAF gate is passed by this register.** This is a migration baseline. A separate evidence review must determine gate outcomes against an exact release candidate. The framework is designed to make a defensible software release possible without pretending that unresolved scientific claims have been proven.
+## 5. Known blockers and limits
+
+1. **Issue #176:** sequential SQLite durable per-task retention is not implemented; the affected configuration must remain fail-closed. Required acceptance criteria are recorded in the issue.
+2. **FLIS F-13:** general third-derivative guarantee remains open. Do not generalize narrow affine-logit/binary-logistic or other restricted certificates.
+3. **Evidence provenance:** statistical recomputation from caller-supplied raw observations does not authenticate their source, prove sampling independence, or establish holdout freshness.
+4. **Custodian:** a client contract/mock is not an independent custodian deployment. Do not claim independent custody without a deployed provider, authenticated receipts, verifiable keys, and an audited trust boundary.
+5. **Coverage:** where a feature claims selective/guarded operation, no universal-abstention result can qualify as useful operation. Feature-specific coverage and harmful-admission thresholds must be fixed before evaluation.
+6. **Human review:** CI and AI reviews are not independent human approval.
+7. **Release controls:** administrator branch/tag protections, protected publishing environment, Trusted Publisher, exact release-SHA binding, and owner authorization must be verified from current live configuration before publication. Historical status notes are not proof of current configuration.
+8. **Publication:** this register does not authorize a stable tag, GitHub Release, PyPI publication, or package version change.
+
+## 6. Evidence and exclusion rules
+
+- Preserve original S1–S6 files, protocols, datasets, and outcome records; do not rename or rewrite them as RAF outcomes.
+- Do not use scientific findings to pass a software gate or software tests to pass a scientific milestone.
+- Do not reuse retired, consumed, unlicensed, exposed, or disqualified data.
+- Map evidence to immutable commits and artifact digests.
+- Missing or unaudited evidence is PENDING; contradictory evidence is FAIL until corrected and retested.
+- An excluded feature is not considered passed. Prove it is technically unavailable in the supported release and disclose the limitation.
+- Recheck live repository state; historical readiness documents may contain superseded snapshots.
+
+## 7. Initial decision
+
+**All RAF-1 through RAF-6 remain PENDING.** This is a migration baseline only. The framework and evidence map must receive independent review before adoption. No release or merge is authorized by these documents.
