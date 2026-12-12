@@ -30,25 +30,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.RID_PROTECTION_AUDIT_TOKEN }}
         run: |
-          set -euo pipefail
-          if [[ -z "${GH_TOKEN:-}" ]]; then
-            echo "Refusing stable validation: configure RID_PROTECTION_AUDIT_TOKEN with read-only repository administration access so branch protection can be verified." >&2
-            exit 1
-          fi
-          protection="$(gh api "repos/${GITHUB_REPOSITORY}/branches/main/protection")"
-          jq -e '
-            .required_pull_request_reviews != null and
-            .required_pull_request_reviews.required_approving_review_count >= 1 and
-            .required_status_checks != null and
-            .required_status_checks.strict == true and
-            (.required_status_checks.contexts | length) > 0 and
-            .enforce_admins.enabled == true and
-            .allow_force_pushes.enabled == false and
-            .allow_deletions.enabled == false
-          ' <<< "$protection" >/dev/null || {
-            echo "Refusing stable validation: main must require pull-request review, strict required checks, administrator enforcement, and prohibit force-push/deletion." >&2
-            exit 1
-          }
+          bash .github/scripts/verify_release_protection.sh main
       - name: Validate immutable stable tag and check out exact commit
         id: target
         env:
