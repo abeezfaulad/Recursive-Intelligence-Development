@@ -57,12 +57,17 @@ def test_pypi_publisher_is_manual_protected_tag_bound_and_sha_pinned():
     assert "github.ref == 'refs/heads/main'" in workflow
     assert "inputs.release_tag == 'v2.0.0'" in workflow
     assert "rid_protection_audit_token" in lowered
-    assert "branches/main/protection" in lowered
-    assert "refs/tags/v*" in workflow
-    assert "rulesets?per_page=100" in lowered
-    assert '.type == "update"' in lowered
-    assert '.type == "deletion"' in lowered
-    assert "bypass_actors" in lowered
+    assert "verify_release_protection.sh publish" in lowered
+    protection = (ROOT / ".github" / "scripts" / "verify_release_protection.sh").read_text(encoding="utf-8")
+    protection_lowered = protection.lower()
+    assert "rulesets?per_page=100" in protection_lowered
+    assert "~default_branch" in protection_lowered
+    assert "refs/tags/v*" in protection
+    assert '.type == "update"' in protection
+    assert '.type == "deletion"' in protection
+    assert "bypass_actors" in protection_lowered
+    assert "required_approving_review_count" in protection_lowered
+    assert "strict_required_status_checks_policy" in protection_lowered
     assert "git merge-base --is-ancestor" in workflow
     assert "RIDPY_V2_RELEASE_SHA" in workflow
     assert "APPROVED_RELEASE_SHA" in workflow
@@ -77,11 +82,12 @@ def test_pypi_publisher_is_manual_protected_tag_bound_and_sha_pinned():
     assert "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1" in lowered
     assert "actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0" in lowered
     assert "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9" in lowered
-    assert "sha256sum dist/* > sha256sums" in lowered
+    assert "sha256sum dist/* > SHA256SUMS" in workflow
     assert "sha256sum dist/* > dist/" not in lowered
-    assert "cat sha256sums" in lowered
+    assert "cat SHA256SUMS" in workflow
     assert "name: ridpy-2.0.0-checksums" in lowered
-    assert "path: sha256sums" in lowered
+    assert "path: SHA256SUMS" in workflow
+    assert "sha256sum --check checksums/SHA256SUMS" in workflow
     assert "path: dist/" in lowered
     assert "contents: write" not in lowered
     assert "packages: write" not in lowered
@@ -298,17 +304,26 @@ def test_python_supply_chain_audit_uses_committed_platform_lock():
     assert "cp requirements/python-audit-py311-linux.lock supply-chain-artifacts/" in workflow
 
 
-def test_stable_release_validation_fails_closed_without_main_branch_protection():
+def test_stable_release_validation_uses_ruleset_based_main_protection():
     workflow = (WORKFLOWS / "release.yml").read_text(encoding="utf-8")
     assert "administration: read" not in workflow
     assert "RID_PROTECTION_AUDIT_TOKEN" in workflow
-    assert "configure RID_PROTECTION_AUDIT_TOKEN" in workflow
-    assert 'branches/main/protection' in workflow
-    assert ".required_pull_request_reviews.required_approving_review_count >= 1" in workflow
-    assert ".required_status_checks.strict == true" in workflow
-    assert ".enforce_admins.enabled == true" in workflow
-    assert ".allow_force_pushes.enabled == false" in workflow
-    assert ".allow_deletions.enabled == false" in workflow
+    assert "verify_release_protection.sh main" in workflow
+
+    protection = (ROOT / ".github" / "scripts" / "verify_release_protection.sh").read_text(encoding="utf-8")
+    lowered = protection.lower()
+    assert "rulesets?per_page=100" in lowered
+    assert "~default_branch" in lowered
+    assert "required_approving_review_count" in lowered
+    assert "(.parameters.required_approving_review_count // 0) == 0" in lowered
+    assert ".parameters.require_last_push_approval == false" in lowered
+    assert ".parameters.required_review_thread_resolution == true" in lowered
+    assert "strict_required_status_checks_policy" in lowered
+    assert "require_last_push_approval" in lowered
+    assert "required_review_thread_resolution" in lowered
+    assert "non_fast_forward" in lowered
+    assert "bypass_actors" in lowered
+    assert "branches/main/protection" not in lowered
 
 def test_research_docs_do_not_advertise_retired_goodpcba_adapters_as_current():
     research = ROOT / "docs" / "research"
