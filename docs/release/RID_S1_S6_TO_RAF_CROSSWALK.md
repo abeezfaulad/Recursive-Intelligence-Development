@@ -1,6 +1,6 @@
 # RID scientific S1–S6 and RIDPy RAF — authority and evidence crosswalk
 
-**Status:** Proposed migration control; no milestone or RAF gate passed by this document  
+**Status:** Proposed migration control; no milestone or RAF gate passed by this document
 **Purpose:** Prevent the RIDPy software assurance programme from being confused with RID Architecture scientific validation.
 
 ## 1. Two independent acceptance programmes
