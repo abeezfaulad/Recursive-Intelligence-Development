@@ -1,7 +1,7 @@
 # RIDPy V2 supported runtime and feature matrix
 
-**Status:** Declaration inventory only; no platform is qualified by this file  
-**Gate:** RAF-2  
+**Status:** Declaration inventory only; no platform is qualified by this file
+**Gate:** RAF-2
 **Source of package declarations:** `pyproject.toml` on the candidate being reviewed
 
 ## 1. Python declaration
