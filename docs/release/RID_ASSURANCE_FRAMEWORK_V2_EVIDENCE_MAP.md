@@ -1,8 +1,8 @@
 # RIDPy V2 — RAF Evidence Mapping and Migration Register
 
-**Status:** Initial mapping; all gate statuses PENDING  
-**Date:** 2026-12-12  
-**Framework:** [RID Assurance Framework](RID_ASSURANCE_FRAMEWORK_V2.md)  
+**Status:** Initial mapping; all gate statuses PENDING
+**Date:** 2026-12-12
+**Framework:** [RID Assurance Framework](RID_ASSURANCE_FRAMEWORK_V2.md)
 **Crosswalk:** [S1–S6 to RAF evidence crosswalk](RID_S1_S6_TO_RAF_CROSSWALK.md)
 
 ## 1. Purpose and interpretation
