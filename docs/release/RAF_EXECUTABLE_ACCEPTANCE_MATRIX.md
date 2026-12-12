@@ -1,6 +1,6 @@
 # RAF executable acceptance matrix
 
-**Status:** Test plan; not evidence that tests exist or have passed  
+**Status:** Test plan; not evidence that tests exist or have passed
 **Rule:** Every row must be linked to an actual test, exact candidate SHA, command, environment, raw result, and reviewer before it can support a gate.
 
 ## RAF-1 — Mathematical and contract integrity
