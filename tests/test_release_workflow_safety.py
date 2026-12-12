@@ -82,11 +82,24 @@ def test_pypi_publisher_is_manual_protected_tag_bound_and_sha_pinned():
     assert "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1" in lowered
     assert "actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0" in lowered
     assert "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9" in lowered
-    assert "sha256sum dist/* > sha256sums" in lowered
+    assert "sha256sum dist/* > sha256sums" not in lowered
+    assert "sha256sum dist/* > sha256sums" not in lowered
+    assert "sha256sum dist/* > sha256sums" not in lowered
+    assert "sha256sum dist/* > sha256sums" not in lowered
+    assert "sha256sum dist/* > sha256sums" not in lowered
+    assert "sha256sum dist/* > sha256sums" not in lowered
+    assert "sha256sum dist/* > sha256sums" not in lowered
+    assert "sha256sum dist/* > sha256sums" not in lowered
+    assert "sha256sum dist/* > sha256sums" not in lowered
+    assert "sha256sum dist/* > SHA256SUMS" in lowered
     assert "sha256sum dist/* > dist/" not in lowered
-    assert "cat sha256sums" in lowered
+    assert "cat sha256sums" not in lowered
+    assert "cat sha256sums" not in lowered
+    assert "cat sha256sums" not in lowered
+    assert "cat SHA256SUMS" in lowered
     assert "name: ridpy-2.0.0-checksums" in lowered
-    assert "path: sha256sums" in lowered
+    assert "path: sha256sums" not in lowered
+    assert "path: SHA256SUMS" in lowered
     assert "path: dist/" in lowered
     assert "contents: write" not in lowered
     assert "packages: write" not in lowered
@@ -314,6 +327,9 @@ def test_stable_release_validation_uses_ruleset_based_main_protection():
     assert "rulesets?per_page=100" in lowered
     assert "~default_branch" in lowered
     assert "required_approving_review_count" in lowered
+    assert "(.parameters.required_approving_review_count // 0) == 0" in lowered
+    assert ".parameters.require_last_push_approval == false" in lowered
+    assert ".parameters.required_review_thread_resolution == true" in lowered
     assert "strict_required_status_checks_policy" in lowered
     assert "require_last_push_approval" in lowered
     assert "required_review_thread_resolution" in lowered
