@@ -1,5 +1,8 @@
 # S6 — Independent cross-domain validation
 
+> **ARCHIVED — 2026-12-13:** This is a historical S1–S6 research record, not an active experiment plan or release gate. The milestone was not proven and remains **NOT PASSED**. Preserve this document and its evidence for provenance; do not treat protocol text, code, tests, synthetic results, or CI as confirmatory proof. See [the S1–S6 archive disposition](../archive/S1_S6_ARCHIVE.md).
+
+
 **Status:** source-audit and protocol design; no independent multi-domain replication complete.
 
 ## Hypothesis

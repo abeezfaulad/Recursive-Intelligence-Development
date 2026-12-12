@@ -1,5 +1,8 @@
 # RID scientific validation bridge — from integrated software to tested learning claims
 
+> **ARCHIVED — 2026-12-13:** This is a historical S1–S6 research record, not an active experiment plan or release gate. The milestone was not proven and remains **NOT PASSED**. Preserve this document and its evidence for provenance; do not treat protocol text, code, tests, synthetic results, or CI as confirmatory proof. See [the S1–S6 archive disposition](archive/S1_S6_ARCHIVE.md).
+
+
 **Status:** protocol and implementation gate proposal; NOT preregistered, NOT an executed experiment, and NOT evidence of RID benefit.
 
 **Purpose:** connect RID's mathematical claims, the actual five-module implementation, and a falsifiable evaluation of few-shot transfer on unseen tasks. This document is a decision protocol. It does not authorize access to any confirmatory labels or dataset that has not passed provenance and independence review.
@@ -191,4 +194,4 @@ The missing link is not a blank orchestration API. It is a lawful fresh S1 task 
 - RID superiority: NOT ESTABLISHED.
 - RIDPy 2.0.0 stable release: separate release decision; not authorized by this research protocol.
 
-**This bridge is complete only when the sequential S1–S6 scientific gates have all passed, including an untouched, adequately powered confirmatory study and independent replication.**
+**Archived disposition (2026-12-13):** The S1–S6 programme was not proven and is closed as NOT PASSED. This bridge is retained as historical protocol material; it is not an active execution plan or a RIDPy 2.0.0 software-release gate. Any future scientific claim requires a separately approved, newly versioned research programme.

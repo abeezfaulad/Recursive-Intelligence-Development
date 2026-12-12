@@ -1,17 +1,19 @@
 # Research notes
 
-- [RID V2 release-readiness audit](../release/RID_V2_RELEASE_READINESS.md): reconciles external review, current S1–S6 status, package gaps, and release decision gates.
+> **Current disposition:** The S1–S6 scientific validation programme is archived as unproven (NOT PASSED). Its records remain available for historical reference; they are not active experiments or RIDPy V2 software-release gates. See [S1–S6 archive](archive/S1_S6_ARCHIVE.md).
+
+- [RID V2 release-readiness audit](../release/RID_V2_RELEASE_READINESS.md): historical release-audit snapshots; current S1–S6 disposition is recorded in the [archive](archive/S1_S6_ARCHIVE.md).
 
 Use this directory for literature reviews, originality audits, research questions, and technical reports. Each claim should cite relevant prior work and state whether it is established, derived under assumptions, conjectural, or experimentally observed.
 
 - [M1–M6 execution status](M1_M6_EXECUTION_STATUS.md): current implementation, evidence, and remaining scientific/release gates.
-- [Scientific validation bridge](SCIENTIFIC_VALIDATION_BRIDGE.md): maps the implementation boundary, matched few-shot experiment design, data/holdout controls, and existing S1–S6 scientific gates.
-- [S2–S6 scientific evidence tracker](validation/S2_S6_EVIDENCE_TRACKER.md): evidence taxonomy, milestone dispositions, and global controls.
-- [S2 retention v2 protocol](validation/S2_RETENTION_V2_PROTOCOL.md): separate v2 hypothesis, estimands, matched controls, and acceptance gates; v1 NOT PASSED is preserved.
-- [S3 real-data FLIS intervention protocol](validation/S3_REAL_DATA_FLIS_INTERVENTION_PROTOCOL.md): intervention factorial, negative controls, data freeze, and attribution criteria.
-- [S4 efficiency protocol](validation/S4_EFFICIENCY_PROTOCOL.md): sample, fixed-quality, fixed-compute, runtime, memory, FLOPs, and energy measurements.
-- [S5 operational risk protocol](validation/S5_OPERATIONAL_RISK_PROTOCOL.md): fault injection, recovery invariants, calibrated harmful-admission risk, and useful coverage.
-- [S6 cross-domain protocol](validation/S6_CROSS_DOMAIN_PROTOCOL.md): four-family source audit, leakage controls, family-specific harm limits, and independent replication.
+- [Archived scientific validation bridge](SCIENTIFIC_VALIDATION_BRIDGE.md): historical implementation boundary and proposed few-shot experiment design.
+- [Archived S2–S6 evidence tracker](validation/S2_S6_EVIDENCE_TRACKER.md): historical evidence taxonomy and milestone dispositions.
+- [Archived S2 retention v2 protocol](validation/S2_RETENTION_V2_PROTOCOL.md): separate v2 hypothesis, estimands, matched controls, and acceptance gates; v1 NOT PASSED is preserved.
+- [Archived S3 real-data FLIS intervention protocol](validation/S3_REAL_DATA_FLIS_INTERVENTION_PROTOCOL.md): intervention factorial, negative controls, data freeze, and attribution criteria.
+- [Archived S4 efficiency protocol](validation/S4_EFFICIENCY_PROTOCOL.md): sample, fixed-quality, fixed-compute, runtime, memory, FLOPs, and energy measurements.
+- [Archived S5 operational risk protocol](validation/S5_OPERATIONAL_RISK_PROTOCOL.md): fault injection, recovery invariants, calibrated harmful-admission risk, and useful coverage.
+- [Archived S6 cross-domain protocol](validation/S6_CROSS_DOMAIN_PROTOCOL.md): four-family source audit, leakage controls, family-specific harm limits, and independent replication.
 - [Post-review proof and inference status](M3_INFERENCE_STATUS_ADDENDUM.md): seeded proof stress tests, bounded Hoeffding mode, cluster-bootstrap calibration warning, originality audit, and remaining scientific gates.
 - [Second graph-level dataset assessment](second-dataset-assessment.md): historical GOOD-PCBA scaffold/covariate assessment; benchmark retired from active RID research.
 - [GOOD-PCBA metadata preflight](goodpcba-preflight.md): historical engineering preflight record only; GOOD-PCBA is retired and the workflow must not be rerun.

@@ -1,5 +1,9 @@
 # RID V2 release-readiness audit
 
+> **Scientific programme disposition (2026-12-13):** S1–S6 are archived as **NOT PROVEN / NOT PASSED**. They are not prerequisites for an experimental RIDPy 2.0.0 software release. This document contains historical audit snapshots; use [the S1–S6 archive](../research/archive/S1_S6_ARCHIVE.md) for the current scientific disposition. No validated-research, superiority, general retention, calibrated-safety, or cross-domain replication claim is supported.
+
+
+
 **Snapshot:** 2026-12-09  
 **Target:** RID research V2 package and release  
 **Decision:** NOT READY for a validated or superiority-claiming V2 release. A clearly labelled experimental software/research release may be prepared only after the software, reproducibility, documentation, and provenance gates below are satisfied.

@@ -1,5 +1,8 @@
 # S2 — Retention v2 hypothesis and protocol
 
+> **ARCHIVED — 2026-12-13:** This is a historical S1–S6 research record, not an active experiment plan or release gate. The milestone was not proven and remains **NOT PASSED**. Preserve this document and its evidence for provenance; do not treat protocol text, code, tests, synthetic results, or CI as confirmatory proof. See [the S1–S6 archive disposition](../archive/S1_S6_ARCHIVE.md).
+
+
 **Status:** protocol proposal; NOT preregistered, NOT executed, NOT PASSED.  
 **Historical record:** S2 v1 remains NOT PASSED. Its mixed/negative evidence is preserved and must not be pooled with v2.
 
