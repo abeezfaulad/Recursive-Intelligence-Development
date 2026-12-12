@@ -1,5 +1,20 @@
 # RID V2 release-readiness audit
 
+## Current release status — 2026-12-13
+
+This section supersedes earlier dated status snapshots in this document. The historical audit record below is retained for provenance; statements about earlier branches, package versions, PR states, and release decisions describe their original dates and are not current-state instructions.
+
+- **Package identity:** `pyproject.toml`, `src/rid/__init__.py`, and `CITATION.cff` are aligned at `2.0.0`.
+- **Software scope:** RIDPy 2.0.0 is an experimental software release candidate, not a validated research release or production system. The public README has been updated to describe the shipped scope and limitations.
+- **Scientific status:** S1–S6 are archived as **NOT PROVEN / NOT PASSED**. They are not prerequisites for the experimental software release and cannot support superiority, general transfer, general retention, calibrated-safety, or cross-domain replication claims. General FLIS F-13 remains open outside the proved affine-logit binary-logistic subcase.
+- **Retention boundary:** one-shot per-task retention evaluation remains supported in its relevant path. Durable sequential SQLite per-task retention is excluded from V2 and rejects such configurations before validation or reservation; there is no aggregate-only fallback.
+- **Repository protection:** the active `main` ruleset was inspected. It requires pull requests, zero required approvals under the documented solo-maintainer policy, no latest-push approval, conversation resolution, strict required checks (four Python-version checks plus benchmark-and-test, optional-gnn-smoke, and package), deletion/non-fast-forward protection, and zero bypass actors. The active `refs/tags/v*` ruleset blocks tag updates and deletion and has zero bypass actors.
+- **Software verification:** the S1–S6 archive change (PR #205) and public README change (PR #209) each passed all eight CI checks on their exact heads before merge. The ruleset-aware release workflow correction is being validated in PR #210; do not treat it as merged until all required checks pass on its final head.
+- **Publication state:** no stable `v2.0.0` tag or GitHub Release has been created. PyPI still serves `ridpy==1.0.0`; the V2 package has not been uploaded.
+- **Owner-only publication prerequisites:** verify the `RID_PROTECTION_AUDIT_TOKEN` repository secret has read-only Administration access; set `RIDPY_V2_RELEASE_SHA` to the final audited 64-character commit SHA only after the release commit is fixed; configure the `pypi` environment for human approval and the intended deployment branch; and configure PyPI Trusted Publishing for this exact repository, `pypi-publish.yml` workflow, and `pypi` environment. These settings cannot be verified from repository source alone.
+- **Release authorization:** after PR #210 is merged and the owner-only prerequisites are verified, run exact-tag validation and review its build artifacts. Creating the immutable `v2.0.0` tag and publishing to GitHub/PyPI remain separate owner-authorized actions; this audit does not authorize publication.
+
+
 > **Scientific programme disposition (2026-12-13):** S1–S6 are archived as **NOT PROVEN / NOT PASSED**. They are not prerequisites for an experimental RIDPy 2.0.0 software release. This document contains historical audit snapshots; use [the S1–S6 archive](../research/archive/S1_S6_ARCHIVE.md) for the current scientific disposition. No validated-research, superiority, general retention, calibrated-safety, or cross-domain replication claim is supported.
 
 
