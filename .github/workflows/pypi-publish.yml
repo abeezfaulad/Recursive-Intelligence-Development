@@ -34,36 +34,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.RID_PROTECTION_AUDIT_TOKEN }}
         run: |
-          set -euo pipefail
-          if [[ -z "${GH_TOKEN:-}" ]]; then
-            echo "Refusing publication: configure RID_PROTECTION_AUDIT_TOKEN with read-only repository administration access." >&2
-            exit 1
-          fi
-
-          protection="$(gh api "repos/${GITHUB_REPOSITORY}/branches/main/protection")"
-          jq -e '
-            .required_pull_request_reviews.required_approving_review_count >= 1 and
-            .required_status_checks.strict == true and
-            (.required_status_checks.contexts | length) > 0 and
-            .enforce_admins.enabled == true and
-            .allow_force_pushes.enabled == false and
-            .allow_deletions.enabled == false
-          ' <<< "$protection" >/dev/null || {
-            echo "Refusing publication: main does not meet the required protection policy." >&2
-            exit 1
-          }
-
-          rulesets="$(gh api "repos/${GITHUB_REPOSITORY}/rulesets?per_page=100")"
-          jq -e '
-            any(.[]; .target == "tag" and .enforcement == "active" and
-              ((.conditions.ref_name.include // []) | index("refs/tags/v*")) != null and
-              any(.rules[]?; .type == "update") and
-              any(.rules[]?; .type == "deletion") and
-            ((.bypass_actors // []) | length) == 0)
-          ' <<< "$rulesets" >/dev/null || {
-            echo "Refusing publication: an active refs/tags/v* ruleset must block updates and deletion." >&2
-            exit 1
-          }
+          bash .github/scripts/verify_release_protection.sh publish
       - name: Validate protected annotated tag and exact approved release SHA
         id: target
         env:
