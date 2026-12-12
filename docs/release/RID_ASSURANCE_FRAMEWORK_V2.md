@@ -1,8 +1,8 @@
 # RID Assurance Framework (RAF) — RIDPy V2
 
-**Status:** Proposed acceptance standard; not approved and no gate passed  
-**Scope:** RIDPy V2 software qualification only  
-**Introduced:** 2026-12-12  
+**Status:** Proposed acceptance standard; not approved and no gate passed
+**Scope:** RIDPy V2 software qualification only
+**Introduced:** 2026-12-12
 **Authority boundary:** RAF is independent of the RID Architecture S1–S6 scientific programme
 
 ## 1. Purpose and authority
