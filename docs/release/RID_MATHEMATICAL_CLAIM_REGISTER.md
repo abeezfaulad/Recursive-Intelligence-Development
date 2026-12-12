@@ -1,7 +1,7 @@
 # RIDPy mathematical and behavioral claim register
 
-**Status:** Initial inventory template; every entry requires source-level verification and independent review  
-**Gate:** RAF-1  
+**Status:** Initial inventory template; every entry requires source-level verification and independent review
+**Gate:** RAF-1
 **Rule:** This register records claim scope; it does not certify a claim.
 
 ## 1. Required record schema
