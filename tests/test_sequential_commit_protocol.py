@@ -1169,3 +1169,50 @@ def test_sequential_commit_rejects_corrupted_persisted_decision_payload(tmp_path
             (original_payload["value"], "sequential_decision_config_payload:1"),
         )
         assert store.verify_integrity()
+
+
+
+def test_sequential_per_task_retention_is_rejected_before_reservation_or_validation(tmp_path):
+    with SQLiteKnowledgeStore(tmp_path / "sequential-per-task-excluded.sqlite", {}) as store:
+        framework = RIDFramework(
+            {},
+            knowledge_store=store,
+            confidence_method="hoeffding",
+            future_gain_bounds=(0.0, 1.0),
+            old_task_damage_bounds=(0.0, 0.2),
+            familywise_alpha=0.05,
+            retention_budget=0.1,
+            per_task_retention_budgets={"protected-task": 0.05},
+        )
+        calls = {"discovery": 0, "validation": 0}
+
+        def discovery(_candidate):
+            calls["discovery"] += 1
+            return _discovery(_candidate)
+
+        def validation(_candidate):
+            calls["validation"] += 1
+            return _validation("must-not-run")
+
+        manifest = _validation("must-not-reserve")
+        with pytest.raises(
+            ValueError,
+            match="sequential per-task retention is not yet supported",
+        ):
+            framework.evaluate_and_apply_sequential(
+                Candidate("sequential-per-task-excluded", "must fail closed"),
+                discovery,
+                validation,
+                evaluator_digest=hashlib.sha256(b"frozen-evaluator-v1").hexdigest(),
+                validation_source_id="sequential-per-task-excluded-source",
+                validation_unit_manifest={
+                    "future_unit_ids": manifest["future_unit_ids"],
+                    "old_task_unit_ids": manifest["old_task_unit_ids"],
+                },
+            )
+
+        assert calls == {"discovery": 0, "validation": 0}
+        assert store.sequential_rounds == ()
+        assert store.sequential_units == ()
+        assert store.current.version == 0
+        assert store.verify_integrity()

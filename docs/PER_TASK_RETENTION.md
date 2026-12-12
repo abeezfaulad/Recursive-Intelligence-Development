@@ -1,5 +1,9 @@
 # Per-task retention gates
 
+**RIDPy V2 support status:** Per-task retention is supported by the one-shot evaluation and commit paths, but is **not supported by the durable sequential SQLite commit API**. This is an explicit V2 limitation, not a fallback to aggregate-only evidence. The sequential API rejects a configured per-task retention policy before opening a validation round. Do not collapse per-task samples into the aggregate vector to bypass this restriction.
+
+The durable sequential extension is tracked separately in [issue #176](https://github.com/abeezfaulad/Recursive-Intelligence-Development/issues/176) and is deferred beyond RIDPy 2.0.0. This exclusion does not remove or weaken the one-shot per-task gates.
+
 RID's aggregate old-task damage statistic is not a per-task guarantee. A positive
 aggregate can conceal severe degradation on an individual protected task.
 
