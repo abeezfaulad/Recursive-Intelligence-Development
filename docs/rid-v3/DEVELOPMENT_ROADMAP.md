@@ -393,7 +393,8 @@ The latest implementation follow-up extends the autograd test suite with:
 - atomicity checks ensuring failed backward calls do not commit partial gradients or free graph state;
 - retained-graph extension with downstream operations and subsequent graph release;
 - invalid gradient-seed atomicity and leaf/intermediate gradient lifecycle checks;
-- 12 deterministic randomized smooth computation graphs compared against central finite differences.
+- 12 deterministic randomized smooth computation graphs compared against central finite differences;
+- injected gradient-allocation failure proving that gradient registry updates are prepared before commit.
 
 These are newly added tests, not yet validated until the exact current head's CI completes. The autograd engine remains a first-order research prototype. Further work is required on randomized graph generation, broader finite-difference coverage across every primitive, graph-memory lifecycle, and independent code review.
 
