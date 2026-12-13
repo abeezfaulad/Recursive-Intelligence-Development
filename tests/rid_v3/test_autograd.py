@@ -204,3 +204,25 @@ def test_zero_grad_on_intermediate_does_not_clear_leaf_gradient():
     intermediate.zero_grad()
     assert intermediate.grad is None
     assert x.grad.item() == pytest.approx(8.0)
+
+
+
+def test_retained_graph_can_be_extended_then_released():
+    x = scalar(2.0)
+    first = multiply(x, x)
+    first.backward(retain_graph=True)
+    second = multiply(first, x)
+    second.backward()
+    assert x.grad.item() == pytest.approx(12.0)
+    with pytest.raises(RuntimeError, match="freed"):
+        second.backward()
+
+
+def test_backward_seed_validation_is_atomic():
+    x = Tensor.from_flat([1.0, 2.0], (2,), requires_grad=True)
+    output = negate(x)
+    with pytest.raises(ValueError, match="shape"):
+        output.backward(Tensor.from_flat([1.0], (1,)))
+    assert x.grad is None
+    output.backward(Tensor.from_flat([1.0, 1.0], (2,)))
+    assert x.grad.to_flat_list() == [-1.0, -1.0]
