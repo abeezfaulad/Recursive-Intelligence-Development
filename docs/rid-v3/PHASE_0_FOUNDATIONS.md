@@ -315,3 +315,8 @@ Phase 0 exit checklist (do not infer completion from code presence):
 | Review and CI | Exact-head mandatory checks green, code/spec review, no unresolved critical defects | Core Python 3.10–3.13, package build, benchmark/tests, storage comparison, and optional GNN smoke passed on commit `20a9b01`; legacy V2 PyTorch backend check was still running at last observation; independent review pending |
 
 **Phase 0 is not yet complete.** The prototype correctness and storage workflows have passed, but the architecture/source audit is still non-exhaustive, the V3-only package and its transitive runtime closure do not yet exist, and independent code/spec/security review is outstanding. Close Phase 0 only after the remaining source/dependency audit, clean-environment checks, and independent review are complete. The V2 PyTorch workflow is a compatibility check for the legacy V2 path, not a V3 dependency. No neural-network or transformer work should start before those gates close.
+
+
+### Package boundary audit update
+
+A preliminary V2 source/manifest inventory is documented in [V3_PACKAGE_BOUNDARY.md](V3_PACKAGE_BOUNDARY.md). It confirms the root manifest is RIDPy 2.0.0 with `rfc8785` as its required dependency and optional NumPy/PyTorch/GNN extras. V3's prototype import guard now also rejects imports from the legacy `rid` namespace, scikit-learn, and PyTorch Geometric. This narrows accidental cross-version coupling but is not an exhaustive dynamic-import or transitive-dependency audit. Phase 0 remains open.
