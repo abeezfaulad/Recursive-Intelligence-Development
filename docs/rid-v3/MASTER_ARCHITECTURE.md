@@ -242,6 +242,8 @@ Each v2 subsystem is individually audited. Reuse only validated algorithms and c
 
 ## 10. Development phases
 
+The authoritative phase-by-phase implementation sequence, work packages, verification system, CI policy, immediate task queue, and release gates are maintained in the [RID v3 Full Development Roadmap](DEVELOPMENT_ROADMAP.md). That roadmap is the execution plan; this document remains the architecture reference.
+
 0. Requirements, mathematical specification, dependency policy, threat model, and architecture review.
 1. Numerical semantics and memory model.
 2. Tensor metadata, storage, views, and CPU reference operations.
