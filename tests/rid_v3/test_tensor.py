@@ -206,6 +206,7 @@ def test_empty_shape_with_huge_unreachable_dimensions_is_valid():
 def test_tensor_storage_lifetime_is_tied_to_descriptor():
     from prototypes.rid_v3.tensor import _STORAGE
 
+    gc.collect()
     baseline = len(_STORAGE)
     tensor = Tensor.from_flat([1.0, 2.0], (2,))
     reference = weakref.ref(tensor)
