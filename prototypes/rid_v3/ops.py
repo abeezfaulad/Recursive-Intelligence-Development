@@ -4,10 +4,10 @@ No broadcasting, views, mutation, fused kernels, or external numerical runtime.
 """
 from __future__ import annotations
 
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterator
 
 from prototypes.rid_v3.autograd import record_operation
-from prototypes.rid_v3.tensor import Tensor
+from prototypes.rid_v3.tensor import Tensor, _element_count
 
 
 def _require_tensor(value: Tensor, argument_name: str) -> None:
