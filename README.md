@@ -48,6 +48,7 @@ The intended core runtime will not depend on NumPy, PyTorch, TensorFlow, JAX, or
 - [RID v3 master architecture](docs/rid-v3/MASTER_ARCHITECTURE.md)
 - [RID v3 Phase 0 foundations specification](docs/rid-v3/PHASE_0_FOUNDATIONS.md)
 - [RID v3 dependency baseline and independence plan](docs/rid-v3/V2_DEPENDENCY_AUDIT.md)
+- [Initial V2 source import audit](docs/rid-v3/V2_SOURCE_IMPORT_AUDIT.md)
 
 ## Install
 
