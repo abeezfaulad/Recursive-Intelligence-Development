@@ -34,10 +34,8 @@ def test_elementwise_shape_and_type_validation(operation):
 
 @pytest.mark.parametrize("zero", [0.0, -0.0])
 def test_division_rejects_both_signed_zeros(zero):
-    a = Tensor.from_flat([1.0], (1,))
-    b = Tensor.from_flat([zero], (1,))
     with pytest.raises(ZeroDivisionError):
-        divide(a, b)
+        divide(Tensor.from_flat([1.0], (1,)), Tensor.from_flat([zero], (1,)))
 
 
 def test_reductions_scalar_empty_and_axis_contract():
@@ -87,9 +85,7 @@ def test_matmul_hand_derived_fixtures_and_empty_inner_dimension():
     a = Tensor.from_flat([1, 2, 3, 4], (2, 2))
     b = Tensor.from_flat([5, 6, 7, 8], (2, 2))
     assert matmul(a, b).to_flat_list() == [19.0, 22.0, 43.0, 50.0]
-    empty_left = Tensor.from_flat([], (2, 0))
-    empty_right = Tensor.from_flat([], (0, 3))
-    assert matmul(empty_left, empty_right).to_flat_list() == [0.0] * 6
+    assert matmul(Tensor.from_flat([], (2, 0)), Tensor.from_flat([], (0, 3))).to_flat_list() == [0.0] * 6
 
 
 def test_deterministic_randomized_dot_matches_exact_fraction_reference():
@@ -97,15 +93,9 @@ def test_deterministic_randomized_dot_matches_exact_fraction_reference():
     for length in range(1, 20):
         left = [rng.uniform(-2.0, 2.0) for _ in range(length)]
         right = [rng.uniform(-2.0, 2.0) for _ in range(length)]
-        exact = py_sum(
-            (Fraction.from_float(x) * Fraction.from_float(y)
-             for x, y in zip(left, right, strict=True)),
-            Fraction(0),
-        )
-        actual = dot(
-            Tensor.from_flat(left, (length,)),
-            Tensor.from_flat(right, (length,)),
-        ).item()
+        exact = py_sum((Fraction.from_float(x) * Fraction.from_float(y)
+                        for x, y in zip(left, right, strict=True)), Fraction(0))
+        actual = dot(Tensor.from_flat(left, (length,)), Tensor.from_flat(right, (length,))).item()
         assert math.isclose(actual, float(exact), rel_tol=2e-14, abs_tol=2e-14)
 
 
@@ -118,8 +108,7 @@ def test_deterministic_randomized_sum_matches_exact_fraction_reference():
 
 
 def test_accumulation_order_is_explicit_and_deterministic():
-    values = Tensor.from_flat([1e16, 1.0, -1e16], (3,))
-    assert sum(values).item() == 0.0
+    assert sum(Tensor.from_flat([1e16, 1.0, -1e16], (3,))).item() == 0.0
 
 
 def test_tensor_allocation_limit_is_checked_before_consuming_input():
@@ -129,7 +118,6 @@ def test_tensor_allocation_limit_is_checked_before_consuming_input():
         while True:
             consumed += 1
             yield 1.0
-    too_many = MAX_TENSOR_BYTES // 8 + 1
     with pytest.raises(MemoryError, match="prototype limit"):
-        Tensor.from_flat(source(), (too_many,))
+        Tensor.from_flat(source(), (MAX_TENSOR_BYTES // 8 + 1,))
     assert consumed == 0
