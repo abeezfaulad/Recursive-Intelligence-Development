@@ -39,7 +39,7 @@ def test_empty_tensor_shapes():
 
     assert empty.shape == (2, 0, 3)
     assert empty.numel == 0
-    assert empty.strides == (0, 3, 1)
+    assert empty.strides == (0, 0, 0)
     assert empty.to_flat_list() == []
     with pytest.raises(IndexError):
         empty.at(0, 0, 0)
