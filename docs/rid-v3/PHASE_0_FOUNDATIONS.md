@@ -276,6 +276,24 @@ A dependency audit must inspect imports, package metadata, optional extras, and 
 
 These decisions must be settled through small prototypes and written decision records, not intuition alone.
 
+### Current storage experiment
+
+The first research-only comparison harness is available at:
+- [ADR-0001: Initial CPU Tensor Storage Strategy](decisions/ADR-0001-tensor-storage.md)
+- `prototypes/rid_v3/storage_comparison.py`
+- `tests/rid_v3/test_storage_comparison.py`
+
+It compares Python-list, `array.array('d')`, and explicit little-endian `bytearray`/ `struct` storage for allocation, sequential reads, elementwise addition, and a transparent small matrix-multiplication loop. It uses only the Python standard library at runtime. The harness is not a tensor API and its timings are not yet accepted evidence for choosing a backend.
+
+Run the comparison from the repository root:
+
+```bash
+python prototypes/rid_v3/storage_comparison.py --sizes 1000 10000 100000 --warmups 2 --repetitions 7
+pytest -q tests/rid_v3/test_storage_comparison.py
+```
+
+Record environment metadata and repeated measurements before changing ADR-0001 from Proposed to Accepted. Do not select a backend from a single machine's timing alone.
+
 ## 13. Exit criteria
 
 Phase 0 is complete only when:
