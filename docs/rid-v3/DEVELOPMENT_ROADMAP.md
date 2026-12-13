@@ -25,6 +25,11 @@ This is a research direction, not a claim that RID v3 already achieves general i
 
 ### 2.1 Native ownership
 
+**PyTorch is not part of RID v3's core runtime or implementation foundation.** The same prohibition applies to NumPy, TensorFlow, JAX, SciPy, Keras, and external automatic-differentiation frameworks. V3 tensor operations, autodiff, neural-network layers, attention, optimization, training, and inference must be RID-owned implementations.
+
+The existing repository's root `pyproject.toml`, V2 source tree, optional extras, and legacy CI may continue to mention or install PyTorch for RIDPy 2.0.0 compatibility and historical GNN research. Those are V2/legacy paths, not V3 runtime dependencies. They must not be imported by V3 modules or leak into a future V3-only distribution. A separate V3 package/dependency manifest and clean environment will be required before V3 packaging.
+
+
 The required core runtime must not depend on or delegate core computation to NumPy, PyTorch, TensorFlow, JAX, or an external automatic-differentiation/neural-network runtime. This applies to direct and transitive runtime dependencies.
 
 External libraries may be used only in clearly isolated development/reference tests or optional interoperability adapters. A clean installation and import of the core must not install or import them.
