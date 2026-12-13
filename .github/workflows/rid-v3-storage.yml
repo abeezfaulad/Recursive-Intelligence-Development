@@ -29,8 +29,8 @@ jobs:
       - name: Install test runner
         run: python -m pip install --disable-pip-version-check pytest
 
-      - name: Run RID v3 storage correctness tests
-        run: python -m pytest -q tests/rid_v3/test_storage_comparison.py
+      - name: Run RID v3 prototype correctness tests
+        run: python -m pytest -q tests/rid_v3
 
       - name: Run reproducible storage comparison
         run: >-
