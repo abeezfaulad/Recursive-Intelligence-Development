@@ -47,5 +47,5 @@ rid-neural-benchmark-v2 = "rid.benchmarks.synthetic_v2_neural:main"
 where = ["src"]
 
 [tool.pytest.ini_options]
-pythonpath = ["src"]
+pythonpath = ["src", "."]
 testpaths = ["tests"]
