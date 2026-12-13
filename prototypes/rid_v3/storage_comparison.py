@@ -16,7 +16,7 @@ import statistics
 import struct
 import sys
 import time
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sized
 from typing import Protocol
 
 
@@ -74,10 +74,17 @@ class ArrayStorage:
 
     def __init__(self, values: Iterable[float]) -> None:
         self._values = array.array("d", (float(value) for value in values))
-        if self._values.itemsize != 8:
+        info = sys.float_info
+        if (
+            self._values.itemsize != 8
+            or info.radix != 2
+            or info.mant_dig != 53
+            or info.max_exp != 1024
+            or info.min_exp != -1021
+        ):
             raise RuntimeError(
-                "array('d') is not an 8-byte type on this platform; "
-                "the float64 comparison is not valid"
+                "array('d') and Python float do not satisfy the "
+                "required binary64 representation on this platform"
             )
 
     def __len__(self) -> int:
@@ -105,10 +112,25 @@ class ByteBufferStorage:
     _ITEM = struct.Struct("<d")
 
     def __init__(self, values: Iterable[float]) -> None:
-        materialized = [float(value) for value in values]
-        self._buffer = bytearray(len(materialized) * self._ITEM.size)
-        for index, value in enumerate(materialized):
-            self._ITEM.pack_into(self._buffer, index * self._ITEM.size, value)
+        if isinstance(values, Sized):
+            count = len(values)
+            source = iter(values)
+        else:
+            materialized = list(values)
+            count = len(materialized)
+            source = iter(materialized)
+
+        self._buffer = bytearray(count * self._ITEM.size)
+        packed = 0
+        for index, value in enumerate(source):
+            if index >= count:
+                raise ValueError("input iterable changed length during storage")
+            self._ITEM.pack_into(
+                self._buffer, index * self._ITEM.size, float(value)
+            )
+            packed += 1
+        if packed != count:
+            raise ValueError("input iterable changed length during storage")
 
     def __len__(self) -> int:
         return len(self._buffer) // self._ITEM.size
