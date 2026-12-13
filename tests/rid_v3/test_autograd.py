@@ -19,7 +19,7 @@ def test_scalar_chain_rule_and_gradient_accumulation():
     assert x.grad.item() == pytest.approx(6.0)
     assert constant.grad is None
     multiply(x, x).backward()
-    assert x.grad.item() == pytest.approx(15.0)
+    assert x.grad.item() == pytest.approx(12.0)
     x.zero_grad()
     assert x.grad is None
 
