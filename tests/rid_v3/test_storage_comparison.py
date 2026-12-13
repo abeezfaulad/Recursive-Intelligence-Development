@@ -49,6 +49,12 @@ def test_storage_rejects_invalid_indices_consistently(storage_type):
         storage.read(True)
 
 
+def test_byte_buffer_accepts_unsized_iterables():
+    storage = ByteBufferStorage(value for value in (1.5, -2.0, 3.25))
+
+    assert storage.to_list() == [1.5, -2.0, 3.25]
+
+
 def test_empty_storage_is_supported():
     for storage_type in (ListStorage, ArrayStorage, ByteBufferStorage):
         storage = storage_type([])
