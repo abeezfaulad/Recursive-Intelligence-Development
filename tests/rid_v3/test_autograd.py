@@ -336,9 +336,11 @@ def test_primitive_vjps_satisfy_directional_adjoint_identity(
     output.backward(seed_tensor)
 
     analytic = math.fsum(
-        gradient * direction
+        gradient * delta
         for variable, direction in zip(variables, directions, strict=True)
-        for gradient in variable.grad.to_flat_list()
+        for gradient, delta in zip(
+            variable.grad.to_flat_list(), direction, strict=True
+        )
     )
 
     step = 1e-6
