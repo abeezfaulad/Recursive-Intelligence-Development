@@ -58,6 +58,8 @@ def backward(
     """
     if not isinstance(output, Tensor):
         raise TypeError("output must be a Tensor")
+    if type(retain_graph) is not bool:
+        raise TypeError("retain_graph must be a boolean")
     if not output.requires_grad:
         raise RuntimeError("cannot call backward on a tensor without requires_grad")
     if output in _FREED:
@@ -72,6 +74,8 @@ def backward(
             raise TypeError("grad_output must be a Tensor")
         if grad_output.shape != output.shape:
             raise ValueError("grad_output shape must match output shape")
+        if grad_output.requires_grad:
+            raise ValueError("gradient seeds cannot require gradients; higher-order AD is unsupported")
         seed = grad_output.to_flat_list()
 
     order: list[Tensor] = []
