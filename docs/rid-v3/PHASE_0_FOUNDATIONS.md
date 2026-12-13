@@ -265,7 +265,7 @@ A dependency audit must inspect imports, package metadata, optional extras, and 
 
 ## 12. Open decisions requiring experiments
 
-1. Pure-Python reference storage versus an early native storage layer.
+1. Whether and when profiling justifies replacing the provisional `array.array('d')` reference storage with a native storage/kernel layer.
 2. Contiguous allocation strategy and allocator interface.
 3. Negative-stride and overlapping-view support.
 4. Exact initial dtype set and promotion table.
@@ -276,23 +276,28 @@ A dependency audit must inspect imports, package metadata, optional extras, and 
 
 These decisions must be settled through small prototypes and written decision records, not intuition alone.
 
-### Current storage experiment
+### Current storage and tensor prototypes
 
-The first research-only comparison harness is available at:
+Phase 0 research-only code and evidence:
 - [ADR-0001: Initial CPU Tensor Storage Strategy](decisions/ADR-0001-tensor-storage.md)
+- [Storage experiment results](STORAGE_EXPERIMENT_RESULTS.md)
+- [Tensor semantics contract](TENSOR_SEMANTICS.md)
 - `prototypes/rid_v3/storage_comparison.py`
-- `tests/rid_v3/test_storage_comparison.py`
+- `prototypes/rid_v3/tensor.py`
+- `tests/rid_v3/`
 
-It compares Python-list, `array.array('d')`, and explicit little-endian `bytearray`/ `struct` storage for allocation, sequential reads, elementwise addition, and a transparent small matrix-multiplication loop. It uses only the Python standard library at runtime. The harness is not a tensor API and its timings are not yet accepted evidence for choosing a backend.
+The controlled comparison selected `array.array('d')` as provisional contiguous reference storage for the next CPU tensor prototype. It is compact, typed, and exposes the standard-library buffer protocol; its pure-Python elementwise loop was modestly slower than the Python-list baseline. The explicit little-endian byte-buffer candidate was slower for per-element access and arithmetic. These results are from one hosted CPython runner and are not broad performance claims.
 
-Run the comparison from the repository root:
+The tensor prototype currently supports only owning, contiguous, CPU float64 tensors. It defines scalar and empty shape behavior, checked multi-index reads, immutable metadata, detached list conversion, and independent copies. It does not yet implement arithmetic kernels, views, mutation, autodiff, or non-float64 dtypes.
+
+Run the prototype suite and comparison from the repository root:
 
 ```bash
+python -m pytest -q tests/rid_v3
 python prototypes/rid_v3/storage_comparison.py --sizes 1000 10000 100000 --warmups 2 --repetitions 7
-pytest -q tests/rid_v3/test_storage_comparison.py
 ```
 
-Record environment metadata and repeated measurements before changing ADR-0001 from Proposed to Accepted. Do not select a backend from a single machine's timing alone.
+The dedicated `RID v3 Storage Prototype` workflow runs the suite and publishes machine-readable benchmark results as an artifact. Storage selection remains provisional and must be revisited when native kernels, additional dtypes, or new supported platforms are introduced.
 
 ## 13. Exit criteria
 
