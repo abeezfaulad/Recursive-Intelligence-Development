@@ -247,11 +247,7 @@ def test_deterministic_randomized_computation_graphs_match_finite_differences():
             generator.uniform(0.7, 2.0),
             generator.uniform(0.7, 2.0),
         ]
-        differentiable = objective(point, True)
-        differentiable.backward()
-        analytic = [
-            *differentiable_graph_leaf_gradients(point, objective)
-        ]
+        analytic = differentiable_graph_leaf_gradients(point, objective)
         assert len(analytic) == 4
 
         step = 1e-5
