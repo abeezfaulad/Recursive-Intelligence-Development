@@ -1,5 +1,7 @@
 """Tests for transparent RID v3 CPU reference operations."""
 
+import sys
+
 import pytest
 
 from prototypes.rid_v3.ops import add, matmul, multiply
@@ -74,6 +76,14 @@ def test_matrix_multiplication_zero_inner_dimension():
 
     assert result.shape == (2, 3)
     assert result.to_flat_list() == [0.0] * 6
+
+
+def test_matrix_multiplication_checks_output_overflow_before_allocation():
+    left = Tensor.from_flat([], (sys.maxsize, 0))
+    right = Tensor.from_flat([], (0, 2))
+
+    with pytest.raises(OverflowError):
+        matmul(left, right)
 
 
 def test_matrix_multiplication_rejects_invalid_ranks_and_dimensions():
