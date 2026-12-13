@@ -146,3 +146,76 @@ def test_division_gradient_does_not_fail_on_squared_divisor_underflow():
     denominator = Tensor.from_flat([1e-200], (1,), requires_grad=True)
     divide(numerator, denominator).backward(Tensor.from_flat([1.0], (1,)))
     assert math.isinf(denominator.grad.at(0))
+
+
+
+@pytest.mark.parametrize(
+    ("shape", "axis", "expected_shape", "expected_sum", "expected_mean"),
+    [
+        ((0, 3), 0, (3,), [0.0, 0.0, 0.0], None),
+        ((0, 3), 1, (0,), [], []),
+        ((2, 0, 3), 1, (2, 3), [0.0] * 6, None),
+        ((2, 0, 3), 0, (0, 3), [], []),
+        ((2, 0, 3), 2, (2, 0), [], []),
+    ],
+)
+def test_reductions_over_zero_sized_dimensions(
+    shape, axis, expected_shape, expected_sum, expected_mean
+):
+    tensor = Tensor.from_flat([], shape)
+    summed = sum(tensor, axis=axis)
+    averaged = mean(tensor, axis=axis)
+    assert summed.shape == expected_shape
+    assert summed.to_flat_list() == expected_sum
+    assert averaged.shape == expected_shape
+    if expected_mean is None:
+        with pytest.raises(ValueError, match="empty reduction"):
+            mean(tensor, axis=axis)
+    else:
+        assert averaged.to_flat_list() == expected_mean
+
+
+@pytest.mark.parametrize(
+    ("shape", "axis", "expected_shape"),
+    [
+        ((0, 3), 0, (1, 3)),
+        ((0, 3), 1, (0, 1)),
+        ((2, 0, 3), 1, (2, 1, 3)),
+        ((2, 0, 3), 0, (1, 0, 3)),
+        ((2, 0, 3), 2, (2, 0, 1)),
+    ],
+)
+def test_keepdims_shapes_for_empty_axis_reductions(shape, axis, expected_shape):
+    tensor = Tensor.from_flat([], shape)
+    assert sum(tensor, axis=axis, keepdims=True).shape == expected_shape
+    assert mean(tensor, axis=axis, keepdims=True).shape == expected_shape
+
+
+def test_global_empty_reduction_contract():
+    empty = Tensor.from_flat([], (2, 0, 3))
+    assert sum(empty).shape == ()
+    assert sum(empty).item() == 0.0
+    assert sum(empty, keepdims=True).shape == (1, 1, 1)
+    with pytest.raises(ValueError, match="empty"):
+        mean(empty)
+    with pytest.raises(ValueError, match="empty"):
+        mean(empty, keepdims=True)
+
+
+@pytest.mark.parametrize(
+    ("left_shape", "right_shape", "expected_shape", "expected_values"),
+    [
+        ((0, 2), (2, 3), (0, 3), []),
+        ((2, 0), (0, 3), (2, 3), [0.0] * 6),
+        ((2, 3), (3, 0), (2, 0), []),
+        ((0, 0), (0, 4), (0, 4), []),
+    ],
+)
+def test_matmul_zero_dimension_boundaries(
+    left_shape, right_shape, expected_shape, expected_values
+):
+    left = Tensor.from_flat([], left_shape)
+    right = Tensor.from_flat([], right_shape)
+    result = matmul(left, right)
+    assert result.shape == expected_shape
+    assert result.to_flat_list() == expected_values
