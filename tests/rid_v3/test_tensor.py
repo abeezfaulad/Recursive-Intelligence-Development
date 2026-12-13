@@ -88,13 +88,23 @@ def test_metadata_is_immutable():
         tensor._strides = (2, 1)
 
 
-def test_copy_has_independent_storage():
+def test_storage_is_not_exposed_as_an_instance_attribute():
+    tensor = Tensor.from_flat([1.0, 2.0], (2,))
+
+    assert not hasattr(tensor, "_storage")
+    assert "_storage" not in Tensor.__slots__
+    with pytest.raises(AttributeError):
+        tensor._storage = [99.0]
+    assert tensor.to_flat_list() == [1.0, 2.0]
+
+
+def test_copy_has_independent_values_and_descriptor():
     original = Tensor.from_flat([1.0, 2.0, 3.0], (3,))
     copied = original.copy()
 
     assert copied is not original
     assert copied.to_flat_list() == original.to_flat_list()
-    assert copied._storage is not original._storage
+    assert copied.shape == original.shape
 
 
 def test_flat_list_is_detached():
@@ -103,6 +113,14 @@ def test_flat_list_is_detached():
     values[0] = 99.0
 
     assert tensor.at(0) == 1.0
+
+
+def test_constructor_copies_input_values():
+    source = [1, 2, 3]
+    tensor = Tensor.from_flat(source, (3,))
+    source[0] = 100
+
+    assert tensor.to_flat_list() == [1.0, 2.0, 3.0]
 
 
 def test_overflowing_shape_is_rejected_before_storage_allocation():
@@ -118,3 +136,42 @@ def test_special_float_values_round_trip():
     assert values[0] == math.inf
     assert values[1] == -math.inf
     assert math.isnan(values[2])
+
+
+@pytest.mark.parametrize("value", [True, False, "1.5", b"2.0", None, object()])
+def test_ambiguous_or_non_numeric_input_values_are_rejected(value):
+    with pytest.raises(TypeError, match="Python int or float"):
+        Tensor.from_flat([value], (1,))
+
+
+def test_python_integer_conversion_overflow_is_rejected():
+    with pytest.raises(OverflowError, match="cannot be represented"):
+        Tensor.from_flat([10**10000], (1,))
+
+
+def test_infinite_iterable_is_not_fully_consumed():
+    consumed = 0
+
+    def values():
+        nonlocal consumed
+        while True:
+            consumed += 1
+            yield 1.0
+
+    with pytest.raises(ValueError, match="requires 2 values"):
+        Tensor.from_flat(values(), (2,))
+    assert consumed == 3
+
+
+def test_empty_shape_consumes_at_most_one_value():
+    consumed = 0
+
+    def values():
+        nonlocal consumed
+        while True:
+            consumed += 1
+            yield 1.0
+
+    with pytest.raises(ValueError, match="requires 0 values"):
+        Tensor.from_flat(values(), (0,))
+    assert consumed == 1
