@@ -1,5 +1,6 @@
 """Analytic tests for the initial RID-owned reverse-mode engine."""
 import gc
+import random
 import weakref
 import pytest
 
@@ -226,3 +227,50 @@ def test_backward_seed_validation_is_atomic():
     assert x.grad is None
     output.backward(Tensor.from_flat([1.0, 1.0], (2,)))
     assert x.grad.to_flat_list() == [-1.0, -1.0]
+
+
+
+def test_deterministic_randomized_computation_graphs_match_finite_differences():
+    generator = random.Random(20261213)
+
+    def objective(values, requires_grad):
+        x = Tensor.from_flat(values[:2], (2,), requires_grad=requires_grad)
+        y = Tensor.from_flat(values[2:], (2,), requires_grad=requires_grad)
+        mixed = add(multiply(x, y), divide(x, y))
+        shifted = subtract(negate(mixed), y)
+        return sum(multiply(shifted, shifted))
+
+    for _ in range(12):
+        point = [
+            generator.uniform(-1.5, 1.5),
+            generator.uniform(-1.5, 1.5),
+            generator.uniform(0.7, 2.0),
+            generator.uniform(0.7, 2.0),
+        ]
+        differentiable = objective(point, True)
+        differentiable.backward()
+        analytic = [
+            *differentiable_graph_leaf_gradients(point, objective)
+        ]
+        assert len(analytic) == 4
+
+        step = 1e-5
+        numerical = []
+        for index in range(4):
+            plus, minus = point.copy(), point.copy()
+            plus[index] += step
+            minus[index] -= step
+            numerical.append(
+                (objective(plus, False).item() - objective(minus, False).item())
+                / (2 * step)
+            )
+        assert analytic == pytest.approx(numerical, rel=3e-5, abs=3e-5)
+
+
+def differentiable_graph_leaf_gradients(point, objective):
+    x = Tensor.from_flat(point[:2], (2,), requires_grad=True)
+    y = Tensor.from_flat(point[2:], (2,), requires_grad=True)
+    mixed = add(multiply(x, y), divide(x, y))
+    shifted = subtract(negate(mixed), y)
+    sum(multiply(shifted, shifted)).backward()
+    return x.grad.to_flat_list() + y.grad.to_flat_list()
