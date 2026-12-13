@@ -1,6 +1,6 @@
 # ADR-0001: Initial CPU Tensor Storage Strategy
 
-- **Status:** Proposed; prototype evidence required before acceptance
+- **Status:** Accepted for the Phase 0 CPU tensor prototype; not a permanent backend commitment
 - **Date:** 2026-12-13
 - **Scope:** RID v3 Phase 0 tensor storage only
 - **Related:** `MASTER_ARCHITECTURE.md`, `PHASE_0_FOUNDATIONS.md`
@@ -138,6 +138,23 @@ Deferred:
 
 Each deferred capability requires its own semantics, tests, and decision record.
 
-## 10. Exit criteria
+## 10. Decision and evidence
+
+The first controlled comparison is recorded in [STORAGE_EXPERIMENT_RESULTS.md](../STORAGE_EXPERIMENT_RESULTS.md), with the machine-readable artifact attached to [GitHub Actions run 49068999191](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/49068999191).
+
+For the next Phase 0 CPU tensor prototype, select `array.array('d')` as the provisional reference storage. It provides contiguous typed storage and the standard-library buffer protocol while using about one quarter of the reported memory of the Python-list baseline at one million elements. Its pure-Python elementwise loop was modestly slower than the list baseline; this ADR does not claim a speed advantage. The explicit byte-buffer candidate was materially slower for per-element access and arithmetic.
+
+The prototype verifies the host binary64 parameters and 8-byte array element size. In-memory representation remains native-endian; portable serialization must be specified independently. The selection is limited to the reference storage layer. It does not preclude later native kernels or a different optimized backend.
+
+## 11. Revisit conditions
+
+Reopen this ADR if:
+- the supported dtype set expands beyond the verified binary64 candidate;
+- native-kernel integration exposes alignment, ABI, or buffer-lifetime constraints;
+- additional supported platforms fail the representation checks;
+- profiling shows storage access is a material bottleneck;
+- a new candidate demonstrates a better semantic and operational fit under the same conformance suite.
+
+## 12. Exit criteria
 
 This ADR may move from **Proposed** to **Accepted** only when the prototype comparison is committed with reproducible results, the tensor descriptor invariants are reviewed, and the chosen storage backend passes the declared correctness suite. No benchmark result alone can waive correctness or memory-safety requirements.
