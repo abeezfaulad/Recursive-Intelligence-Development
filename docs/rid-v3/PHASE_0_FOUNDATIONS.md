@@ -306,12 +306,12 @@ Phase 0 exit checklist (do not infer completion from code presence):
 |---|---|---|
 | Architecture and V2 boundary | Master architecture, dependency/source audits, separate V2/V3 release boundary | Documented; source audit remains explicitly non-exhaustive |
 | Numerical semantics | Float64 conversion, rounding, accumulation, overflow/non-finite, division, reduction and error contracts | Specified in NUMERICAL_SEMANTICS.md; pending independent review |
-| Tensor ownership | Descriptor invariants, bounded allocations/iterables, copy, weak lifetime behavior | Implemented tests added; exact-head CI pending |
-| CPU reference operations | Independent hand fixtures, exact-rational comparisons, deterministic randomized cases | Tests added; exact-head CI pending |
-| Reverse-mode AD | Analytic chain-rule tests, graph lifecycle/accumulation tests, finite differences | Initial prototype and tests added; exact-head CI pending |
+| Tensor ownership | Descriptor invariants, bounded allocations/iterables, copy, weak lifetime behavior | Prototype tests passed on commit `20a9b01`; 76 v3 tests passed |
+| CPU reference operations | Independent hand fixtures, exact-rational comparisons, deterministic randomized cases | Prototype tests passed on commit `20a9b01`; 76 v3 tests passed |
+| Reverse-mode AD | Analytic chain-rule tests, graph lifecycle/accumulation tests, finite differences | Prototype tests passed on commit `20a9b01`; 76 v3 tests passed |
 | Dependency isolation | Static AST checks and subprocess runtime import blocking for prohibited frameworks | Tests added; clean packaging/transitive audit still pending |
-| Threat model | Explicit assets, boundaries, threats, mitigations, residual risks | Initial threat model added; security review pending |
-| Storage/performance evidence | Reproducible storage comparison and documented limitations | Existing hosted-run artifact; repeat on supported environments remains pending |
-| Review and CI | Exact-head mandatory checks green, code/spec review, no unresolved critical defects | Pending |
+| Threat model | Explicit assets, boundaries, threats, mitigations, residual risks | Initial threat model added; independent security review pending |
+| Storage/performance evidence | Reproducible storage comparison and documented limitations | Storage comparison workflow passed on commit `20a9b01`; broader hardware coverage remains pending |
+| Review and CI | Exact-head mandatory checks green, code/spec review, no unresolved critical defects | Core Python 3.10–3.13, package build, benchmark/tests, storage comparison, and optional GNN smoke passed on commit `20a9b01`; legacy V2 PyTorch backend check was still running at last observation; independent review pending |
 
-**Phase 0 is not yet complete.** It can be closed only after exact-head CI passes, the V3 core dependency-isolation checks run in a clean environment, the remaining source/dependency audit is completed for the future V3 package boundary, and an independent review accepts the semantics and threat model. No neural-network or transformer work should start before those gates close.
+**Phase 0 is not yet complete.** The prototype correctness and storage workflows have passed, but the architecture/source audit is still non-exhaustive, the V3-only package and its transitive runtime closure do not yet exist, and independent code/spec/security review is outstanding. Close Phase 0 only after the remaining source/dependency audit, clean-environment checks, and independent review are complete. The V2 PyTorch workflow is a compatibility check for the legacy V2 path, not a V3 dependency. No neural-network or transformer work should start before those gates close.
