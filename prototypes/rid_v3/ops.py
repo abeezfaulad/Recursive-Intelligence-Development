@@ -84,7 +84,7 @@ def divide(left: Tensor, right: Tensor) -> Tensor:
         return (
             [up / divisor for up, divisor in zip(g, b, strict=True)],
             [
-                -(up * numerator) / (divisor * divisor)
+                -(up * numerator / divisor) / divisor
                 for up, numerator, divisor in zip(g, a, b, strict=True)
             ],
         )
