@@ -175,3 +175,26 @@ def test_empty_shape_consumes_at_most_one_value():
     with pytest.raises(ValueError, match="requires 0 values"):
         Tensor.from_flat(values(), (0,))
     assert consumed == 1
+
+
+
+def test_deterministic_shape_and_index_round_trips():
+    from itertools import product
+
+    for shape in ((1,), (2,), (3, 2), (2, 1, 3), (2, 2, 2, 2)):
+        count = math.prod(shape)
+        values = [float(index) - 0.25 for index in range(count)]
+        tensor = Tensor.from_flat(values, shape)
+        for indices in product(*(range(size) for size in shape)):
+            flat_index = 0
+            for index, size in zip(indices, shape, strict=True):
+                flat_index = flat_index * size + index
+            assert tensor.at(*indices) == values[flat_index]
+
+
+def test_empty_shape_with_huge_unreachable_dimensions_is_valid():
+    tensor = Tensor.from_flat([], (sys.maxsize, 0, sys.maxsize))
+
+    assert tensor.numel == 0
+    assert tensor.strides == (0, 0, 0)
+    assert tensor.to_flat_list() == []
