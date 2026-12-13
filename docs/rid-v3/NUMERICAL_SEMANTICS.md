@@ -66,7 +66,7 @@ Reverse-mode differentiation records vector-Jacobian products for add, subtract,
 - A non-scalar output requires an explicit gradient tensor of exactly matching shape.
 - Gradients accumulate across backward calls; `zero_grad()` clears a tensor's accumulated gradient.
 - Graphs are released after backward by default. `retain_graph=True` preserves the graph for another backward pass and allows extending it with downstream operations before a later releasing backward pass.
-- Backward computes all VJPs before committing accumulated gradients. A VJP exception or malformed VJP result must leave gradient buffers and graph lifecycle state unchanged.
+- Backward computes all VJPs and allocates every replacement gradient tensor before committing the gradient registry. A VJP exception, malformed VJP result, or gradient allocation failure must leave gradient buffers and graph lifecycle state unchanged.
 - Reusing a graph after it has been released raises `RuntimeError`.
 - Tensors are immutable in this prototype, so in-place mutation/version counters are not yet part of the supported API.
 - Higher-order derivatives, forward-mode AD, custom VJPs, sparse gradients, and gradient checkpointing are unsupported.
