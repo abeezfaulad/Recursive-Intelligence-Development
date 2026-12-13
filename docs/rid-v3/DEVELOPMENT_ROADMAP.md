@@ -396,3 +396,8 @@ The latest implementation follow-up extends the autograd test suite with:
 - 12 deterministic randomized smooth computation graphs compared against central finite differences.
 
 These are newly added tests, not yet validated until the exact current head's CI completes. The autograd engine remains a first-order research prototype. Further work is required on randomized graph generation, broader finite-difference coverage across every primitive, graph-memory lifecycle, and independent code review.
+
+
+## 12. V2/V3 package boundary audit
+
+The preliminary audit is recorded in [V3_PACKAGE_BOUNDARY.md](V3_PACKAGE_BOUNDARY.md). The root project manifest remains RIDPy 2.0.0; V2 NumPy/PyTorch functionality stays optional and unchanged. V3 prototype imports are now checked against both external ML/numerical packages and the legacy `rid` V2 namespace. A V3 distribution manifest, clean install, complete dynamic/transitive audit, SBOM, and independent package-boundary review remain future gates. This audit does not close Phase 0.
