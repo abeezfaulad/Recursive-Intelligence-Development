@@ -1,7 +1,8 @@
 # RID v3 — Full Development Roadmap
 
 **Status:** Active programme plan; not a release promise  
-**Implementation branch:** `research/rid-v3-native-ai-architecture`  
+**Integration PR:** `#212` (base branch `research/rid-v3-native-ai-architecture`)  
+**Current implementation branch:** `research/rid-v3-phase1-implementation`  
 **Current PR:** [#212 — Research: establish RID v3 native AI architecture](https://github.com/abeezfaulad/Recursive-Intelligence-Development/pull/212)  
 **Stable baseline:** RIDPy 2.0.0 remains separate and unchanged  
 **Research identity:** RID Architecture  
@@ -358,3 +359,26 @@ A stable v3 release is considered only when RID can demonstrate:
 10. reproducible builds, documented compatibility, security review, and stable APIs.
 
 These are release targets, not current capabilities.
+
+
+## 10. Current Phase 0 / Phase 1 execution snapshot
+
+The implementation branch now includes a bounded owning float64 tensor descriptor, explicit allocation/rank limits, weak-key storage lifetime, functional arithmetic, one-axis/all-element reductions, vector dot, rank-two matrix multiplication, and an initial reverse-mode autodiff engine. Numerical behavior and initial security boundaries are documented in [NUMERICAL_SEMANTICS.md](NUMERICAL_SEMANTICS.md) and [THREAT_MODEL.md](THREAT_MODEL.md).
+
+**Implemented but awaiting exact-head CI/review:**
+- Tensor ownership, copy independence, weak storage cleanup, rank and allocation guards.
+- Subtraction, division, negation, sum, mean, and vector dot.
+- Explicit left-to-right binary64 accumulation, signed-zero division errors, and empty reduction behavior.
+- Independent exact-rational numerical fixtures, deterministic randomized checks, and analytic/finite-difference gradient tests.
+- Reverse-mode VJPs for add, subtract, multiply, divide, negate, sum, mean, dot, matrix multiplication, and identity copy.
+- Static and subprocess runtime checks that prohibit importing external numerical/ML frameworks in the v3 prototype.
+
+**Not yet complete:**
+- Exact-head CI results and independent code/spec review.
+- Full source and transitive dependency audit for a future V3-only distribution.
+- Aggregate process-memory budgeting, fuzzing, failure-injection, and concurrency review.
+- Mutation/version semantics (the current tensor API is immutable; mutation is not supported).
+- Forward-mode and higher-order differentiation.
+- Phase 0 formal closure. Neural-network, optimizer, transformer, and training implementation remain gated.
+
+Do not describe the reverse-mode engine or numerical operations as validated until the exact-head test suite passes and review findings are resolved.
