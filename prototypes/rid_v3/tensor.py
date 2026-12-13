@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import sys
 from collections.abc import Iterable
+from enum import Enum
 
 from prototypes.rid_v3.storage_comparison import ArrayStorage
 
@@ -51,6 +52,12 @@ def _contiguous_strides(shape: tuple[int, ...]) -> tuple[int, ...]:
         strides[axis] = running
         running *= shape[axis]
     return tuple(strides)
+
+
+class DType(str, Enum):
+    """RID-owned dtype identifiers supported by the first prototype."""
+
+    FLOAT64 = "float64"
 
 
 class Tensor:
@@ -100,8 +107,8 @@ class Tensor:
         return self._numel
 
     @property
-    def dtype(self) -> str:
-        return "float64"
+    def dtype(self) -> DType:
+        return DType.FLOAT64
 
     @property
     def device(self) -> str:
