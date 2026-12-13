@@ -127,3 +127,80 @@ def test_backward_rejects_invalid_retention_and_higher_order_seed():
         y.backward(Tensor.from_flat([1.0], (1,)), retain_graph=1)
     with pytest.raises(ValueError, match="higher-order"):
         y.backward(Tensor.from_flat([1.0], (1,), requires_grad=True))
+
+
+
+def test_diamond_graph_accumulates_shared_intermediate_gradients():
+    x = scalar(2.0)
+    shared = multiply(x, x)
+    left = multiply(shared, scalar(3.0, grad=False))
+    right = multiply(shared, scalar(5.0, grad=False))
+    loss = sum(add(left, right))
+    loss.backward()
+    assert x.grad.item() == pytest.approx(32.0)
+    assert shared.grad.item() == pytest.approx(8.0)
+
+
+def test_long_graph_uses_iterative_traversal():
+    x = scalar(1.25)
+    result = x
+    for _ in range(1500):
+        result = negate(negate(result))
+    sum(result).backward()
+    assert x.grad.item() == pytest.approx(1.0)
+
+
+def test_vjp_failure_does_not_partially_commit_gradients_or_free_graph(monkeypatch):
+    from prototypes.rid_v3 import autograd
+
+    x = scalar(2.0)
+    intermediate = multiply(x, x)
+    loss = sum(intermediate)
+    original_node = autograd._NODES[loss]
+
+    def failing_vjp(upstream):
+        raise ArithmeticError("injected VJP failure")
+
+    autograd._NODES[loss] = autograd._Node(original_node.parents, failing_vjp)
+    with pytest.raises(ArithmeticError, match="injected"):
+        loss.backward()
+    assert x.grad is None
+    assert intermediate.grad is None
+    assert loss.grad is None
+    assert loss not in autograd._FREED
+
+    autograd._NODES[loss] = original_node
+    loss.backward()
+    assert x.grad.item() == pytest.approx(4.0)
+
+
+def test_invalid_vjp_parent_count_is_rejected_without_gradient_commit():
+    from prototypes.rid_v3 import autograd
+
+    x = scalar(2.0)
+    loss = sum(multiply(x, x))
+    node = autograd._NODES[loss]
+    autograd._NODES[loss] = autograd._Node(node.parents, lambda upstream: ())
+    with pytest.raises(RuntimeError, match="parent count"):
+        loss.backward()
+    assert x.grad is None
+    assert loss not in autograd._FREED
+
+
+def test_backward_on_non_differentiable_intermediate_does_not_change_leaf_grad():
+    x = scalar(3.0)
+    y = multiply(x, x)
+    y.backward(retain_graph=True)
+    prior = x.grad.item()
+    with pytest.raises(RuntimeError, match="without requires_grad"):
+        scalar(7.0, grad=False).backward()
+    assert x.grad.item() == prior
+
+
+def test_zero_grad_on_intermediate_does_not_clear_leaf_gradient():
+    x = scalar(4.0)
+    intermediate = multiply(x, x)
+    sum(intermediate).backward(retain_graph=True)
+    intermediate.zero_grad()
+    assert intermediate.grad is None
+    assert x.grad.item() == pytest.approx(8.0)
