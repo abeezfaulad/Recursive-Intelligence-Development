@@ -124,7 +124,7 @@ An in-place mutation that changes a value saved for backward must be detectable.
 
 ## 9. Consequences and deferred work
 
-This approach delays native optimization but provides a transparent correctness baseline. It also avoids prematurely committing the project to a systems language or to one storage representation.
+This approach delays native optimization and provides a transparent correctness baseline. The selected storage is provisional for the Phase 0 reference tensor prototype; it does not commit the project to a systems language or a permanent optimized backend.
 
 Deferred:
 - GPU/device storage;
@@ -157,4 +157,4 @@ Reopen this ADR if:
 
 ## 12. Exit criteria
 
-This ADR may move from **Proposed** to **Accepted** only when the prototype comparison is committed with reproducible results, the tensor descriptor invariants are reviewed, and the chosen storage backend passes the declared correctness suite. No benchmark result alone can waive correctness or memory-safety requirements.
+The Phase 0 reference-storage decision is **Accepted** based on the reproducible comparison and passing prototype correctness suite. The tensor descriptor and complete tensor implementation still require their own review and tests. No benchmark result alone can waive correctness or memory-safety requirements.
