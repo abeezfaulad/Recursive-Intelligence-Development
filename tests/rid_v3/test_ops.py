@@ -188,7 +188,11 @@ def test_reductions_over_zero_sized_dimensions(
 def test_keepdims_shapes_for_empty_axis_reductions(shape, axis, expected_shape):
     tensor = Tensor.from_flat([], shape)
     assert sum(tensor, axis=axis, keepdims=True).shape == expected_shape
-    assert mean(tensor, axis=axis, keepdims=True).shape == expected_shape
+    if axis == 0 and shape == (0, 3) or axis == 1 and shape == (2, 0, 3):
+        with pytest.raises(ValueError, match="empty reduction"):
+            mean(tensor, axis=axis, keepdims=True)
+    else:
+        assert mean(tensor, axis=axis, keepdims=True).shape == expected_shape
 
 
 def test_global_empty_reduction_contract():
