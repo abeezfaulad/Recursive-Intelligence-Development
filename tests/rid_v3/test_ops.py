@@ -164,14 +164,14 @@ def test_reductions_over_zero_sized_dimensions(
 ):
     tensor = Tensor.from_flat([], shape)
     summed = sum(tensor, axis=axis)
-    averaged = mean(tensor, axis=axis)
     assert summed.shape == expected_shape
     assert summed.to_flat_list() == expected_sum
-    assert averaged.shape == expected_shape
     if expected_mean is None:
         with pytest.raises(ValueError, match="empty reduction"):
             mean(tensor, axis=axis)
     else:
+        averaged = mean(tensor, axis=axis)
+        assert averaged.shape == expected_shape
         assert averaged.to_flat_list() == expected_mean
 
 
@@ -218,8 +218,8 @@ def test_global_empty_reduction_contract():
 def test_matmul_zero_dimension_boundaries(
     left_shape, right_shape, expected_shape, expected_values
 ):
-    left = Tensor.from_flat([], left_shape)
-    right = Tensor.from_flat([], right_shape)
+    left = Tensor.from_flat([0.0] * math.prod(left_shape), left_shape)
+    right = Tensor.from_flat([0.0] * math.prod(right_shape), right_shape)
     result = matmul(left, right)
     assert result.shape == expected_shape
     assert result.to_flat_list() == expected_values
