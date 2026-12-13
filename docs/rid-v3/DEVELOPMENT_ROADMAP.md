@@ -411,3 +411,12 @@ Added [AUTODIFF_MATHEMATICAL_CONTRACT.md](AUTODIFF_MATHEMATICAL_CONTRACT.md), de
 The gradient registry commit now constructs a complete replacement weak registry and commits by a single module-level reference assignment after VJP validation and all replacement gradient allocations. The earlier allocation-failure injection test remains part of the required suite.
 
 These are newly authored specifications and tests, not yet evidence of independent mathematical or implementation review. The new exact-head CI must pass before the expanded verification is reported as green.
+
+
+## 14. CI-discovered test corrections
+
+The first CI run for the directional adjoint tests exposed a test-harness defect: the analytic directional pairing multiplied each gradient vector by an entire direction vector instead of pairing corresponding coordinates. The test now uses coordinate-wise strict zips.
+
+The same run exposed a weak-storage lifetime test that measured a baseline before collecting stale weak entries left by earlier tests. The test now performs garbage collection before recording its baseline, then verifies the newly created descriptor's entry is removed after its own collection.
+
+These were test defects, not evidence of incorrect primitive VJP formulas or a storage-engine regression. The corrected tests require a fresh exact-head CI run; no pass is claimed yet.
