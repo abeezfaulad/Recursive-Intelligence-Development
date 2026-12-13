@@ -54,7 +54,7 @@ For a non-empty shape (s=(s_0,\ldots,s_{r-1})), canonical element strides are:
 \operatorname{stride}_i=\prod_{j=i+1}^{r-1}s_j,
 \]
 
-where an empty product is one. For a scalar, shape and stride tuples are both empty and the storage contains one element. Empty tensors have no reachable element; their canonical stride representation must be documented consistently by the implementation.
+where an empty product is one. For a scalar, shape and stride tuples are both empty and the storage contains one element. Empty tensors have no reachable element; this prototype assigns an all-zero stride tuple to every empty shape so stride metadata cannot overflow merely because an unreachable suffix product is large.
 
 The logical element at multi-index (i=(i_0,\ldots,i_{r-1})) maps to:
 
