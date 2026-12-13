@@ -270,3 +270,26 @@ def differentiable_graph_leaf_gradients(point, objective):
     shifted = subtract(negate(mixed), y)
     sum(multiply(shifted, shifted)).backward()
     return x.grad.to_flat_list() + y.grad.to_flat_list()
+
+
+
+def test_gradient_allocation_failure_does_not_partially_commit(monkeypatch):
+    x = scalar(2.0)
+    intermediate = multiply(x, x)
+    loss = sum(intermediate)
+    original = Tensor.from_flat.__func__
+    calls = 0
+
+    def fail_second_allocation(cls, values, shape, *, requires_grad=False):
+        nonlocal calls
+        calls += 1
+        if calls == 2:
+            raise MemoryError("injected gradient allocation failure")
+        return original(cls, values, shape, requires_grad=requires_grad)
+
+    monkeypatch.setattr(Tensor, "from_flat", classmethod(fail_second_allocation))
+    with pytest.raises(MemoryError, match="injected"):
+        loss.backward()
+    assert x.grad is None
+    assert intermediate.grad is None
+    assert loss.grad is None
