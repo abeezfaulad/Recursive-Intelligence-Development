@@ -56,6 +56,7 @@ def backward(
     Non-scalar outputs require an explicit gradient tensor of identical shape.
     Graph nodes are released after backward unless retain_graph=True.
     """
+    global _GRADIENTS
     if not isinstance(output, Tensor):
         raise TypeError("output must be a Tensor")
     if type(retain_graph) is not bool:
@@ -134,7 +135,11 @@ def backward(
                 ]
             pending_gradients[tensor] = Tensor.from_flat(values, tensor.shape)
 
-    _GRADIENTS.update(pending_gradients)
+    # Build the complete replacement registry off to the side. Only the final
+    # module-level reference assignment commits the transaction.
+    next_gradients = WeakKeyDictionary(_GRADIENTS)
+    next_gradients.update(pending_gradients)
+    _GRADIENTS = next_gradients
 
     if not retain_graph:
         for tensor in order:
