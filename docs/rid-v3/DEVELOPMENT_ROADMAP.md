@@ -402,3 +402,12 @@ These are newly added tests, not yet validated until the exact current head's CI
 ## 12. V2/V3 package boundary audit
 
 The preliminary audit is recorded in [V3_PACKAGE_BOUNDARY.md](V3_PACKAGE_BOUNDARY.md). The root project manifest remains RIDPy 2.0.0; V2 NumPy/PyTorch functionality stays optional and unchanged. V3 prototype imports are now checked against both external ML/numerical packages and the legacy `rid` V2 namespace. A V3 distribution manifest, clean install, complete dynamic/transitive audit, SBOM, and independent package-boundary review remain future gates. This audit does not close Phase 0.
+
+
+## 13. Autodiff mathematical contract and verification
+
+Added [AUTODIFF_MATHEMATICAL_CONTRACT.md](AUTODIFF_MATHEMATICAL_CONTRACT.md), defining the finite-dimensional cotangent pairing, VJP adjoint identity, reverse-mode chain rule, primitive derivative obligations, graph fan-in, and failure/lifecycle guarantees. Added directional finite-difference adjoint-identity tests for add, subtract, multiply, divide, negate, axis sum, axis mean, dot, matrix multiplication, and identity copy.
+
+The gradient registry commit now constructs a complete replacement weak registry and commits by a single module-level reference assignment after VJP validation and all replacement gradient allocations. The earlier allocation-failure injection test remains part of the required suite.
+
+These are newly authored specifications and tests, not yet evidence of independent mathematical or implementation review. The new exact-head CI must pass before the expanded verification is reported as green.
