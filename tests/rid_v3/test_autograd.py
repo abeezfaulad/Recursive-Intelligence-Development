@@ -401,3 +401,78 @@ def test_axis_reduction_vjp_shape_matrix(axis, keepdims, reduction):
         expected[flat_source] = contribution
 
     assert variable.grad.to_flat_list() == pytest.approx(expected)
+
+
+@pytest.mark.parametrize(
+    ("shape", "axis", "keepdims", "expected_output_shape"),
+    [
+        ((2, 0, 3), 1, False, (2, 3)),
+        ((2, 0, 3), 1, True, (2, 1, 3)),
+        ((0, 2), 1, False, (0,)),
+        ((2, 0), 0, False, (0,)),
+    ],
+)
+def test_empty_axis_sum_vjp_is_well_defined(
+    shape, axis, keepdims, expected_output_shape
+):
+    import math
+
+    variable = Tensor.from_flat([], shape, requires_grad=True)
+    output = sum(variable, axis=axis, keepdims=keepdims)
+    assert output.shape == expected_output_shape
+    seed = Tensor.from_flat(
+        [1.0] * math.prod(expected_output_shape), expected_output_shape
+    )
+    output.backward(seed)
+    assert variable.grad is not None
+    assert variable.grad.shape == shape
+    assert variable.grad.to_flat_list() == []
+
+
+@pytest.mark.parametrize(
+    ("shape", "axis", "keepdims", "output_shape"),
+    [
+        ((2, 0, 3), 1, False, (2, 3)),
+        ((2, 0, 3), 1, True, (2, 1, 3)),
+    ],
+)
+def test_empty_axis_mean_rejects_nonempty_output_before_graph_creation(
+    shape, axis, keepdims, output_shape
+):
+    variable = Tensor.from_flat([], shape, requires_grad=True)
+    with pytest.raises(ValueError, match="empty reduction"):
+        mean(variable, axis=axis, keepdims=keepdims)
+    assert variable.grad is None
+
+
+@pytest.mark.parametrize(
+    ("left_shape", "right_shape", "expected_left_grad", "expected_right_grad"),
+    [
+        ((0, 2), (2, 3), [], [0.0] * 6),
+        ((2, 0), (0, 3), [], []),
+        ((2, 3), (3, 0), [0.0] * 6, []),
+        ((0, 0), (0, 4), [], []),
+    ],
+)
+def test_degenerate_matmul_vjp_shapes(
+    left_shape, right_shape, expected_left_grad, expected_right_grad
+):
+    import math
+
+    left = Tensor.from_flat(
+        [float(i + 1) for i in range(math.prod(left_shape))],
+        left_shape,
+        requires_grad=True,
+    )
+    right = Tensor.from_flat(
+        [float(i + 1) for i in range(math.prod(right_shape))],
+        right_shape,
+        requires_grad=True,
+    )
+    output = matmul(left, right)
+    seed = Tensor.from_flat([1.0] * output.numel, output.shape)
+    output.backward(seed)
+    assert left.grad.shape == left_shape
+    assert right.grad.shape == right_shape
+    assert left.grad.to_flat_list() == pytest.approx(expected_left_grad)
+    assert right.grad.to_flat_list() == pytest.approx(expected_right_grad)
