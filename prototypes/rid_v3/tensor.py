@@ -15,6 +15,12 @@ from weakref import WeakKeyDictionary
 from prototypes.rid_v3.storage_comparison import ArrayStorage
 
 
+# Prototype safety ceiling: bound a single owning allocation before consuming
+# caller iterables. This is a documented resource policy, not an OS guarantee.
+MAX_TENSOR_BYTES = 256 * 1024 * 1024
+_FLOAT64_BYTES = 8
+
+
 def _normalize_shape(shape: Iterable[int]) -> tuple[int, ...]:
     if isinstance(shape, (str, bytes)):
         raise TypeError("shape must be an iterable of integer dimensions")
@@ -42,6 +48,10 @@ def _element_count(shape: tuple[int, ...]) -> int:
         if count > sys.maxsize // dimension:
             raise OverflowError("tensor element count exceeds platform index limit")
         count *= dimension
+    if count > MAX_TENSOR_BYTES // _FLOAT64_BYTES:
+        raise MemoryError(
+            f"tensor allocation exceeds the {MAX_TENSOR_BYTES}-byte prototype limit"
+        )
     return count
 
 
@@ -87,7 +97,7 @@ _STORAGE: WeakKeyDictionary[Tensor, ArrayStorage]
 class Tensor:
     """Immutable metadata and privately associated contiguous float64 storage."""
 
-    __slots__ = ("_shape", "_strides", "_numel", "__weakref__")
+    __slots__ = ("_shape", "_strides", "_numel", "_requires_grad", "__weakref__")
 
     def __init__(self, *_args: object, **_kwargs: object) -> None:
         raise TypeError("use Tensor.from_flat() to construct an owning tensor")
@@ -96,7 +106,9 @@ class Tensor:
         raise AttributeError("Tensor metadata is immutable")
 
     @classmethod
-    def from_flat(cls, values: Iterable[float], shape: Iterable[int]) -> Tensor:
+    def from_flat(
+        cls, values: Iterable[float], shape: Iterable[int], *, requires_grad: bool = False
+    ) -> Tensor:
         """Copy exactly the required values into a new owning tensor.
 
         Input values are Python int/float objects (bool is excluded). Extra
@@ -106,6 +118,8 @@ class Tensor:
         """
         normalized_shape = _normalize_shape(shape)
         expected = _element_count(normalized_shape)
+        if type(requires_grad) is not bool:
+            raise TypeError("requires_grad must be a boolean")
 
         try:
             iterator = iter(values)
@@ -132,6 +146,7 @@ class Tensor:
         object.__setattr__(tensor, "_shape", normalized_shape)
         object.__setattr__(tensor, "_strides", _contiguous_strides(normalized_shape))
         object.__setattr__(tensor, "_numel", expected)
+        object.__setattr__(tensor, "_requires_grad", requires_grad)
         _STORAGE[tensor] = storage
         return tensor
 
@@ -150,6 +165,28 @@ class Tensor:
     @property
     def numel(self) -> int:
         return self._numel
+
+    @property
+    def requires_grad(self) -> bool:
+        return self._requires_grad
+
+    @property
+    def grad(self) -> Tensor | None:
+        from prototypes.rid_v3.autograd import gradient
+
+        return gradient(self)
+
+    def backward(
+        self, gradient: Tensor | None = None, *, retain_graph: bool = False
+    ) -> None:
+        from prototypes.rid_v3.autograd import backward
+
+        backward(self, gradient, retain_graph=retain_graph)
+
+    def zero_grad(self) -> None:
+        from prototypes.rid_v3.autograd import zero_grad
+
+        zero_grad(self)
 
     @property
     def dtype(self) -> DType:
@@ -197,7 +234,9 @@ class Tensor:
 
     def copy(self) -> Tensor:
         """Create an independent owning tensor with identical metadata/values."""
-        return type(self).from_flat(self.to_flat_list(), self._shape)
+        return type(self).from_flat(
+            self.to_flat_list(), self._shape, requires_grad=self._requires_grad
+        )
 
     def __len__(self) -> int:
         if self.rank == 0:
