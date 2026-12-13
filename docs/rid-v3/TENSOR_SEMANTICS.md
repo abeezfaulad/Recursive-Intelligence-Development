@@ -44,6 +44,14 @@ The element count is:
 
 Implementations MUST detect integer-size overflow before allocation or address arithmetic, even if the host language uses arbitrary-precision integers; allocation limits and index widths remain finite.
 
+## 2.2 Initial float64 input conversion policy
+
+The first prototype accepts only exact built-in Python `int` and `float` values as tensor elements. Boolean values are rejected even though `bool` subclasses `int`. Strings, bytes, `Decimal`, complex values, arbitrary objects implementing `__float__`, and third-party scalar types are rejected rather than implicitly coerced. Python integers are converted to binary64; integers outside the representable finite range raise `OverflowError`. NaN and positive/negative infinity are accepted and preserved.
+
+This deliberately narrow policy avoids hidden user-defined conversion behavior and accidental acceptance of textual input. Broader scalar interoperability requires a separately specified conversion protocol.
+
+The constructor consumes no more than `numel + 1` items from an input iterable to detect excess values. It therefore rejects infinite iterables without attempting to exhaust them. A shape/value-count mismatch is reported as receiving at least the number of items consumed.
+
 ## 3. Initial layout
 
 The first public tensor implementation supports only contiguous row-major owning allocations.
