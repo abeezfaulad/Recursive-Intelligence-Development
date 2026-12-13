@@ -7,8 +7,11 @@ The first contract supports dense, contiguous, owning float64 tensors only.
 from __future__ import annotations
 
 import sys
+from collections import deque
 from collections.abc import Iterable
 from enum import Enum
+from itertools import islice
+from weakref import WeakKeyDictionary
 
 from prototypes.rid_v3.storage_comparison import ArrayStorage
 
@@ -54,16 +57,38 @@ def _contiguous_strides(shape: tuple[int, ...]) -> tuple[int, ...]:
     return tuple(strides)
 
 
+def _coerce_float64(value: object, index: int) -> float:
+    """Accept Python ints/floats, but reject bools and implicit string coercion."""
+    if type(value) not in (int, float):
+        raise TypeError(
+            f"tensor value at flat index {index} must be a Python int or float; "
+            f"received {type(value).__name__}"
+        )
+    try:
+        return float(value)
+    except (OverflowError, ValueError) as exc:
+        raise OverflowError(
+            f"tensor value at flat index {index} cannot be represented as float64"
+        ) from exc
+
+
 class DType(str, Enum):
     """RID-owned dtype identifiers supported by the first prototype."""
 
     FLOAT64 = "float64"
 
 
-class Tensor:
-    """Immutable metadata and privately owned contiguous float64 storage."""
+# Storage is deliberately kept out of each Tensor instance. The weak-key map
+# ties the allocation lifetime to its descriptor without exposing a mutable
+# buffer through tensor attributes. This is encapsulation, not a security
+# boundary against hostile Python introspection.
+_STORAGE: WeakKeyDictionary[Tensor, ArrayStorage]
 
-    __slots__ = ("_storage", "_shape", "_strides", "_numel")
+
+class Tensor:
+    """Immutable metadata and privately associated contiguous float64 storage."""
+
+    __slots__ = ("_shape", "_strides", "_numel", "__weakref__")
 
     def __init__(self, *_args: object, **_kwargs: object) -> None:
         raise TypeError("use Tensor.from_flat() to construct an owning tensor")
@@ -73,21 +98,38 @@ class Tensor:
 
     @classmethod
     def from_flat(cls, values: Iterable[float], shape: Iterable[int]) -> Tensor:
-        """Copy flat values into a new owning tensor with the given shape."""
+        """Copy exactly the required values into a new owning tensor.
+
+        Input values are Python int/float objects (bool is excluded). Extra
+        values are rejected after reading at most one item beyond the shape's
+        element count, so infinite or adversarial iterables cannot be fully
+        consumed just to discover a length mismatch.
+        """
         normalized_shape = _normalize_shape(shape)
         expected = _element_count(normalized_shape)
-        storage = ArrayStorage(values)
-        if len(storage) != expected:
+
+        try:
+            iterator = iter(values)
+        except TypeError as exc:
+            raise TypeError("values must be an iterable of Python numbers") from exc
+
+        bounded_values = list(islice(iterator, expected + 1))
+        if len(bounded_values) != expected:
             raise ValueError(
                 f"shape {normalized_shape} requires {expected} values; "
-                f"received {len(storage)}"
+                f"received at least {len(bounded_values)}"
             )
+        converted = [
+            _coerce_float64(value, index)
+            for index, value in enumerate(bounded_values)
+        ]
+        storage = ArrayStorage(converted)
 
         tensor = object.__new__(cls)
-        object.__setattr__(tensor, "_storage", storage)
         object.__setattr__(tensor, "_shape", normalized_shape)
         object.__setattr__(tensor, "_strides", _contiguous_strides(normalized_shape))
         object.__setattr__(tensor, "_numel", expected)
+        _STORAGE[tensor] = storage
         return tensor
 
     @property
@@ -138,17 +180,17 @@ class Tensor:
                     f"with size {dimension}"
                 )
             offset += index * stride
-        return self._storage.read(offset)
+        return _STORAGE[self].read(offset)
 
     def item(self) -> float:
         """Return the value of a rank-zero scalar tensor."""
         if self.rank != 0:
             raise ValueError("item() is only valid for a scalar tensor")
-        return self._storage.read(0)
+        return _STORAGE[self].read(0)
 
     def to_flat_list(self) -> list[float]:
         """Return a detached Python list in logical row-major order."""
-        return self._storage.to_list()
+        return _STORAGE[self].to_list()
 
     def copy(self) -> Tensor:
         """Create an independent owning tensor with identical metadata/values."""
@@ -164,3 +206,6 @@ class Tensor:
             f"Tensor(shape={self._shape!r}, dtype='float64', "
             f"device='cpu', numel={self._numel})"
         )
+
+
+_STORAGE = WeakKeyDictionary()
