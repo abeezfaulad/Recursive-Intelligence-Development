@@ -63,18 +63,21 @@ def matmul(left: Tensor, right: Tensor) -> Tensor:
             f"got {left.shape} and {right.shape}"
         )
 
+    if rows == 0 or columns == 0:
+        return Tensor.from_flat([], (rows, columns))
+
     left_values = left.to_flat_list()
     right_values = right.to_flat_list()
-    output = [0.0] * (rows * columns)
 
-    for row in range(rows):
-        for column in range(columns):
-            total = 0.0
-            for inner in range(inner_left):
-                total += (
-                    left_values[row * inner_left + inner]
-                    * right_values[inner * columns + column]
-                )
-            output[row * columns + column] = total
+    def output_values():
+        for row in range(rows):
+            for column in range(columns):
+                total = 0.0
+                for inner in range(inner_left):
+                    total += (
+                        left_values[row * inner_left + inner]
+                        * right_values[inner * columns + column]
+                    )
+                yield total
 
-    return Tensor.from_flat(output, (rows, columns))
+    return Tensor.from_flat(output_values(), (rows, columns))
