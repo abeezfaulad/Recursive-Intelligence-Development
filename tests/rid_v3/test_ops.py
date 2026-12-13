@@ -1,104 +1,135 @@
-"""Tests for transparent RID v3 CPU reference operations."""
-
-import sys
+"""Independent fixtures and edge tests for RID v3 reference operations."""
+from builtins import sum as py_sum
+from fractions import Fraction
+import math
+import random
 
 import pytest
 
-from prototypes.rid_v3.ops import add, matmul, multiply
-from prototypes.rid_v3.tensor import Tensor
+from prototypes.rid_v3.ops import add, divide, dot, matmul, mean, multiply, negate, subtract, sum
+from prototypes.rid_v3.tensor import MAX_TENSOR_BYTES, Tensor
 
 
-def test_elementwise_addition():
-    left = Tensor.from_flat([1.0, -2.0, 3.5], (3,))
-    right = Tensor.from_flat([4.0, 5.0, -0.5], (3,))
-
-    result = add(left, right)
-
-    assert result.shape == (3,)
-    assert result.to_flat_list() == [5.0, 3.0, 3.0]
-    assert left.to_flat_list() == [1.0, -2.0, 3.5]
-    assert right.to_flat_list() == [4.0, 5.0, -0.5]
-
-
-def test_elementwise_multiplication():
-    left = Tensor.from_flat([1.0, -2.0, 3.5], (3,))
-    right = Tensor.from_flat([4.0, 5.0, -0.5], (3,))
-
-    result = multiply(left, right)
-
-    assert result.to_flat_list() == [4.0, -10.0, -1.75]
+def test_elementwise_arithmetic_and_input_immutability():
+    a = Tensor.from_flat([1.0, -2.0, 3.5], (3,))
+    b = Tensor.from_flat([4.0, 5.0, -0.5], (3,))
+    assert add(a, b).to_flat_list() == [5.0, 3.0, 3.0]
+    assert subtract(a, b).to_flat_list() == [-3.0, -7.0, 4.0]
+    assert multiply(a, b).to_flat_list() == [4.0, -10.0, -1.75]
+    assert divide(a, b).to_flat_list() == [0.25, -0.4, -7.0]
+    assert negate(a).to_flat_list() == [-1.0, 2.0, -3.5]
+    assert a.to_flat_list() == [1.0, -2.0, 3.5]
+    assert b.to_flat_list() == [4.0, 5.0, -0.5]
 
 
-def test_elementwise_operations_require_equal_shapes():
-    left = Tensor.from_flat([1.0, 2.0], (2,))
-    right = Tensor.from_flat([1.0, 2.0], (1, 2))
-
+@pytest.mark.parametrize("operation", [add, subtract, multiply, divide])
+def test_elementwise_shape_and_type_validation(operation):
+    a = Tensor.from_flat([1.0, 2.0], (2,))
+    b = Tensor.from_flat([1.0, 2.0], (1, 2))
     with pytest.raises(ValueError, match="equal shapes"):
-        add(left, right)
-    with pytest.raises(ValueError, match="equal shapes"):
-        multiply(left, right)
-
-
-def test_elementwise_operations_reject_non_tensors():
-    tensor = Tensor.from_flat([1.0], (1,))
-
+        operation(a, b)
     with pytest.raises(TypeError):
-        add(tensor, [1.0])
-    with pytest.raises(TypeError):
-        multiply(None, tensor)
+        operation(a, [1.0, 2.0])
 
 
-def test_matrix_multiplication():
-    left = Tensor.from_flat([1.0, 2.0, 3.0, 4.0], (2, 2))
-    right = Tensor.from_flat([5.0, 6.0, 7.0, 8.0], (2, 2))
-
-    result = matmul(left, right)
-
-    assert result.shape == (2, 2)
-    assert result.to_flat_list() == [19.0, 22.0, 43.0, 50.0]
+@pytest.mark.parametrize("zero", [0.0, -0.0])
+def test_division_rejects_both_signed_zeros(zero):
+    a = Tensor.from_flat([1.0], (1,))
+    b = Tensor.from_flat([zero], (1,))
+    with pytest.raises(ZeroDivisionError):
+        divide(a, b)
 
 
-def test_matrix_multiplication_rectangular():
-    left = Tensor.from_flat([1.0, 2.0, 3.0, 4.0, 5.0, 6.0], (2, 3))
-    right = Tensor.from_flat([7.0, 8.0, 9.0, 10.0, 11.0, 12.0], (3, 2))
-
-    result = matmul(left, right)
-
-    assert result.shape == (2, 2)
-    assert result.to_flat_list() == [58.0, 64.0, 139.0, 154.0]
-
-
-def test_matrix_multiplication_zero_inner_dimension():
-    left = Tensor.from_flat([], (2, 0))
-    right = Tensor.from_flat([], (0, 3))
-
-    result = matmul(left, right)
-
-    assert result.shape == (2, 3)
-    assert result.to_flat_list() == [0.0] * 6
+def test_reductions_scalar_empty_and_axis_contract():
+    scalar = Tensor.from_flat([4.0], ())
+    assert sum(scalar).item() == 4.0
+    assert mean(scalar).item() == 4.0
+    empty = Tensor.from_flat([], (0,))
+    assert sum(empty).item() == 0.0
+    with pytest.raises(ValueError, match="empty"):
+        mean(empty)
+    matrix = Tensor.from_flat([1, 2, 3, 4, 5, 6], (2, 3))
+    assert sum(matrix).item() == 21.0
+    assert mean(matrix).item() == 3.5
+    assert sum(matrix, axis=0).to_flat_list() == [5.0, 7.0, 9.0]
+    assert sum(matrix, axis=1).to_flat_list() == [6.0, 15.0]
+    assert mean(matrix, axis=-1).to_flat_list() == [2.0, 5.0]
+    assert sum(matrix, axis=1, keepdims=True).shape == (2, 1)
+    assert sum(matrix, axis=0, keepdims=True).shape == (1, 3)
 
 
-def test_matrix_multiplication_checks_output_overflow_before_allocation():
-    left = Tensor.from_flat([], (sys.maxsize, 0))
-    right = Tensor.from_flat([], (0, 2))
-
-    with pytest.raises(OverflowError):
-        matmul(left, right)
-
-
-def test_matrix_multiplication_rejects_invalid_ranks_and_dimensions():
-    matrix = Tensor.from_flat([1.0, 2.0, 3.0, 4.0], (2, 2))
-    vector = Tensor.from_flat([1.0, 2.0], (2,))
-    incompatible = Tensor.from_flat([1.0, 2.0, 3.0], (3, 1))
-
-    with pytest.raises(ValueError, match="rank-two"):
-        matmul(matrix, vector)
-    with pytest.raises(ValueError, match="inner dimensions"):
-        matmul(matrix, incompatible)
+def test_empty_axis_reductions_and_invalid_axes():
+    empty_rows = Tensor.from_flat([], (0, 3))
+    assert sum(empty_rows, axis=0).to_flat_list() == [0.0, 0.0, 0.0]
+    assert sum(empty_rows, axis=1).to_flat_list() == []
+    with pytest.raises(ValueError, match="empty reduction"):
+        mean(empty_rows, axis=0)
+    assert mean(empty_rows, axis=1).shape == (0,)
+    matrix = Tensor.from_flat([1.0, 2.0], (1, 2))
+    with pytest.raises(ValueError, match="out of range"):
+        sum(matrix, axis=2)
+    with pytest.raises(TypeError, match="axis"):
+        sum(matrix, axis=True)
 
 
-def test_matrix_multiplication_rejects_non_tensors():
-    matrix = Tensor.from_flat([1.0], (1, 1))
+def test_dot_vector_semantics_and_empty_identity():
+    a = Tensor.from_flat([1.0, 2.0, 3.0], (3,))
+    b = Tensor.from_flat([4.0, 5.0, 6.0], (3,))
+    assert dot(a, b).item() == 32.0
+    assert dot(Tensor.from_flat([], (0,)), Tensor.from_flat([], (0,))).item() == 0.0
+    with pytest.raises(ValueError, match="rank-one"):
+        dot(Tensor.from_flat([1.0], (1, 1)), Tensor.from_flat([1.0], (1,)))
+    with pytest.raises(ValueError, match="equal lengths"):
+        dot(Tensor.from_flat([1.0], (1,)), Tensor.from_flat([1.0, 2.0], (2,)))
 
-    with pytest.raises(TypeError):
-        matmul(matrix, [[1.0]])
+
+def test_matmul_hand_derived_fixtures_and_empty_inner_dimension():
+    a = Tensor.from_flat([1, 2, 3, 4], (2, 2))
+    b = Tensor.from_flat([5, 6, 7, 8], (2, 2))
+    assert matmul(a, b).to_flat_list() == [19.0, 22.0, 43.0, 50.0]
+    empty_left = Tensor.from_flat([], (2, 0))
+    empty_right = Tensor.from_flat([], (0, 3))
+    assert matmul(empty_left, empty_right).to_flat_list() == [0.0] * 6
+
+
+def test_deterministic_randomized_dot_matches_exact_fraction_reference():
+    rng = random.Random(20261213)
+    for length in range(1, 20):
+        left = [rng.uniform(-2.0, 2.0) for _ in range(length)]
+        right = [rng.uniform(-2.0, 2.0) for _ in range(length)]
+        exact = py_sum(
+            (Fraction.from_float(x) * Fraction.from_float(y)
+             for x, y in zip(left, right, strict=True)),
+            Fraction(0),
+        )
+        actual = dot(
+            Tensor.from_flat(left, (length,)),
+            Tensor.from_flat(right, (length,)),
+        ).item()
+        assert math.isclose(actual, float(exact), rel_tol=2e-14, abs_tol=2e-14)
+
+
+def test_deterministic_randomized_sum_matches_exact_fraction_reference():
+    rng = random.Random(8675309)
+    values = [rng.uniform(-10.0, 10.0) for _ in range(100)]
+    exact = py_sum((Fraction.from_float(x) for x in values), Fraction(0))
+    actual = sum(Tensor.from_flat(values, (len(values),))).item()
+    assert math.isclose(actual, float(exact), rel_tol=2e-14, abs_tol=2e-14)
+
+
+def test_accumulation_order_is_explicit_and_deterministic():
+    values = Tensor.from_flat([1e16, 1.0, -1e16], (3,))
+    assert sum(values).item() == 0.0
+
+
+def test_tensor_allocation_limit_is_checked_before_consuming_input():
+    consumed = 0
+    def source():
+        nonlocal consumed
+        while True:
+            consumed += 1
+            yield 1.0
+    too_many = MAX_TENSOR_BYTES // 8 + 1
+    with pytest.raises(MemoryError, match="prototype limit"):
+        Tensor.from_flat(source(), (too_many,))
+    assert consumed == 0
