@@ -6,7 +6,6 @@ The first contract supports dense, contiguous, owning float64 tensors only.
 
 from __future__ import annotations
 
-import math
 import sys
 from collections.abc import Iterable
 
@@ -44,6 +43,8 @@ def _element_count(shape: tuple[int, ...]) -> int:
 
 
 def _contiguous_strides(shape: tuple[int, ...]) -> tuple[int, ...]:
+    if any(dimension == 0 for dimension in shape):
+        return (0,) * len(shape)
     strides = [0] * len(shape)
     running = 1
     for axis in range(len(shape) - 1, -1, -1):
