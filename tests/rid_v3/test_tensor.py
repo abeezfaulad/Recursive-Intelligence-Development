@@ -5,7 +5,7 @@ import sys
 
 import pytest
 
-from prototypes.rid_v3.tensor import Tensor
+from prototypes.rid_v3.tensor import DType, Tensor
 
 
 def test_scalar_tensor():
@@ -16,6 +16,7 @@ def test_scalar_tensor():
     assert tensor.strides == ()
     assert tensor.numel == 1
     assert tensor.item() == 3.25
+    assert tensor.dtype is DType.FLOAT64
     assert tensor.dtype == "float64"
     assert tensor.device == "cpu"
     with pytest.raises(TypeError):
