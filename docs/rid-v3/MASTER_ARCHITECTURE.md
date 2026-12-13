@@ -214,6 +214,10 @@ Python is the initial public API and orchestration language. A native systems la
 
 The project must not choose a language or rewrite a subsystem solely for novelty. A pure-Python reference path can be valuable for transparency and testing even if optimized kernels later use native code.
 
+### Forward roadmap: RID v4 multilingual packages
+
+RID v4 has a separate goal of releasing supported packages for multiple programming-language ecosystems. This is not a reason to broaden v3 prematurely: v3 must first stabilize the native computational contracts. V4 packages must conform to shared language-neutral specifications, interoperability formats, and cross-language conformance tests; API resemblance alone is insufficient. Candidate ecosystems, package names, implementation boundaries, and release order remain open pending evidence. See [RID v4 — Multilingual Package Release Strategy](../rid-v4/MULTILINGUAL_PACKAGE_STRATEGY.md).
+
 ## 8. Verification gates
 
 No subsystem is considered complete because its API exists.
