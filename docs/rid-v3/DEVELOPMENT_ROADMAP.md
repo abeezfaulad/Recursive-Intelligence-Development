@@ -329,8 +329,12 @@ At the time this roadmap was added:
 - The first tensor prototype supports CPU, owning contiguous float64 tensors only.
 - The initial operations are equal-shape elementwise addition/multiplication and rank-two matrix multiplication.
 - Views, broadcasting, mutation, additional dtypes, autograd, NN, transformers, training, and inference are not implemented in the v3 prototype.
-- The latest observed five workflows for the PR head completed successfully: Python compatibility, v3 storage prototype, optional GCN/GAT lab, package build, and benchmark/tests.
-- Passing these workflows does not mean Phase 0 is complete. The tensor contract, storage encapsulation, independent numerical validation, and autograd gates remain open.
+- The tensor descriptor was hardened after review: backing storage is no longer an instance attribute; a weak-key association ties storage lifetime to the tensor descriptor.
+- Construction now streams exactly the expected number of values into storage, probes at most one extra value, and avoids materializing arbitrary/infinite iterables in an intermediate Python list.
+- The initial float64 input policy is explicit: exact built-in Python `int` and `float` are accepted; bool, strings, bytes, Decimal-like values, complex values, arbitrary coercion objects, and unrepresentably large integers are rejected. NaN and infinities are preserved.
+- Added deterministic shape/index round-trip tests, constructor-copy tests, non-finite tests, rejected-input tests, infinite-iterable tests, and empty-shape tests with huge unreachable dimensions.
+- CI for the latest observed head `ef8d86233593c5598b4a9a073961ded0824fdbf2fa95b31d344105f525abafca` has been triggered; at the last check, the Python 3.13 core test was queued and package, benchmark/test, optional GNN, and storage-comparison checks were in progress. Results are not yet known.
+- These changes improve the prototype but do not complete Phase 0. The tensor contract review, independent numerical validation, allocation limits, and autograd gates remain open.
 
 This status must be refreshed from GitHub before making later claims.
 
