@@ -118,3 +118,12 @@ def test_reverse_mode_gradient_matches_central_finite_difference():
         minus[index] -= step
         numerical.append((objective(plus) - objective(minus)) / (2 * step))
     assert analytic == pytest.approx(numerical, rel=2e-8, abs=2e-8)
+
+
+def test_backward_rejects_invalid_retention_and_higher_order_seed():
+    x = Tensor.from_flat([1.0], (1,), requires_grad=True)
+    y = negate(x)
+    with pytest.raises(TypeError, match="retain_graph"):
+        y.backward(Tensor.from_flat([1.0], (1,)), retain_graph=1)
+    with pytest.raises(ValueError, match="higher-order"):
+        y.backward(Tensor.from_flat([1.0], (1,), requires_grad=True))
