@@ -98,6 +98,7 @@ These are dependent subsystems, not part of the tensor engine itself.
 The initial tensor semantics are intentionally narrower than the eventual architecture:
 - [Tensor Semantics — Initial Contract](TENSOR_SEMANTICS.md) defines the first CPU, dense, contiguous owning-tensor contract and validation requirements.
 - [ADR-0001 — Initial CPU Tensor Storage Strategy](decisions/ADR-0001-tensor-storage.md) defines the candidate comparison and evidence needed before selecting storage.
+- [Storage experiment results](STORAGE_EXPERIMENT_RESULTS.md) records the first controlled comparison and the provisional `array.array('d')` selection.
 - The research-only implementation and tests live in `prototypes/rid_v3/` and `tests/rid_v3/`; they are not part of the RIDPy 2.0.0 runtime API.
 
 Long-term capabilities listed below are roadmap requirements, not claims about Phase 0 support. The Phase 0 contract takes precedence for the first prototype.
