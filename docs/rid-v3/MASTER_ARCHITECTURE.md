@@ -93,6 +93,15 @@ The native AI stack is composed from the foundation:
 
 These are dependent subsystems, not part of the tensor engine itself.
 
+## 3.1 Phase 0 technical contracts
+
+The initial tensor semantics are intentionally narrower than the eventual architecture:
+- [Tensor Semantics — Initial Contract](TENSOR_SEMANTICS.md) defines the first CPU, dense, contiguous owning-tensor contract and validation requirements.
+- [ADR-0001 — Initial CPU Tensor Storage Strategy](decisions/ADR-0001-tensor-storage.md) defines the candidate comparison and evidence needed before selecting storage.
+- The research-only implementation and tests live in `prototypes/rid_v3/` and `tests/rid_v3/`; they are not part of the RIDPy 2.0.0 runtime API.
+
+Long-term capabilities listed below are roadmap requirements, not claims about Phase 0 support. The Phase 0 contract takes precedence for the first prototype.
+
 ## 4. Native AI stack
 
 ### 4.1 Numerical engine
