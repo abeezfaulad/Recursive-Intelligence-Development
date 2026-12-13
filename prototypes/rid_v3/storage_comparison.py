@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import array
 import json
+import math
 import platform
 import statistics
 import struct
@@ -156,6 +157,25 @@ def _add_into(
         output.write(index, left.read(index) + right.read(index))
 
 
+def _matmul_into(
+    left: Float64Storage,
+    right: Float64Storage,
+    output: Float64Storage,
+    dimension: int,
+) -> None:
+    expected = dimension * dimension
+    if len(left) != expected or len(right) != expected or len(output) != expected:
+        raise ValueError("matrix storage lengths do not match dimension")
+    for row in range(dimension):
+        for column in range(dimension):
+            total = 0.0
+            for inner in range(dimension):
+                total += left.read(row * dimension + inner) * right.read(
+                    inner * dimension + column
+                )
+            output.write(row * dimension + column, total)
+
+
 def _measure(
     operation: Callable[[], object], *, warmups: int, repetitions: int
 ) -> dict[str, float]:
@@ -222,6 +242,23 @@ def run_comparison(
                 warmups=warmups,
                 repetitions=repetitions,
             )
+            matrix_dimension = min(32, max(1, math.isqrt(max(size, 1))))
+            matrix_values = [
+                float(index % 17) / 13.0
+                for index in range(matrix_dimension * matrix_dimension)
+            ]
+            matrix_left = storage_type(matrix_values)
+            matrix_right = storage_type(reversed(matrix_values))
+            matrix_output = storage_type(
+                [0.0] * (matrix_dimension * matrix_dimension)
+            )
+            matrix_multiply = _measure(
+                lambda: _matmul_into(
+                    matrix_left, matrix_right, matrix_output, matrix_dimension
+                ),
+                warmups=warmups,
+                repetitions=repetitions,
+            )
             rows.append(
                 {
                     "size": size,
@@ -230,6 +267,8 @@ def run_comparison(
                     "allocation": allocation,
                     "sequential_read": sequential_read,
                     "elementwise_add": addition,
+                    "matrix_dimension": matrix_dimension,
+                    "matrix_multiply": matrix_multiply,
                 }
             )
     report["results"] = rows
