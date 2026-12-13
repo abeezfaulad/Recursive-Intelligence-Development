@@ -320,3 +320,8 @@ Phase 0 exit checklist (do not infer completion from code presence):
 ### Package boundary audit update
 
 A preliminary V2 source/manifest inventory is documented in [V3_PACKAGE_BOUNDARY.md](V3_PACKAGE_BOUNDARY.md). It confirms the root manifest is RIDPy 2.0.0 with `rfc8785` as its required dependency and optional NumPy/PyTorch/GNN extras. V3's prototype import guard now also rejects imports from the legacy `rid` namespace, scikit-learn, and PyTorch Geometric. This narrows accidental cross-version coupling but is not an exhaustive dynamic-import or transitive-dependency audit. Phase 0 remains open.
+
+
+### Autodiff contract expansion
+
+Added the first-order mathematical contract in [AUTODIFF_MATHEMATICAL_CONTRACT.md](AUTODIFF_MATHEMATICAL_CONTRACT.md), including the VJP adjoint identity and operation-level derivative formulas. Added directional adjoint-identity checks across all currently implemented primitive families. The gradient registry now commits by replacement-reference swap after all VJPs and replacement allocations complete. Exact-head CI and independent review remain required; Phase 0 remains open.
