@@ -360,3 +360,44 @@ def test_primitive_vjps_satisfy_directional_adjoint_identity(
         ))
     numerical = (perturbed_outputs[0] - perturbed_outputs[1]) / (2.0 * step)
     assert analytic == pytest.approx(numerical, rel=2e-5, abs=2e-6), name
+
+
+@pytest.mark.parametrize("axis", [0, 1, 2, -1, -2, -3])
+@pytest.mark.parametrize("keepdims", [False, True])
+@pytest.mark.parametrize("reduction", [sum, mean])
+def test_axis_reduction_vjp_shape_matrix(axis, keepdims, reduction):
+    from itertools import product
+
+    shape = (2, 3, 2)
+    normalized_axis = axis % len(shape)
+    source_values = [float(index + 1) for index in range(12)]
+    variable = Tensor.from_flat(source_values, shape, requires_grad=True)
+    output = reduction(variable, axis=axis, keepdims=keepdims)
+    seed_values = [float(index + 2) / 3.0 for index in range(output.numel)]
+    output.backward(Tensor.from_flat(seed_values, output.shape))
+
+    expected = [0.0] * len(source_values)
+    output_shape = output.shape
+    reduced_size = shape[normalized_axis]
+    for coordinate in product(*(range(size) for size in shape)):
+        if keepdims:
+            output_coordinate = (
+                coordinate[:normalized_axis] + (0,)
+                + coordinate[normalized_axis + 1:]
+            )
+        else:
+            output_coordinate = (
+                coordinate[:normalized_axis] + coordinate[normalized_axis + 1:]
+            )
+        flat_output = 0
+        for index, size in zip(output_coordinate, output_shape, strict=True):
+            flat_output = flat_output * size + index
+        flat_source = 0
+        for index, size in zip(coordinate, shape, strict=True):
+            flat_source = flat_source * size + index
+        contribution = seed_values[flat_output]
+        if reduction is mean:
+            contribution /= reduced_size
+        expected[flat_source] = contribution
+
+    assert variable.grad.to_flat_list() == pytest.approx(expected)
