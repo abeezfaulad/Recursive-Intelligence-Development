@@ -8,6 +8,7 @@ from prototypes.rid_v3.storage_comparison import (
     ArrayStorage,
     ByteBufferStorage,
     ListStorage,
+    _matmul_into,
     run_comparison,
 )
 
@@ -32,8 +33,11 @@ def test_storage_round_trip_and_mutation(storage_type):
     assert storage.read(1) == 9.25
 
 
-def test_byte_buffer_rejects_invalid_indices():
-    storage = ByteBufferStorage([1.0, 2.0])
+@pytest.mark.parametrize(
+    "storage_type", [ListStorage, ArrayStorage, ByteBufferStorage]
+)
+def test_storage_rejects_invalid_indices_consistently(storage_type):
+    storage = storage_type([1.0, 2.0])
 
     with pytest.raises(IndexError):
         storage.read(2)
@@ -41,6 +45,8 @@ def test_byte_buffer_rejects_invalid_indices():
         storage.write(-1, 4.0)
     with pytest.raises(TypeError):
         storage.read(0.5)
+    with pytest.raises(TypeError):
+        storage.read(True)
 
 
 def test_empty_storage_is_supported():
@@ -49,6 +55,16 @@ def test_empty_storage_is_supported():
         assert len(storage) == 0
         assert storage.to_list() == []
         assert storage.memory_bytes >= 0
+
+
+def test_reference_matrix_multiplication():
+    left = ListStorage([1.0, 2.0, 3.0, 4.0])
+    right = ListStorage([5.0, 6.0, 7.0, 8.0])
+    output = ListStorage([0.0] * 4)
+
+    _matmul_into(left, right, output, 2)
+
+    assert output.to_list() == [19.0, 22.0, 43.0, 50.0]
 
 
 def test_comparison_harness_returns_all_candidates():
@@ -63,6 +79,7 @@ def test_comparison_harness_returns_all_candidates():
         "bytebuffer",
     }
     assert all(row["memory_bytes"] >= 0 for row in rows)
+    assert all(row["matrix_multiply"]["median_seconds"] >= 0 for row in rows)
 
 
 def test_comparison_rejects_invalid_repetition_count():
