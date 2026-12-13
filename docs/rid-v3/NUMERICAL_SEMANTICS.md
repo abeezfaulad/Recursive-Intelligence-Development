@@ -11,7 +11,7 @@
 - `bool`, strings, bytes, complex values, Decimal-like values, and arbitrary user-defined numeric coercion are rejected.
 - An integer that cannot convert to a finite Python binary64 value raises `OverflowError`.
 - NaN and positive/negative infinity are accepted and preserved as values.
-- The prototype caps rank at 64 and a single tensor allocation at 256 MiB (32,? float64 elements; exact limit is `MAX_TENSOR_BYTES // 8`). Exceeding either limit fails before consuming the value iterable. This is an explicit prototype policy, not a process-wide memory guarantee.
+- The prototype caps rank at 64 and a single tensor allocation at 256 MiB (33,554,432 float64 elements). Exceeding either limit fails before consuming the value iterable. This is an explicit prototype policy, not a process-wide memory guarantee.
 
 ## 2. Arithmetic and rounding
 
