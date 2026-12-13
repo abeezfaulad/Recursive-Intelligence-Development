@@ -9,7 +9,7 @@
 
 Define the mathematical and engineering contracts that must precede implementation of RID's numerical engine, tensor system, CPU kernels, and automatic differentiation engine.
 
-The first deliverable is not a fast tensor library. It is a small, independently testable computational core with explicit semantics, a transparent reference path, and reliable correctness evidence.
+The first deliverable is not a fast tensor library. It is a small, independently testable computational core with explicit semantics, a transparent reference path, and reliable correctness evidence. The current prototype's numeric contract is in [NUMERICAL_SEMANTICS.md](NUMERICAL_SEMANTICS.md), and its initial security boundaries are in [THREAT_MODEL.md](THREAT_MODEL.md).
 
 ## 2. Scope boundaries
 
