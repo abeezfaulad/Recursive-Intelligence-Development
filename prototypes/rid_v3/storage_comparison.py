@@ -1,0 +1,257 @@
+"""Compare standard-library CPU storage candidates for RID v3.
+
+This is a research harness, not a production tensor implementation. It uses
+only the Python standard library and deliberately implements a tiny common
+interface so the candidates can be checked under equivalent workloads.
+"""
+
+from __future__ import annotations
+
+import argparse
+import array
+import json
+import platform
+import statistics
+import struct
+import sys
+import time
+from collections.abc import Iterable
+from typing import Protocol
+
+
+class Float64Storage(Protocol):
+    """Minimal interface used by the storage comparison."""
+
+    def __len__(self) -> int: ...
+
+    def read(self, index: int) -> float: ...
+
+    def write(self, index: int, value: float) -> None: ...
+
+    def to_list(self) -> list[float]: ...
+
+    @property
+    def memory_bytes(self) -> int: ...
+
+
+class ListStorage:
+    """Object-reference baseline; not assumed to be a packed numeric format."""
+
+    def __init__(self, values: Iterable[float]) -> None:
+        self._values = [float(value) for value in values]
+
+    def __len__(self) -> int:
+        return len(self._values)
+
+    def read(self, index: int) -> float:
+        return self._values[index]
+
+    def write(self, index: int, value: float) -> None:
+        self._values[index] = float(value)
+
+    def to_list(self) -> list[float]:
+        return self._values.copy()
+
+    @property
+    def memory_bytes(self) -> int:
+        return sys.getsizeof(self._values) + sum(
+            sys.getsizeof(value) for value in self._values
+        )
+
+
+class ArrayStorage:
+    """Native-endian C double array; width is checked at construction."""
+
+    def __init__(self, values: Iterable[float]) -> None:
+        self._values = array.array("d", (float(value) for value in values))
+        if self._values.itemsize != 8:
+            raise RuntimeError(
+                "array('d') is not an 8-byte type on this platform; "
+                "the float64 comparison is not valid"
+            )
+
+    def __len__(self) -> int:
+        return len(self._values)
+
+    def read(self, index: int) -> float:
+        return self._values[index]
+
+    def write(self, index: int, value: float) -> None:
+        self._values[index] = float(value)
+
+    def to_list(self) -> list[float]:
+        return self._values.tolist()
+
+    @property
+    def memory_bytes(self) -> int:
+        return sys.getsizeof(self._values)
+
+
+class ByteBufferStorage:
+    """Explicit little-endian IEEE-754 binary64 storage."""
+
+    _ITEM = struct.Struct("<d")
+
+    def __init__(self, values: Iterable[float]) -> None:
+        materialized = [float(value) for value in values]
+        self._buffer = bytearray(len(materialized) * self._ITEM.size)
+        for index, value in enumerate(materialized):
+            self._ITEM.pack_into(self._buffer, index * self._ITEM.size, value)
+
+    def __len__(self) -> int:
+        return len(self._buffer) // self._ITEM.size
+
+    def read(self, index: int) -> float:
+        self._check_index(index)
+        return self._ITEM.unpack_from(
+            self._buffer, index * self._ITEM.size
+        )[0]
+
+    def write(self, index: int, value: float) -> None:
+        self._check_index(index)
+        self._ITEM.pack_into(
+            self._buffer, index * self._ITEM.size, float(value)
+        )
+
+    def _check_index(self, index: int) -> None:
+        if not isinstance(index, int):
+            raise TypeError("storage index must be an integer")
+        if index < 0 or index >= len(self):
+            raise IndexError("storage index out of range")
+
+    def to_list(self) -> list[float]:
+        return [
+            self._ITEM.unpack_from(
+                self._buffer, index * self._ITEM.size
+            )[0]
+            for index in range(len(self))
+        ]
+
+    @property
+    def memory_bytes(self) -> int:
+        return sys.getsizeof(self._buffer)
+
+
+CANDIDATES = {
+    "list": ListStorage,
+    "array": ArrayStorage,
+    "bytebuffer": ByteBufferStorage,
+}
+
+
+def _add_into(
+    left: Float64Storage, right: Float64Storage, output: Float64Storage
+) -> None:
+    if len(left) != len(right) or len(left) != len(output):
+        raise ValueError("storage lengths must match")
+    for index in range(len(left)):
+        output.write(index, left.read(index) + right.read(index))
+
+
+def _measure(
+    operation: callable, *, warmups: int, repetitions: int
+) -> dict[str, float]:
+    for _ in range(warmups):
+        operation()
+    samples = []
+    for _ in range(repetitions):
+        start = time.perf_counter()
+        operation()
+        samples.append(time.perf_counter() - start)
+    return {
+        "median_seconds": statistics.median(samples),
+        "min_seconds": min(samples),
+        "max_seconds": max(samples),
+    }
+
+
+def run_comparison(
+    sizes: tuple[int, ...] = (1_000, 10_000, 100_000),
+    *,
+    warmups: int = 2,
+    repetitions: int = 7,
+) -> dict[str, object]:
+    """Run reproducible allocation, sequential-read, and addition workloads."""
+    if warmups < 0 or repetitions < 1:
+        raise ValueError("warmups must be >= 0 and repetitions must be >= 1")
+    if any(not isinstance(size, int) or size < 0 for size in sizes):
+        raise ValueError("sizes must be non-negative integers")
+
+    report: dict[str, object] = {
+        "environment": {
+            "python": sys.version,
+            "implementation": platform.python_implementation(),
+            "platform": platform.platform(),
+            "machine": platform.machine(),
+            "byteorder": sys.byteorder,
+            "dtype": "IEEE-754 binary64 where candidate supports it",
+            "warmups": warmups,
+            "repetitions": repetitions,
+        },
+        "results": [],
+    }
+    rows: list[dict[str, object]] = []
+
+    for size in sizes:
+        values = [float(index % 97) / 7.0 for index in range(size)]
+        right_values = [float(index % 53) / 11.0 for index in range(size)]
+        for name, storage_type in CANDIDATES.items():
+            allocation = _measure(
+                lambda: storage_type(values),
+                warmups=warmups,
+                repetitions=repetitions,
+            )
+            left = storage_type(values)
+            right = storage_type(right_values)
+            output = storage_type([0.0] * size)
+            sequential_read = _measure(
+                lambda: sum(left.read(i) for i in range(len(left))),
+                warmups=warmups,
+                repetitions=repetitions,
+            )
+            addition = _measure(
+                lambda: _add_into(left, right, output),
+                warmups=warmups,
+                repetitions=repetitions,
+            )
+            rows.append(
+                {
+                    "size": size,
+                    "candidate": name,
+                    "memory_bytes": left.memory_bytes,
+                    "allocation": allocation,
+                    "sequential_read": sequential_read,
+                    "elementwise_add": addition,
+                }
+            )
+    report["results"] = rows
+    return report
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--sizes",
+        type=int,
+        nargs="+",
+        default=(1_000, 10_000, 100_000),
+        help="element counts to benchmark",
+    )
+    parser.add_argument("--warmups", type=int, default=2)
+    parser.add_argument("--repetitions", type=int, default=7)
+    args = parser.parse_args()
+    print(
+        json.dumps(
+            run_comparison(
+                tuple(args.sizes),
+                warmups=args.warmups,
+                repetitions=args.repetitions,
+            ),
+            indent=2,
+            sort_keys=True,
+        )
+    )
+
+
+if __name__ == "__main__":
+    main()
