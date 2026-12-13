@@ -35,7 +35,7 @@ jobs:
           GH_TOKEN: ${{ secrets.RID_PROTECTION_AUDIT_TOKEN }}
         run: |
           bash .github/scripts/verify_release_protection.sh publish
-      - name: Validate protected annotated tag and exact approved release SHA
+      - name: Validate protected tag and exact approved release SHA
         id: target
         env:
           RELEASE_TAG: ${{ inputs.release_tag }}
@@ -55,10 +55,8 @@ jobs:
             echo "The required protected tag $RELEASE_TAG does not exist." >&2
             exit 1
           fi
-          if [[ "$(git cat-file -t "refs/tags/$RELEASE_TAG")" != "tag" ]]; then
-            echo "The release tag must be annotated, not lightweight." >&2
-            exit 1
-          fi
+          # GitHub-created release tags may be lightweight. The immutable tag ruleset,
+          # exact approved commit SHA, and main-ancestry checks provide the release gate.
           TAG_SHA="$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")"
           if [[ "$TAG_SHA" != "$APPROVED_RELEASE_SHA" ]]; then
             echo "Refusing publication: tag target $TAG_SHA does not equal the exact approved release SHA." >&2
