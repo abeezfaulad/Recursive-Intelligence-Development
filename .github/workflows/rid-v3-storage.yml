@@ -40,6 +40,9 @@ jobs:
           --repetitions 7
           > rid-v3-storage-results.json
 
+      - name: Print benchmark results for audit log
+        run: cat rid-v3-storage-results.json
+
       - name: Upload benchmark results
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
