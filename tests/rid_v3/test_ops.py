@@ -121,3 +121,28 @@ def test_tensor_allocation_limit_is_checked_before_consuming_input():
     with pytest.raises(MemoryError, match="prototype limit"):
         Tensor.from_flat(source(), (MAX_TENSOR_BYTES // 8 + 1,))
     assert consumed == 0
+
+
+def test_float64_non_finite_and_underflow_behavior():
+    overflow = multiply(
+        Tensor.from_flat([1e308], (1,)),
+        Tensor.from_flat([1e308], (1,)),
+    )
+    assert math.isinf(overflow.at(0))
+    underflow = multiply(
+        Tensor.from_flat([5e-324], (1,)),
+        Tensor.from_flat([0.5], (1,)),
+    )
+    assert underflow.at(0) == 0.0
+    nan_result = add(
+        Tensor.from_flat([math.nan], (1,)),
+        Tensor.from_flat([1.0], (1,)),
+    )
+    assert math.isnan(nan_result.at(0))
+
+
+def test_division_gradient_does_not_fail_on_squared_divisor_underflow():
+    numerator = Tensor.from_flat([1.0], (1,), requires_grad=True)
+    denominator = Tensor.from_flat([1e-200], (1,), requires_grad=True)
+    divide(numerator, denominator).backward(Tensor.from_flat([1.0], (1,)))
+    assert math.isinf(denominator.grad.at(0))
