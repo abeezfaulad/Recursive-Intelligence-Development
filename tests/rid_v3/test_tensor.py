@@ -206,13 +206,14 @@ def test_empty_shape_with_huge_unreachable_dimensions_is_valid():
 def test_tensor_storage_lifetime_is_tied_to_descriptor():
     from prototypes.rid_v3.tensor import _STORAGE
 
+    baseline = len(_STORAGE)
     tensor = Tensor.from_flat([1.0, 2.0], (2,))
     reference = weakref.ref(tensor)
-    assert len(_STORAGE) >= 1
+    assert len(_STORAGE) == baseline + 1
     del tensor
     gc.collect()
     assert reference() is None
-    assert all(key is not reference() for key in _STORAGE.keys())
+    assert len(_STORAGE) == baseline
 
 
 def test_constructor_consumes_single_use_iterable_exactly_once():
@@ -242,3 +243,16 @@ def test_requires_grad_metadata_is_immutable_and_strict():
         tensor._requires_grad = False
     with pytest.raises(TypeError, match="requires_grad"):
         Tensor.from_flat([1.0], (1,), requires_grad=1)
+
+
+
+def test_shape_rank_limit_bounds_infinite_shape_iterables():
+    consumed = 0
+    def dimensions():
+        nonlocal consumed
+        while True:
+            consumed += 1
+            yield 1
+    with pytest.raises(ValueError, match="rank exceeds"):
+        Tensor.from_flat([], dimensions())
+    assert consumed == 65
