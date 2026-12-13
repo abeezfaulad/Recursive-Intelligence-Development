@@ -110,12 +110,18 @@ def backward(
         for parent, contribution in zip(node.parents, contributions, strict=True):
             if not parent.requires_grad:
                 continue
-            if len(contribution) != parent.numel:
+            if type(contribution) is not list or len(contribution) != parent.numel:
                 raise RuntimeError("autograd VJP returned an invalid gradient size")
+            if any(type(value) not in (int, float) for value in contribution):
+                raise TypeError("autograd VJP gradients must contain Python int or float values")
             target = accumulated.setdefault(parent, [0.0] * parent.numel)
             for index, value in enumerate(contribution):
                 target[index] += value
 
+    # Prepare every replacement gradient before mutating the gradient registry.
+    # Allocation or validation failure therefore cannot partially commit a
+    # backward pass's gradient accumulation.
+    pending_gradients: dict[Tensor, Tensor] = {}
     for tensor, values in accumulated.items():
         if tensor.requires_grad:
             previous = _GRADIENTS.get(tensor)
@@ -126,7 +132,9 @@ def backward(
                         previous.to_flat_list(), values, strict=True
                     )
                 ]
-            _GRADIENTS[tensor] = Tensor.from_flat(values, tensor.shape)
+            pending_gradients[tensor] = Tensor.from_flat(values, tensor.shape)
+
+    _GRADIENTS.update(pending_gradients)
 
     if not retain_graph:
         for tensor in order:
