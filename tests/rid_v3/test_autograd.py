@@ -293,3 +293,68 @@ def test_gradient_allocation_failure_does_not_partially_commit(monkeypatch):
     assert x.grad is None
     assert intermediate.grad is None
     assert loss.grad is None
+
+
+@pytest.mark.parametrize(
+    ("name", "inputs", "directions", "operation", "seed"),
+    [
+        ("add", [([1.2, -0.7], (2,)), ([0.4, 2.1], (2,))],
+         [[0.3, -0.2], [-0.5, 0.8]], lambda x, y: add(x, y), [0.7, -1.1]),
+        ("subtract", [([1.2, -0.7], (2,)), ([0.4, 2.1], (2,))],
+         [[0.3, -0.2], [-0.5, 0.8]], lambda x, y: subtract(x, y), [0.7, -1.1]),
+        ("multiply", [([1.2, -0.7], (2,)), ([0.4, 2.1], (2,))],
+         [[0.3, -0.2], [-0.5, 0.8]], lambda x, y: multiply(x, y), [0.7, -1.1]),
+        ("divide", [([1.2, -0.7], (2,)), ([0.4, 2.1], (2,))],
+         [[0.3, -0.2], [-0.5, 0.8]], lambda x, y: divide(x, y), [0.7, -1.1]),
+        ("negate", [([1.2, -0.7], (2,))],
+         [[0.3, -0.2]], lambda x: negate(x), [0.7, -1.1]),
+        ("sum-axis", [([1.2, -0.7, 0.4, 2.1], (2, 2))],
+         [[0.3, -0.2, -0.5, 0.8]], lambda x: sum(x, axis=0), [0.7, -1.1]),
+        ("mean-axis", [([1.2, -0.7, 0.4, 2.1], (2, 2))],
+         [[0.3, -0.2, -0.5, 0.8]], lambda x: mean(x, axis=1), [0.7, -1.1]),
+        ("dot", [([1.2, -0.7], (2,)), ([0.4, 2.1], (2,))],
+         [[0.3, -0.2], [-0.5, 0.8]], lambda x, y: dot(x, y), [0.7]),
+        ("matmul", [([1.2, -0.7, 0.4, 2.1], (2, 2)),
+                    ([0.4, 2.1, -1.3, 0.8], (2, 2))],
+         [[0.3, -0.2, -0.5, 0.8], [0.2, 0.1, -0.4, 0.6]],
+         lambda x, y: matmul(x, y), [0.7, -1.1, 0.2, 0.5]),
+        ("copy", [([1.2, -0.7], (2,))],
+         [[0.3, -0.2]], lambda x: x.copy(), [0.7, -1.1]),
+    ],
+)
+def test_primitive_vjps_satisfy_directional_adjoint_identity(
+    name, inputs, directions, operation, seed
+):
+    import math
+
+    variables = [
+        Tensor.from_flat(values, shape, requires_grad=True)
+        for values, shape in inputs
+    ]
+    output = operation(*variables)
+    seed_tensor = Tensor.from_flat(seed, output.shape)
+    output.backward(seed_tensor)
+
+    analytic = math.fsum(
+        gradient * direction
+        for variable, direction in zip(variables, directions, strict=True)
+        for gradient in variable.grad.to_flat_list()
+    )
+
+    step = 1e-6
+    perturbed_outputs = []
+    for sign in (1.0, -1.0):
+        perturbed_inputs = []
+        for (values, shape), direction in zip(inputs, directions, strict=True):
+            moved = [
+                value + sign * step * delta
+                for value, delta in zip(values, direction, strict=True)
+            ]
+            perturbed_inputs.append(Tensor.from_flat(moved, shape))
+        perturbed = operation(*perturbed_inputs).to_flat_list()
+        perturbed_outputs.append(math.fsum(
+            upstream * value
+            for upstream, value in zip(seed, perturbed, strict=True)
+        ))
+    numerical = (perturbed_outputs[0] - perturbed_outputs[1]) / (2.0 * step)
+    assert analytic == pytest.approx(numerical, rel=2e-5, abs=2e-6), name
