@@ -288,7 +288,7 @@ Phase 0 research-only code and evidence:
 
 The controlled comparison selected `array.array('d')` as provisional contiguous reference storage for the next CPU tensor prototype. It is compact, typed, and exposes the standard-library buffer protocol; its pure-Python elementwise loop was modestly slower than the Python-list baseline. The explicit little-endian byte-buffer candidate was slower for per-element access and arithmetic. These results are from one hosted CPython runner and are not broad performance claims.
 
-The tensor prototype currently supports only owning, contiguous, CPU float64 tensors. It defines scalar and empty shape behavior, checked multi-index reads, immutable metadata, detached list conversion, and independent copies. It does not yet implement arithmetic kernels, views, mutation, autodiff, or non-float64 dtypes.
+The tensor prototype currently supports only owning, contiguous, CPU float64 tensors. It defines scalar and empty shape behavior, a RID-owned float64 dtype identifier, checked multi-index reads, immutable metadata, detached list conversion, and independent copies. The first transparent reference operations now include equal-shape elementwise addition/multiplication and rank-two matrix multiplication. Broadcasting, views, mutation, autodiff, optimized kernels, and non-float64 dtypes are not implemented.
 
 Run the prototype suite and comparison from the repository root:
 
