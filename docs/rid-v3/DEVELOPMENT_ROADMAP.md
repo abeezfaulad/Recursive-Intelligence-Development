@@ -1,0 +1,351 @@
+# RID v3 — Full Development Roadmap
+
+**Status:** Active programme plan; not a release promise  
+**Implementation branch:** `research/rid-v3-native-ai-architecture`  
+**Current PR:** [#212 — Research: establish RID v3 native AI architecture](https://github.com/abeezfaulad/Recursive-Intelligence-Development/pull/212)  
+**Stable baseline:** RIDPy 2.0.0 remains separate and unchanged  
+**Research identity:** RID Architecture  
+**Initial public implementation:** RIDPy
+
+---
+
+## 1. Mission and engineering rule
+
+RID v3 is the programme to build an independently engineered AI framework whose core owns its numerical execution, tensor system, automatic differentiation, neural-network abstractions, transformer components, optimization, training, inference, serialization, and the computational foundations used by RID's structural-intelligence research.
+
+The governing principle is:
+
+> An intelligent system should not only learn tasks. It should be able to improve the processes by which it learns, while preserving what it already knows and verifying that its improvements actually work.
+
+This is a research direction, not a claim that RID v3 already achieves general intelligence or autonomous self-improvement.
+
+**Engineering rule:** specify → prototype → test → measure → review → decide → implement → document. Do not skip a gate because a later feature is attractive.
+
+## 2. Scope and non-negotiable constraints
+
+### 2.1 Native ownership
+
+The required core runtime must not depend on or delegate core computation to NumPy, PyTorch, TensorFlow, JAX, or an external automatic-differentiation/neural-network runtime. This applies to direct and transitive runtime dependencies.
+
+External libraries may be used only in clearly isolated development/reference tests or optional interoperability adapters. A clean installation and import of the core must not install or import them.
+
+RID must own:
+- numerical semantics and scalar types;
+- tensor descriptors, storage, memory lifetime, and operations;
+- CPU reference kernels and later optimized kernels;
+- forward- and reverse-mode automatic differentiation;
+- neural-network modules, parameters, and layers;
+- attention and transformer components;
+- optimizers, training and inference;
+- model configuration, checkpointing, and serialization;
+- the interfaces that connect these foundations to structural knowledge, adaptation, evaluation, and governance.
+
+### 2.2 Separation and compatibility
+
+- RIDPy 2.0.0 is the stable historical baseline. Do not alter its tag or silently change its published behavior.
+- V3 work stays isolated until its release gates are met.
+- Research prototypes are not public package APIs.
+- Python is the initial public API. A native systems language is selected only after profiling and prototype evidence.
+- RID v4 multilingual packages are a later programme. V3 must first stabilize language-neutral semantics and conformance tests; v4 package scope is tracked in [the v4 multilingual strategy](../rid-v4/MULTILINGUAL_PACKAGE_STRATEGY.md).
+- No unsupported claims of speed, safety, scientific novelty, transfer superiority, or self-improvement.
+
+## 3. Target architecture
+
+The dependency direction is from foundational execution toward higher-level systems. Lower layers must never import higher layers.
+
+| Layer | Responsibility | Must not depend on |
+|---|---|---|
+| L0 Execution substrate | Allocation, lifetime, CPU execution, scheduling, backend dispatch, errors | NN, training, intelligence modules |
+| L1 Numerical/tensor foundation | Dtypes, tensor storage, operations, kernels, autograd | External numerical/autograd runtimes |
+| Native model stack | Modules, parameters, layers, attention, transformers, losses | External NN runtime |
+| Training/inference stack | Optimizers, loops, data flow, checkpoints, inference | External training framework |
+| L2 Structural representation | Concepts, entities, relations, constraints, transformations | Opaque unverified assumptions |
+| L3 Adaptation/transfer | Task-conditioned adaptation, transfer, controlled updates | Unmeasured claims |
+| L4 Experience/knowledge | Persistence, provenance, versioning, conflict handling, retention | Silent trust promotion |
+| L5 Evaluation/governance | Experiments, independent evaluation, safety gates, audit, rollback | Self-approval of candidate changes |
+| L6 Recursive development | Propose and evaluate improvements to learning/development processes | Unreviewed mutation of trusted foundations |
+
+The proposed Python package boundaries are provisional. The final package graph must be acyclic and justified by import analysis.
+
+## 4. Phased programme
+
+Each phase has a concrete output and an exit gate. A phase is not complete merely because code exists or unit tests pass.
+
+### Phase 0 — Requirements, architecture, and evidence baseline
+
+**Purpose:** establish the rules of the system before expanding implementation.
+
+Work:
+1. Maintain the master architecture and this roadmap.
+2. Audit RIDPy 2.0.0 metadata, imports, optional dependencies, and transitive runtime closure.
+3. Define the v3 dependency policy and clean-environment checks.
+4. Specify numerical, tensor, memory, mutation, error, and differentiation semantics.
+5. Establish a threat model for memory safety, untrusted data, serialization, package supply chain, and plugin/adapter boundaries.
+6. Record decisions as ADRs; list unresolved choices explicitly.
+7. Keep prototypes outside the released `src/rid` namespace.
+
+**Exit gate:** reviewed specifications; repeatable clean-environment dependency checks; declared tests and CI; risks and non-goals documented. Phase 0 is not complete yet.
+
+### Phase 1 — Numerical semantics and memory model
+
+**Purpose:** define what numbers mean and how memory is owned before adding broad tensor features.
+
+Work:
+1. Select the first dtype set based on portability and use cases.
+2. Specify conversion, promotion, overflow, underflow, NaN, infinity, division-by-zero, and accumulation rules.
+3. Define allocation limits and checked size/address arithmetic.
+4. Define storage ownership, lifetime, mutability, aliasing, and version tracking.
+5. Define portable serialization representation independently of host byte order.
+6. Add exhaustive small-case tests and boundary/property tests.
+
+**Exit gate:** normative dtype and memory contracts; all boundary tests pass; no undefined conversion or overflow behavior remains in the supported subset.
+
+### Phase 2 — Tensor descriptor and core semantics
+
+**Purpose:** evolve the narrow CPU tensor prototype into a dependable tensor abstraction.
+
+Work in order:
+1. Harden descriptor invariants and storage encapsulation.
+2. Add safe constructors, scalar/empty handling, checked indexing, and independent copy semantics.
+3. Add views only after owner retention and reachable-span validation are specified.
+4. Add reshape, transpose/permutation, slicing, and broadcasting with explicit view-versus-copy rules.
+5. Add explicit mutation APIs only with storage version counters and alias rules.
+6. Defer negative strides, overlapping writable views, and zero-stride writable broadcasts until separately proven safe.
+
+**Exit gate:** documented tensor semantics; property-based and adversarial tests; alias/lifetime/mutation tests; no way to construct an invalid public descriptor.
+
+### Phase 3 — CPU reference operations and kernel foundation
+
+**Purpose:** provide a transparent correctness oracle before optimization.
+
+Operation order:
+1. Creation/fill and elementwise arithmetic.
+2. Comparisons and selected elementary functions.
+3. Reductions with defined axes, accumulation dtype, and empty behavior.
+4. Reshape/view operations and broadcasting.
+5. Vector operations and matrix multiplication.
+6. Gather/scatter, normalization primitives, convolution, and other kernels only when required by the model stack.
+
+For every operation, specify accepted ranks/dtypes, output shape/dtype, error conditions, aliasing, mutation, numerical tolerance, and derivative status.
+
+**Exit gate:** each supported operation matches independent references over deterministic edge cases, randomized cases, and adversarial dimensions. Record numerical error and baseline performance. Optimized kernels must preserve conformance.
+
+### Phase 4 — RID-owned automatic differentiation
+
+**Purpose:** make gradients a first-class, independently implemented RID capability.
+
+Work:
+1. Define differentiable operation contracts and derivative conventions.
+2. Implement a small reverse-mode engine for scalar-valued losses.
+3. Define graph nodes, edge ordering, saved values, graph lifetime, cleanup, and exception safety.
+4. Define leaf/non-leaf gradients, accumulation, reset, repeated backward, and graph retention.
+5. Add mutation/version checks for saved tensors.
+6. Validate primitive derivatives analytically and composed derivatives through chain-rule tests.
+7. Add forward-mode JVP support after reverse-mode contracts are stable.
+8. Add higher-order derivatives only after a separate scope and verification gate.
+
+**Exit gate:** all claimed derivative rules pass analytic tests and finite-difference checks over suitable smooth cases; graph lifecycle and mutation tests pass; unsupported gradients fail explicitly. Finite differences are evidence, not a proof.
+
+### Phase 5 — Neural-network core
+
+**Purpose:** build a native module and parameter system on tensor/autograd.
+
+Work:
+1. Module tree and deterministic parameter registration.
+2. Parameter and buffer semantics.
+3. Initialization and state dictionaries.
+4. Dense/linear layers and activations.
+5. Loss functions and normalization.
+6. Residual composition, embeddings, and dropout with explicit RNG semantics.
+7. Convolutional/recurrent layers only after core requirements and reference tests exist.
+
+**Exit gate:** forward and gradient checks; parameter registration and update correctness; tiny models can overfit deterministic toy datasets; save/load round trips preserve outputs.
+
+### Phase 6 — Optimizers and training runtime
+
+**Purpose:** make native models trainable with reproducible, inspectable execution.
+
+Work:
+1. SGD, momentum, and Adam-family optimizer implementations.
+2. Parameter groups, schedules, gradient clipping, and zeroing semantics.
+3. Dataset/batch interfaces and deterministic shuffling.
+4. Training/evaluation mode and train/eval loop contracts.
+5. Checkpoint save/resume including optimizer and RNG state.
+6. Logging and experiment metadata without coupling the core to a hosted service.
+
+**Exit gate:** optimizer equations checked against hand-computed fixtures; training reproducibility boundaries documented; checkpoint-resume equivalence tests pass; tiny benchmark tasks train successfully.
+
+### Phase 7 — Attention and transformer engine
+
+**Purpose:** implement transformer components only after tensor and autograd are reliable.
+
+Work:
+1. Scaled dot-product attention reference.
+2. Mask semantics, including causal and padding masks.
+3. Multi-head attention and positional representations.
+4. Feed-forward, residual, and normalization blocks.
+5. Encoder and decoder blocks.
+6. Causal language-model path and generation.
+7. Numerical stability and memory tests for sequence lengths and masks.
+
+**Exit gate:** attention output and gradients match independent references; masking invariants hold; tiny transformer training and deterministic generation tests pass. Performance claims require measured comparisons.
+
+### Phase 8 — Data, tokenization, model formats, and inference
+
+**Purpose:** make RID models usable outside the training process.
+
+Work:
+1. Dataset and transformation interfaces.
+2. Batching, padding, and sequence contracts.
+3. Tokenizer interface and at least one fully specified tokenizer implementation.
+4. Versioned model configuration and serialization format.
+5. Checkpoint integrity, schema validation, and safe loading.
+6. Inference APIs, batching, and generation controls.
+7. Compatibility policy for model and checkpoint versions.
+
+**Exit gate:** portable round trips; malformed/untrusted artifacts rejected safely; train-save-load-infer integration test passes; compatibility behavior documented.
+
+### Phase 9 — Structural representation, knowledge, and adaptation
+
+**Purpose:** integrate the existing RID research identity with the native engine without assuming every earlier proposal is valid.
+
+For ASSE, SDPE, SFS, LKR, CKEE, FLIS, and other candidates:
+1. State the precise problem and formal definitions.
+2. Identify assumptions, prior literature, and counter-evidence.
+3. Define interfaces to tensors, models, and experience stores.
+4. Implement the smallest falsifiable experiment.
+5. Compare against simple and strong matched baselines.
+6. Measure adaptation, transfer, retention, calibration, and failure cases.
+7. Retain, redesign, defer, or retire each component based on evidence.
+
+**Exit gate:** each retained component has a reviewed specification, reproducible implementation, baselines, held-out evaluation, limitations, and no promotion of exploratory S1–S6 claims to established results.
+
+### Phase 10 — Evaluation, governance, and recursive development
+
+**Purpose:** allow controlled research into improving the processes by which RID learns.
+
+Work:
+1. Versioned experiment definitions and immutable evidence records.
+2. Independent validation and held-out evaluation.
+3. Candidate-change isolation and reproducible execution.
+4. Regression, retention, and safety gates.
+5. Explicit approval policy for adopting candidate changes.
+6. Rollback and recovery testing.
+7. Audit of every proposed and accepted change.
+8. Measure whether process changes improve outcomes across tasks, not just a selected benchmark.
+
+**Exit gate:** candidate changes cannot silently modify trusted foundations; all adoption paths are auditable and reversible; held-out tests and retention gates are enforced. This phase does not imply autonomous self-improvement.
+
+### Phase 11 — Optimization and expanded backends
+
+**Purpose:** optimize only after correctness and profiling identify actual bottlenecks.
+
+Work:
+1. Profile end-to-end workloads, not only isolated microbenchmarks.
+2. Compare pure-Python reference kernels with native implementations.
+3. Select a native language/runtime only with evidence and a maintained build strategy.
+4. Add CPU vectorization/threading where measurable and safe.
+5. Consider GPU/device backends behind explicit capability and conformance interfaces.
+6. Consider mixed precision, sparse/quantized formats, compilation/fusion, and distributed execution as separately gated extensions.
+
+**Exit gate:** optimized backends pass the same semantic conformance suite; performance gains are reproducible on documented hardware; fallbacks and limitations are clear.
+
+### Phase 12 — Security, compatibility, release engineering
+
+**Purpose:** turn validated components into a maintainable release.
+
+Work:
+1. Full dependency and software supply-chain audit.
+2. Fuzzing/property tests for parsers, tensor descriptors, and serialization.
+3. Memory/lifetime and concurrency review.
+4. API stability and deprecation policy.
+5. Supported Python/platform matrix and reproducible package builds.
+6. Documentation, tutorials, examples, migration guide, and changelog.
+7. Independent code and scientific review where feasible.
+8. Release candidate only after all release gates pass; no calendar-driven release.
+
+**Exit gate:** clean install, import, train, save, load, and inference in supported environments; all mandatory CI passes; security issues triaged; compatibility and known limitations published. Only then may a stable RIDPy 3.x release be considered.
+
+---
+
+## 5. Verification system
+
+Every subsystem uses separate evidence categories:
+
+| Evidence category | Required evidence |
+|---|---|
+| Specification | Explicit semantics, assumptions, unsupported cases |
+| Correctness | Unit, property, randomized, adversarial, and reference tests |
+| Numerical quality | Error bounds/tolerances, edge cases, stability tests |
+| Memory safety | Ownership, lifetime, alias, mutation, overflow, malformed-input tests |
+| Performance | Reproducible workload, hardware/runtime disclosure, baseline comparison |
+| Dependency independence | Clean install/import/runtime tracing and transitive dependency audit |
+| Scientific validity | Preregistered protocol where appropriate, matched baselines, held-out tasks, uncertainty |
+| Security | Threat model, fuzzing, supply-chain review, safe deserialization |
+| Reproducibility | Pinned environment, seeds, artifacts, command lines, provenance |
+
+A passing unit-test suite is not equivalent to scientific validation, performance superiority, or security certification.
+
+## 6. CI and repository policy
+
+Required checks should grow with implementation:
+- formatting, lint, typing, and supported-Python checks;
+- unit and property tests;
+- v3 prototype tests isolated from v2 package tests;
+- clean core install/import with optional ML dependencies absent;
+- runtime import tracing to detect forbidden dependencies;
+- package build and metadata validation;
+- benchmark artifact publication without unstable hard performance thresholds initially;
+- serialization fuzz/property tests when serialization exists;
+- reproducible integration tests for training and inference.
+
+Branch policy:
+- develop on the v3 research branch or focused child branches;
+- keep PR #212 draft until its architecture and Phase 0 work are reviewed;
+- never merge failing or unexplained checks;
+- do not merge v3 prototypes into the v2 release line without a deliberate migration decision;
+- update this roadmap and the relevant ADR when scope or a decision changes.
+
+## 7. Immediate implementation sequence
+
+The next work is deliberately narrow:
+
+1. **Audit the current tensor prototype.** Verify storage encapsulation, immutability claims, input conversion, allocation overflow, and behavior under malformed iterables.
+2. **Harden the descriptor.** Ensure callers cannot mutate the backing storage through private attributes or retained input references; make ownership guarantees testable.
+3. **Expand tensor tests.** Add randomized shape/index round trips, large empty dimensions, scalar edge cases, non-finite values, and adversarial input iterables.
+4. **Specify dtype conversion.** Decide whether float64 input conversion accepts integers, booleans, strings, Decimal-like values, NaN, and infinities; reject ambiguous cases explicitly.
+5. **Expand reference ops.** Add subtraction, division, negation, sum, mean, and vector dot only after writing their shape, empty, and numerical semantics.
+6. **Build independent numerical oracles.** Use hand-derived fixtures and optional development-only reference libraries; core must remain framework-free.
+7. **Re-run CI and clean-install audits.** Record exact commit, workflow results, Python version, and environment.
+8. **Only after Phase 0 gates pass:** design and implement the first reverse-mode autodiff prototype.
+
+Do not begin neural-network layers, transformers, GPU, distributed training, or language ports before their prerequisite gates pass.
+
+## 8. Current baseline and status snapshot
+
+At the time this roadmap was added:
+- PR #212 is open and draft; v3 changes remain isolated from `main`.
+- The branch contains the architecture, Phase 0 specifications, dependency audits, storage ADR/experiment, initial tensor and operation prototypes, tests, and an isolated storage CI workflow.
+- The first tensor prototype supports CPU, owning contiguous float64 tensors only.
+- The initial operations are equal-shape elementwise addition/multiplication and rank-two matrix multiplication.
+- Views, broadcasting, mutation, additional dtypes, autograd, NN, transformers, training, and inference are not implemented in the v3 prototype.
+- The latest observed five workflows for the PR head completed successfully: Python compatibility, v3 storage prototype, optional GCN/GAT lab, package build, and benchmark/tests.
+- Passing these workflows does not mean Phase 0 is complete. The tensor contract, storage encapsulation, independent numerical validation, and autograd gates remain open.
+
+This status must be refreshed from GitHub before making later claims.
+
+## 9. Definition of a successful RID v3
+
+A stable v3 release is considered only when RID can demonstrate:
+1. core installation and execution without mandatory external numerical/ML frameworks;
+2. correct and documented native numerical/tensor semantics;
+3. validated RID-owned CPU operations and automatic differentiation;
+4. native neural-network construction and training;
+5. transformer forward/backward and small-scale training;
+6. safe, versioned model serialization and inference;
+7. integrated structural knowledge/adaptation experiments with matched baselines;
+8. measurable retention and transfer results with uncertainty and limitations;
+9. auditable evaluation/governance for candidate process improvements;
+10. reproducible builds, documented compatibility, security review, and stable APIs.
+
+These are release targets, not current capabilities.
