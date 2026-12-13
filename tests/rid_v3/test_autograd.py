@@ -213,7 +213,7 @@ def test_retained_graph_can_be_extended_then_released():
     first.backward(retain_graph=True)
     second = multiply(first, x)
     second.backward()
-    assert x.grad.item() == pytest.approx(12.0)
+    assert x.grad.item() == pytest.approx(16.0)
     with pytest.raises(RuntimeError, match="freed"):
         second.backward()
 
