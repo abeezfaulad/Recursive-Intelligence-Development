@@ -15,8 +15,15 @@ import statistics
 import struct
 import sys
 import time
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from typing import Protocol
+
+
+def _validate_index(index: int, length: int) -> None:
+    if type(index) is not int:
+        raise TypeError("storage index must be an integer")
+    if index < 0 or index >= length:
+        raise IndexError("storage index out of range")
 
 
 class Float64Storage(Protocol):
@@ -44,9 +51,11 @@ class ListStorage:
         return len(self._values)
 
     def read(self, index: int) -> float:
+        _validate_index(index, len(self))
         return self._values[index]
 
     def write(self, index: int, value: float) -> None:
+        _validate_index(index, len(self))
         self._values[index] = float(value)
 
     def to_list(self) -> list[float]:
@@ -74,9 +83,11 @@ class ArrayStorage:
         return len(self._values)
 
     def read(self, index: int) -> float:
+        _validate_index(index, len(self))
         return self._values[index]
 
     def write(self, index: int, value: float) -> None:
+        _validate_index(index, len(self))
         self._values[index] = float(value)
 
     def to_list(self) -> list[float]:
@@ -114,10 +125,7 @@ class ByteBufferStorage:
         )
 
     def _check_index(self, index: int) -> None:
-        if not isinstance(index, int):
-            raise TypeError("storage index must be an integer")
-        if index < 0 or index >= len(self):
-            raise IndexError("storage index out of range")
+        _validate_index(index, len(self))
 
     def to_list(self) -> list[float]:
         return [
@@ -149,7 +157,7 @@ def _add_into(
 
 
 def _measure(
-    operation: callable, *, warmups: int, repetitions: int
+    operation: Callable[[], object], *, warmups: int, repetitions: int
 ) -> dict[str, float]:
     for _ in range(warmups):
         operation()
