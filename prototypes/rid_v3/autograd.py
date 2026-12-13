@@ -32,7 +32,7 @@ def record_operation(output: Tensor, parents: tuple[Tensor, ...], vjp: VJP) -> N
     if any(parent in _FREED for parent in parents):
         raise RuntimeError("cannot extend a graph whose backward state was freed")
     _NODES[output] = _Node(
-        tuple(parent for parent in parents if parent.requires_grad),
+        tuple(parents),
         vjp,
     )
 
@@ -104,6 +104,8 @@ def backward(
         if len(contributions) != len(node.parents):
             raise RuntimeError("autograd VJP returned an invalid parent count")
         for parent, contribution in zip(node.parents, contributions, strict=True):
+            if not parent.requires_grad:
+                continue
             if len(contribution) != parent.numel:
                 raise RuntimeError("autograd VJP returned an invalid gradient size")
             target = accumulated.setdefault(parent, [0.0] * parent.numel)
