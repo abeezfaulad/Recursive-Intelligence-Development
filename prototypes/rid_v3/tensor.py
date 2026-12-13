@@ -234,9 +234,14 @@ class Tensor:
 
     def copy(self) -> Tensor:
         """Create an independent owning tensor with identical metadata/values."""
-        return type(self).from_flat(
+        copied = type(self).from_flat(
             self.to_flat_list(), self._shape, requires_grad=self._requires_grad
         )
+        if self._requires_grad:
+            from prototypes.rid_v3.autograd import record_operation
+
+            record_operation(copied, (self,), lambda upstream: (upstream.copy(),))
+        return copied
 
     def __len__(self) -> int:
         if self.rank == 0:
