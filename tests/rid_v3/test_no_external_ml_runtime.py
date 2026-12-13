@@ -61,7 +61,7 @@ def test_rid_v3_source_is_present_and_nonempty():
 
 
 
-def test_v3_core_import_and_execution_without_external_ml_frameworks(tmp_path):
+def test_v3_core_import_and_execution_without_external_ml_frameworks():
     import subprocess
     import sys
 
