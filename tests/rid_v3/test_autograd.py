@@ -96,3 +96,25 @@ def test_gradient_descriptor_lifetime_is_weak():
     del x
     gc.collect()
     assert ref() is None
+
+
+
+def test_reverse_mode_gradient_matches_central_finite_difference():
+    point = [0.4, -1.2, 2.5]
+    variable = Tensor.from_flat(point, (3,), requires_grad=True)
+    sum(multiply(variable, variable)).backward()
+    analytic = variable.grad.to_flat_list()
+
+    def objective(values):
+        tensor = Tensor.from_flat(values, (3,))
+        return sum(multiply(tensor, tensor)).item()
+
+    step = 1e-5
+    numerical = []
+    for index in range(len(point)):
+        plus = point.copy()
+        minus = point.copy()
+        plus[index] += step
+        minus[index] -= step
+        numerical.append((objective(plus) - objective(minus)) / (2 * step))
+    assert analytic == pytest.approx(numerical, rel=2e-8, abs=2e-8)
