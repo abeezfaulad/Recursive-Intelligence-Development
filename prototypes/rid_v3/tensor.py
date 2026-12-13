@@ -7,7 +7,6 @@ The first contract supports dense, contiguous, owning float64 tensors only.
 from __future__ import annotations
 
 import sys
-from collections import deque
 from collections.abc import Iterable
 from enum import Enum
 from itertools import islice
@@ -113,17 +112,21 @@ class Tensor:
         except TypeError as exc:
             raise TypeError("values must be an iterable of Python numbers") from exc
 
-        bounded_values = list(islice(iterator, expected + 1))
-        if len(bounded_values) != expected:
+        storage = ArrayStorage(
+            _coerce_float64(value, index)
+            for index, value in enumerate(islice(iterator, expected))
+        )
+        if len(storage) != expected:
             raise ValueError(
                 f"shape {normalized_shape} requires {expected} values; "
-                f"received at least {len(bounded_values)}"
+                f"received {len(storage)}"
             )
-        converted = [
-            _coerce_float64(value, index)
-            for index, value in enumerate(bounded_values)
-        ]
-        storage = ArrayStorage(converted)
+        sentinel = object()
+        if next(iterator, sentinel) is not sentinel:
+            raise ValueError(
+                f"shape {normalized_shape} requires {expected} values; "
+                "received at least one extra value"
+            )
 
         tensor = object.__new__(cls)
         object.__setattr__(tensor, "_shape", normalized_shape)
