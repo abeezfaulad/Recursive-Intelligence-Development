@@ -250,3 +250,35 @@ Phase 0 must remain open until all of the following are true:
 7. The release/merge decision is made explicitly after review; this packet itself does not authorize it.
 
 **Repository safety posture at packet creation:** keep PRs #212–#222 as drafts; do not merge, rebase, force-push, publish a release, or change `main` as part of this evidence-documentation task.
+
+
+## Self-review findings — 2026-12-14
+
+This section records a source-level self-review performed after assembling the packet. Findings are not independent reviewer approvals.
+
+### SR-01 — Blocking: sequential commit path does not use its outward-rounded Hoeffding bounds
+
+**Affected PR:** [#215](https://github.com/abeezfaulad/Recursive-Intelligence-Development/pull/215)  
+**Affected files:** `src/rid/engine.py`, `src/rid/core/evaluation.py`, `src/rid/core/sequential.py`, `src/rid/lkr/sqlite_store.py)  
+**Severity:** Blocking for the V-02 claim that sequential commits are authorized by outward-rounded finite-sample bounds.
+
+**Evidence from the current source path:**
+1. `RIDFramework.evaluate_and_apply_sequential()` calls `sequential_hoeffding_bounds(...)` and receives outward-rounded `future_gain_lcb` / `old_task_damage_ucb` values.
+2. Those two bound values are not used to construct the `CandidateEvaluation`. The method then calls `evaluate_candidate(... confidence_method="hoeffding")`.
+3. The Hoeffding branch in `evaluate_candidate()` recomputes the radii and bounds with ordinary binary-float `statistics.fmean`, `math.log`, `math.sqrt`, and ordinary subtraction/addition.
+4. `SQLiteKnowledgeStore.apply_sequential_transaction()` independently calls the same `evaluate_candidate()` implementation to authorize the commit. It therefore verifies agreement with the ordinary-float result, not with the separately computed outward-rounded result.
+
+**Why this matters.** The exact-rational / Decimal outward-rounding path currently acts as a side calculation and alpha-allocation consistency check; it is not the numerical bound used by the commit gate. Ordinary floating-point evaluation can round a one-sided bound inward. Therefore the implementation does not currently establish the documented conservative numerical guarantee for the sequential commit decision, even though the dedicated helper's own tests pass.
+
+**Required correction before V-02 can be accepted:**
+- Make one shared, conservative Hoeffding-bound implementation produce the actual `CandidateEvaluation` bounds.
+- Use that same specified calculation at the SQLite transaction boundary, independently recomputed from the raw observations and frozen configuration.
+- Ensure the sequential alpha allocation used by both paths is no larger than its exact rational allocation.
+- Add an end-to-end regression that compares the exact committed decision bounds with a high-precision/exact reference and demonstrates that the ordinary-float path cannot authorize a candidate rejected by the conservative bounds.
+- Update the docs to describe only the guarantee actually enforced.
+
+**Current disposition:** unresolved; PR #215 must remain draft and V-02 sequential commit assurance must not be described as complete until fixed and re-tested. This finding does not invalidate the separate retention-ledger structural checks, but it blocks the stated confidence-bound assurance.
+
+### Review coverage and limits
+
+The source-level inspection covered the architecture/test-isolation change, tensor/autograd implementation, memory-budget primitives and integrations, sequential validation/retention path, division VJP, ownership immutability, and isolated distribution audit. The review found the explicit scope limitations already listed above to be important and correctly disclosed. This was not an exhaustive formal verification, security audit, independent scientific replication, or review by a second maintainer. No approval is issued by this self-review.
