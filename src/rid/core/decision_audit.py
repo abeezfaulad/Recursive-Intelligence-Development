@@ -181,6 +181,7 @@ def audit_flis_approximation(approximation: FLISApproximation, *,
                     raise ValueError("face-local error bounds must be finite and non-negative")
                 if local_value <= expected_global:
                     raise ValueError("certificate provenance selects a looser global bound")
+            expected = expected_global
             direct_ftc_checked += 1
         elif method == "face_local_third_partial":
             if subset not in local_bounds or order > 3:
