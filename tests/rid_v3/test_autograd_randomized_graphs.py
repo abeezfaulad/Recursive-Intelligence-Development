@@ -61,7 +61,6 @@ def _build_random_dag(seed: int, case: int):
         values.append((value, [0.0] * leaf_count))
         tensors.append(_tensor(value, requires_grad=False))
 
-    operations = (add, subtract, multiply, divide, negate)
     dual_operations = {
         "add": _dual_add,
         "subtract": _dual_subtract,
@@ -82,7 +81,7 @@ def _build_random_dag(seed: int, case: int):
 
         if operation_name == "divide":
             # Keep every denominator safely away from zero for the smooth oracle.
-            right_index = rng.randrange(leaf_count, len(values))
+            right_index = rng.randrange(constant_start, constant_end)
         else:
             right_index = rng.randrange(len(values))
 
