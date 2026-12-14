@@ -249,6 +249,14 @@ def _accumulate_backward(
             if expanded:
                 order.append(current)
                 continue
+            # A different backward pass may already have released a shared
+            # intermediate while another root still references it. Fail closed
+            # instead of silently treating that intermediate as a leaf.
+            with _REGISTRY_LOCK:
+                if current in _FREED:
+                    raise RuntimeError(
+                        "computation graph contains a node whose backward state was freed"
+                    )
             if current in visited:
                 continue
             visited.add(current)
