@@ -28,6 +28,26 @@ def _canonical(value):
 def _checksum(payload:str)->str:
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
+def _is_sqlite_lock_error(exc: sqlite3.OperationalError) -> bool:
+    """Classify only BUSY/LOCKED SQLite errors as retryable.
+
+    Numeric SQLite result codes are authoritative when available. Message
+    matching is retained only for Python/SQLite builds that expose no code.
+    """
+    code = getattr(exc, "sqlite_errorcode", None)
+    if isinstance(code, int) and not isinstance(code, bool):
+        primary_code = code & 0xFF
+        return primary_code in (
+            getattr(sqlite3, "SQLITE_BUSY", 5),
+            getattr(sqlite3, "SQLITE_LOCKED", 6),
+        )
+    message = str(exc).lower()
+    return "locked" in message or "busy" in message
+
+
+_WAL_MODE_RETRY_TIMEOUT_SECONDS = 30.0
+_WAL_MODE_RETRY_SLEEP_SECONDS = 0.01
+
 
 def _canonical_sequential_identifier(value, name):
     """Return the protocol identity for a source or sampling-unit identifier."""
@@ -179,22 +199,16 @@ class SQLiteKnowledgeStore:
             # return SQLITE_BUSY/SQLITE_LOCKED immediately for this PRAGMA even
             # though the connection has a busy timeout. Retry only that lock
             # class; never hide unrelated setup failures.
-            deadline = time.monotonic() + 30.0
+            deadline = time.monotonic() + _WAL_MODE_RETRY_TIMEOUT_SECONDS
             while True:
                 try:
                     self._db.execute("PRAGMA journal_mode=WAL")
                     break
                 except sqlite3.OperationalError as exc:
-                    code = getattr(exc, "sqlite_errorcode", None)
-                    primary_code = code & 0xFF if isinstance(code, int) else None
-                    lock_error = primary_code in (
-                        getattr(sqlite3, "SQLITE_BUSY", 5),
-                        getattr(sqlite3, "SQLITE_LOCKED", 6),
-                    ) or "locked" in str(exc).lower() or "busy" in str(exc).lower()
                     remaining = deadline - time.monotonic()
-                    if not lock_error or remaining <= 0.0:
+                    if not _is_sqlite_lock_error(exc) or remaining <= 0.0:
                         raise
-                    time.sleep(min(0.01, remaining))
+                    time.sleep(min(_WAL_MODE_RETRY_SLEEP_SECONDS, remaining))
             self._db.execute("PRAGMA synchronous=FULL")
         except BaseException:
             try:
