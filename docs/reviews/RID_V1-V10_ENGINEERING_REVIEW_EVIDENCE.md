@@ -277,7 +277,7 @@ This section records a source-level self-review performed after assembling the p
 - Add an end-to-end regression that compares the exact committed decision bounds with a high-precision/exact reference and demonstrates that the ordinary-float path cannot authorize a candidate rejected by the conservative bounds.
 - Update the docs to describe only the guarantee actually enforced.
 
-**Current disposition:** the implementation correction is now committed on PR #215. The finding is resolved at the source-code level, but remains pending exact-head CI and genuinely independent review. V-02 must not be described as independently certified. This finding does not invalidate the separate retention-ledger structural checks.
+**Current disposition:** the implementation correction is committed and all four configured workflows passed on the exact PR #215 code-and-test head. The source-level discrepancy is resolved; genuinely independent review and the external sampling/provenance obligations remain outstanding. V-02 must not be described as independently certified. This finding does not invalidate the separate retention-ledger structural checks.
 
 ### Review coverage and limits
 
@@ -297,6 +297,15 @@ The source-level inspection covered the architecture/test-isolation change, tens
 4. SQLite now loads the durable familywise alpha as well as the persisted per-claim alpha and independently calls the same conservative calculation from the transaction's raw observations and frozen configuration. It rejects a non-accepted recomputation before writing the version/commit.
 5. Regression coverage demonstrates the concrete former failure mode: with a budget equal to the ordinary-float damage UCB, the ordinary path accepts, while the outward-rounded sequential UCB is one representable float larger and causes the engine to abstain. A second test submits the old ordinary-float evaluation directly to SQLite and verifies that the storage boundary rejects it. A parameterized property test checks that stored per-claim alpha never exceeds the exact rational allocation.
 
-**CI status at evidence update:** exact-head workflows were started for the code-and-test head above and were in progress at the time this note was written. No green result is claimed until every configured workflow completes successfully.
+**Exact-head CI result — success, 14 December 2026:**
+
+- Code-and-test head: `3ed6afc0dc54964c83bcb64842f978142949b12fb2a2714f028f0a6baf3131a9`.
+- All four configured workflows passed: [Python compatibility](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/49316005020), [Optional GCN/GAT lab](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/49316005014), [Package Build](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/49316005100), and [Benchmark and Tests](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/49316005033).
+- Core/package test suite: **867 passed, 11 skipped**. Ruff correctness checks passed; source and wheel distributions passed build/metadata checks and isolated install checks.
+- Optional PyTorch backend: **37 passed, 1 skipped**.
+- Optional GCN/GAT lab: **2 passed**.
+- Python compatibility matrix: Python 3.10, 3.11, 3.12, and 3.13 all passed.
+
+These outcomes are tied to the exact PR #215 code-and-test head above. The documentation-only update to this reviewer packet has a separate PR #225 head and separate CI.
 
 **Remaining boundary:** this fixes the implementation mismatch; it does not authenticate observation provenance, prove fresh/independent/representative sampling, verify cluster construction, or establish evaluator honesty. Those remain explicit external obligations. PR #215 remains draft and unmerged pending exact-head CI and independent review.
