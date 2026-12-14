@@ -52,6 +52,114 @@ def test_higher_order_interaction_is_zero_estimate_with_nonzero_bound():
     assert result.absolute_error_bounds[key] > 0.0
 
 
+@pytest.mark.parametrize("subset", [
+    (0, 1, 2),
+    (0, 1, 2, 3),
+    (0, 1, 2, 3, 4),
+    (0, 1, 2, 3, 4, 5, 6, 7),
+])
+def test_direct_ftc_global_bound_is_used_for_orders_three_and_higher(subset):
+    order = len(subset)
+    m3 = 0.125
+    result = approximate_flis_from_loss_derivatives(
+        [0.0] * order,
+        [[0.0] * order for _ in range(order)],
+        third_derivative_bound=m3,
+        subsets=[subset],
+    )
+    key = frozenset(subset)
+    expected = math.ldexp(m3, order - 3)
+    legacy_taylor_sum = (m3 / 6.0) * sum(
+        math.comb(order, size) * size ** 1.5
+        for size in range(1, order + 1)
+    )
+
+    assert result.interactions[key] == 0.0
+    assert result.absolute_error_bounds[key] >= expected
+    assert result.absolute_error_bounds[key] <= math.nextafter(expected, math.inf)
+    assert result.absolute_error_bounds[key] < legacy_taylor_sum
+    assert result.bound_methods[key] == "global_operator_norm_direct_ftc"
+
+
+def test_three_coordinate_certificate_is_not_reused_on_a_four_way_face():
+    # L(x) = x0*x1*x2*x3. On the old x3=0 triple face, partial_012 L is
+    # zero; on the complete four-face its supremum is one and the four-way
+    # dividend has magnitude one. The triple-face value cannot certify B.
+    result = approximate_flis_from_loss_derivatives(
+        [0.0] * 4,
+        [[0.0] * 4 for _ in range(4)],
+        third_derivative_bound=24.0,
+        subsets=[(0, 1, 2, 3)],
+        coordinatewise_third_derivative_bounds={(0, 1, 2): 0.0},
+    )
+    key = frozenset({0, 1, 2, 3})
+    assert result.absolute_error_bounds[key] >= 1.0
+    assert result.bound_methods[key] == "global_operator_norm_direct_ftc"
+
+
+def test_full_target_face_certificate_tightens_four_way_direct_ftc_bound():
+    # For L(x) = x0*x1*x2*x3, partial_012 L = x3: its supremum on
+    # the complete four-face is one, while it is zero on the smaller face x3=0.
+    result = approximate_flis_from_loss_derivatives(
+        [0.0] * 4,
+        [[0.0] * 4 for _ in range(4)],
+        third_derivative_bound=24.0,
+        subsets=[(0, 1, 2, 3)],
+        coordinatewise_third_derivative_bounds={(0, 1, 2): 0.0},
+        full_face_third_derivative_bounds={
+            ((0, 1, 2, 3), (0, 1, 2)): 1.0,
+        },
+    )
+    key = frozenset({0, 1, 2, 3})
+    expected = 2.0 * 1.0
+    assert result.absolute_error_bounds[key] >= expected
+    assert result.absolute_error_bounds[key] <= math.nextafter(expected, math.inf)
+    assert result.absolute_error_bounds[key] < 1.0 * math.ldexp(24.0, 1)
+    assert result.bound_methods[key] == "full_target_face_direct_ftc"
+    # The exact four-way improvement interaction has absolute value one.
+    assert result.absolute_error_bounds[key] >= 1.0
+
+
+def test_looser_full_target_face_certificate_does_not_replace_global_direct_bound():
+    result = approximate_flis_from_loss_derivatives(
+        [0.0] * 4,
+        [[0.0] * 4 for _ in range(4)],
+        third_derivative_bound=1.0,
+        subsets=[(0, 1, 2, 3)],
+        full_face_third_derivative_bounds={
+            ((0, 1, 2, 3), (0, 1, 2)): 2.0,
+        },
+    )
+    key = frozenset({0, 1, 2, 3})
+    expected = math.ldexp(1.0, 1)
+    assert result.absolute_error_bounds[key] <= math.nextafter(expected, math.inf)
+    assert result.bound_methods[key] == "global_operator_norm_direct_ftc"
+
+
+def test_rejects_invalid_full_target_face_third_derivative_certificates():
+    base = ([0.0] * 4, [[0.0] * 4 for _ in range(4)])
+    invalid = [
+        ({((0, 1, 2), (0, 1, 2)): 0.1}, "at least four"),
+        ({((0, 1, 2, 4), (0, 1, 2)): 0.1}, "out of range"),
+        ({((0, 1, 2, 3), (0, 1, 1)): 0.1}, "three distinct"),
+        ({((0, 1, 2, 3), (0, 1, 4)): 0.1}, "out of range"),
+        ({((0, 1, 2, 3), (0, 1, 4)): 0.1}, "out of range"),
+        ({((0, 1, 2, 3), (0, 1, 2)): -0.1}, "non-negative"),
+        ({
+            ((0, 1, 2, 3), (0, 1, 2)): 0.1,
+            ((3, 2, 1, 0), (2, 1, 0)): 0.2,
+        }, "duplicate normalized"),
+    ]
+    for certificates, message in invalid:
+        with pytest.raises(ValueError, match=message):
+            approximate_flis_from_loss_derivatives(
+                *base,
+                third_derivative_bound=1.0,
+                subsets=[(0, 1, 2, 3)],
+                full_face_third_derivative_bounds=certificates,
+            )
+
+
 def test_default_computes_only_singletons_and_pairs():
     result = approximate_flis_from_loss_derivatives(
         [0.0, 0.0, 0.0],
