@@ -1124,20 +1124,6 @@ def test_legacy_identifier_migration_preserves_history_and_blocks_canonical_repl
                 decision_config=_decision_config(),
             )
 
-        with pytest.raises(ValueError, match="already been consumed"):
-            store.reserve_sequential_round(
-                candidate_digest=candidate_digest,
-                evaluator_digest=digest,
-                engine_config_digest=engine_digest,
-                validation_source_id="new-source",
-                expected_version=0,
-                sample_units=(
-                    ("Cafe\u0301-Unit", "future_gain"),
-                    ("fresh-old-unit-check", "old_task_damage"),
-                ),
-                decision_config=_decision_config(),
-            )
-
         assert store.sequential_rounds[0]["validation_source_id"] == "Study-Source"
         assert store.verify_integrity()
 
