@@ -54,6 +54,8 @@ def _build_random_dag(seed: int, case: int):
         values.append((value, tangent))
         tensors.append(_tensor(value, requires_grad=True))
 
+    differentiable_indices = list(range(leaf_count))
+
     # Constants are graph inputs too, but are deliberately non-differentiable.
     constant_count = rng.randint(2, 4)
     for _ in range(constant_count):
@@ -75,11 +77,13 @@ def _build_random_dag(seed: int, case: int):
     # Random parent reuse creates shared subgraphs and gradient fan-in.
     for _ in range(rng.randint(8, 16)):
         operation_name = rng.choice(("add", "subtract", "multiply", "divide", "negate"))
-        left_index = rng.randrange(len(values))
+        # Every generated node descends from at least one trainable leaf.
+        left_index = rng.choice(differentiable_indices)
         if operation_name == "negate":
             left_dual = values[left_index]
             values.append((-left_dual[0], [-g for g in left_dual[1]]))
             tensors.append(negate(tensors[left_index]))
+            differentiable_indices.append(len(values) - 1)
             continue
 
         if operation_name in ("multiply", "divide"):
@@ -97,6 +101,7 @@ def _build_random_dag(seed: int, case: int):
             "divide": divide,
         }[operation_name]
         tensors.append(operation(tensors[left_index], tensors[right_index]))
+        differentiable_indices.append(len(values) - 1)
 
     return leaf_count, values[-1], tensors[:leaf_count], tensors[-1]
 
