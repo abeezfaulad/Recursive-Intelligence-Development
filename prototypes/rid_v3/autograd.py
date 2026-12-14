@@ -95,6 +95,10 @@ class _LockedWeakKeyDictionary(Generic[_Key, _Value]):
                     clone[key] = value
         return clone
 
+    def clear(self) -> None:
+        with self._lock:
+            self._data.clear()
+
 
 class _LockedWeakSet:
     """Weak set whose key-removal callbacks are synchronized."""
