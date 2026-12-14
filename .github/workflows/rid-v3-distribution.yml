@@ -1,0 +1,160 @@
+name: RID V3 Distribution Isolation
+
+on:
+  pull_request:
+    paths:
+      - "packages/rid-v3/**"
+      - ".github/workflows/rid-v3-distribution.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-audit-install:
+    name: RID V3 Distribution Isolation (Python ${{ matrix.python-version }})
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12", "3.13"]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - name: Install pinned build frontend, backend, and tooling
+        working-directory: packages/rid-v3
+        run: |
+          python -m pip install --disable-pip-version-check -r tools/build-requirements.txt
+          python -m pip freeze --all > build-dependencies.txt
+      - name: Test static import auditor alias handling
+        working-directory: packages/rid-v3
+        run: python tools/test_audit_dependencies.py
+      - name: Verify packaged sources match the integrated V3 prototype
+        working-directory: packages/rid-v3
+        run: python tools/verify_prototype_parity.py
+      - name: Audit runtime imports and dependency declarations
+        working-directory: packages/rid-v3
+        run: python tools/audit_dependencies.py > dependency-audit.json
+      - name: Build wheel and source distribution
+        working-directory: packages/rid-v3
+        run: python -m build --no-isolation
+      - name: Verify exact distribution contents
+        working-directory: packages/rid-v3
+        run: python tools/verify_artifacts.py dist
+      - name: Generate and verify artifact-bound CycloneDX SBOM
+        working-directory: packages/rid-v3
+        run: |
+          python tools/build_sbom.py dist
+          python tools/verify_sbom.py dist
+      - name: Install wheel in a clean isolated environment with import guards
+        working-directory: packages/rid-v3
+        shell: bash
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install --no-deps dist/*.whl
+          .venv/bin/python -m pip check
+          .venv/bin/python -I - <<'PY'
+          import builtins
+          import importlib
+          import importlib.abc
+          import importlib.metadata as metadata
+          import pathlib
+          import sys
+
+          forbidden = {"rid", "numpy", "torch", "tensorflow", "jax", "scipy", "sklearn", "keras", "autograd", "torch_geometric"}
+          def root_name(name):
+              return name.split(".", 1)[0]
+          original_import = builtins.__import__
+          def guarded_import(name, *args, **kwargs):
+              # Relative imports such as "from . import autograd" are local
+              # package modules, not the external top-level autograd library.
+              level = args[3] if len(args) > 3 else kwargs.get("level", 0)
+              if level == 0 and root_name(name) in forbidden:
+                  raise AssertionError("forbidden import attempted: " + name)
+              return original_import(name, *args, **kwargs)
+          class ForbiddenFinder(importlib.abc.MetaPathFinder):
+              def find_spec(self, fullname, path=None, target=None):
+                  if root_name(fullname) in forbidden:
+                      raise AssertionError("forbidden importlib load attempted: " + fullname)
+                  return None
+          original_import_module = importlib.import_module
+          def guarded_import_module(name, package=None):
+              if root_name(name) in forbidden:
+                  raise AssertionError("forbidden importlib.import_module attempted: " + name)
+              return original_import_module(name, package)
+          builtins.__import__ = guarded_import
+          importlib.import_module = guarded_import_module
+          sys.meta_path.insert(0, ForbiddenFinder())
+
+          import rid_v3
+          from rid_v3 import Tensor, TensorEngine, add, multiply, sum
+          import rid_v3.autograd as autograd
+          distribution = metadata.distribution("rid-v3-core")
+          assert distribution.requires is None
+          root = pathlib.Path(rid_v3.__file__).resolve().parent
+          expected = {"__init__.py", "tensor.py", "ops.py", "autograd.py", "storage.py", "memory.py", "__pycache__"}
+          actual = {p.name for p in root.iterdir()}
+          assert actual <= expected, actual - expected
+          engine = TensorEngine(256)
+          x = engine.tensor([2.0, 3.0], (2,), requires_grad=True)
+          loss = sum(add(x, x))
+          loss.backward()
+          assert x.grad.to_flat_list() == [2.0, 2.0]
+
+          # A failure while staging graph finalization must not publish gradients
+          # or free the graph in the installed distribution.
+          variable = engine.tensor([3.0], (), requires_grad=True)
+          failure_loss = sum(multiply(variable, variable))
+          original_add = autograd._LockedWeakSet.add
+          def fail_freed_registry_add(_self, _item):
+              raise MemoryError("injected graph finalization failure")
+          autograd._LockedWeakSet.add = fail_freed_registry_add
+          try:
+              try:
+                  failure_loss.backward()
+              except MemoryError as error:
+                  assert "graph finalization" in str(error)
+              else:
+                  raise AssertionError("injected graph finalization failure was not raised")
+          finally:
+              autograd._LockedWeakSet.add = original_add
+          assert variable.grad is None
+          assert failure_loss in autograd._NODES
+          assert engine.memory_snapshot()["temporary"] == 0
+          assert engine.memory_snapshot()["pending"] == 0
+          failure_loss.backward()
+          assert variable.grad.item() == 6.0
+
+          snapshot = engine.memory_snapshot()
+          assert 0 < snapshot["persistent"] <= 40
+          assert snapshot["temporary"] == 0
+          assert snapshot["pending"] == 0
+          before_legacy = engine.memory_snapshot()
+          legacy = Tensor.from_flat([3.0], (), requires_grad=True)
+          sum(legacy).backward()
+          assert legacy.engine is None
+          assert engine.memory_snapshot() == before_legacy
+          try:
+              original_import_module("numpy")
+          except AssertionError:
+              pass
+          else:
+              raise AssertionError("runtime import guard did not reject numpy")
+          print("isolated import, engine budget, legacy unbudgeted path, exact package boundary, dynamic import guards, and autodiff smoke test passed")
+          PY
+      - name: Upload distribution, SBOM, and audit evidence
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: rid-v3-distribution-evidence-${{ matrix.python-version }}
+          path: |
+            packages/rid-v3/dist/*
+            packages/rid-v3/dependency-audit.json
+            packages/rid-v3/build-dependencies.txt
+          if-no-files-found: error
+          retention-days: 30
