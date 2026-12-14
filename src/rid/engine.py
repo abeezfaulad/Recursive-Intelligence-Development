@@ -16,6 +16,7 @@ from rid.core.retention import (
     LEDGER_KEY,
     RetentionBudgetExceeded,
     append_retention_record,
+    retention_state_digest,
 )
 
 
@@ -181,7 +182,12 @@ class RIDFramework:
         return patch
 
     def _commit(self, evaluation, expected_version):
-        """Build and commit all state changes inside the store transaction."""
+        """Commit a one-shot result; cumulative retention requires sequential evidence."""
+        if self.cumulative_retention_budget is not None:
+            raise ValueError(
+                "cumulative retention cannot use one-shot commits; use "
+                "evaluate_and_apply_sequential with a frozen estimand and fresh reserved units"
+            )
         def build_patch(current_state, next_version):
             patch = self._patch_for(evaluation, current_state)
             if self.cumulative_retention_budget is not None:
@@ -493,6 +499,7 @@ class RIDFramework:
         evaluator_digest,
         validation_source_id,
         validation_unit_manifest,
+        retention_estimand_digest=None,
     ):
         """Run one fail-closed, durably tracked alpha-spending validation round.
 
@@ -516,6 +523,11 @@ class RIDFramework:
         retention_budget = self.retention_budget
         cumulative_retention_budget = self.cumulative_retention_budget
         retention_reference_id = self.retention_reference_id
+        if cumulative_retention_budget is not None:
+            if not isinstance(retention_estimand_digest, str) or len(retention_estimand_digest) != 64 or any(c not in "0123456789abcdef" for c in retention_estimand_digest):
+                raise ValueError("cumulative retention requires a lowercase SHA-256 retention_estimand_digest")
+        elif retention_estimand_digest is not None:
+            raise ValueError("retention_estimand_digest is only valid with cumulative_retention_budget")
         commit_transform = self.candidate_commit_transform
         engine_config_digest = self._sequential_configuration_digest({
             "confidence_method": confidence_method,
@@ -527,6 +539,7 @@ class RIDFramework:
             "retention_budget": retention_budget,
             "cumulative_retention_budget": cumulative_retention_budget,
             "retention_reference_id": retention_reference_id,
+            "retention_estimand_digest": retention_estimand_digest,
             "candidate_commit_transform": commit_transform,
             "discovery_evaluator": discovery_evaluator,
             "validation_evaluator": validation_evaluator,
@@ -599,6 +612,8 @@ class RIDFramework:
             "retention_budget": retention_budget,
             "future_gain_bounds": future_gain_bounds,
             "old_task_damage_bounds": old_task_damage_bounds,
+            "retention_estimand_digest": retention_estimand_digest,
+            "retention_increment_basis": "candidate_minus_immediate_predecessor",
         }
         reservation = store.reserve_sequential_round(
             candidate_digest=candidate_digest,
@@ -637,6 +652,13 @@ class RIDFramework:
                     "validation evaluator returned sampling-unit IDs that differ from "
                     "the pre-reserved manifest"
                 )
+            if cumulative_retention_budget is not None:
+                if validation_samples.get("retention_predecessor_version") != expected_version:
+                    raise ValueError("retention evidence must identify the immediately preceding committed version")
+                if validation_samples.get("retention_estimand_digest") != retention_estimand_digest:
+                    raise ValueError("retention evidence estimand digest does not match the frozen estimand")
+                if validation_samples.get("retention_increment_basis") != "candidate_minus_immediate_predecessor":
+                    raise ValueError("retention evidence must attest candidate-minus-immediate-predecessor increments")
             bounds = sequential_hoeffding_bounds(
                 gains,
                 damages,
@@ -678,13 +700,24 @@ class RIDFramework:
                 use_transform_override=True,
             )
             if cumulative_retention_budget is not None:
+                next_state = dict(current_state)
+                next_state.update(patch)
+                manifest_payload = json.dumps(
+                    sorted(sample_units), separators=(",", ":"), ensure_ascii=False
+                )
+                sample_manifest_digest = hashlib.sha256(manifest_payload.encode("utf-8")).hexdigest()
                 updated_state = append_retention_record(
                     current_state,
                     candidate_id=validation.candidate.candidate_id,
                     damage_upper_bound=validation.old_task_damage_ucb,
                     reference_id=retention_reference_id,
                     budget=cumulative_retention_budget,
+                    predecessor_version=expected_version,
                     committed_version=next_version,
+                    estimand_digest=retention_estimand_digest,
+                    predecessor_state_digest=retention_state_digest(current_state),
+                    committed_state_digest=retention_state_digest(next_state),
+                    sample_manifest_digest=sample_manifest_digest,
                 )
                 patch[LEDGER_KEY] = updated_state[LEDGER_KEY]
             return patch
