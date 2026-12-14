@@ -596,7 +596,10 @@ class SQLiteKnowledgeStore:
         def number(value, name, *, allow_infinite=False):
             if isinstance(value, bool) or not isinstance(value, (int, float)):
                 raise TypeError(f"{name} must be a real number")
-            value = float(value)
+            try:
+                value = float(value)
+            except (TypeError, ValueError, OverflowError) as exc:
+                raise ValueError(f"{name} must be representable as a finite real number") from exc
             if math.isnan(value) or (not allow_infinite and not math.isfinite(value)):
                 raise ValueError(f"{name} must be finite")
             if (allow_infinite or name in {"confidence_z", "retention_weight"}) and value < 0:
