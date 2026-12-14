@@ -1,8 +1,8 @@
 """Ensure the installable V3 package mirrors the integrated prototype sources."""
 from __future__ import annotations
 
+import ast
 import pathlib
-import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 REPOSITORY = ROOT.parents[1]
@@ -38,9 +38,53 @@ def main() -> None:
                 f"{filename} differs from the integrated prototype after "
                 "the documented package-relative import rewrites"
             )
+    # The installable storage module intentionally contains only the
+    # ArrayStorage implementation, not the prototype's benchmark harness.
+    prototype_storage = ast.parse(
+        (PROTOTYPE / "storage_comparison.py").read_text(encoding="utf-8")
+    )
+    package_storage = ast.parse(
+        (PACKAGE / "storage.py").read_text(encoding="utf-8")
+    )
+    declarations = {"_validate_index", "ArrayStorage"}
+
+    def selected_nodes(tree):
+        return {
+            node.name: ast.dump(node, include_attributes=False)
+            for node in tree.body
+            if isinstance(node, (ast.FunctionDef, ast.ClassDef))
+            and node.name in declarations
+        }
+
+    if selected_nodes(prototype_storage) != selected_nodes(package_storage):
+        failures.append(
+            "storage.py _validate_index/ArrayStorage declarations differ "
+            "from the prototype storage implementation"
+        )
+
+    package_init = ast.parse(
+        (PACKAGE / "__init__.py").read_text(encoding="utf-8")
+    )
+    public_exports = None
+    for node in package_init.body:
+        if isinstance(node, ast.Assign) and any(
+            isinstance(target, ast.Name) and target.id == "__all__"
+            for target in node.targets
+        ):
+            public_exports = ast.literal_eval(node.value)
+            break
+    expected_exports = {
+        "AllocationCategory", "DType", "MemoryBudget", "Reservation",
+        "Tensor", "TensorEngine", "add", "backward", "divide", "dot",
+        "gradient", "matmul", "mean", "multiply", "negate", "subtract",
+        "sum", "zero_grad",
+    }
+    if public_exports is None or set(public_exports) != expected_exports:
+        failures.append("V3 package public exports differ from the reviewed allowlist")
+
     if failures:
         raise SystemExit("\n".join(failures))
-    print("V3 distribution sources match the integrated prototype sources.")
+    print("V3 distribution sources, storage implementation, and public exports match their reviewed boundaries.")
 
 
 if __name__ == "__main__":
