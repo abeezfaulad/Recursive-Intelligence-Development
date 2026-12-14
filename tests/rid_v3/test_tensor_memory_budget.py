@@ -725,4 +725,6 @@ def test_binary_vjp_allocates_only_right_trainable_parent_workspace(
     snapshot = engine.memory_snapshot()
     assert snapshot["temporary"] == 0
     assert snapshot["pending"] == 0
-    assert snapshot["autodiff"] == 16
+    # The scalar loss retains its own one-element gradient (8 bytes) in
+    # addition to the trainable parent gradient (16 bytes).
+    assert snapshot["autodiff"] == 24
