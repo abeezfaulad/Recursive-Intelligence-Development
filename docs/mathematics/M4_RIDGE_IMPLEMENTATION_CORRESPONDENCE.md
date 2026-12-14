@@ -110,3 +110,26 @@ Add adversarial tests for: large feature scales, near-overflow values, cancellat
 **V-01 is not closed.** The mathematical-to-code parameter mapping is now explicit, and the relevant minimizer theorem is identified. The adapter does not yet establish the required feature, difference, target, and minimizer norm bounds. The correct scientific status remains: *conditional theorem; no implementation-level certificate for arbitrary adapter inputs.*
 
 No runtime behavior was changed by this document. No experimental superiority or general transfer guarantee is claimed.
+
+
+---
+
+## V-01 implementation addendum — certificate path
+
+The earlier disposition above is historical and is superseded as to implementation availability.
+
+`src/rid/core/ridge_certificate.py` now implements an opt-in certificate for the M4 §4.5 minimizer bound. It accepts the paired, already-centered matrices and common centered labels. It computes Frobenius norm upper bounds with Decimal directed rounding and derives the reference minimizer bound using strong convexity:
+[
+\|w_d^*\|_2 \le \frac{\|Z_d\|_F\,\|y\|_2}{s\lambda}.
+]
+It then computes an upper bound for the coefficient distance using the M4 perturbation expression. Bounds are returned as decimal strings to avoid a final binary-float conversion rounding a bound downward.
+
+`StructuralRidgeAdapter.certify_stability_pair` constructs the two matrices from the same support batch and applies the same per-candidate feature centering and shared target centering as the ridge fit path.
+
+**Precise scope:** this certifies the exact finite floating-point matrices supplied to the Decimal calculation. It does not certify graph-feature semantics, data provenance, external support identity, or the ideal-real error of the preceding feature-generation and centering operations. The result is not a theorem for arbitrary learned encoders or general GNNs.
+
+Tests added:
+- `tests/test_ridge_certificate.py`
+- `tests/test_structural_ridge_adapter.py::test_adapter_emits_stability_certificate_for_one_shared_support_batch`
+
+**Status:** implementation present; do not mark V-01 closed until CI passes and independent numerical review confirms the outward-rounding argument and the adapter correspondence.
