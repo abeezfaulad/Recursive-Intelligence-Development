@@ -746,7 +746,7 @@ class SQLiteKnowledgeStore:
     ):
         """Durably reserve a candidate/source and exact gate configuration.
 
-        decision_config is mandatory for protocol-v1 reservations. The
+        decision_config is mandatory for protocol-v2 reservations. The
         canonical configuration and its digest are persisted atomically with
         the reservation. Existing protocol-v0 rows remain readable as legacy
         history, but new reservations never use that protocol.
