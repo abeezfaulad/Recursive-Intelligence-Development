@@ -204,17 +204,18 @@ def test_empty_shape_with_huge_unreachable_dimensions_is_valid():
 
 
 def test_tensor_storage_lifetime_is_tied_to_descriptor():
-    from prototypes.rid_v3.tensor import _STORAGE
+    from prototypes.rid_v3.tensor import TensorEngine
 
     gc.collect()
-    baseline = len(_STORAGE)
-    tensor = Tensor.from_flat([1.0, 2.0], (2,))
+    engine = TensorEngine(64)
+    baseline = engine.memory_snapshot()["persistent"]
+    tensor = engine.tensor([1.0, 2.0], (2,))
     reference = weakref.ref(tensor)
-    assert len(_STORAGE) == baseline + 1
+    assert engine.memory_snapshot()["persistent"] == baseline + 16
     del tensor
     gc.collect()
     assert reference() is None
-    assert len(_STORAGE) == baseline
+    assert engine.memory_snapshot()["persistent"] == baseline
 
 
 def test_constructor_consumes_single_use_iterable_exactly_once():

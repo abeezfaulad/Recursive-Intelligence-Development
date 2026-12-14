@@ -7,12 +7,20 @@ from __future__ import annotations
 from collections.abc import Iterator
 
 from prototypes.rid_v3.autograd import record_operation
-from prototypes.rid_v3.tensor import Tensor, _element_count
+from prototypes.rid_v3.tensor import Tensor, TensorEngine, _element_count
 
 
 def _require_tensor(value: Tensor, argument_name: str) -> None:
     if not isinstance(value, Tensor):
         raise TypeError(f"{argument_name} must be a Tensor")
+
+
+def _same_engine(*tensors: Tensor) -> TensorEngine | None:
+    """Require every operand to share one explicit engine owner."""
+    engine = tensors[0].engine
+    if any(tensor.engine is not engine for tensor in tensors[1:]):
+        raise ValueError("tensor operands must belong to the same TensorEngine")
+    return engine
 
 
 def _same_shape(left: Tensor, right: Tensor, operation: str) -> None:
@@ -28,18 +36,21 @@ def _binary(
     _require_tensor(left, "left")
     _require_tensor(right, "right")
     _same_shape(left, right, operation)
-    left_values = left.to_flat_list()
-    right_values = right.to_flat_list()
+    engine = _same_engine(left, right)
     result = Tensor.from_flat(
-        (function(a, b) for a, b in zip(left_values, right_values, strict=True)),
+        (
+            function(left._read_flat(index), right._read_flat(index))
+            for index in range(left.numel)
+        ),
         left.shape,
         requires_grad=left.requires_grad or right.requires_grad,
+        engine=engine,
     )
     if result.requires_grad:
         record_operation(
             result,
             (left, right),
-            lambda upstream: vjp(upstream, left_values, right_values),
+            lambda upstream: vjp(upstream, left, right),
         )
     return result
 
@@ -65,8 +76,8 @@ def multiply(left: Tensor, right: Tensor) -> Tensor:
     return _binary(
         left, right, "multiply", lambda a, b: a * b,
         lambda g, a, b: (
-            [up * value for up, value in zip(g, b, strict=True)],
-            [up * value for up, value in zip(g, a, strict=True)],
+            [up * b._read_flat(index) for index, up in enumerate(g)],
+            [up * a._read_flat(index) for index, up in enumerate(g)],
         ),
     )
 
@@ -79,13 +90,14 @@ def divide(left: Tensor, right: Tensor) -> Tensor:
         return a / b
 
     def quotient_vjp(g, a, b):
-        if any(value == 0.0 for value in b):
+        if any(b._read_flat(index) == 0.0 for index in range(b.numel)):
             raise ZeroDivisionError("division backward encountered a zero divisor")
         return (
-            [up / divisor for up, divisor in zip(g, b, strict=True)],
+            [up / b._read_flat(index) for index, up in enumerate(g)],
             [
-                -(up * numerator / divisor) / divisor
-                for up, numerator, divisor in zip(g, a, b, strict=True)
+                -(up * a._read_flat(index) / b._read_flat(index))
+                / b._read_flat(index)
+                for index, up in enumerate(g)
             ],
         )
 
@@ -95,10 +107,11 @@ def divide(left: Tensor, right: Tensor) -> Tensor:
 def negate(tensor: Tensor) -> Tensor:
     """Elementwise negation."""
     _require_tensor(tensor, "tensor")
-    values = tensor.to_flat_list()
     result = Tensor.from_flat(
-        (-value for value in values), tensor.shape,
+        (-tensor._read_flat(index) for index in range(tensor.numel)),
+        tensor.shape,
         requires_grad=tensor.requires_grad,
+        engine=tensor.engine,
     )
     if result.requires_grad:
         record_operation(result, (tensor,), lambda g: ([-value for value in g],))
@@ -143,17 +156,20 @@ def _reduce(tensor: Tensor, axis: int | None, keepdims: bool, mean: bool) -> Ten
     _require_tensor(tensor, "tensor")
     if type(keepdims) is not bool:
         raise TypeError("keepdims must be a boolean")
-    values = tensor.to_flat_list()
+    engine = tensor.engine
     if axis is None:
         if mean and tensor.numel == 0:
             raise ValueError("mean of an empty tensor is undefined")
         total = 0.0
-        for value in values:
-            total += value
+        for index in range(tensor.numel):
+            total += tensor._read_flat(index)
         result_values = [total / tensor.numel] if mean else [total]
         result_shape = (1,) * tensor.rank if keepdims else ()
         result = Tensor.from_flat(
-            result_values, result_shape, requires_grad=tensor.requires_grad
+            result_values,
+            result_shape,
+            requires_grad=tensor.requires_grad,
+            engine=engine,
         )
         if result.requires_grad:
             divisor = tensor.numel if mean else 1
@@ -183,11 +199,14 @@ def _reduce(tensor: Tensor, axis: int | None, keepdims: bool, mean: bool) -> Ten
             total = 0.0
             for reduced_index in range(reduced_size):
                 source = base[:normalized_axis] + (reduced_index,) + base[normalized_axis:]
-                total += values[_flat_index(source, tensor.shape)]
+                total += tensor._read_flat(_flat_index(source, tensor.shape))
             yield total / reduced_size if mean else total
 
     result = Tensor.from_flat(
-        output_values(), result_shape, requires_grad=tensor.requires_grad
+        output_values(),
+        result_shape,
+        requires_grad=tensor.requires_grad,
+        engine=engine,
     )
     if result.requires_grad:
         divisor = reduced_size if mean else 1
@@ -228,20 +247,22 @@ def dot(left: Tensor, right: Tensor) -> Tensor:
         raise ValueError("dot requires two rank-one tensors")
     if left.shape != right.shape:
         raise ValueError("dot requires vectors with equal lengths")
-    a = left.to_flat_list()
-    b = right.to_flat_list()
+    engine = _same_engine(left, right)
     total = 0.0
-    for x, y in zip(a, b, strict=True):
-        total += x * y
+    for index in range(left.numel):
+        total += left._read_flat(index) * right._read_flat(index)
     result = Tensor.from_flat(
-        [total], (), requires_grad=left.requires_grad or right.requires_grad
+        [total],
+        (),
+        requires_grad=left.requires_grad or right.requires_grad,
+        engine=engine,
     )
     if result.requires_grad:
         record_operation(
             result, (left, right),
             lambda g: (
-                [g[0] * value for value in b],
-                [g[0] * value for value in a],
+                [g[0] * right._read_flat(index) for index in range(right.numel)],
+                [g[0] * left._read_flat(index) for index in range(left.numel)],
             ),
         )
     return result
@@ -260,17 +281,22 @@ def matmul(left: Tensor, right: Tensor) -> Tensor:
             "matmul inner dimensions must match; "
             f"got {left.shape} and {right.shape}"
         )
-    a, b = left.to_flat_list(), right.to_flat_list()
+    engine = _same_engine(left, right)
     def output_values():
         for row in range(rows):
             for column in range(columns):
                 total = 0.0
                 for inner in range(inner_left):
-                    total += a[row * inner_left + inner] * b[inner * columns + column]
+                    total += (
+                        left._read_flat(row * inner_left + inner)
+                        * right._read_flat(inner * columns + column)
+                    )
                 yield total
     result = Tensor.from_flat(
-        output_values(), (rows, columns),
+        output_values(),
+        (rows, columns),
         requires_grad=left.requires_grad or right.requires_grad,
+        engine=engine,
     )
     if result.requires_grad:
         def matmul_vjp(upstream):
@@ -280,8 +306,12 @@ def matmul(left: Tensor, right: Tensor) -> Tensor:
                 for column in range(columns):
                     g = upstream[row * columns + column]
                     for inner in range(inner_left):
-                        grad_a[row * inner_left + inner] += g * b[inner * columns + column]
-                        grad_b[inner * columns + column] += g * a[row * inner_left + inner]
+                        grad_a[row * inner_left + inner] += (
+                            g * right._read_flat(inner * columns + column)
+                        )
+                        grad_b[inner * columns + column] += (
+                            g * left._read_flat(row * inner_left + inner)
+                        )
             return grad_a, grad_b
         record_operation(result, (left, right), matmul_vjp)
     return result
