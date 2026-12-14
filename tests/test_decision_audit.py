@@ -145,7 +145,7 @@ def test_flis_audit_rejects_global_method_when_no_global_m3_was_supplied():
         approximation,
         bound_methods={frozenset({0}): "global_operator_norm_taylor"},
     )
-    with pytest.raises(ValueError, match="global_operator_norm_taylor"):
+    with pytest.raises(ValueError, match="looser global bound"):
         audit_flis_approximation(forged)
 
 
