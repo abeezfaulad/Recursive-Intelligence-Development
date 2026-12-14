@@ -157,8 +157,7 @@ def test_gradient_allocation_failure_rolls_back_without_partial_commit():
 
     assert engine.memory_snapshot()["persistent"] == 24
     with pytest.raises(MemoryError):
-        loss.backward(retain_graph=True)
-    loss.backward()
+        loss.backward()
 
     snapshot = engine.memory_snapshot()
     assert variable.grad is None
@@ -201,6 +200,7 @@ def test_native_ops_copy_and_first_order_vjps_avoid_full_input_lists(monkeypatch
     difference = subtract(copied, right)
     product = multiply(combined, difference)
     loss = sum(product)
+    loss.backward(retain_graph=True)
     loss.backward()
 
     snapshot = engine.memory_snapshot()
