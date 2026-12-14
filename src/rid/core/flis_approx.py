@@ -56,7 +56,7 @@ class FullFaceThirdDerivativeCertificate:
         for name, value in (("proof_method", self.proof_method), ("provenance", self.provenance)):
             if not isinstance(value, str) or not value.strip():
                 raise ValueError(f"{name} must be a non-empty string")
-        if self.verification_state not in {"caller_asserted", "independently_reviewed"}:
+        if not isinstance(self.verification_state, str) or self.verification_state not in {"caller_asserted", "independently_reviewed"}:
             raise ValueError("verification_state must be caller_asserted or independently_reviewed")
         numeric_bound = _finite_float(self.bound, "full-face third-derivative bound")
         if numeric_bound < 0:
