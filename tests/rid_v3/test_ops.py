@@ -223,3 +223,25 @@ def test_matmul_zero_dimension_boundaries(
     result = matmul(left, right)
     assert result.shape == expected_shape
     assert result.to_flat_list() == expected_values
+
+
+@pytest.mark.parametrize(
+    ("numerator_value", "denominator_value", "upstream_value"),
+    [
+        (1e-308, 1e-308, 1e-308),
+        (1e308, 1e308, 1e308),
+    ],
+)
+def test_division_denominator_gradient_avoids_intermediate_underflow_and_overflow(
+    numerator_value, denominator_value, upstream_value
+):
+    numerator = Tensor.from_flat([numerator_value], (1,), requires_grad=True)
+    denominator = Tensor.from_flat([denominator_value], (1,), requires_grad=True)
+    upstream = Tensor.from_flat([upstream_value], (1,))
+
+    output = divide(numerator, denominator)
+    output.backward(upstream)
+
+    assert output.at(0) == 1.0
+    assert numerator.grad.at(0) == 1.0
+    assert denominator.grad.at(0) == -1.0
