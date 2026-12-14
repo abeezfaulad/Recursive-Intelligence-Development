@@ -17,7 +17,7 @@ The implementation in `src/rid/adapt.py` minimizes
 
 [
 sum_{i=1}^{s}(y_i-langle w,x_iangle-b)^2+
-\texttt{alpha},\|w\|_2^2,
++\texttt{alpha}\|w\|_2^2,
 ]
 
 where the intercept (b) is unregularized. When fitting with an intercept, it centers the support features and targets, solves for (w), then recovers (b).
@@ -33,16 +33,16 @@ This matches the M4 objective
 
 [
 F(w)=\frac{1}{2s}\|Zw-y\|_2^2+
-\frac{lambda}{2}\|w\|_2^2
+\frac{\lambda}{2}\|w\|_2^2
 ]
 
 under the correspondence
 
 [
-\boxed{lambda=\texttt{alpha}/s>0.}
+\boxed{\lambda=\texttt{alpha}/s>0.}
 ]
 
-The theorem's (Z) and (y) must therefore be the centered support design matrix and centered target vector when `fit_intercept=True). With `fit_intercept=False`, use the uncentered inputs. This mapping must be stated whenever the M4 theorem is invoked for this adapter.
+The theorem's (Z) and (y) must therefore be the centered support design matrix and centered target vector when `fit_intercept=True`. With `fit_intercept=False`, use the uncentered inputs. This mapping must be stated whenever the M4 theorem is invoked for this adapter.
 
 ## 3. Mapping to the minimizer-stability result
 
@@ -51,12 +51,12 @@ For a fixed support batch and two candidate structures, let (Z_c,Z_d) be the act
 The minimizer result in M4 §4.5 requires:
 
 [
-\|Z_c\|_2,\|Z_d\|_2le B,qquad
-\|Z_c-Z_d\|_2le\delta_Z,qquad
-\|y\|_2le Y,
+\|Z_c\|_2,\|Z_d\|_2\le B,qquad
+\|Z_c-Z_d\|_2\le\delta_Z,qquad
+\|y\|_2\le Y,
 ]
 
-and a bound (|w_d^*|_2le W). With (s) support rows and (\lambda=\texttt{alpha}/s), define
+and a bound (\|w_d^*\|_2\le W). With (s) support rows and (\lambda=\texttt{alpha}/s), define
 
 [
 \varepsilon_g=\frac{\delta_Z}{s}(2BW+Y).
@@ -65,8 +65,8 @@ and a bound (|w_d^*|_2le W). With (s) support rows and (\lambda=\texttt{alpha}/s
 Then the conditional theorem gives
 
 [
-\|w_c^*-w_d^*\|_2le
-\frac{\varepsilon_g}{lambda}.
+\|w_c^*-w_d^*\|_2\le
+\frac{\varepsilon_g}{\lambda}.
 ]
 
 The relevant implementation path is:
