@@ -326,3 +326,38 @@ def test_sequential_configuration_digest_binds_fixed_retention_estimand():
     )
     second = RIDFramework._sequential_configuration_digest(changed)
     assert first != second
+
+
+def test_retention_ledger_validation_rejects_boolean_and_oversized_budgets():
+    from rid.core.retention import validate_retention_ledger
+
+    state = {}
+    digest = "a" * 64
+    appended = append_retention_record(
+        state,
+        candidate_id="budget-validation",
+        damage_upper_bound=0.0,
+        reference_id="fixed-reference",
+        budget=1.0,
+        committed_version=1,
+        predecessor_version=0,
+        estimand_digest=digest,
+        predecessor_state_digest="b" * 64,
+        committed_state_digest="c" * 64,
+        sample_manifest_digest="d" * 64,
+    )
+    ledger = appended[LEDGER_KEY]
+    with pytest.raises(ValueError, match="budget must be a finite real number"):
+        validate_retention_ledger(
+            ledger, reference_id="fixed-reference", budget=True,
+            estimand_digest=digest,
+        )
+    with pytest.raises(ValueError, match="budget must be a finite real number"):
+        validate_retention_ledger(
+            ledger, reference_id="fixed-reference", budget=10**10000,
+            estimand_digest=digest,
+        )
+    with pytest.raises(ValueError, match="reference_id is required"):
+        validate_retention_ledger(
+            ledger, reference_id="", budget=1.0, estimand_digest=digest,
+        )
