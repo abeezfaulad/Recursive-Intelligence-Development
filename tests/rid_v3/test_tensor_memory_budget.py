@@ -310,3 +310,32 @@ def test_workspace_population_failure_rolls_back_temporary_reservation():
     assert snapshot["temporary"] == 0
     assert snapshot["pending"] == 0
     assert snapshot["total"] == 0
+
+
+def test_vjp_failure_releases_temporary_buffers_and_preserves_graph():
+    from prototypes.rid_v3 import autograd
+
+    engine = TensorEngine(128)
+    variable = engine.tensor([2.0], (), requires_grad=True)
+    intermediate = multiply(variable, variable)
+    loss = sum(intermediate)
+    node = autograd._NODES[loss]
+
+    def failing_vjp(_upstream):
+        raise ArithmeticError("injected workspace VJP failure")
+
+    autograd._NODES[loss] = autograd._Node(node.parents, failing_vjp)
+    with pytest.raises(ArithmeticError, match="workspace VJP failure"):
+        loss.backward()
+    autograd._NODES[loss] = node
+    gc.collect()
+
+    after_failure = engine.memory_snapshot()
+    assert after_failure["temporary"] == 0
+    assert after_failure["autodiff"] == 0
+    assert loss not in autograd._FREED
+
+    loss.backward()
+    after_success = engine.memory_snapshot()
+    assert after_success["temporary"] == 0
+    assert after_success["autodiff"] > 0
