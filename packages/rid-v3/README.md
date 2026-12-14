@@ -78,21 +78,37 @@ describe it as a complete RID V3 runtime without the remaining review gates.
 
 ## Phase 0 verification status
 
-The repository-level verification stack also includes exact-rational
-rectangular matrix multiplication forward/VJP references, division VJP
-boundary cases designed to expose avoidable intermediate overflow and
-underflow, subnormal and large reduction cotangents, and deterministic
-randomized scalar DAG comparisons against an independent dual-number oracle,
-including trainable/trainable multiplication and division edges.
-These are repository tests, not additional runtime dependencies or packaged
-features.
+The repository-level verification stack includes exact-rational rectangular
+matrix multiplication forward/VJP references, division VJP boundary cases,
+subnormal and large reduction cotangents, and deterministic randomized scalar
+DAG comparisons against an independent dual-number oracle. Each generated DAG
+includes trainable/trainable multiplication and division edges. These are
+repository tests, not additional runtime dependencies or packaged features.
 
-An independent AI technical review of the earlier candidate returned
-CONDITIONAL PASS for the first-order VJPs, graph behavior, engine-managed
-payload budget, and V3 distribution boundary within their documented limits.
-The review also identified audit-traceability and numerical-documentation
-corrections that are being integrated. This is not a GitHub approval or human
-specialist sign-off. All six configured workflows passed on integrated head
-`c3b2fa3007463c9d435667a09709e9a90b7b9bb4ac9c8efae1f914aea0c84d93`.
-The independent review covered its parent candidate, so a read-only follow-up
-review of this exact integrated head remains pending before Phase 0 can close.
+The final independent AI technical review inspected PR #244 at exact head
+`55030a7de1e715c2b1887a639b88317948c9e4a5696e628d5b45f26d73820320` and
+returned **CONDITIONAL PASS**. It accepted the supported first-order VJP
+formulas, graph lifecycle evidence, engine-managed logical-payload budget, and
+V3 distribution boundary within their documented limits. It also verified all
+six configured workflows on that exact head:
+
+- Python compatibility: run 49357475692, Python 3.10–3.13 passed.
+- Package build: run 49357475855, passed.
+- Benchmark and tests: run 49357475801, 1,164 passed / 11 skipped.
+- Optional GCN-GAT: run 49357475671, 2 passed.
+- V3 storage prototype: run 49357475645, 326 passed and Ruff checks passed.
+- V3 distribution isolation: run 49357475898, Python 3.10–3.13 passed.
+- PyTorch backend sub-suite: 37 passed / 1 skipped.
+
+The review identified SQLite timeout semantics and error-code precedence
+qualifications. The follow-up closeout work documents that the 30-second Python
+retry deadline is not a strict total constructor SLA, makes numeric SQLite
+error codes authoritative when present, and adds retry-exhaustion cleanup,
+error-classification, and synchronized WAL-boundary regression tests. The
+new closeout candidate still requires exact-head CI and focused independent
+re-review; the earlier green runs do not validate later commits.
+
+The independent review is an AI technical assessment, not a GitHub approval or
+human specialist sign-off. The package remains a research distribution
+candidate, not a complete RID V3 runtime or a stable public API. PR #244 remains
+open, draft, and unmerged. No merge, release, or tag is authorized.
