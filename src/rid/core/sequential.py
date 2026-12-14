@@ -117,6 +117,9 @@ def _alpha_allocation(alpha: float, round_index: int) -> tuple[float, float, Dec
     claim_fraction = round_fraction / 2
     round_float = float(round_fraction)
     claim_float = float(claim_fraction)
+    if math.isfinite(claim_float) and claim_float > 0.0:
+        if Fraction.from_float(claim_float) > claim_fraction:
+            claim_float = math.nextafter(claim_float, 0.0)
     if (
         not math.isfinite(round_float)
         or not math.isfinite(claim_float)
