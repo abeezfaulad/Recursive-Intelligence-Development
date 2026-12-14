@@ -456,12 +456,13 @@ This section records the observed GitHub state and supersedes earlier pending-CI
 - Explicit first-order-only behavior: gradient seeds requiring gradients are rejected; VJP results are not recorded as a differentiable graph; forward-mode and higher-order AD are unsupported.
 - Graph lifecycle, failure-atomicity, workspace-release, engine synchronization, and memory reservation regression tests.
 - A separate V3 distribution candidate with no declared runtime dependencies, exact artifact allowlists, source-parity checks, import guards, and artifact-bound SBOM verification.
+- A completed active-V2 third-party import inventory and declared-extra map, with a pinned 103-distribution dependency-resolution snapshot for Linux x86_64 / CPython 3.11.18; portability outside that snapshot remains an explicit limitation.
 
 ### Remaining blockers
 
 1. **Independent review:** no independent review submissions or inline review threads are recorded for the current V3 stack. Mathematical, implementation, memory-accounting, and package-boundary review remain outstanding.
 2. **Memory boundary:** the budget covers engine-managed logical payload reservations, not Python graph/object overhead, allocator capacity, interpreter memory, or process RSS. The public no-engine tensor construction path remains unbudgeted. This scope is documented but is not a total-memory guarantee.
-3. **V2 source/dependency audit:** the V3 distribution boundary has strong automated evidence, but the V2 source import inventory and complete transitive dependency closure remain preliminary.
+3. **V2 source/dependency audit:** the active V2 third-party import inventory and declared-extra mapping are now recorded in `V2_DEPENDENCY_AUDIT.md`; the committed 103-distribution lock records the resolved union of declared extras for Linux x86_64 / CPython 3.11.18. Cross-platform/all-supported-Python hash-lock coverage remains partial, and independent package review is still required.
 4. **Exact-head validation:** all mandatory checks must be green on the final head after the randomized graph and shared-subgraph lifecycle changes. Earlier green runs do not substitute for the final exact head.
 5. **Review of mathematical scope:** the formulas and automated tests cover the current first-order primitive set; they do not prove correctness for every representable float64 input or every possible graph.
 
@@ -469,7 +470,7 @@ This section records the observed GitHub state and supersedes earlier pending-CI
 
 - Complete final exact-head CI and resolve every failure.
 - Obtain independent mathematical/autodiff review and independent memory/package review.
-- Close or explicitly narrow the V2 source/dependency audit requirement with evidence.
+- Obtain independent review of the completed, explicitly bounded V2 source/dependency audit.
 - Confirm the engine-managed memory scope and its exclusions are accepted in review.
 - Update this decision only after all required evidence is recorded.
 
