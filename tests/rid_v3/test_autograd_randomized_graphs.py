@@ -48,7 +48,8 @@ def _build_random_dag(seed: int, case: int):
     tensors = []
 
     for index in range(leaf_count):
-        value = rng.uniform(-0.8, 0.8)
+        magnitude = rng.uniform(0.4, 0.8)
+        value = magnitude if rng.getrandbits(1) else -magnitude
         tangent = [0.0] * leaf_count
         tangent[index] = 1.0
         values.append((value, tangent))
@@ -73,6 +74,16 @@ def _build_random_dag(seed: int, case: int):
         "divide": _dual_divide,
     }
 
+    # Force both operands of multiplication and division to be trainable in
+    # every graph. This complements the constant-right-operand cases below.
+    for operation_name in ("multiply", "divide"):
+        left_index, right_index = 0, 1
+        left_dual, right_dual = values[left_index], values[right_index]
+        values.append(dual_operations[operation_name](left_dual, right_dual))
+        operation = multiply if operation_name == "multiply" else divide
+        tensors.append(operation(tensors[left_index], tensors[right_index]))
+        differentiable_indices.append(len(values) - 1)
+
     # The operation list is a DAG program: every edge points to an earlier node.
     # Random parent reuse creates shared subgraphs and gradient fan-in.
     for _ in range(rng.randint(8, 16)):
@@ -87,8 +98,17 @@ def _build_random_dag(seed: int, case: int):
             continue
 
         if operation_name in ("multiply", "divide"):
-            # Keep generated magnitudes controlled and division smooth.
-            right_index = rng.randrange(constant_start, constant_end)
+            # Mix trainable/trainable and trainable/constant binary paths.
+            # Candidate denominators stay bounded away from zero and extreme
+            # magnitudes so this tests graph composition, not overflow policy.
+            safe_trainable = [
+                index for index in differentiable_indices
+                if 0.3 <= abs(values[index][0]) <= 2.0
+            ]
+            if safe_trainable and rng.random() < 0.5:
+                right_index = rng.choice(safe_trainable)
+            else:
+                right_index = rng.randrange(constant_start, constant_end)
         else:
             right_index = rng.randrange(len(values))
 
