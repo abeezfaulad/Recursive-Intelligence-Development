@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from decimal import Decimal, ROUND_CEILING, localcontext
 from itertools import combinations
-from math import comb, fsum, isfinite, nextafter, inf
+from math import comb, fsum, isfinite, ldexp, nextafter, inf
 from numbers import Real
 from types import MappingProxyType
 from typing import Iterable, Mapping, Sequence
@@ -204,6 +204,21 @@ def _interaction_error_bound(order: int, third_derivative_bound: float) -> float
     return bound
 
 
+def _direct_ftc_interaction_error_bound(order: int, third_derivative_bound: float) -> float:
+    """Bound an order-k mixed difference by 2**(k-3) times a global M3."""
+    if order < 3:
+        raise ValueError("the direct FTC bound requires interaction order at least three")
+    if third_derivative_bound == 0.0:
+        return 0.0
+    try:
+        scaled = ldexp(third_derivative_bound, order - 3)
+    except OverflowError as exc:
+        raise ValueError("requested interaction order exceeds finite bound range") from exc
+    if not isfinite(scaled):
+        raise ValueError("requested interaction order exceeds finite bound range")
+    return _up(scaled)
+
+
 def _normalize_coordinatewise_third_derivative_bounds(
     bounds: Mapping[tuple[int, int, int], float] | None,
     dimension: int,
@@ -242,6 +257,77 @@ def _normalize_coordinatewise_third_derivative_bounds(
     return MappingProxyType(normalized)
 
 
+def _normalize_full_face_third_derivative_bounds(
+    bounds: Mapping[tuple[tuple[int, ...], tuple[int, int, int]], float] | None,
+    dimension: int,
+) -> Mapping[tuple[tuple[int, ...], tuple[int, int, int]], float]:
+    """Normalize bounds over explicitly named, complete target-interaction faces.
+
+    Each key is (target_face_coordinates, three_distinct_derivative_coordinates).
+    The derivative coordinates must lie inside the target face, which must
+    contain at least four distinct intervention coordinates. The value must
+    bound the absolute third partial uniformly over the entire target face.
+    """
+    if bounds is None:
+        return MappingProxyType({})
+    normalized: dict[tuple[tuple[int, ...], tuple[int, int, int]], float] = {}
+    for raw_key, raw_value in bounds.items():
+        try:
+            key_parts = tuple(raw_key)
+        except TypeError as exc:
+            raise ValueError("full-face derivative keys must contain a target face and derivative triple") from exc
+        if len(key_parts) != 2:
+            raise ValueError("full-face derivative keys must contain a target face and derivative triple")
+        try:
+            raw_face = tuple(key_parts[0])
+            raw_partial = tuple(key_parts[1])
+        except TypeError as exc:
+            raise ValueError("full-face derivative keys must contain iterable coordinate tuples") from exc
+        if len(raw_face) < 4:
+            raise ValueError("full-face target faces must contain at least four coordinates")
+        if any(isinstance(index, bool) or not isinstance(index, int) for index in raw_face):
+            raise ValueError("full-face target coordinates must be integers")
+        if len(set(raw_face)) != len(raw_face):
+            raise ValueError("full-face target face contains duplicate coordinates")
+        if any(index < 0 or index >= dimension for index in raw_face):
+            raise ValueError("full-face target coordinate is out of range")
+        if len(raw_partial) != 3:
+            raise ValueError("full-face derivative multi-index must contain three distinct coordinates")
+        if any(isinstance(index, bool) or not isinstance(index, int) for index in raw_partial):
+            raise ValueError("full-face derivative coordinates must be integers")
+        if len(set(raw_partial)) != 3:
+            raise ValueError("full-face derivative multi-index must contain three distinct coordinates")
+        if any(index < 0 or index >= dimension for index in raw_partial):
+            raise ValueError("full-face derivative coordinate is out of range")
+        face = tuple(sorted(raw_face))
+        partial = tuple(sorted(raw_partial))
+        if not set(partial).issubset(face):
+            raise ValueError("full-face derivative coordinates must be contained in the target face")
+        key = (face, partial)
+        if key in normalized:
+            raise ValueError("full-face derivative keys contain duplicate normalized entries")
+        value = _finite_float(raw_value, "full-face third-derivative bound")
+        if value < 0.0:
+            raise ValueError("full-face third-derivative bounds must be non-negative")
+        normalized[key] = value
+    return MappingProxyType(normalized)
+
+
+def _full_face_interaction_error_bound(
+    members: tuple[int, ...],
+    bounds: Mapping[tuple[tuple[int, ...], tuple[int, int, int]], float],
+) -> float | None:
+    """Use the tightest available direct-FTC certificate on the complete target face."""
+    if len(members) < 4:
+        return None
+    candidates = [
+        _direct_ftc_interaction_error_bound(len(members), bounds[(members, triple)])
+        for triple in combinations(members, 3)
+        if (members, triple) in bounds
+    ]
+    return min(candidates) if candidates else None
+
+
 def _local_interaction_error_bound(
     members: tuple[int, ...],
     bounds: Mapping[tuple[int, int, int], float],
@@ -271,6 +357,7 @@ def approximate_flis_from_loss_derivatives(
     subsets: Iterable[Iterable[int]] | None = None,
     symmetry_tolerance: float = 1e-8,
     coordinatewise_third_derivative_bounds: Mapping[tuple[int, int, int], float] | None = None,
+    full_face_third_derivative_bounds: Mapping[tuple[tuple[int, ...], tuple[int, int, int]], float] | None = None,
     gradient_error_bounds: Sequence[float] | None = None,
     hessian_error_bounds: Sequence[Sequence[float]] | None = None,
 ) -> FLISApproximation:
@@ -288,24 +375,30 @@ def approximate_flis_from_loss_derivatives(
     * pair {i,j}: -hessian[i][j]
     * order three or higher: 0
 
-    For a requested subset B of size k, the absolute truncation error is at
-    most (M3/6) * sum_{m=1}^k binom(k,m) * m^(3/2). This follows by applying
-    the multivariate Taylor remainder bound at every Boolean corner 1_S,
-    S subseteq B, and summing the absolute Mobius coefficients. The bound is
-    deterministic and can be conservative.
+    For singleton and pair interactions, the global fallback is the Taylor-sum
+    bound (M3/6) * sum_{m=1}^k binom(k,m) * m^(3/2). For every interaction of
+    order k >= 3, a sharper direct-FTC argument gives the global bound
+    2^(k-3) * M3 without requiring fourth derivatives.
 
     For singleton, pair, and third-order interactions, callers may additionally
     supply coordinatewise_third_derivative_bounds. Each key is a sorted
     three-index multiset (for example (i,i,j)); its value must bound the
-    absolute corresponding third partial uniformly over the entire face
-    spanned by those coordinates. When all partial bounds needed for an
-    interaction are present, the face-local certificate is compared with the
-    global certificate and used only when it is no looser:
+    absolute corresponding third partial uniformly over the face spanned by
+    those coordinates. These formulas remain limited to interactions of order
+    at most three:
       singleton {i}: M_iii / 6
       pair {i,j}: (M_iij + M_ijj) / 2
       triple {i,j,k}: M_ijk
-    Missing or looser local bounds fall back to the global Taylor certificate.
-    Orders four and above always use the global certificate.
+
+    For interactions of order four or higher, callers may instead supply
+    full_face_third_derivative_bounds. A key has the form
+    ((i,j,k,...), (a,b,c)), where the first tuple names the complete target
+    interaction face B and the second names three distinct derivative
+    coordinates contained in B. Its value must bound the absolute third
+    partial uniformly over the entire B-face. The resulting bound is
+    2^(|B|-3) * M_{T;B}; bounds on a smaller triple face are never reused.
+    The implementation compares all valid local/full-face certificates with
+    the applicable global bound and chooses the smallest.
 
     Optional gradient_error_bounds and hessian_error_bounds are deterministic
     absolute error bounds for the supplied derivative estimates. They are
@@ -348,6 +441,9 @@ def approximate_flis_from_loss_derivatives(
     local_bounds = _normalize_coordinatewise_third_derivative_bounds(
         coordinatewise_third_derivative_bounds, dimension
     )
+    full_face_bounds = _normalize_full_face_third_derivative_bounds(
+        full_face_third_derivative_bounds, dimension
+    )
     estimates: dict[frozenset[int], float] = {}
     bounds: dict[frozenset[int], float] = {}
     bound_methods: dict[frozenset[int], str] = {}
@@ -366,16 +462,26 @@ def approximate_flis_from_loss_derivatives(
 
         estimate = _finite_float(estimate, "FLIS interaction estimate")
         estimates[subset] = estimate
-        global_bound = _interaction_error_bound(len(subset), m3)
+        order = len(members)
+        if order >= 3:
+            global_bound = _direct_ftc_interaction_error_bound(order, m3)
+            global_method = "global_operator_norm_direct_ftc"
+        else:
+            global_bound = _interaction_error_bound(order, m3)
+            global_method = "global_operator_norm_taylor"
+
+        candidates = [(global_bound, global_method)]
         local_bound = _local_interaction_error_bound(members, local_bounds)
         if local_bound is not None:
             face_local_error_bounds[subset] = local_bound
-        if local_bound is not None and local_bound <= global_bound:
-            truncation_bound = local_bound
-            bound_methods[subset] = "face_local_third_partial"
-        else:
-            truncation_bound = global_bound
-            bound_methods[subset] = "global_operator_norm_taylor"
+            candidates.append((local_bound, "face_local_third_partial"))
+
+        full_face_bound = _full_face_interaction_error_bound(members, full_face_bounds)
+        if full_face_bound is not None:
+            face_local_error_bounds[subset] = full_face_bound
+            candidates.append((full_face_bound, "full_target_face_direct_ftc"))
+
+        truncation_bound, bound_methods[subset] = min(candidates, key=lambda item: item[0])
         if len(members) == 1:
             i = members[0]
             derivative_uncertainty = _add_up(gradient_errors[i], _mul_up(0.5, hessian_errors[i][i]))
