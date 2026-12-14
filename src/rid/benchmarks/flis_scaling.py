@@ -17,7 +17,10 @@ import time
 from pathlib import Path
 
 from rid.core.flis import compute_flis
-from rid.core.flis_approx import approximate_flis_from_loss_derivatives
+from rid.core.flis_approx import (
+    _interaction_error_bound,
+    approximate_flis_from_loss_derivatives,
+)
 
 
 def _objective_parameters(dimension: int):
@@ -102,28 +105,41 @@ def run_scaling_case(dimension: int) -> dict:
     )
     errors = []
     bounds = []
-    global_bounds = []
+    global_taylor_bounds = []
+    direct_ftc_bounds = []
     for subset, estimate in approximate.interactions.items():
         named = frozenset(identifiers[index] for index in subset)
         error = abs(exact.interactions[named] - estimate)
         local_bound = approximate.absolute_error_bounds[subset]
-        global_bound = global_approximate.absolute_error_bounds[subset]
-        # Verify each requested interaction against its own certificate.
+        direct_ftc_bound = global_approximate.absolute_error_bounds[subset]
+        # Keep the older Taylor-sum metric stable for historical comparisons.
+        # The approximation API now separately selects the tighter direct-FTC
+        # certificate for orders >= 3.
+        global_taylor_bound = _interaction_error_bound(
+            len(subset), third_derivative_bound
+        )
+        # Verify each requested interaction against all reported certificates.
         if error > local_bound + 1e-12:
             raise AssertionError(
                 f"interaction {sorted(subset)} exceeded its face-local analytic bound"
             )
-        if error > global_bound + 1e-12:
+        if error > global_taylor_bound + 1e-12:
             raise AssertionError(
-                f"interaction {sorted(subset)} exceeded its global analytic bound"
+                f"interaction {sorted(subset)} exceeded its legacy global Taylor bound"
+            )
+        if error > direct_ftc_bound + 1e-12:
+            raise AssertionError(
+                f"interaction {sorted(subset)} exceeded its direct-FTC global bound"
             )
         errors.append(error)
         bounds.append(local_bound)
-        global_bounds.append(global_bound)
+        global_taylor_bounds.append(global_taylor_bound)
+        direct_ftc_bounds.append(direct_ftc_bound)
 
     maximum_error = max(errors, default=0.0)
     maximum_bound = max(bounds, default=0.0)
-    maximum_global_bound = max(global_bounds, default=0.0)
+    maximum_global_taylor_bound = max(global_taylor_bounds, default=0.0)
+    maximum_direct_ftc_bound = max(direct_ftc_bounds, default=0.0)
     return {
         "interventions": dimension,
         "coalition_evaluations": 2 ** dimension,
@@ -131,7 +147,8 @@ def run_scaling_case(dimension: int) -> dict:
         "requested_approximation_interactions": len(requested),
         "max_abs_error": maximum_error,
         "max_certified_error_bound": maximum_bound,
-        "max_global_certified_error_bound": maximum_global_bound,
+        "max_global_certified_error_bound": maximum_global_taylor_bound,
+        "max_direct_ftc_certified_error_bound": maximum_direct_ftc_bound,
         "certified_interactions_checked": len(errors),
     }
 
@@ -156,8 +173,9 @@ def write_results(rows, output_dir):
     json_path.write_text(json.dumps({
         "status": "synthetic_algorithmic_scaling",
         "warning": (
-            "Timing is machine-dependent. Global and face-local derivative bounds are "
-            "valid for this constructed objective only, not arbitrary learned models."
+            "Timing is machine-dependent. Taylor, direct-FTC, and face-local derivative "
+            "bounds are valid for this constructed objective only, not arbitrary learned models. "
+            "The legacy Taylor field is retained for historical comparison."
         ),
         "results": rows,
     }, indent=2), encoding="utf-8")
@@ -171,13 +189,14 @@ def main(argv=None):
     args = parser.parse_args(argv)
     rows = run_scaling(args.max_interventions)
     paths = write_results(rows, args.output_dir)
-    print("k | exact coalitions | exact seconds | max error | local bound | global bound")
+    print("k | exact coalitions | exact seconds | max error | local bound | legacy Taylor | direct FTC")
     for row in rows:
         print(
             f"{row['interventions']} | {row['coalition_evaluations']} | "
             f"{row['exact_wall_seconds']:.6f} | {row['max_abs_error']:.6g} | "
             f"{row['max_certified_error_bound']:.6g} | "
-            f"{row['max_global_certified_error_bound']:.6g}"
+            f"{row['max_global_certified_error_bound']:.6g} | "
+            f"{row['max_direct_ftc_certified_error_bound']:.6g}"
         )
     print("Artifacts:")
     for path in paths:
