@@ -3,6 +3,7 @@ import math
 import pytest
 
 from rid.core import (
+    FullFaceThirdDerivativeCertificate,
     approximate_flis_from_loss_derivatives,
     binary_logistic_affine_third_derivative_bound,
 )
@@ -74,6 +75,124 @@ def test_direct_ftc_bound_covers_four_way_interaction_without_reusing_triple_fac
     assert result.absolute_error_bounds[key] >= 0.1
     old_taylor_bound = 0.05 * (4 + 6 * 2 ** 1.5 + 4 * 3 ** 1.5 + 4 ** 1.5) / 6
     assert result.absolute_error_bounds[key] < old_taylor_bound
+
+
+
+def test_full_face_certificate_covers_higher_order_interaction_on_complete_target_face():
+    certificate = FullFaceThirdDerivativeCertificate(
+        derivative_multi_index=(2, 0, 1),
+        face_coordinates=(3, 2, 1, 0),
+        bound=0.01,
+        norm="absolute_coordinate_partial",
+        proof_method="analytic polynomial derivative",
+        provenance="symbolic derivation: L=0.01*x0*x1*x2*x3",
+        verification_state="caller_asserted",
+    )
+    result = approximate_flis_from_loss_derivatives(
+        loss_gradient=[0.0] * 4,
+        loss_hessian=[[0.0] * 4 for _ in range(4)],
+        third_derivative_bound=0.5,
+        subsets=[(0, 1, 2, 3)],
+        full_face_third_derivative_certificates=[certificate],
+    )
+    key = frozenset({0, 1, 2, 3})
+    assert result.bound_methods[key] == "full_face_coordinate_partial_direct_ftc"
+    assert result.full_face_certificates[key] == certificate
+    assert result.absolute_error_bounds[key] == pytest.approx(0.02)
+    lower, upper = result.interval((0, 1, 2, 3))
+    assert lower <= -0.01 <= upper
+
+
+def test_full_face_certificate_is_not_reused_when_its_domain_misses_a_target_coordinate():
+    too_small = FullFaceThirdDerivativeCertificate(
+        derivative_multi_index=(0, 1, 2),
+        face_coordinates=(0, 1, 2),
+        bound=0.0,
+        norm="absolute_coordinate_partial",
+        proof_method="analytic",
+        provenance="triple-face-only",
+        verification_state="caller_asserted",
+    )
+    result = approximate_flis_from_loss_derivatives(
+        [0.0] * 4,
+        [[0.0] * 4 for _ in range(4)],
+        third_derivative_bound=0.5,
+        subsets=[(0, 1, 2, 3)],
+        full_face_third_derivative_certificates=[too_small],
+    )
+    key = frozenset({0, 1, 2, 3})
+    assert key not in result.full_face_certificates
+    assert result.bound_methods[key] == "global_operator_norm_direct_ftc"
+
+
+def test_full_face_certificate_may_cover_target_face_with_additional_free_coordinates():
+    certificate = FullFaceThirdDerivativeCertificate(
+        derivative_multi_index=(0, 1, 2),
+        face_coordinates=(0, 1, 2, 3, 4),
+        bound=0.02,
+        norm="absolute_coordinate_partial",
+        proof_method="interval enclosure",
+        provenance="certificate artifact #A-17",
+        verification_state="independently_reviewed",
+    )
+    result = approximate_flis_from_loss_derivatives(
+        [0.0] * 5,
+        [[0.0] * 5 for _ in range(5)],
+        third_derivative_bound=1.0,
+        subsets=[(0, 1, 2, 3)],
+        full_face_third_derivative_certificates=[certificate],
+    )
+    key = frozenset({0, 1, 2, 3})
+    assert result.full_face_certificates[key] == certificate
+    assert result.absolute_error_bounds[key] == pytest.approx(0.04)
+
+
+@pytest.mark.parametrize(
+    "kwargs, message",
+    [
+        ({"derivative_multi_index": (0, 0, 1)}, "three distinct"),
+        ({"face_coordinates": (0, 1)}, "contained in face_coordinates"),
+        ({"norm": "frobenius"}, "norm must"),
+        ({"proof_method": ""}, "proof_method"),
+        ({"provenance": " "}, "provenance"),
+        ({"verification_state": "diagnostic_only"}, "verification_state"),
+        ({"bound": -0.1}, "non-negative"),
+    ],
+)
+def test_full_face_certificate_rejects_invalid_metadata(kwargs, message):
+    values = {
+        "derivative_multi_index": (0, 1, 2),
+        "face_coordinates": (0, 1, 2, 3),
+        "bound": 0.1,
+        "norm": "absolute_coordinate_partial",
+        "proof_method": "analytic",
+        "provenance": "test",
+        "verification_state": "caller_asserted",
+    }
+    values.update(kwargs)
+    with pytest.raises(ValueError, match=message):
+        FullFaceThirdDerivativeCertificate(**values)
+
+
+def test_full_face_certificate_rejects_out_of_range_coordinates_for_model_dimension():
+    certificate = FullFaceThirdDerivativeCertificate(
+        derivative_multi_index=(0, 1, 3),
+        face_coordinates=(0, 1, 2, 3),
+        bound=0.1,
+        norm="absolute_coordinate_partial",
+        proof_method="analytic",
+        provenance="test",
+        verification_state="caller_asserted",
+    )
+    with pytest.raises(ValueError, match="out-of-range"):
+        approximate_flis_from_loss_derivatives(
+            [0.0] * 3,
+            [[0.0] * 3 for _ in range(3)],
+            third_derivative_bound=1.0,
+            subsets=[(0, 1, 2)],
+            full_face_third_derivative_certificates=[certificate],
+        )
+
 
 
 def test_default_computes_only_singletons_and_pairs():
