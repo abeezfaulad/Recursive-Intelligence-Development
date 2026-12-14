@@ -6,6 +6,7 @@ The first contract supports dense, contiguous, owning float64 tensors only.
 
 from __future__ import annotations
 
+import array
 import sys
 from collections.abc import Iterable
 from enum import Enum
@@ -114,6 +115,104 @@ class TensorEngine:
     ) -> Tensor:
         """Construct an owning tensor under this engine's shared memory budget."""
         return Tensor.from_flat(values, shape, requires_grad=requires_grad, engine=self)
+
+
+class _Float64Workspace:
+    """Internal packed float64 scratch buffer with temporary-budget ownership."""
+
+    __slots__ = ("_values", "_engine", "_reservation")
+
+    def __init__(
+        self,
+        engine: TensorEngine | None,
+        size: int,
+        *,
+        values: Iterable[float] | None = None,
+        fill: float = 0.0,
+    ) -> None:
+        if type(size) is not int:
+            raise TypeError("workspace size must be an integer")
+        if size < 0:
+            raise ValueError("workspace size must be non-negative")
+        if values is not None and fill != 0.0:
+            raise ValueError("workspace values and a non-zero fill are mutually exclusive")
+
+        self._engine = engine
+        self._values = array.array("d")
+        self._reservation = None
+        reservation = engine.memory_budget.reserve(size * _FLOAT64_BYTES) if engine else None
+        self._reservation = reservation
+        try:
+            if values is None:
+                if type(fill) not in (int, float):
+                    raise TypeError("workspace fill must be a Python int or float")
+                packed = array.array("d", [float(fill)]) * size if size else array.array("d")
+            else:
+                try:
+                    iterator = iter(values)
+                except TypeError as exc:
+                    raise TypeError("workspace values must be iterable") from exc
+
+                def checked_values():
+                    for index, value in enumerate(islice(iterator, size)):
+                        if type(value) not in (int, float):
+                            raise TypeError(
+                                f"workspace value at index {index} must be a Python int or float"
+                            )
+                        yield float(value)
+
+                packed = array.array("d", checked_values())
+                if len(packed) != size:
+                    raise ValueError(
+                        f"workspace requires {size} values; received {len(packed)}"
+                    )
+                sentinel = object()
+                if next(iterator, sentinel) is not sentinel:
+                    raise ValueError(
+                        f"workspace requires {size} values; received at least one extra value"
+                    )
+
+            if reservation is not None:
+                reservation.commit(AllocationCategory.TEMPORARY)
+            self._values = packed
+        except BaseException:
+            if reservation is not None:
+                reservation.release()
+            self._reservation = None
+            raise
+
+    @classmethod
+    def zeros(cls, engine: TensorEngine | None, size: int) -> _Float64Workspace:
+        return cls(engine, size, fill=0.0)
+
+    @classmethod
+    def from_values(
+        cls,
+        engine: TensorEngine | None,
+        size: int,
+        values: Iterable[float],
+    ) -> _Float64Workspace:
+        return cls(engine, size, values=values)
+
+    def copy(self) -> _Float64Workspace:
+        return type(self).from_values(self._engine, len(self), self._values)
+
+    def __len__(self) -> int:
+        return len(self._values)
+
+    def __iter__(self):
+        return iter(self._values)
+
+    def __getitem__(self, index):
+        return self._values[index]
+
+    def __setitem__(self, index, value) -> None:
+        self._values[index] = value
+
+    def __del__(self) -> None:
+        reservation = getattr(self, "_reservation", None)
+        if reservation is not None:
+            reservation.release()
 
 
 class _TensorAllocation:
