@@ -159,10 +159,10 @@ def test_gradient_allocation_failure_rolls_back_without_partial_commit():
     loss = sum(intermediate)
 
     assert engine.memory_snapshot()["persistent"] == 24
-    with pytest.raises(MemoryError):
+    with pytest.raises(MemoryError) as failure:
         loss.backward()
 
-    gc.collect()
+    assert failure.value.__traceback__ is not None
     snapshot = engine.memory_snapshot()
     assert variable.grad is None
     assert intermediate.grad is None
@@ -179,10 +179,10 @@ def test_backward_temporary_workspace_exhaustion_rolls_back_without_gradients():
     intermediate = multiply(variable, variable)
     loss = sum(intermediate)
 
-    with pytest.raises(MemoryError):
+    with pytest.raises(MemoryError) as failure:
         loss.backward()
 
-    gc.collect()
+    assert failure.value.__traceback__ is not None
     snapshot = engine.memory_snapshot()
     assert variable.grad is None
     assert intermediate.grad is None
@@ -331,11 +331,11 @@ def test_vjp_failure_releases_temporary_buffers_and_preserves_graph():
         raise ArithmeticError("injected workspace VJP failure")
 
     autograd._NODES[loss] = autograd._Node(node.parents, failing_vjp)
-    with pytest.raises(ArithmeticError, match="workspace VJP failure"):
+    with pytest.raises(ArithmeticError, match="workspace VJP failure") as failure:
         loss.backward()
     autograd._NODES[loss] = node
-    gc.collect()
 
+    assert failure.value.__traceback__ is not None
     after_failure = engine.memory_snapshot()
     assert after_failure["temporary"] == 0
     assert after_failure["autodiff"] == 0
@@ -530,3 +530,20 @@ def test_independent_engines_publish_gradients_without_lost_updates():
             gradients = list(executor.map(publish, range(workers)))
 
         assert gradients == [2.0 * (index + 1) for index in range(workers)]
+
+
+def test_workspace_explicit_release_is_idempotent_and_rejects_further_access():
+    engine = TensorEngine(32)
+    workspace = _Float64Workspace.from_values(engine, 2, [1.0, 2.0])
+    assert engine.memory_snapshot()["temporary"] == 16
+
+    workspace.release()
+    workspace.release()
+
+    snapshot = engine.memory_snapshot()
+    assert snapshot["temporary"] == 0
+    assert snapshot["total"] == 0
+    with pytest.raises(RuntimeError, match="released"):
+        len(workspace)
+    with pytest.raises(RuntimeError, match="released"):
+        workspace[0]
