@@ -5,10 +5,10 @@ loss backward, and first-order gradients only. No mutation or higher-order AD.
 """
 from __future__ import annotations
 
+import weakref
 from dataclasses import dataclass
 from threading import RLock
 from typing import Callable, Generic, TypeVar
-import weakref
 from weakref import ref
 
 from prototypes.rid_v3.memory import AllocationCategory
