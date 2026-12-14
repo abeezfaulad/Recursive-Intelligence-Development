@@ -451,22 +451,18 @@ class RIDFramework:
         )
 
     @staticmethod
-    def _sequential_sample_units(samples):
-        required = {
-            "future_gains", "old_task_damages",
-            "future_unit_ids", "old_task_unit_ids",
-        }
+    def _sequential_sample_units(samples, *, require_retention_pairs=False):
+        required = {"future_gains", "future_unit_ids", "old_task_unit_ids"}
         if not isinstance(samples, Mapping) or not required.issubset(samples):
             raise ValueError(
-                "sequential validation must return future_gains, old_task_damages, "
-                "future_unit_ids, and old_task_unit_ids"
+                "sequential validation must return future_gains, future_unit_ids, "
+                "and old_task_unit_ids"
             )
         gains = tuple(samples["future_gains"])
-        damages = tuple(samples["old_task_damages"])
         future_ids = tuple(samples["future_unit_ids"])
         old_ids = tuple(samples["old_task_unit_ids"])
-        if len(gains) != len(future_ids) or len(damages) != len(old_ids):
-            raise ValueError("each validation observation must have one sampling-unit identifier")
+        if len(gains) != len(future_ids):
+            raise ValueError("each future-gain observation must have one sampling-unit identifier")
         if not future_ids or not old_ids:
             raise ValueError("sequential validation requires non-empty unit identifiers for both claims")
         normalized_future = tuple(value.strip() if isinstance(value, str) else value for value in future_ids)
@@ -475,6 +471,48 @@ class RIDFramework:
             raise ValueError("sampling-unit identifiers must be non-empty strings")
         if len(set((*normalized_future, *normalized_old))) != len(normalized_future) + len(normalized_old):
             raise ValueError("sampling-unit identifiers must be unique after normalization")
+
+        if require_retention_pairs:
+            pair_fields = {
+                "retention_candidate_losses",
+                "retention_predecessor_losses",
+                "retention_pair_unit_ids",
+            }
+            if not pair_fields.issubset(samples):
+                raise ValueError(
+                    "cumulative retention requires paired candidate/predecessor losses "
+                    "and retention_pair_unit_ids"
+                )
+            pair_ids = tuple(
+                value.strip() if isinstance(value, str) else value
+                for value in samples["retention_pair_unit_ids"]
+            )
+            if pair_ids != normalized_old:
+                raise ValueError("retention pair IDs must exactly match the reserved old-task units in order")
+            candidate_losses = tuple(samples["retention_candidate_losses"])
+            predecessor_losses = tuple(samples["retention_predecessor_losses"])
+            if len(candidate_losses) != len(normalized_old) or len(predecessor_losses) != len(normalized_old):
+                raise ValueError("paired retention loss vectors must match the old-task unit count")
+            try:
+                damages = tuple(
+                    float(candidate) - float(predecessor)
+                    for candidate, predecessor in zip(candidate_losses, predecessor_losses)
+                )
+            except (TypeError, ValueError, OverflowError) as exc:
+                raise ValueError("paired retention losses must be finite numeric values") from exc
+            if any(not isfinite(value) for value in damages):
+                raise ValueError("paired retention differences must be finite")
+            if "old_task_damages" in samples:
+                supplied = tuple(float(value) for value in samples["old_task_damages"])
+                if supplied != damages:
+                    raise ValueError("old_task_damages must equal candidate-minus-predecessor paired losses")
+        else:
+            if "old_task_damages" not in samples:
+                raise ValueError("sequential validation must return old_task_damages")
+            damages = tuple(samples["old_task_damages"])
+            if len(damages) != len(normalized_old):
+                raise ValueError("each retention observation must have one sampling-unit identifier")
+
         units = tuple((value, "future_gain") for value in normalized_future) + tuple(
             (value, "old_task_damage") for value in normalized_old
         )
@@ -641,7 +679,10 @@ class RIDFramework:
         sample_units = ()
         try:
             validation_samples = validation_evaluator(proposed.candidate)
-            gains, damages, sample_units = self._sequential_sample_units(validation_samples)
+            gains, damages, sample_units = self._sequential_sample_units(
+                validation_samples,
+                require_retention_pairs=cumulative_retention_budget is not None,
+            )
             if set(sample_units) != set(unit_manifest):
                 raise ValueError(
                     "validation evaluator returned sampling-unit IDs that differ from "
@@ -652,8 +693,8 @@ class RIDFramework:
                     raise ValueError("retention evidence must identify the immediately preceding committed version")
                 if validation_samples.get("retention_estimand_digest") != retention_estimand_digest:
                     raise ValueError("retention evidence estimand digest does not match the frozen estimand")
-                if validation_samples.get("retention_increment_basis") != "candidate_minus_immediate_predecessor":
-                    raise ValueError("retention evidence must attest candidate-minus-immediate-predecessor increments")
+                if "retention_pair_unit_ids" not in validation_samples:
+                    raise ValueError("retention evidence must include paired predecessor/candidate loss observations")
             bounds = sequential_hoeffding_bounds(
                 gains,
                 damages,
