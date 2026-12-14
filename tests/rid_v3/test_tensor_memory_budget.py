@@ -4,8 +4,8 @@ import gc
 
 import pytest
 
-from prototypes.rid_v3.ops import add, multiply, sum
-from prototypes.rid_v3.tensor import TensorEngine
+from prototypes.rid_v3.ops import add, divide, dot, matmul, mean, multiply, negate, subtract, sum
+from prototypes.rid_v3.tensor import Tensor, TensorEngine
 
 
 def test_engine_tracks_live_tensor_storage_and_releases_on_collection():
@@ -97,6 +97,30 @@ def test_operations_reject_operands_from_different_engines():
     assert second_engine.memory_snapshot()["persistent"] == 8
 
 
+def test_all_native_operation_families_preserve_engine_ownership():
+    engine = TensorEngine(4096)
+    matrix_left = engine.tensor([1.0, 2.0, 3.0, 4.0], (2, 2))
+    matrix_right = engine.tensor([5.0, 6.0, 7.0, 8.0], (2, 2))
+    vector_left = engine.tensor([1.0, 2.0], (2,))
+    vector_right = engine.tensor([3.0, 4.0], (2,))
+
+    outputs = (
+        add(matrix_left, matrix_right),
+        subtract(matrix_left, matrix_right),
+        multiply(matrix_left, matrix_right),
+        divide(matrix_left, matrix_right),
+        negate(matrix_left),
+        sum(matrix_left),
+        mean(matrix_left, axis=0),
+        dot(vector_left, vector_right),
+        matmul(matrix_left, matrix_right),
+    )
+    assert all(output.engine is engine for output in outputs)
+    assert engine.memory_snapshot()["persistent"] == 16 * 2 + sum(
+        output.numel * 8 for output in outputs
+    )
+
+
 def test_autograd_gradient_tensors_are_charged_to_autodiff_category():
     engine = TensorEngine(128)
     variable = engine.tensor([2.0, 3.0], (2,), requires_grad=True)
@@ -145,9 +169,12 @@ def test_engine_owned_gradient_seed_must_share_output_engine():
     variable = engine.tensor([1.0], (1,), requires_grad=True)
     output = multiply(variable, variable)
     seed = other_engine.tensor([1.0], (1,))
+    unowned_seed = Tensor.from_flat([1.0], (1,))
 
     with pytest.raises(ValueError, match="gradient seed"):
         output.backward(seed)
+    with pytest.raises(ValueError, match="gradient seed"):
+        output.backward(unowned_seed)
 
     assert variable.grad is None
     assert engine.memory_snapshot()["autodiff"] == 0
