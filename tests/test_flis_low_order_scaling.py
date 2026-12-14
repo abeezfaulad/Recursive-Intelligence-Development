@@ -12,6 +12,11 @@ def test_low_order_benchmark_reports_exact_corner_reduction_and_agreement():
     assert row["low_order_interactions_checked"] == row["low_order_interactions"]
     assert row["full_to_low_order_evaluation_ratio"] == pytest.approx(256 / 93)
     assert row["max_abs_interaction_difference"] < 1e-10
+    assert row["low_order_candidate_count"] == row["low_order_interactions"]
+    assert row["low_order_rank_correlation"] == pytest.approx(1.0)
+    assert row["low_order_top_candidate_agreement"]
+    assert row["low_order_selection_regret"] == 0.0
+    assert row["low_order_estimated_to_exact_call_ratio"] == pytest.approx(93 / 256)
 
 
 def test_low_order_benchmark_respects_requested_interaction_order():
@@ -22,6 +27,9 @@ def test_low_order_benchmark_respects_requested_interaction_order():
     assert row["low_order_interactions"] == 6 + 15
     assert row["full_exact_coalition_evaluations"] == 64
     assert row["max_abs_interaction_difference"] < 1e-10
+    assert row["low_order_top_candidate_agreement"]
+    assert row["low_order_selection_regret"] == 0.0
+    assert row["low_order_estimated_to_exact_call_ratio"] == pytest.approx(21 / 64)
 
 
 def test_low_order_scaling_emits_each_requested_dimension():
