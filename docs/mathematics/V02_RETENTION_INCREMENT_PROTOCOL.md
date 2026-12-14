@@ -101,16 +101,16 @@ IDs, hashes, callback declarations, and durable reservations bind protocol metad
 `SQLiteKnowledgeStore.apply_sequential_transaction` verifies the durable round
 reservation, consumes the declared unit IDs, validates the frozen decision
 configuration, and recomputes the statistical gate from the arrays it receives.
-It does **not** authenticate the origin of those arrays or independently prove
-that a candidate loss and predecessor loss were measured on the same sampling
-unit. The framework path validates paired losses and their IDs before deriving
-the damage vector, but that validation is not cryptographic proof of evaluator
-honesty or source provenance.
+For a frozen cumulative-retention policy, the transaction also reconstructs
+candidate-minus-predecessor differences from the raw paired-loss arrays, checks
+that their IDs match the reserved old-task unit set, and verifies that the
+appended ledger binds the candidate, predecessor/committed versions, state
+digests, and sample-manifest digest.
 
-Direct callers of the lower-level SQLite method are therefore trusted to supply
-the declared observations correctly. The method is not a standalone trusted
-evaluator and must not be used to claim independent sampling, freshness,
-representativeness, or honest evaluation. Those assumptions require an
+This closes the caller-supplied-derived-damage mismatch at the storage boundary.
+It does **not** authenticate the origin of the raw arrays or prove that the
+declared observations were actually measured on those units. Hashes and IDs
+bind declarations; they do not prove independence, freshness,
+representativeness, or evaluator honesty. Those assumptions still require an
 externally controlled evaluation/data-pipeline boundary and auditable source
-evidence. This limitation is intentional and must remain visible in API and
-release documentation.
+evidence. This limitation must remain visible in API and release documentation.
