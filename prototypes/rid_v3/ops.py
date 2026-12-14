@@ -23,6 +23,22 @@ def _same_engine(*tensors: Tensor) -> TensorEngine | None:
     return engine
 
 
+def _workspace_pair(
+    engine: TensorEngine | None,
+    size: int,
+    first_values,
+    second_values,
+) -> tuple[_Float64Workspace, _Float64Workspace]:
+    """Allocate two VJP workspaces transactionally."""
+    first = _Float64Workspace.from_values(engine, size, first_values)
+    try:
+        second = _Float64Workspace.from_values(engine, size, second_values)
+    except BaseException:
+        first.release()
+        raise
+    return first, second
+
+
 def _same_shape(left: Tensor, right: Tensor, operation: str) -> None:
     if left.shape != right.shape:
         raise ValueError(
@@ -59,7 +75,7 @@ def add(left: Tensor, right: Tensor) -> Tensor:
     """Elementwise addition; operands must have identical shapes."""
     return _binary(
         left, right, "add", lambda a, b: a + b,
-        lambda g, a, b: (g.copy(), g.copy()),
+        lambda g, a, b: _workspace_pair(a.engine, len(g), g, g),
     )
 
 
@@ -67,9 +83,8 @@ def subtract(left: Tensor, right: Tensor) -> Tensor:
     """Elementwise subtraction; operands must have identical shapes."""
     return _binary(
         left, right, "subtract", lambda a, b: a - b,
-        lambda g, a, b: (
-            g.copy(),
-            _Float64Workspace.from_values(a.engine, len(g), (-value for value in g)),
+        lambda g, a, b: _workspace_pair(
+            a.engine, len(g), g, (-value for value in g)
         ),
     )
 
@@ -78,17 +93,11 @@ def multiply(left: Tensor, right: Tensor) -> Tensor:
     """Elementwise multiplication; operands must have identical shapes."""
     return _binary(
         left, right, "multiply", lambda a, b: a * b,
-        lambda g, a, b: (
-            _Float64Workspace.from_values(
-                a.engine,
-                len(g),
-                (up * b._read_flat(index) for index, up in enumerate(g)),
-            ),
-            _Float64Workspace.from_values(
-                a.engine,
-                len(g),
-                (up * a._read_flat(index) for index, up in enumerate(g)),
-            ),
+        lambda g, a, b: _workspace_pair(
+            a.engine,
+            len(g),
+            (up * b._read_flat(index) for index, up in enumerate(g)),
+            (up * a._read_flat(index) for index, up in enumerate(g)),
         ),
     )
 
@@ -103,20 +112,14 @@ def divide(left: Tensor, right: Tensor) -> Tensor:
     def quotient_vjp(g, a, b):
         if any(b._read_flat(index) == 0.0 for index in range(b.numel)):
             raise ZeroDivisionError("division backward encountered a zero divisor")
-        return (
-            _Float64Workspace.from_values(
-                a.engine,
-                len(g),
-                (up / b._read_flat(index) for index, up in enumerate(g)),
-            ),
-            _Float64Workspace.from_values(
-                a.engine,
-                len(g),
-                (
-                    -(up * a._read_flat(index) / b._read_flat(index))
-                    / b._read_flat(index)
-                    for index, up in enumerate(g)
-                ),
+        return _workspace_pair(
+            a.engine,
+            len(g),
+            (up / b._read_flat(index) for index, up in enumerate(g)),
+            (
+                -(up * a._read_flat(index) / b._read_flat(index))
+                / b._read_flat(index)
+                for index, up in enumerate(g)
             ),
         )
 
@@ -293,17 +296,11 @@ def dot(left: Tensor, right: Tensor) -> Tensor:
     if result.requires_grad:
         record_operation(
             result, (left, right),
-            lambda g: (
-                _Float64Workspace.from_values(
-                    engine,
-                    right.numel,
-                    (g[0] * right._read_flat(index) for index in range(right.numel)),
-                ),
-                _Float64Workspace.from_values(
-                    engine,
-                    left.numel,
-                    (g[0] * left._read_flat(index) for index in range(left.numel)),
-                ),
+            lambda g: _workspace_pair(
+                engine,
+                right.numel,
+                (g[0] * right._read_flat(index) for index in range(right.numel)),
+                (g[0] * left._read_flat(index) for index in range(left.numel)),
             ),
         )
     return result
