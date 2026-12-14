@@ -27,7 +27,7 @@ def _finite(value: Any, name: str) -> float:
         raise ValueError(f"{name} must be a finite real number")
     try:
         result = float(value)
-    except (TypeError, ValueError) as exc:
+    except (TypeError, ValueError, OverflowError) as exc:
         raise ValueError(f"{name} must be a finite real number") from exc
     if not isfinite(result):
         raise ValueError(f"{name} must be a finite real number")
