@@ -7,7 +7,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 
 from prototypes.rid_v3.autograd import record_operation
-from prototypes.rid_v3.tensor import Tensor, _element_count
+from prototypes.rid_v3.tensor import Tensor, TensorEngine, _element_count
 
 
 def _require_tensor(value: Tensor, argument_name: str) -> None:
@@ -15,7 +15,7 @@ def _require_tensor(value: Tensor, argument_name: str) -> None:
         raise TypeError(f"{argument_name} must be a Tensor")
 
 
-def _same_engine(*tensors: Tensor):
+def _same_engine(*tensors: Tensor) -> TensorEngine | None:
     """Require every operand to share one explicit engine owner."""
     engine = tensors[0].engine
     if any(tensor.engine is not engine for tensor in tensors[1:]):
