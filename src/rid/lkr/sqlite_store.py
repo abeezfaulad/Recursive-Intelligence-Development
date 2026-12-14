@@ -1155,12 +1155,15 @@ class SQLiteKnowledgeStore:
         This is a persistence and decision-recomputation boundary, not a trusted
         statistical evaluator. It verifies reserved unit identities and
         recomputes the configured gate from the observations supplied by the
-        caller. It cannot prove that those observations came from the declared
-        sampling units or that candidate/predecessor losses were honestly
-        evaluated and correctly paired. Direct callers must not treat this API
-        as independent provenance or pairing verification; cumulative-retention
-        workflows must perform those checks in RIDFramework and still require
-        an externally controlled evaluator/provenance boundary.
+        caller. When a cumulative-retention policy is frozen in the round
+        configuration, it also reconstructs candidate-minus-predecessor
+        differences from the raw paired arrays, checks their IDs against the
+        reserved old-task unit set, and verifies the appended ledger against
+        the committed state and sample manifest. It still cannot prove that
+        those arrays were actually measured on the declared units or that the
+        evaluator/source was honest. Direct callers must not treat this API as
+        independent provenance or evaluator verification; an externally
+        controlled evaluation/data-pipeline boundary remains necessary.
         """
         from rid.core.evaluation import CandidateEvaluation
         from .store import ConcurrentKnowledgeUpdate
