@@ -1,6 +1,7 @@
 """Tests for TensorEngine-owned persistent and autodiff tensor allocations."""
 
 import gc
+from builtins import sum as builtin_sum
 
 import pytest
 
@@ -116,9 +117,12 @@ def test_all_native_operation_families_preserve_engine_ownership():
         matmul(matrix_left, matrix_right),
     )
     assert all(output.engine is engine for output in outputs)
-    assert engine.memory_snapshot()["persistent"] == 16 * 2 + sum(
-        output.numel * 8 for output in outputs
+    input_bytes = builtin_sum(
+        tensor.numel * 8
+        for tensor in (matrix_left, matrix_right, vector_left, vector_right)
     )
+    output_bytes = builtin_sum(output.numel * 8 for output in outputs)
+    assert engine.memory_snapshot()["persistent"] == input_bytes + output_bytes
 
 
 def test_autograd_gradient_tensors_are_charged_to_autodiff_category():
