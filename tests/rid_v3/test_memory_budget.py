@@ -4,7 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from prototypes.rid_v3.memory import AllocationCategory, MemoryBudget
+from prototypes.rid_v3.memory import AllocationCategory, MemoryBudget, Reservation
 
 
 def test_reservation_is_pending_until_committed():
@@ -21,6 +21,13 @@ def test_reservation_is_pending_until_committed():
     assert snapshot["persistent"] == 24
     assert snapshot["total"] == 24
     token.release()
+    assert budget.snapshot()["total"] == 0
+
+
+def test_reservations_can_only_be_created_by_the_budget_factory():
+    budget = MemoryBudget(10)
+    with pytest.raises(TypeError, match="MemoryBudget.reserve"):
+        Reservation(budget, 5)
     assert budget.snapshot()["total"] == 0
 
 
@@ -138,6 +145,45 @@ def test_concurrent_commit_and_release_have_one_valid_terminal_state():
         assert token.state == "released"
         assert snapshot["total"] == 0
         assert outcomes.count("committed") + outcomes.count("released") == 2
+
+
+def test_context_exit_and_commit_race_preserves_one_consistent_lifecycle():
+    from threading import Barrier
+
+    for _ in range(50):
+        budget = MemoryBudget(10)
+        token = budget.reserve(10)
+        token.__enter__()
+        barrier = Barrier(2)
+
+        def commit():
+            barrier.wait()
+            try:
+                token.commit(AllocationCategory.PERSISTENT)
+                return "committed"
+            except RuntimeError:
+                return "released"
+
+        def exit_context():
+            barrier.wait()
+            token.__exit__(None, None, None)
+
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            commit_result = executor.submit(commit)
+            exit_result = executor.submit(exit_context)
+            result = commit_result.result()
+            exit_result.result()
+
+        snapshot = budget.snapshot()
+        if result == "committed":
+            assert token.state == "committed"
+            assert snapshot["persistent"] == 10
+            assert snapshot["pending"] == 0
+            token.release()
+        else:
+            assert token.state == "released"
+            assert snapshot["total"] == 0
+        assert budget.snapshot()["total"] == 0
 
 
 def test_reservation_cannot_be_committed_through_another_budget():
