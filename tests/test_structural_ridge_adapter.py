@@ -1,5 +1,7 @@
 import inspect
 import json
+from decimal import Decimal
+from math import sqrt
 
 import pytest
 
@@ -165,4 +167,17 @@ def test_adapter_emits_stability_certificate_for_one_shared_support_batch():
     assert result["continuous_candidate_id"] == edited.candidate_id
     assert result["reference_candidate_id"] == no_change.candidate_id
     assert len(result["support_ids_sha256"]) == 64
-    assert float(result["coefficient_distance_upper"]) >= 0.0
+    assert Decimal(result["coefficient_distance_upper"]) >= 0
+
+    from rid.adapt import RidgeFewShotRegressor
+
+    continuous_x = adapter._model_inputs(adapter.materialize(edited), support)
+    reference_x = adapter._model_inputs(adapter.materialize(no_change), support)
+    continuous_fit = RidgeFewShotRegressor(adapter.alpha).fit(continuous_x, support.targets)
+    reference_fit = RidgeFewShotRegressor(adapter.alpha).fit(reference_x, support.targets)
+    observed = sqrt(sum(
+        (left - right) ** 2
+        for left, right in zip(continuous_fit.coef_, reference_fit.coef_)
+    ))
+    assert Decimal(str(observed)) <= Decimal(result["coefficient_distance_upper"])
+
