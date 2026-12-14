@@ -740,7 +740,7 @@ class RIDFramework:
                 next_state = dict(current_state)
                 next_state.update(patch)
                 manifest_payload = json.dumps(
-                    sorted(sample_units), separators=(",", ":"), ensure_ascii=False
+                    list(sample_units), separators=(",", ":"), ensure_ascii=False
                 )
                 sample_manifest_digest = hashlib.sha256(manifest_payload.encode("utf-8")).hexdigest()
                 updated_state = append_retention_record(
