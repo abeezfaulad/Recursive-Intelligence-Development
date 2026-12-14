@@ -128,6 +128,8 @@ This is an empirical question. No software test, synthetic recovery result, cond
 | EXP-14 | **Observable-only neural supervision** | Compare neural proposal/scorer training using only observable information with the privileged simulator-target arm described in the recovered results. Keep the privileged-target results explicitly labelled as such; they do not establish observable-only learning. |
 | EXP-15 | **Independent replication and cross-domain validation** | Only after S1 and the mechanism/retention gates pass, replicate on an independently sourced domain with a separately reviewed protocol. Do not start a second dataset programme merely to add breadth. |
 
+| LANG-01 | **Full Rust/TypeScript five-module parity** | The PDF proposes extending Rust and TypeScript beyond finite-set FLIS. Record the current Rust/TypeScript finite-set kernels as limited prototypes; defer broader language packages and full five-module parity to RID v4 after V3's native computation contracts and package gates are complete. | **Gated/deferred to V4 — not V3 scope** |
+
 ### Essential baseline families from the compendium
 
 The baseline inventory must include, where applicable:
@@ -207,7 +209,7 @@ V3 continues on its own dependency-ordered path:
 - Revisit FLIS/structural research integration only when the relevant mathematical and empirical interfaces are precise.
 - Do not start another language port or a broad neural/backend expansion to compensate for an unvalidated research hypothesis. RID v4 multilingual packages remain a later programme after V3 foundation gates.
 
-The V3 roadmap remains authoritative for V3 engineering sequencing. This register is authoritative for the recovered compendium's mathematical, FLIS, and scientific follow-ups.
+The V3 roadmap remains authoritative for V3 engineering sequencing. This register is authoritative for the recovered compendium's mathematical, FLIS, and scientific follow-ups. The PDF's suggestion to extend Rust/TypeScript to the full five-module contract is carried forward as a V4 multilingual-package objective, not an immediate V3 task.
 
 ---
 
