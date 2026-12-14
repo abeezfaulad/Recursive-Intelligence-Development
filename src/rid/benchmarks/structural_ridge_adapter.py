@@ -31,7 +31,10 @@ from rid.core.ridge_certificate import (
 def _finite(value: object, name: str) -> float:
     if isinstance(value, bool) or not isinstance(value, Real):
         raise ValueError(f"{name} must contain finite real numbers")
-    result = float(value)
+    try:
+        result = float(value)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"{name} must contain finite real numbers") from exc
     if not isfinite(result):
         raise ValueError(f"{name} must contain finite real numbers")
     return result
