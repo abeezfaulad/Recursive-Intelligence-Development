@@ -14,7 +14,7 @@ from weakref import ref
 from prototypes.rid_v3.memory import AllocationCategory
 from prototypes.rid_v3.tensor import Tensor, _Float64Workspace
 
-VJP = Callable[[_Float64Workspace], tuple[_Float64Workspace, ...]]
+VJP = Callable[[_Float64Workspace], tuple[_Float64Workspace | None, ...]]
 
 _Key = TypeVar("_Key")
 _Value = TypeVar("_Value")
@@ -181,12 +181,7 @@ def _backward_locked(
     *,
     retain_graph: bool = False,
 ) -> None:
-    """Accumulate first-order gradients from a scalar output.
-
-    Non-scalar outputs require an explicit gradient tensor of identical shape.
-    Graph nodes are released after backward unless retain_graph=True.
-    """
-    global _GRADIENTS
+    """Validate and execute a first-order backward pass with deterministic seed cleanup."""
     if not isinstance(output, Tensor):
         raise TypeError("output must be a Tensor")
     if type(retain_graph) is not bool:
@@ -216,64 +211,99 @@ def _backward_locked(
             (grad_output._read_flat(index) for index in range(grad_output.numel)),
         )
 
+    try:
+        _accumulate_backward(output, seed, retain_graph=retain_graph)
+    finally:
+        seed.release()
+
+
+def _accumulate_backward(
+    output: Tensor,
+    seed: _Float64Workspace,
+    *,
+    retain_graph: bool,
+) -> None:
+    """Execute graph traversal and gradient publication, releasing all scratch buffers."""
+    global _GRADIENTS
     order: list[Tensor] = []
     visited: set[Tensor] = set()
     stack: list[tuple[Tensor, bool]] = [(output, False)]
-    while stack:
-        current, expanded = stack.pop()
-        if expanded:
-            order.append(current)
-            continue
-        if current in visited:
-            continue
-        visited.add(current)
-        stack.append((current, True))
-        with _REGISTRY_LOCK:
-            node = _NODES.get(current)
-        if node is not None:
-            for parent in reversed(node.parents):
-                if parent not in visited:
-                    stack.append((parent, False))
-
     accumulated: dict[Tensor, _Float64Workspace] = {output: seed}
-    for current in reversed(order):
-        upstream = accumulated.get(current)
-        if upstream is None:
-            continue
-        with _REGISTRY_LOCK:
-            node = _NODES.get(current)
-        if node is None:
-            continue
-        contributions = node.vjp(upstream)
-        if len(contributions) != len(node.parents):
-            raise RuntimeError("autograd VJP returned an invalid parent count")
-        for parent, contribution in zip(node.parents, contributions, strict=True):
-            if not parent.requires_grad:
-                continue
-            if (
-                not isinstance(contribution, _Float64Workspace)
-                or contribution._engine is not parent.engine
-                or len(contribution) != parent.numel
-            ):
-                raise RuntimeError("autograd VJP returned an invalid packed gradient workspace")
-            target = accumulated.get(parent)
-            if target is None:
-                accumulated[parent] = contribution
-            else:
-                for index, value in enumerate(contribution):
-                    target[index] += value
-        # Drop unused duplicate-parent contributions before the next node's
-        # VJP allocates additional temporary workspaces.
-        if node.parents:
-            del parent, contribution
-        del contributions
-
-    # Prepare every replacement gradient before mutating the gradient registry.
-    # Allocation or validation failure therefore cannot partially commit a
-    # backward pass's gradient accumulation.
+    contributions: tuple[_Float64Workspace, ...] = ()
     pending_gradients: dict[Tensor, Tensor] = {}
     next_gradients: _LockedWeakKeyDictionary[Tensor, Tensor] | None = None
+
     try:
+        while stack:
+            current, expanded = stack.pop()
+            if expanded:
+                order.append(current)
+                continue
+            if current in visited:
+                continue
+            visited.add(current)
+            stack.append((current, True))
+            with _REGISTRY_LOCK:
+                node = _NODES.get(current)
+            if node is not None:
+                for parent in reversed(node.parents):
+                    if parent not in visited:
+                        stack.append((parent, False))
+
+        for current in reversed(order):
+            upstream = accumulated.get(current)
+            if upstream is None:
+                continue
+            with _REGISTRY_LOCK:
+                node = _NODES.get(current)
+            if node is None:
+                continue
+            contributions = node.vjp(upstream)
+            if not isinstance(contributions, tuple):
+                raise RuntimeError("autograd VJP must return a tuple of packed workspaces")
+            if len(contributions) != len(node.parents):
+                raise RuntimeError("autograd VJP returned an invalid parent count")
+            workspace_contributions = [
+                item for item in contributions if item is not None
+            ]
+            contribution_ids = {id(item) for item in workspace_contributions}
+            if len(contribution_ids) != len(workspace_contributions):
+                raise RuntimeError("autograd VJP must return distinct workspace buffers")
+            live_workspace_ids = {id(item) for item in accumulated.values()}
+            if contribution_ids & live_workspace_ids:
+                raise RuntimeError(
+                    "autograd VJP must return new workspace buffers, not alias live gradients"
+                )
+
+            for parent, contribution in zip(node.parents, contributions, strict=True):
+                if not parent.requires_grad:
+                    if contribution is not None:
+                        raise RuntimeError(
+                            "autograd VJP must return None for a non-differentiable parent"
+                        )
+                    continue
+                if (
+                    not isinstance(contribution, _Float64Workspace)
+                    or contribution._engine is not parent.engine
+                    or len(contribution) != parent.numel
+                ):
+                    raise RuntimeError(
+                        "autograd VJP must return a valid workspace for each differentiable parent"
+                    )
+
+                target = accumulated.get(parent)
+                if target is None:
+                    accumulated[parent] = contribution
+                else:
+                    for index, value in enumerate(contribution):
+                        target[index] += value
+                    contribution.release()
+
+            # Every contribution is now either owned by accumulated or released.
+            contributions = ()
+
+        # Prepare every replacement gradient before mutating the gradient registry.
+        # Allocation or validation failure cannot partially commit a backward pass.
         for tensor, values in accumulated.items():
             if tensor.requires_grad:
                 with _REGISTRY_LOCK:
@@ -291,27 +321,33 @@ def _backward_locked(
                         _allocation_category=AllocationCategory.AUTODIFF,
                     )
 
-        # Build the complete replacement registry off to the side. Only the
-        # final module-level reference assignment commits the transaction.
+        # Copy, update, and publication are one registry transaction so
+        # different engines cannot overwrite each other's gradient updates.
         with _REGISTRY_LOCK:
             next_gradients = _GRADIENTS.copy()
             next_gradients.update(pending_gradients)
-            # Copy, update, and publication are one registry transaction.
-            # Engines have distinct per-engine locks, so splitting this swap
-            # would allow concurrent engines to overwrite each other's updates.
             _GRADIENTS = next_gradients
+            next_gradients = None
+
+        if not retain_graph:
+            with _REGISTRY_LOCK:
+                for tensor in order:
+                    if tensor in _NODES:
+                        _NODES.pop(tensor, None)
+                        _FREED.add(tensor)
     except BaseException:
-        # Drop every not-yet-published gradient immediately. This releases
-        # engine-managed reservations even when the caller retains the
-        # propagated exception and its traceback.
+        # Drop every unpublished gradient immediately, including when callers
+        # retain this exception's traceback.
         pending_gradients.clear()
         if next_gradients is not None:
             next_gradients.clear()
         raise
-
-    if not retain_graph:
-        with _REGISTRY_LOCK:
-            for tensor in order:
-                if tensor in _NODES:
-                    _NODES.pop(tensor, None)
-                    _FREED.add(tensor)
+    finally:
+        # Explicit release is independent of Python finalizer timing and clears
+        # the packed payload even if a traceback still retains local variables.
+        for workspace in accumulated.values():
+            workspace.release()
+        if isinstance(contributions, (tuple, list)):
+            for contribution in contributions:
+                if isinstance(contribution, _Float64Workspace):
+                    contribution.release()

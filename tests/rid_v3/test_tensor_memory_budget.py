@@ -159,10 +159,10 @@ def test_gradient_allocation_failure_rolls_back_without_partial_commit():
     loss = sum(intermediate)
 
     assert engine.memory_snapshot()["persistent"] == 24
-    with pytest.raises(MemoryError):
+    with pytest.raises(MemoryError) as failure:
         loss.backward()
 
-    gc.collect()
+    assert failure.value.__traceback__ is not None
     snapshot = engine.memory_snapshot()
     assert variable.grad is None
     assert intermediate.grad is None
@@ -179,10 +179,10 @@ def test_backward_temporary_workspace_exhaustion_rolls_back_without_gradients():
     intermediate = multiply(variable, variable)
     loss = sum(intermediate)
 
-    with pytest.raises(MemoryError):
+    with pytest.raises(MemoryError) as failure:
         loss.backward()
 
-    gc.collect()
+    assert failure.value.__traceback__ is not None
     snapshot = engine.memory_snapshot()
     assert variable.grad is None
     assert intermediate.grad is None
@@ -331,11 +331,11 @@ def test_vjp_failure_releases_temporary_buffers_and_preserves_graph():
         raise ArithmeticError("injected workspace VJP failure")
 
     autograd._NODES[loss] = autograd._Node(node.parents, failing_vjp)
-    with pytest.raises(ArithmeticError, match="workspace VJP failure"):
+    with pytest.raises(ArithmeticError, match="workspace VJP failure") as failure:
         loss.backward()
     autograd._NODES[loss] = node
-    gc.collect()
 
+    assert failure.value.__traceback__ is not None
     after_failure = engine.memory_snapshot()
     assert after_failure["temporary"] == 0
     assert after_failure["autodiff"] == 0
@@ -530,3 +530,259 @@ def test_independent_engines_publish_gradients_without_lost_updates():
             gradients = list(executor.map(publish, range(workers)))
 
         assert gradients == [2.0 * (index + 1) for index in range(workers)]
+
+
+def test_workspace_explicit_release_is_idempotent_and_rejects_further_access():
+    engine = TensorEngine(32)
+    workspace = _Float64Workspace.from_values(engine, 2, [1.0, 2.0])
+    assert engine.memory_snapshot()["temporary"] == 16
+
+    workspace.release()
+    workspace.release()
+
+    snapshot = engine.memory_snapshot()
+    assert snapshot["temporary"] == 0
+    assert snapshot["total"] == 0
+    with pytest.raises(RuntimeError, match="released"):
+        len(workspace)
+    with pytest.raises(RuntimeError, match="released"):
+        workspace[0]
+
+
+def test_matmul_vjp_releases_first_workspace_when_second_allocation_fails():
+    engine = TensorEngine(208)
+    left = engine.tensor(
+        [1.0, 2.0, 3.0, 4.0], (2, 2), requires_grad=True
+    )
+    right = engine.tensor(
+        [5.0, 6.0, 7.0, 8.0], (2, 2), requires_grad=True
+    )
+    output = matmul(left, right)
+    seed = engine.tensor([1.0, 1.0, 1.0, 1.0], (2, 2))
+
+    with pytest.raises(MemoryError) as failure:
+        output.backward(seed)
+
+    assert failure.value.__traceback__ is not None
+    snapshot = engine.memory_snapshot()
+    assert snapshot["persistent"] == 128
+    assert snapshot["autodiff"] == 0
+    assert snapshot["temporary"] == 0
+    assert snapshot["pending"] == 0
+    assert left.grad is None
+    assert right.grad is None
+
+
+def test_vjp_rejects_aliased_parent_workspaces_and_releases_them():
+    from prototypes.rid_v3 import autograd
+
+    engine = TensorEngine(128)
+    left = engine.tensor([2.0], (), requires_grad=True)
+    right = engine.tensor([3.0], (), requires_grad=True)
+    output = add(left, right)
+    original = autograd._NODES[output]
+    shared = _Float64Workspace.zeros(engine, 1)
+    autograd._NODES[output] = autograd._Node(
+        original.parents,
+        lambda _upstream: (shared, shared),
+    )
+
+    with pytest.raises(RuntimeError, match="distinct workspace buffers") as failure:
+        output.backward()
+
+    autograd._NODES[output] = original
+    assert failure.value.__traceback__ is not None
+    snapshot = engine.memory_snapshot()
+    assert snapshot["temporary"] == 0
+    assert snapshot["autodiff"] == 0
+    assert snapshot["pending"] == 0
+    assert left.grad is None
+    assert right.grad is None
+    with pytest.raises(RuntimeError, match="released"):
+        shared[0]
+
+
+
+def test_vjp_rejects_aliasing_an_existing_live_upstream_workspace():
+    from prototypes.rid_v3 import autograd
+
+    engine = TensorEngine(128)
+    variable = engine.tensor([2.0], (), requires_grad=True)
+    output = negate(variable)
+    original = autograd._NODES[output]
+    autograd._NODES[output] = autograd._Node(
+        original.parents,
+        lambda upstream: (upstream,),
+    )
+
+    with pytest.raises(RuntimeError, match="alias live gradients") as failure:
+        output.backward()
+
+    autograd._NODES[output] = original
+    assert failure.value.__traceback__ is not None
+    snapshot = engine.memory_snapshot()
+    assert snapshot["temporary"] == 0
+    assert snapshot["autodiff"] == 0
+    assert snapshot["pending"] == 0
+    assert variable.grad is None
+
+
+def test_binary_vjp_skips_workspace_for_non_differentiable_parent(monkeypatch):
+    engine = TensorEngine(256)
+    variable = engine.tensor([2.0], (), requires_grad=True)
+    constant = engine.tensor([3.0], ())
+    output = multiply(variable, constant)
+
+    created_sizes = []
+    original = _Float64Workspace.from_values
+
+    def track_workspace(cls, owner, size, values):
+        created_sizes.append(size)
+        return original(owner, size, values)
+
+    monkeypatch.setattr(
+        _Float64Workspace,
+        "from_values",
+        classmethod(track_workspace),
+    )
+    output.backward()
+
+    # One workspace is the scalar seed; only the differentiable parent gets
+    # a second workspace. The constant's unused gradient is not materialized.
+    assert created_sizes == [1, 1]
+    assert variable.grad.item() == 3.0
+    assert constant.grad is None
+    snapshot = engine.memory_snapshot()
+    assert snapshot["temporary"] == 0
+    assert snapshot["pending"] == 0
+
+
+def test_workspace_iterator_cannot_read_payload_after_release():
+    engine = TensorEngine(32)
+    workspace = _Float64Workspace.from_values(engine, 2, [7.0, 9.0])
+    iterator = iter(workspace)
+
+    assert next(iterator) == 7.0
+    workspace.release()
+
+    with pytest.raises(RuntimeError, match="released"):
+        next(iterator)
+    assert engine.memory_snapshot()["temporary"] == 0
+
+
+def test_dot_vjp_skips_buffer_for_frozen_parent():
+    engine = TensorEngine(256)
+    trainable = engine.tensor([2.0, 3.0], (2,), requires_grad=True)
+    frozen = engine.tensor([4.0, 5.0], (2,))
+    loss = dot(trainable, frozen)
+
+    loss.backward()
+
+    assert trainable.grad.to_flat_list() == [4.0, 5.0]
+    assert frozen.grad is None
+    snapshot = engine.memory_snapshot()
+    assert snapshot["temporary"] == 0
+    assert snapshot["pending"] == 0
+
+
+def test_matmul_vjp_skips_buffer_for_frozen_parent():
+    engine = TensorEngine(512)
+    trainable = engine.tensor(
+        [1.0, 2.0, 3.0, 4.0], (2, 2), requires_grad=True
+    )
+    frozen = engine.tensor([5.0, 6.0, 7.0, 8.0], (2, 2))
+    output = matmul(trainable, frozen)
+    seed = engine.tensor([1.0, 1.0, 1.0, 1.0], (2, 2))
+
+    output.backward(seed)
+
+    assert trainable.grad.to_flat_list() == [11.0, 15.0, 11.0, 15.0]
+    assert frozen.grad is None
+    snapshot = engine.memory_snapshot()
+    assert snapshot["temporary"] == 0
+    assert snapshot["pending"] == 0
+
+
+@pytest.mark.parametrize(
+    ("operation", "expected_gradient"),
+    [
+        (subtract, [-1.0, -1.0]),
+        (divide, [-1.25, -0.5]),
+    ],
+)
+def test_binary_vjp_allocates_only_right_trainable_parent_workspace(
+    operation, expected_gradient
+):
+    engine = TensorEngine(256)
+    frozen_left = engine.tensor([5.0, 8.0], (2,))
+    trainable_right = engine.tensor([2.0, 4.0], (2,), requires_grad=True)
+    loss = sum(operation(frozen_left, trainable_right))
+
+    loss.backward()
+
+    assert frozen_left.grad is None
+    assert trainable_right.grad.to_flat_list() == expected_gradient
+    snapshot = engine.memory_snapshot()
+    assert snapshot["temporary"] == 0
+    assert snapshot["pending"] == 0
+    # The scalar loss retains its own one-element gradient (8 bytes) in
+    # addition to the trainable parent gradient (16 bytes).
+    assert snapshot["autodiff"] == 24
+
+
+def test_vjp_rejects_workspace_for_non_differentiable_parent_and_releases_it():
+    from prototypes.rid_v3 import autograd
+
+    engine = TensorEngine(128)
+    trainable = engine.tensor([2.0], (), requires_grad=True)
+    frozen = engine.tensor([3.0], ())
+    output = add(trainable, frozen)
+    original = autograd._NODES[output]
+    unwanted = _Float64Workspace.zeros(engine, 1)
+    autograd._NODES[output] = autograd._Node(
+        original.parents,
+        lambda _upstream: (_Float64Workspace.zeros(engine, 1), unwanted),
+    )
+
+    with pytest.raises(RuntimeError, match="must return None") as failure:
+        output.backward()
+
+    autograd._NODES[output] = original
+    assert failure.value.__traceback__ is not None
+    snapshot = engine.memory_snapshot()
+    assert snapshot["temporary"] == 0
+    assert snapshot["autodiff"] == 0
+    assert snapshot["pending"] == 0
+    with pytest.raises(RuntimeError, match="released"):
+        unwanted[0]
+
+
+def test_dot_vjp_skips_buffer_for_frozen_left_parent():
+    engine = TensorEngine(256)
+    frozen = engine.tensor([4.0, 5.0], (2,))
+    trainable = engine.tensor([2.0, 3.0], (2,), requires_grad=True)
+    loss = dot(frozen, trainable)
+
+    loss.backward()
+
+    assert frozen.grad is None
+    assert trainable.grad.to_flat_list() == [4.0, 5.0]
+    assert engine.memory_snapshot()["temporary"] == 0
+
+
+def test_matmul_vjp_skips_buffer_for_frozen_left_parent():
+    engine = TensorEngine(512)
+    frozen = engine.tensor([1.0, 2.0, 3.0, 4.0], (2, 2))
+    trainable = engine.tensor(
+        [5.0, 6.0, 7.0, 8.0], (2, 2), requires_grad=True
+    )
+    output = matmul(frozen, trainable)
+    seed = engine.tensor([1.0, 1.0, 1.0, 1.0], (2, 2))
+
+    output.backward(seed)
+
+    assert frozen.grad is None
+    assert trainable.grad.to_flat_list() == [4.0, 4.0, 6.0, 6.0]
+    snapshot = engine.memory_snapshot()
+    assert snapshot["temporary"] == 0
+    assert snapshot["pending"] == 0

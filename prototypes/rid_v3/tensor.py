@@ -124,7 +124,7 @@ class TensorEngine:
 class _Float64Workspace:
     """Internal packed float64 scratch buffer with temporary-budget ownership."""
 
-    __slots__ = ("_values", "_engine", "_reservation")
+    __slots__ = ("_values", "_engine", "_reservation", "_released")
 
     def __init__(
         self,
@@ -157,6 +157,7 @@ class _Float64Workspace:
         self._engine = engine
         self._values = array.array("d")
         self._reservation = None
+        self._released = False
         reservation = engine.memory_budget.reserve(size * _FLOAT64_BYTES) if engine else None
         self._reservation = reservation
         try:
@@ -211,25 +212,47 @@ class _Float64Workspace:
     ) -> _Float64Workspace:
         return cls(engine, size, values=values)
 
+    def _ensure_open(self) -> None:
+        if getattr(self, "_released", True):
+            raise RuntimeError("workspace has been released")
+
     def copy(self) -> _Float64Workspace:
+        self._ensure_open()
         return type(self).from_values(self._engine, len(self), self._values)
 
+    def release(self) -> None:
+        """Release payload and accounting immediately; repeated calls are safe."""
+        if getattr(self, "_released", True):
+            return
+        reservation = self._reservation
+        # Drop the packed payload before releasing its logical-byte reservation.
+        self._values = None
+        if reservation is not None:
+            reservation.release()
+        self._reservation = None
+        self._released = True
+
     def __len__(self) -> int:
+        self._ensure_open()
         return len(self._values)
 
     def __iter__(self):
-        return iter(self._values)
+        self._ensure_open()
+        for index in range(len(self._values)):
+            # Resolve each element through __getitem__ so an iterator created
+            # before release cannot keep reading the old packed payload.
+            yield self[index]
 
     def __getitem__(self, index):
+        self._ensure_open()
         return self._values[index]
 
     def __setitem__(self, index, value) -> None:
+        self._ensure_open()
         self._values[index] = value
 
     def __del__(self) -> None:
-        reservation = getattr(self, "_reservation", None)
-        if reservation is not None:
-            reservation.release()
+        self.release()
 
 
 class _TensorAllocation:
