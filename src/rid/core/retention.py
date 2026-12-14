@@ -154,7 +154,7 @@ def append_retention_record(
     if isinstance(committed_version, bool) or not isinstance(committed_version, int) or committed_version < 1:
         raise ValueError("committed_version must be a positive integer")
     if isinstance(predecessor_version, bool) or not isinstance(predecessor_version, int) or predecessor_version != committed_version - 1:
-        raise ValueError("predecessor_version must equal committed_version - 1")
+        raise ValueError("predecessor_version must identify the immediately preceding version (committed_version - 1)")
 
     existing = state.get(LEDGER_KEY)
     if existing is None:
