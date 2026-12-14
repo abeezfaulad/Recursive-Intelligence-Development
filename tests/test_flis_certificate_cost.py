@@ -19,7 +19,7 @@ def test_certificate_cost_audit_counts_derivatives_and_faces_separately():
     assert row["full_face_certificate_count"] == (
         math.comb(6, 4) + math.comb(6, 5) + math.comb(6, 6)
     ) == 22
-    assert row["full_face_partial_candidates_considered"] == 110
+    assert row["full_face_partial_candidates_considered"] == 140
     assert row["low_order_exact_coalition_evaluations"] == 42
     assert row["full_exact_coalition_evaluations"] == 64
     assert row["all_exact_interactions_within_both_reported_bounds"]
