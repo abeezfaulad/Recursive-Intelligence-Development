@@ -284,15 +284,15 @@ def test_error_components_remain_separate_and_sampling_interval_is_labeled():
     sampling_lower, sampling_upper = result.sampling_interval(key_tuple)
     assert sampling_lower < deterministic_lower
     assert sampling_upper > deterministic_upper
+    deterministic_components = (
+        result.truncation_error_bounds[key]
+        + result.derivative_estimation_error_bounds[key]
+        + result.measurement_error_bounds[key]
+        + result.distribution_shift_allowances[key]
+    )
+    assert result.absolute_error_bounds[key] >= deterministic_components
     assert result.absolute_error_bounds[key] < (
-        result.truncation_error_bounds[key]
-        + result.measurement_error_bounds[key]
-        + result.distribution_shift_allowances[key]
-        + result.sampling_uncertainty_bounds[key]
-    ) or result.absolute_error_bounds[key] >= (
-        result.truncation_error_bounds[key]
-        + result.measurement_error_bounds[key]
-        + result.distribution_shift_allowances[key]
+        deterministic_components + result.sampling_uncertainty_bounds[key]
     )
     report = audit_flis_approximation(result)
     assert report["sampling_components_checked"] == 1
