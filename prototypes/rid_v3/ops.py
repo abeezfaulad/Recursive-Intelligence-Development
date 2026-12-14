@@ -15,6 +15,14 @@ def _require_tensor(value: Tensor, argument_name: str) -> None:
         raise TypeError(f"{argument_name} must be a Tensor")
 
 
+def _same_engine(*tensors: Tensor):
+    """Require every operand to share one explicit engine owner."""
+    engine = tensors[0].engine
+    if any(tensor.engine is not engine for tensor in tensors[1:]):
+        raise ValueError("tensor operands must belong to the same TensorEngine")
+    return engine
+
+
 def _same_shape(left: Tensor, right: Tensor, operation: str) -> None:
     if left.shape != right.shape:
         raise ValueError(
@@ -28,12 +36,14 @@ def _binary(
     _require_tensor(left, "left")
     _require_tensor(right, "right")
     _same_shape(left, right, operation)
+    engine = _same_engine(left, right)
     left_values = left.to_flat_list()
     right_values = right.to_flat_list()
     result = Tensor.from_flat(
         (function(a, b) for a, b in zip(left_values, right_values, strict=True)),
         left.shape,
         requires_grad=left.requires_grad or right.requires_grad,
+        engine=engine,
     )
     if result.requires_grad:
         record_operation(
@@ -99,6 +109,7 @@ def negate(tensor: Tensor) -> Tensor:
     result = Tensor.from_flat(
         (-value for value in values), tensor.shape,
         requires_grad=tensor.requires_grad,
+        engine=tensor.engine,
     )
     if result.requires_grad:
         record_operation(result, (tensor,), lambda g: ([-value for value in g],))
@@ -144,6 +155,7 @@ def _reduce(tensor: Tensor, axis: int | None, keepdims: bool, mean: bool) -> Ten
     if type(keepdims) is not bool:
         raise TypeError("keepdims must be a boolean")
     values = tensor.to_flat_list()
+    engine = tensor.engine
     if axis is None:
         if mean and tensor.numel == 0:
             raise ValueError("mean of an empty tensor is undefined")
@@ -153,7 +165,10 @@ def _reduce(tensor: Tensor, axis: int | None, keepdims: bool, mean: bool) -> Ten
         result_values = [total / tensor.numel] if mean else [total]
         result_shape = (1,) * tensor.rank if keepdims else ()
         result = Tensor.from_flat(
-            result_values, result_shape, requires_grad=tensor.requires_grad
+            result_values,
+            result_shape,
+            requires_grad=tensor.requires_grad,
+            engine=engine,
         )
         if result.requires_grad:
             divisor = tensor.numel if mean else 1
@@ -187,7 +202,10 @@ def _reduce(tensor: Tensor, axis: int | None, keepdims: bool, mean: bool) -> Ten
             yield total / reduced_size if mean else total
 
     result = Tensor.from_flat(
-        output_values(), result_shape, requires_grad=tensor.requires_grad
+        output_values(),
+        result_shape,
+        requires_grad=tensor.requires_grad,
+        engine=engine,
     )
     if result.requires_grad:
         divisor = reduced_size if mean else 1
@@ -228,13 +246,17 @@ def dot(left: Tensor, right: Tensor) -> Tensor:
         raise ValueError("dot requires two rank-one tensors")
     if left.shape != right.shape:
         raise ValueError("dot requires vectors with equal lengths")
+    engine = _same_engine(left, right)
     a = left.to_flat_list()
     b = right.to_flat_list()
     total = 0.0
     for x, y in zip(a, b, strict=True):
         total += x * y
     result = Tensor.from_flat(
-        [total], (), requires_grad=left.requires_grad or right.requires_grad
+        [total],
+        (),
+        requires_grad=left.requires_grad or right.requires_grad,
+        engine=engine,
     )
     if result.requires_grad:
         record_operation(
@@ -260,6 +282,7 @@ def matmul(left: Tensor, right: Tensor) -> Tensor:
             "matmul inner dimensions must match; "
             f"got {left.shape} and {right.shape}"
         )
+    engine = _same_engine(left, right)
     a, b = left.to_flat_list(), right.to_flat_list()
     def output_values():
         for row in range(rows):
@@ -269,8 +292,10 @@ def matmul(left: Tensor, right: Tensor) -> Tensor:
                     total += a[row * inner_left + inner] * b[inner * columns + column]
                 yield total
     result = Tensor.from_flat(
-        output_values(), (rows, columns),
+        output_values(),
+        (rows, columns),
         requires_grad=left.requires_grad or right.requires_grad,
+        engine=engine,
     )
     if result.requires_grad:
         def matmul_vjp(upstream):
