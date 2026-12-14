@@ -397,7 +397,7 @@ class RIDFramework:
                 else repr(float(configuration["cumulative_retention_budget"]))
             ),
             "retention_reference_id": configuration["retention_reference_id"],
-            "retention_estimand_digest": configuration["retention_estimand_digest"],
+            "retention_estimand_digest": configuration.get("retention_estimand_digest"),
             "candidate_commit_transform": callable_identity(
                 configuration["candidate_commit_transform"]
             ),
