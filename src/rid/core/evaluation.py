@@ -29,10 +29,10 @@ def _sequential_net_gain_lower(
 ) -> float:
     """Round the sequential net-gain expression toward negative infinity."""
     exact = (
-        Fraction.from_float(future_gain_lcb)
-        - Fraction.from_float(retention_weight)
-        * Fraction.from_float(old_task_damage_ucb)
-        - Fraction.from_float(candidate_cost)
+        Fraction.from_float(float(future_gain_lcb))
+        - Fraction.from_float(float(retention_weight))
+        * Fraction.from_float(float(old_task_damage_ucb))
+        - Fraction.from_float(float(candidate_cost))
     )
     try:
         result = float(exact)
