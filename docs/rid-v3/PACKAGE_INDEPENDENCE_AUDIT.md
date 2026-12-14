@@ -23,7 +23,7 @@ The dedicated RID V3 Distribution Isolation workflow:
 9. Blocks imports of V2 and prohibited numerical/ML frameworks through direct-import and importlib guards.
 10. Exercises tensor creation, operations, backward, failure cleanup, and engine-budget behavior from the installed package.
 
-The earlier PR #222 run is historical evidence only. The final integrated PR #244 candidate at exact head `55030a7de1e715c2b1887a639b88317948c9e4a5696e628d5b45f26d73820320` was independently verified by distribution-isolation workflow run [49357475898](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/49357475898), which passed on Python 3.10, 3.11, 3.12, and 3.13. A subsequent closeout commit changes the SQLite retry classifier and tests; it requires a fresh exact-head distribution-isolation run before its status can be carried forward.
+The earlier PR #222 run is historical evidence only. The final independently reviewed PR #244 candidate at exact head `55030a7de1e715c2b1887a639b88317948c9e4a5696e628d5b45f26d73820320` passed distribution-isolation run [49357475898](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/49357475898) on Python 3.10–3.13. The subsequent SQLite closeout candidate at exact head `8e72dc848ab71d7f6da10a2a2d0b6382692703f34191181f174e42e4a3a5e71b` also passed distribution-isolation run [49369794520](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/49369794520) on Python 3.10–3.13.
 
 ## 3. What this proves—and what it does not
 
@@ -37,11 +37,11 @@ The root V2 package retains its own base dependency and optional extras. The act
 
 Therefore:
 
-- V3 distribution independence: automated gate passed for PR #244 candidate `55030a7…` (run 49357475898); the later closeout candidate must rerun this workflow.
+- V3 distribution independence: automated gate passed for PR #244 reviewed candidate `55030a7…` (run 49357475898) and SQLite closeout candidate `8e72dc8…` (run 49369794520).
 - V2 active-source import inventory and declared-extra mapping: complete for the audited source snapshot.
 - V2 resolved dependency closure: complete for the recorded Linux x86_64 / CPython 3.11.18 audit environment; cross-platform/all-supported-Python lock coverage remains partial.
 - Stable V3 publication or release: not authorized.
 
 ## 5. Acceptance
 
-The V3 package-independence implementation gate has strong automated evidence. Independent package/supply-chain review is still required before acceptance. Phase 0 remains open with a CONDITIONAL PASS from the final independent AI technical review of PR #244 head `55030a7…`. The SQLite closeout changes and exact-head CI/re-review are still pending; this is not a release authorization or human specialist sign-off.
+The V3 package-independence implementation gate has strong automated evidence. Independent package/supply-chain review is still required before acceptance. Phase 0 remains open with a CONDITIONAL PASS from the final independent AI technical review of PR #244 head `55030a7…`. The SQLite closeout changes and all six exact-head workflows passed on `8e72dc8…`; focused independent re-review remains pending. This is not a release authorization or human specialist sign-off.
