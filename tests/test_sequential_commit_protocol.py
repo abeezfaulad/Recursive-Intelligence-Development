@@ -1226,6 +1226,7 @@ def test_sequential_per_task_retention_is_rejected_before_reservation_or_validat
         ("retention_budget", 10**10000),
         ("future_gain_bounds", (10**10000, 1.0)),
     ],
+    ids=["confidence-z", "retention-budget", "future-gain-bound"],
 )
 def test_sequential_decision_config_normalizes_oversized_integer_inputs(field, value):
     configuration = _decision_config(**{field: value})
