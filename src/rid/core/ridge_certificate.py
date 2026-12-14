@@ -7,7 +7,7 @@ or the scientific validity of the shared-support protocol.
 """
 from __future__ import annotations
 
-from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR, localcontext
+from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_EVEN, localcontext
 from math import isfinite
 from numbers import Real
 from typing import Sequence
