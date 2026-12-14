@@ -15,32 +15,32 @@ No clipping, normalization, or hidden feature transformation is introduced by th
 
 The implementation in `src/rid/adapt.py` minimizes
 
-[
+$$
 sum_{i=1}^{s}(y_i-langle w,x_iangle-b)^2+
 +\texttt{alpha}\|w\|_2^2,
-]
+$$
 
 where the intercept (b) is unregularized. When fitting with an intercept, it centers the support features and targets, solves for (w), then recovers (b).
 
 After centering, divide the implemented objective by (2s):
 
-[
+$$
 \frac{1}{2s}\|\widetilde Z w-\widetilde y\|_2^2+
 \frac{\texttt{alpha}}{2s}\|w\|_2^2.
-]
+$$
 
 This matches the M4 objective
 
-[
+$$
 F(w)=\frac{1}{2s}\|Zw-y\|_2^2+
 \frac{\lambda}{2}\|w\|_2^2
-]
+$$
 
 under the correspondence
 
-[
+$$
 \boxed{\lambda=\texttt{alpha}/s>0.}
-]
+$$
 
 The theorem's (Z) and (y) must therefore be the centered support design matrix and centered target vector when `fit_intercept=True`. With `fit_intercept=False`, use the uncentered inputs. This mapping must be stated whenever the M4 theorem is invoked for this adapter.
 
@@ -50,24 +50,24 @@ For a fixed support batch and two candidate structures, let (Z_c,Z_d) be the act
 
 The minimizer result in M4 §4.5 requires:
 
-[
-\|Z_c\|_2,\|Z_d\|_2\le B,qquad
-\|Z_c-Z_d\|_2\le\delta_Z,qquad
+$$
+\|Z_c\|_2,\|Z_d\|_2\le B,\qquad
+\|Z_c-Z_d\|_2\le\delta_Z,\qquad
 \|y\|_2\le Y,
-]
+$$
 
 and a bound (\|w_d^*\|_2\le W). With (s) support rows and (\lambda=\texttt{alpha}/s), define
 
-[
+$$
 \varepsilon_g=\frac{\delta_Z}{s}(2BW+Y).
-]
+$$
 
 Then the conditional theorem gives
 
-[
+$$
 \|w_c^*-w_d^*\|_2\le
 \frac{\varepsilon_g}{\lambda}.
-]
+$$
 
 The relevant implementation path is:
 - `src/rid/benchmarks/structural_ridge_adapter.py`: graph materialization, fixed-vocabulary graph features, sample/graph feature products, support-only fitting.
@@ -123,9 +123,9 @@ No runtime behavior was changed by this document. No experimental superiority or
 The earlier disposition above is historical and is superseded as to implementation availability.
 
 `src/rid/core/ridge_certificate.py` now implements an opt-in certificate for the M4 §4.5 minimizer bound. It accepts the paired, already-centered matrices and common centered labels. It computes Frobenius norm upper bounds with Decimal directed rounding and derives the reference minimizer bound using strong convexity:
-[
+$$
 \|w_d^*\|_2 \le \frac{\|Z_d\|_F\,\|y\|_2}{s\lambda}.
-]
+$$
 It then computes an upper bound for the coefficient distance using the M4 perturbation expression. Bounds are returned as decimal strings to avoid a final binary-float conversion rounding a bound downward.
 
 `StructuralRidgeAdapter.certify_stability_pair` constructs the two matrices from the same support batch and applies the same per-candidate feature centering and shared target centering as the ridge fit path.
@@ -144,14 +144,14 @@ Tests added:
 The minimizer perturbation bound alone concerns exact minimizers of the two centered ridge objectives. The adapter returns floating-point Cholesky solutions, so its implementation certificate now adds a residual-based bridge.
 
 For each computed coefficient vector (widehat w), the certificate evaluates
-[
+$$
 
 abla F(widehat w)=Z^T(Zwidehat w-y)/s+lambdawidehat w
-]
+$$
 as an exact rational expression over the exact rational values represented by the binary-float inputs. It obtains an upward-rounded Decimal bound (R) on the gradient norm and applies strong convexity:
-[
+$$
 |widehat w-w^*|_2le R/lambda.
-]
+$$
 The adapter adds the continuous and reference solver-error bounds to the exact-minimizer perturbation bound, using upward Decimal arithmetic. Thus its final `coefficient_distance_upper` is a bound on the distance between the two computed coefficient vectors, subject to the stated exact-input and solver correspondence.
 
 The certificate does **not** bound the recovered intercept or errors in upstream graph feature construction relative to an ideal-real model. The M4 coefficient theorem does not itself establish those quantities.
