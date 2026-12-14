@@ -219,3 +219,21 @@ sampling radius and records its caller-declared confidence level, method, and
 provenance; coverage remains conditional on the external procedure. Measurement
 and shift allowances are explicit caller assumptions, not automatically
 validated by RID.
+
+
+### Nonsmooth and smoothing regularity contracts
+
+The legacy approximation API assumes a valid classical C3 extension and uniform
+derivative certificates. It does not automatically treat ReLU objectives as
+C3. The optional FLISRegularityCertificate distinguishes:
+- certified smoothing, with a uniform objective-gap epsilon and an added
+  Boolean-corner mismatch radius 2^k epsilon per order-k interaction;
+- activation-region partitioning, with a direct per-interaction remainder and
+  an explicit boundary-handling declaration;
+- a direct nonsmooth theorem, with a direct per-interaction remainder.
+
+Direct nonsmooth routes require complete coverage of the requested interactions
+and cannot be mixed with C3 derivative certificates. Caller proof/provenance/
+review fields are metadata only. RID does not derive region partitions, prove
+nonsmooth theorems, or certify smoothing gaps for general neural/GNN models.
+See the [regularity contract and ReLU-square kink example](FLIS_FACE_LOCAL_REMAINDER.md#13-regularity-contract-classical-c3-smoothing-and-nonsmooth-objectives).
