@@ -8,21 +8,21 @@
 
 Fix one retention estimand (J_O(S)), defined by an unchanged old-task reference distribution, episode/sampling design, adaptation procedure, and loss. For consecutive committed states (S_{t-1},S_t), define the true increment
 
-[
+$$
 r_t=J_O(S_t)-J_O(S_{t-1}).
-]
+$$
 
 Then for every finite (T),
 
-[
+$$
 J_O(S_T)-J_O(S_0)=\sum_{t=1}^{T}r_t.
-]
+$$
 
 If each supplied (b_t) is in fact an upper bound on that exact increment, (r_t\le b_t), then
 
-[
+$$
 J_O(S_T)-J_O(S_0)\le\sum_{t=1}^{T}b_t.
-]
+$$
 
 This is an exact finite telescoping identity. It does not require statistical independence. Statistical uncertainty enters when the (b_t) are estimated from samples.
 
@@ -44,22 +44,22 @@ The ledger stores a string `reference_id`. It cannot prove that the identifier d
 
 Suppose each round supplies a random upper confidence bound (B_t). A cumulative probabilistic claim requires control of the event
 
-[
+$$
 \bigcap_{t=1}^{T}{r_t\le B_t}.
-]
+$$
 
 If
 
-[
+$$
 P(r_t>B_t\mid\mathcal F_{t-1})\le\alpha_t,
-]
+$$
 
 then the union bound gives
 
-[
+$$
 P\left(\forall t\le T:r_t\le B_tight)
 \ge 1-\sum_{t=1}^{T}\alpha_t.
-]
+$$
 
 A fixed per-round confidence level reused indefinitely does not, by itself, provide a fixed familywise error guarantee over an unbounded sequence. A valid implementation needs a predeclared finite-horizon allocation or a time-uniform confidence sequence, with sampling assumptions that remain valid under adaptive commits.
 
