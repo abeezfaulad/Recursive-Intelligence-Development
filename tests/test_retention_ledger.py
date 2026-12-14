@@ -30,7 +30,7 @@ def test_ledger_accumulates_only_a_contiguous_predecessor_linked_chain():
     first = _append({}, "candidate-a", 0.02, 0, 1, _hash("s0"), _hash("s1"), _hash("units-1"))
     second = _append(first, "candidate-b", 0.02, 1, 2, _hash("s1"), _hash("s2"), _hash("units-2"))
     ledger = second[LEDGER_KEY]
-    assert ledger["schema_version"] == 2
+    assert ledger["schema_version"] == 3
     assert ledger["cumulative_upper_bound"] == pytest.approx(0.04)
     assert ledger["remaining_budget"] == pytest.approx(0.04)
     assert ledger["entries"][1]["predecessor_state_digest"] == ledger["entries"][0]["committed_state_digest"]
@@ -128,7 +128,7 @@ def test_sequential_commits_bind_estimand_samples_and_predecessor_state(tmp_path
             assert run.committed_version == predecessor + 1
 
         ledger = store.current.state[LEDGER_KEY]
-        assert ledger["schema_version"] == 2
+        assert ledger["schema_version"] == 3
         assert len(ledger["entries"]) == 2
         assert ledger["entries"][0]["committed_state_digest"] == ledger["entries"][1]["predecessor_state_digest"]
         assert ledger["entries"][1]["predecessor_version"] == ledger["entries"][0]["committed_version"]
@@ -217,3 +217,25 @@ def test_sequential_cumulative_retention_rejects_conflicting_unpaired_damage_val
             )
         assert store.current.version == 0
         assert store.sequential_rounds[0]["status"] == "abstained"
+
+
+def test_retention_cumulative_sum_rounds_up_and_remaining_budget_rounds_down():
+    first = _append({}, "round-a", 0.1, 0, 1, _hash("r0"), _hash("r1"), _hash("u1"))
+    second = append_retention_record(
+        first,
+        candidate_id="round-b",
+        damage_upper_bound=0.7,
+        reference_id="fixed-old-task-reference",
+        budget=1.0,
+        predecessor_version=1,
+        committed_version=2,
+        estimand_digest=_hash("old-task-population-v1|metric=mse|protocol=v1"),
+        predecessor_state_digest=_hash("r1"),
+        committed_state_digest=_hash("r2"),
+        sample_manifest_digest=_hash("u2"),
+    )
+    ledger = second[LEDGER_KEY]
+    exact_sum = __import__("decimal").Decimal.from_float(0.1) + __import__("decimal").Decimal.from_float(0.7)
+    assert __import__("decimal").Decimal.from_float(ledger["cumulative_upper_bound"]) >= exact_sum
+    exact_remaining = __import__("decimal").Decimal.from_float(1.0) - __import__("decimal").Decimal.from_float(ledger["cumulative_upper_bound"])
+    assert __import__("decimal").Decimal.from_float(ledger["remaining_budget"]) <= exact_remaining
