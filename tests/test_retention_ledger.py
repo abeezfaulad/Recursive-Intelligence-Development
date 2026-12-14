@@ -105,12 +105,17 @@ def test_sequential_commits_bind_estimand_samples_and_predecessor_state(tmp_path
         def discovery(_candidate):
             return {"future_gains": [0.95] * 30, "old_task_damages": [0.001] * 30}
 
+        current_samples = [None]
+        def validation(_candidate):
+            return current_samples[0]
+
         for index in range(2):
             predecessor = store.current.version
             samples = _validation(f"round-{index}", predecessor, estimand)
             candidate = Candidate(f"candidate-{index}", f"sequential candidate {index}")
+            current_samples[0] = samples
             run = rid.evaluate_and_apply_sequential(
-                candidate, discovery, lambda _candidate, value=samples: value,
+                candidate, discovery, validation,
                 evaluator_digest=_hash("frozen-evaluator-v1"),
                 validation_source_id=f"source-{index}",
                 validation_unit_manifest={
