@@ -1,0 +1,262 @@
+"""Initial immutable RID v3 CPU tensor descriptor prototype.
+
+Research-only: this module is not part of the RIDPy 2.0.0 public API.
+The first contract supports dense, contiguous, owning float64 tensors only.
+"""
+
+from __future__ import annotations
+
+import sys
+from collections.abc import Iterable
+from enum import Enum
+from itertools import islice
+from weakref import WeakKeyDictionary
+
+from .storage import ArrayStorage
+
+
+# Prototype safety ceiling: bound a single owning allocation before consuming
+# caller iterables. This is a documented resource policy, not an OS guarantee.
+MAX_TENSOR_BYTES = 256 * 1024 * 1024
+MAX_TENSOR_RANK = 64
+_FLOAT64_BYTES = 8
+
+
+def _normalize_shape(shape: Iterable[int]) -> tuple[int, ...]:
+    if isinstance(shape, (str, bytes)):
+        raise TypeError("shape must be an iterable of integer dimensions")
+    try:
+        iterator = iter(shape)
+        dimensions = tuple(islice(iterator, MAX_TENSOR_RANK + 1))
+    except TypeError as exc:
+        raise TypeError("shape must be an iterable of integer dimensions") from exc
+    if len(dimensions) > MAX_TENSOR_RANK:
+        raise ValueError(f"tensor rank exceeds the {MAX_TENSOR_RANK}-dimension prototype limit")
+
+    for dimension in dimensions:
+        if type(dimension) is not int:
+            raise TypeError("shape dimensions must be integers, not booleans")
+        if dimension < 0:
+            raise ValueError("shape dimensions must be non-negative")
+    return dimensions
+
+
+def _element_count(shape: tuple[int, ...]) -> int:
+    if not shape:
+        return 1
+    if any(dimension == 0 for dimension in shape):
+        return 0
+
+    count = 1
+    for dimension in shape:
+        if count > sys.maxsize // dimension:
+            raise OverflowError("tensor element count exceeds platform index limit")
+        count *= dimension
+    if count > MAX_TENSOR_BYTES // _FLOAT64_BYTES:
+        raise MemoryError(
+            f"tensor allocation exceeds the {MAX_TENSOR_BYTES}-byte prototype limit"
+        )
+    return count
+
+
+def _contiguous_strides(shape: tuple[int, ...]) -> tuple[int, ...]:
+    if any(dimension == 0 for dimension in shape):
+        return (0,) * len(shape)
+    strides = [0] * len(shape)
+    running = 1
+    for axis in range(len(shape) - 1, -1, -1):
+        strides[axis] = running
+        running *= shape[axis]
+    return tuple(strides)
+
+
+def _coerce_float64(value: object, index: int) -> float:
+    """Accept Python ints/floats, but reject bools and implicit string coercion."""
+    if type(value) not in (int, float):
+        raise TypeError(
+            f"tensor value at flat index {index} must be a Python int or float; "
+            f"received {type(value).__name__}"
+        )
+    try:
+        return float(value)
+    except (OverflowError, ValueError) as exc:
+        raise OverflowError(
+            f"tensor value at flat index {index} cannot be represented as float64"
+        ) from exc
+
+
+class DType(str, Enum):
+    """RID-owned dtype identifiers supported by the first prototype."""
+
+    FLOAT64 = "float64"
+
+
+# Storage is deliberately kept out of each Tensor instance. The weak-key map
+# ties the allocation lifetime to its descriptor without exposing a mutable
+# buffer through tensor attributes. This is encapsulation, not a security
+# boundary against hostile Python introspection.
+_STORAGE: WeakKeyDictionary[Tensor, ArrayStorage]
+
+
+class Tensor:
+    """Immutable metadata and privately associated contiguous float64 storage."""
+
+    __slots__ = ("_shape", "_strides", "_numel", "_requires_grad", "__weakref__")
+
+    def __init__(self, *_args: object, **_kwargs: object) -> None:
+        raise TypeError("use Tensor.from_flat() to construct an owning tensor")
+
+    def __setattr__(self, _name: str, _value: object) -> None:
+        raise AttributeError("Tensor metadata is immutable")
+
+    @classmethod
+    def from_flat(
+        cls, values: Iterable[float], shape: Iterable[int], *, requires_grad: bool = False
+    ) -> Tensor:
+        """Copy exactly the required values into a new owning tensor.
+
+        Input values are Python int/float objects (bool is excluded). Extra
+        values are rejected after reading at most one item beyond the shape's
+        element count, so infinite or adversarial iterables cannot be fully
+        consumed just to discover a length mismatch.
+        """
+        normalized_shape = _normalize_shape(shape)
+        expected = _element_count(normalized_shape)
+        if type(requires_grad) is not bool:
+            raise TypeError("requires_grad must be a boolean")
+
+        try:
+            iterator = iter(values)
+        except TypeError as exc:
+            raise TypeError("values must be an iterable of Python numbers") from exc
+
+        storage = ArrayStorage(
+            _coerce_float64(value, index)
+            for index, value in enumerate(islice(iterator, expected))
+        )
+        if len(storage) != expected:
+            raise ValueError(
+                f"shape {normalized_shape} requires {expected} values; "
+                f"received {len(storage)}"
+            )
+        sentinel = object()
+        if next(iterator, sentinel) is not sentinel:
+            raise ValueError(
+                f"shape {normalized_shape} requires {expected} values; "
+                "received at least one extra value"
+            )
+
+        tensor = object.__new__(cls)
+        object.__setattr__(tensor, "_shape", normalized_shape)
+        object.__setattr__(tensor, "_strides", _contiguous_strides(normalized_shape))
+        object.__setattr__(tensor, "_numel", expected)
+        object.__setattr__(tensor, "_requires_grad", requires_grad)
+        _STORAGE[tensor] = storage
+        return tensor
+
+    @property
+    def shape(self) -> tuple[int, ...]:
+        return self._shape
+
+    @property
+    def strides(self) -> tuple[int, ...]:
+        return self._strides
+
+    @property
+    def rank(self) -> int:
+        return len(self._shape)
+
+    @property
+    def numel(self) -> int:
+        return self._numel
+
+    @property
+    def requires_grad(self) -> bool:
+        return self._requires_grad
+
+    @property
+    def grad(self) -> Tensor | None:
+        from .autograd import gradient
+
+        return gradient(self)
+
+    def backward(
+        self, gradient: Tensor | None = None, *, retain_graph: bool = False
+    ) -> None:
+        from .autograd import backward
+
+        backward(self, gradient, retain_graph=retain_graph)
+
+    def zero_grad(self) -> None:
+        from .autograd import zero_grad
+
+        zero_grad(self)
+
+    @property
+    def dtype(self) -> DType:
+        return DType.FLOAT64
+
+    @property
+    def device(self) -> str:
+        return "cpu"
+
+    @property
+    def storage_offset(self) -> int:
+        return 0
+
+    def at(self, *indices: int) -> float:
+        """Read one element using a checked row-major multi-index."""
+        if len(indices) != self.rank:
+            raise IndexError(
+                f"expected {self.rank} indices for rank-{self.rank} tensor; "
+                f"received {len(indices)}"
+            )
+
+        offset = self.storage_offset
+        for axis, (index, dimension, stride) in enumerate(
+            zip(indices, self._shape, self._strides, strict=True)
+        ):
+            if type(index) is not int:
+                raise TypeError(f"index at axis {axis} must be an integer")
+            if index < 0 or index >= dimension:
+                raise IndexError(
+                    f"index {index} is out of bounds for axis {axis} "
+                    f"with size {dimension}"
+                )
+            offset += index * stride
+        return _STORAGE[self].read(offset)
+
+    def item(self) -> float:
+        """Return the value of a rank-zero scalar tensor."""
+        if self.rank != 0:
+            raise ValueError("item() is only valid for a scalar tensor")
+        return _STORAGE[self].read(0)
+
+    def to_flat_list(self) -> list[float]:
+        """Return a detached Python list in logical row-major order."""
+        return _STORAGE[self].to_list()
+
+    def copy(self) -> Tensor:
+        """Create an independent owning tensor with identical metadata/values."""
+        copied = type(self).from_flat(
+            self.to_flat_list(), self._shape, requires_grad=self._requires_grad
+        )
+        if self._requires_grad:
+            from .autograd import record_operation
+
+            record_operation(copied, (self,), lambda upstream: (upstream.copy(),))
+        return copied
+
+    def __len__(self) -> int:
+        if self.rank == 0:
+            raise TypeError("len() of a scalar tensor is undefined")
+        return self._shape[0]
+
+    def __repr__(self) -> str:
+        return (
+            f"Tensor(shape={self._shape!r}, dtype='float64', "
+            f"device='cpu', numel={self._numel})"
+        )
+
+
+_STORAGE = WeakKeyDictionary()
