@@ -11,6 +11,8 @@ def test_reservation_is_pending_until_committed():
     budget = MemoryBudget(64)
     token = budget.reserve(24)
     assert budget.snapshot()["pending"] == 24
+    with pytest.raises(AttributeError):
+        token.size_bytes = 1000
     token.commit(AllocationCategory.PERSISTENT)
     snapshot = budget.snapshot()
     assert snapshot["pending"] == 0
