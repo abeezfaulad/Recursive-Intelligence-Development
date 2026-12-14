@@ -17,7 +17,7 @@ The implementation in `src/rid/adapt.py` minimizes
 
 [
 sum_{i=1}^{s}(y_i-langle w,x_iangle-b)^2+
-	exttt{alpha},|w|_2^2,
+\textttexttt{alpha},|w|_2^2,
 ]
 
 where the intercept (b) is unregularized. When fitting with an intercept, it centers the support features and targets, solves for (w), then recovers (b).
@@ -25,21 +25,21 @@ where the intercept (b) is unregularized. When fitting with an intercept, it cen
 After centering, divide the implemented objective by (2s):
 
 [
-rac{1}{2s}|widetilde Z w-widetilde y|_2^2+
-rac{	exttt{alpha}}{2s}|w|_2^2.
+\fracrac{1}{2s}|widetilde Z w-widetilde y|_2^2+
+\fracrac{\textttexttt{alpha}}{2s}|w|_2^2.
 ]
 
 This matches the M4 objective
 
 [
-F(w)=rac{1}{2s}|Zw-y|_2^2+
-rac{lambda}{2}|w|_2^2
+F(w)=\fracrac{1}{2s}|Zw-y|_2^2+
+\fracrac{lambda}{2}|w|_2^2
 ]
 
 under the correspondence
 
 [
-oxed{lambda=	exttt{alpha}/s>0.}
+\boxedoxed{lambda=\textttexttt{alpha}/s>0.}
 ]
 
 The theorem's (Z) and (y) must therefore be the centered support design matrix and centered target vector when `fit_intercept=True). With `fit_intercept=False`, use the uncentered inputs. This mapping must be stated whenever the M4 theorem is invoked for this adapter.
@@ -56,17 +56,17 @@ The minimizer result in M4 §4.5 requires:
 |y|_2le Y,
 ]
 
-and a bound (|w_d^*|_2le W). With (s) support rows and (lambda=	exttt{alpha}/s), define
+and a bound (|w_d^*|_2le W). With (s) support rows and (lambda=\textttexttt{alpha}/s), define
 
 [
-arepsilon_g=rac{delta_Z}{s}(2BW+Y).
+\varepsilonarepsilon_g=\fracrac{delta_Z}{s}(2BW+Y).
 ]
 
 Then the conditional theorem gives
 
 [
 |w_c^*-w_d^*|_2le
-rac{arepsilon_g}{lambda}.
+\fracrac{\varepsilonarepsilon_g}{lambda}.
 ]
 
 The relevant implementation path is:
@@ -99,7 +99,7 @@ A finite-value check is not a norm bound. A hash is not a norm bound. A test on 
 
 Do not impose arbitrary clipping or silently reject large-but-valid examples. The next implementation increment should add an **opt-in diagnostic/certificate record** for a paired comparison, containing:
 
-1. support count (s), `alpha`, and derived (lambda=	exttt{alpha}/s);
+1. support count (s), `alpha`, and derived (lambda=\textttexttt{alpha}/s);
 2. centering convention and deterministic identities for the paired support batch;
 3. conservative upper bounds for (|Z_c|_2,|Z_d|_2,|Z_c-Z_d|_2,|y|_2,|w_d^*|_2);
 4. the resulting theorem bound and observed coefficient distance;
