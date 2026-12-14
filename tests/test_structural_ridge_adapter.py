@@ -155,3 +155,14 @@ def test_episode_runner_executes_real_adapter_before_query_evaluation():
     assert (rid_outcome.query_loss is None) == rid_outcome.abstained
     assert result.outcome("no_change").query_loss >= 0.0
     assert result.outcome("random").query_loss >= 0.0
+
+
+def test_adapter_emits_stability_certificate_for_one_shared_support_batch():
+    _, adapter, support, _, _, _, no_change, edited = _fixture()
+    result = adapter.certify_stability_pair(edited, no_change, support)
+    assert result["certified"] is True
+    assert result["support_count"] == len(support.example_ids)
+    assert result["continuous_candidate_id"] == edited.candidate_id
+    assert result["reference_candidate_id"] == no_change.candidate_id
+    assert len(result["support_ids_sha256"]) == 64
+    assert float(result["coefficient_distance_upper"]) >= 0.0
