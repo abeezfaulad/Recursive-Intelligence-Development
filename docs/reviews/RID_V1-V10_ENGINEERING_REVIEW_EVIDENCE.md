@@ -277,8 +277,26 @@ This section records a source-level self-review performed after assembling the p
 - Add an end-to-end regression that compares the exact committed decision bounds with a high-precision/exact reference and demonstrates that the ordinary-float path cannot authorize a candidate rejected by the conservative bounds.
 - Update the docs to describe only the guarantee actually enforced.
 
-**Current disposition:** unresolved; PR #215 must remain draft and V-02 sequential commit assurance must not be described as complete until fixed and re-tested. This finding does not invalidate the separate retention-ledger structural checks, but it blocks the stated confidence-bound assurance.
+**Current disposition:** the implementation correction is now committed on PR #215. The finding is resolved at the source-code level, but remains pending exact-head CI and genuinely independent review. V-02 must not be described as independently certified. This finding does not invalidate the separate retention-ledger structural checks.
 
 ### Review coverage and limits
 
 The source-level inspection covered the architecture/test-isolation change, tensor/autograd implementation, memory-budget primitives and integrations, sequential validation/retention path, division VJP, ownership immutability, and isolated distribution audit. The review found the explicit scope limitations already listed above to be important and correctly disclosed. This was not an exhaustive formal verification, security audit, independent scientific replication, or review by a second maintainer. No approval is issued by this self-review.
+
+
+### SR-01 remediation implementation — 14 December 2026
+
+**PR:** [#215](https://github.com/abeezfaulad/Recursive-Intelligence-Development/pull/215)  
+**Code-and-test head:** `3ed6afc0dc54964c83bcb64842f978142949b12fb2a2714f028f0a6baf3131a9`  
+**Implementation commits:** `e1ea235` (shared evaluator mode), `7afc6d5` (engine wiring), `fe0f6fb` (SQLite recomputation), `7900f17` (end-to-end regression tests), `69c006f` (exact net-gain normalization), and `3ed6afc` (alpha-allocation property test).
+
+**Correction details:**
+1. The sequential mode of `evaluate_candidate()` now calls `sequential_hoeffding_bounds()` and puts its outward-rounded future-gain LCB and old-task-damage UCB directly into the returned `CandidateEvaluation`. The ordinary-float Hoeffding calculation remains the non-sequential path.
+2. The sequential net-gain gate is computed from exact `Fraction` representations of the binary64 LCB, retention weight, UCB, and candidate cost. Conversion back to binary64 is directed downward, so the net-gain arithmetic cannot round a non-positive exact result upward through zero.
+3. The engine passes the reserved round index, frozen familywise alpha, and persisted per-claim alpha to the sequential evaluator. The helper reconstructs the claim allocation from the exact rational schedule and requires exact equality with the persisted float.
+4. SQLite now loads the durable familywise alpha as well as the persisted per-claim alpha and independently calls the same conservative calculation from the transaction's raw observations and frozen configuration. It rejects a non-accepted recomputation before writing the version/commit.
+5. Regression coverage demonstrates the concrete former failure mode: with a budget equal to the ordinary-float damage UCB, the ordinary path accepts, while the outward-rounded sequential UCB is one representable float larger and causes the engine to abstain. A second test submits the old ordinary-float evaluation directly to SQLite and verifies that the storage boundary rejects it. A parameterized property test checks that stored per-claim alpha never exceeds the exact rational allocation.
+
+**CI status at evidence update:** exact-head workflows were started for the code-and-test head above and were in progress at the time this note was written. No green result is claimed until every configured workflow completes successfully.
+
+**Remaining boundary:** this fixes the implementation mismatch; it does not authenticate observation provenance, prove fresh/independent/representative sampling, verify cluster construction, or establish evaluator honesty. Those remain explicit external obligations. PR #215 remains draft and unmerged pending exact-head CI and independent review.
