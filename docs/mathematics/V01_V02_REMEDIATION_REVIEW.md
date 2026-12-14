@@ -226,3 +226,8 @@ These changes do not prove that a caller's sample units are independent, fresh, 
 | V-02 | Aggregate sequential path uses outward-rounded Hoeffding assurance and paired predecessor losses; exact-head CI pending | Conditional on fresh independent bounded sampling and truthful fixed-estimand evaluation |
 
 **No independent review is claimed.** The connected repository identity cannot serve as an independent reviewer of its own changes. Keep PR #215 draft until exact-head CI is green and a genuinely independent reviewer examines the numerical certificate and sampling contract.
+
+
+### Verification follow-up
+
+The latest source correction also binds the normalized sequential gain tuple after validation. This followed a Ruff F821 finding on the first post-remediation CI run; the failure was fixed in the branch head. The earlier failed run is retained as evidence and is not represented as green. A fresh exact-head run is required before the implementation can be considered CI-validated.
