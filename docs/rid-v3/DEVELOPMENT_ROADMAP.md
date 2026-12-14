@@ -3,7 +3,7 @@
 **Status:** Active programme plan; not a release promise  
 **Implementation branch:** `research/rid-v3-native-ai-architecture`  
 **Current PR:** [#212 — Research: establish RID v3 native AI architecture](https://github.com/abeezfaulad/Recursive-Intelligence-Development/pull/212)  
-**Stable baseline:** RIDPy 2.0.0 remains separate and unchanged  
+**V2 source candidate:** RIDPy 2.0.0 remains separate and unpublished  
 **Research identity:** RID Architecture  
 **Initial public implementation:** RIDPy
 
