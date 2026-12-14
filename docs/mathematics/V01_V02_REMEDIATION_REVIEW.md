@@ -93,3 +93,43 @@ Do not interpret the ordinary scalar ledger alone as a confidence certificate.
 No theorem has been weakened and no scientific claim has been upgraded beyond its evidence. V-01 requires a genuine numerical certificate, not a diagnostic norm. V-02 has a usable conditional sequential route, but caller obligations and the gap between identifiers and scientific provenance remain explicit.
 
 **Next pair:** V-03 (FLIS derivative certification) and V-04 (independent sampling units / clustered inference).
+
+
+---
+
+## Post-remediation implementation update
+
+The following code changes supersede the earlier "open" implementation findings above. They do not supersede the mathematical caveats.
+
+### V-01 — certificate implemented; validation pending
+
+- Added `src/rid/core/ridge_certificate.py`.
+- The certificate consumes the actual paired, centered floating-point design matrices and common centered target vector.
+- It uses Frobenius upper bounds for spectral norms and Decimal arithmetic with directed rounding. The regularization denominator is rounded downward; positive norm/bound calculations are rounded upward.
+- It derives
+  `||w_reference*|| <= ||Z_reference||_F ||y||_2 / (s lambda)`
+  from strong convexity, so the caller does not supply an arbitrary minimizer bound.
+- Added `StructuralRidgeAdapter.certify_stability_pair`, which builds both feature matrices from the same `RegressionBatch` and applies the same per-candidate centering convention as the fitted ridge adapter.
+- Added `tests/test_ridge_certificate.py` and an adapter integration test.
+
+**Scope limit:** the certificate is for the exact materialized/centered float matrices it receives. It does not certify that graph features are semantically correct, that floating-point centering equals an ideal real-valued encoder, or that external support provenance is honest. The theorem remains conditional on the common-support protocol. CI and independent numerical review are required before V-01 is closed.
+
+### V-02 — predecessor-linked ledger and sequential-only cumulative claims
+
+- Upgraded `src/rid/core/retention.py` to ledger schema v2.
+- Each entry now records the fixed estimand digest, predecessor and committed versions, predecessor and committed operational-state digests, and sample-manifest digest.
+- The state digest excludes the ledger itself to avoid a self-referential hash. Consecutive entries must form a contiguous version and state-digest chain.
+- `RIDFramework._commit` now rejects one-shot commits whenever a cumulative retention budget is configured. Cumulative claims must use `evaluate_and_apply_sequential`.
+- The sequential API requires a frozen SHA-256 estimand digest. The validation callback must attest the immediately preceding version, the same estimand digest, and the `candidate_minus_immediate_predecessor` increment basis.
+- The sequential alpha-spending bound remains conditional on independent, fresh, bounded sampling units and a frozen evaluation protocol.
+
+**Scope limit:** digests and callback attestations are tamper-evident protocol metadata, not proof that observations truly measure the claimed contrast. They cannot prove statistical independence, holdout freshness, or the truth of the declared estimand. Clustered/dependent sampling remains a separate V-04 issue. Legacy schema-v1 ledgers are rejected rather than silently interpreted as schema v2.
+
+### Current disposition
+
+| Gap | Implementation status | Scientific status |
+|---|---|---|
+| V-01 | Certificate path implemented; CI and independent numerical review pending | Conditional M4 theorem; no universal graph-encoder guarantee |
+| V-02 | Sequential-only cumulative route and predecessor-linked ledger implemented; CI pending | Conditional on caller-attested increment semantics, estimand stability, and valid sampling assumptions |
+
+No gap is marked closed in this addendum until the full test matrix passes and independent review resolves any findings.
