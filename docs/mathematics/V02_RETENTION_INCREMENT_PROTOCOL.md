@@ -15,13 +15,13 @@ r_t=J_O(S_t)-J_O(S_{t-1}).
 Then for every finite (T),
 
 [
-J_O(S_T)-J_O(S_0)=sum_{t=1}^{T}r_t.
+J_O(S_T)-J_O(S_0)=\sum_{t=1}^{T}r_t.
 ]
 
-If each supplied (b_t) is in fact an upper bound on that exact increment, (r_tle b_t), then
+If each supplied (b_t) is in fact an upper bound on that exact increment, (r_t\le b_t), then
 
 [
-J_O(S_T)-J_O(S_0)lesum_{t=1}^{T}b_t.
+J_O(S_T)-J_O(S_0)\le\sum_{t=1}^{T}b_t.
 ]
 
 This is an exact finite telescoping identity. It does not require statistical independence. Statistical uncertainty enters when the (b_t) are estimated from samples.
@@ -45,20 +45,20 @@ The ledger stores a string `reference_id`. It cannot prove that the identifier d
 Suppose each round supplies a random upper confidence bound (B_t). A cumulative probabilistic claim requires control of the event
 
 [
-igcap_{t=1}^{T}{r_tle B_t}.
+\bigcapigcap_{t=1}^{T}{r_t\le B_t}.
 ]
 
 If
 
 [
-P(r_t>B_tmidmathcal F_{t-1})lealpha_t,
+P(r_t>B_t\mid\mathcal F_{t-1})\le\alpha_t,
 ]
 
 then the union bound gives
 
 [
-P!left(orall tle T:r_tle B_tight)
-ge1-sum_{t=1}^{T}alpha_t.
+P!left(\forallorall tle T:r_tle B_tight)
+\ge1-\sum_{t=1}^{T}\alpha_t.
 ]
 
 A fixed per-round confidence level reused indefinitely does not, by itself, provide a fixed familywise error guarantee over an unbounded sequence. A valid implementation needs a predeclared finite-horizon allocation or a time-uniform confidence sequence, with sampling assumptions that remain valid under adaptive commits.
