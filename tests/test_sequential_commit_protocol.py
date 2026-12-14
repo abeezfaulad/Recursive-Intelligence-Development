@@ -93,9 +93,8 @@ def test_alpha_allocation_is_durable_before_validation_callback(tmp_path):
             round_record = store.sequential_rounds[0]
             assert round_record["status"] == "reserved"
             assert round_record["familywise_alpha"] == pytest.approx(0.05)
-            assert round_record["per_claim_alpha"] == pytest.approx(
-                3.0 * 0.05 / (3.141592653589793 ** 2)
-            )
+            assert round_record["per_claim_alpha"] == pytest.approx(0.05 / 4.0)
+            assert round_record["protocol_version"] == 2
             return _validation("alpha")
 
         run = framework.evaluate_and_apply_sequential(
