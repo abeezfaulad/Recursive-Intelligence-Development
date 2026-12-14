@@ -280,6 +280,14 @@ class Tensor:
     def storage_offset(self) -> int:
         return 0
 
+    def _read_flat(self, index: int) -> float:
+        """Read one checked contiguous payload element for RID internal kernels."""
+        if type(index) is not int:
+            raise TypeError("flat storage index must be an integer")
+        if index < 0 or index >= self._numel:
+            raise IndexError("flat storage index out of range")
+        return _STORAGE[self].storage.read(index)
+
     def at(self, *indices: int) -> float:
         """Read one element using a checked row-major multi-index."""
         if len(indices) != self.rank:
@@ -315,7 +323,7 @@ class Tensor:
     def copy(self) -> Tensor:
         """Create an independent owning tensor with identical metadata/values."""
         copied = type(self).from_flat(
-            self.to_flat_list(),
+            (self._read_flat(index) for index in range(self._numel)),
             self._shape,
             requires_grad=self._requires_grad,
             engine=self.engine,
