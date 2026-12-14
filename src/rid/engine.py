@@ -4,18 +4,19 @@ import hashlib
 import json
 from copy import deepcopy
 from dataclasses import dataclass, replace
-from math import isfinite
+from fractions import Fraction
+from math import isfinite, nextafter
 
 from rid.asse.selection import rank_candidates
 from rid.sfs import CandidateEvaluation, evaluate_candidate
 from rid.core.evaluation import upper_normal_quantile
 from rid.lkr.protocol import KnowledgeStoreProtocol
 from rid.lkr.store import ConcurrentKnowledgeUpdate, VersionedKnowledgeStore
-from rid.core.sequential import sequential_hoeffding_bounds
 from rid.core.retention import (
     LEDGER_KEY,
     RetentionBudgetExceeded,
     append_retention_record,
+    retention_state_digest,
 )
 
 
@@ -181,19 +182,14 @@ class RIDFramework:
         return patch
 
     def _commit(self, evaluation, expected_version):
-        """Build and commit all state changes inside the store transaction."""
+        """Commit a one-shot result; cumulative retention requires sequential evidence."""
+        if self.cumulative_retention_budget is not None:
+            raise ValueError(
+                "cumulative retention cannot use one-shot commits; use "
+                "evaluate_and_apply_sequential with a frozen estimand and fresh reserved units"
+            )
         def build_patch(current_state, next_version):
             patch = self._patch_for(evaluation, current_state)
-            if self.cumulative_retention_budget is not None:
-                updated_state = append_retention_record(
-                    current_state,
-                    candidate_id=evaluation.candidate.candidate_id,
-                    damage_upper_bound=evaluation.old_task_damage_ucb,
-                    reference_id=self.retention_reference_id,
-                    budget=self.cumulative_retention_budget,
-                    committed_version=next_version,
-                )
-                patch[LEDGER_KEY] = updated_state[LEDGER_KEY]
             return patch
 
         try:
@@ -400,6 +396,7 @@ class RIDFramework:
                 else repr(float(configuration["cumulative_retention_budget"]))
             ),
             "retention_reference_id": configuration["retention_reference_id"],
+            "retention_estimand_digest": configuration.get("retention_estimand_digest"),
             "candidate_commit_transform": callable_identity(
                 configuration["candidate_commit_transform"]
             ),
@@ -455,22 +452,21 @@ class RIDFramework:
         )
 
     @staticmethod
-    def _sequential_sample_units(samples):
-        required = {
-            "future_gains", "old_task_damages",
-            "future_unit_ids", "old_task_unit_ids",
-        }
+    def _sequential_sample_units(samples, *, require_retention_pairs=False):
+        required = {"future_gains", "future_unit_ids", "old_task_unit_ids"}
         if not isinstance(samples, Mapping) or not required.issubset(samples):
             raise ValueError(
-                "sequential validation must return future_gains, old_task_damages, "
-                "future_unit_ids, and old_task_unit_ids"
+                "sequential validation must return future_gains, future_unit_ids, "
+                "and old_task_unit_ids"
             )
-        gains = tuple(samples["future_gains"])
-        damages = tuple(samples["old_task_damages"])
+        try:
+            raw_gains = tuple(float(value) for value in samples["future_gains"])
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError("future gains must be finite numeric values") from exc
         future_ids = tuple(samples["future_unit_ids"])
         old_ids = tuple(samples["old_task_unit_ids"])
-        if len(gains) != len(future_ids) or len(damages) != len(old_ids):
-            raise ValueError("each validation observation must have one sampling-unit identifier")
+        if len(raw_gains) != len(future_ids):
+            raise ValueError("each future-gain observation must have one sampling-unit identifier")
         if not future_ids or not old_ids:
             raise ValueError("sequential validation requires non-empty unit identifiers for both claims")
         normalized_future = tuple(value.strip() if isinstance(value, str) else value for value in future_ids)
@@ -479,6 +475,89 @@ class RIDFramework:
             raise ValueError("sampling-unit identifiers must be non-empty strings")
         if len(set((*normalized_future, *normalized_old))) != len(normalized_future) + len(normalized_old):
             raise ValueError("sampling-unit identifiers must be unique after normalization")
+        if any(not isfinite(value) for value in raw_gains):
+            raise ValueError("future gains must be finite numeric values")
+
+        # Future gains are treated as the callback's declared observations;
+        # the confidence routine computes their mean with exact rational
+        # arithmetic over these represented binary64 values.
+        gains = raw_gains
+
+        if require_retention_pairs:
+            pair_fields = {
+                "retention_candidate_losses",
+                "retention_predecessor_losses",
+                "retention_pair_unit_ids",
+            }
+            if not pair_fields.issubset(samples):
+                raise ValueError(
+                    "cumulative retention requires paired candidate/predecessor losses "
+                    "and retention_pair_unit_ids"
+                )
+            pair_ids = tuple(
+                value.strip() if isinstance(value, str) else value
+                for value in samples["retention_pair_unit_ids"]
+            )
+            if pair_ids != normalized_old:
+                raise ValueError("retention pair IDs must exactly match the reserved old-task units in order")
+            candidate_losses = tuple(samples["retention_candidate_losses"])
+            predecessor_losses = tuple(samples["retention_predecessor_losses"])
+            if len(candidate_losses) != len(normalized_old) or len(predecessor_losses) != len(normalized_old):
+                raise ValueError("paired retention loss vectors must match the old-task unit count")
+            if any(isinstance(value, bool) for value in (*candidate_losses, *predecessor_losses)):
+                raise ValueError("paired retention losses must be finite numeric values")
+            nearest_damages = []
+            upper_damages = []
+            try:
+                for candidate, predecessor in zip(candidate_losses, predecessor_losses):
+                    candidate_value = float(candidate)
+                    predecessor_value = float(predecessor)
+                    if not isfinite(candidate_value) or not isfinite(predecessor_value):
+                        raise ValueError("paired retention losses must be finite numeric values")
+                    exact_difference = (
+                        Fraction.from_float(candidate_value)
+                        - Fraction.from_float(predecessor_value)
+                    )
+                    nearest = float(exact_difference)
+                    if not isfinite(nearest):
+                        raise ValueError("paired retention difference is outside finite float range")
+                    upper = nearest
+                    if Fraction.from_float(upper) < exact_difference:
+                        upper = nextafter(upper, float("inf"))
+                    if not isfinite(upper):
+                        raise ValueError("outward-rounded retention difference is outside finite float range")
+                    nearest_damages.append(nearest)
+                    upper_damages.append(upper)
+            except (TypeError, ValueError, OverflowError) as exc:
+                raise ValueError("paired retention losses must be finite numeric values") from exc
+            raw_damages = tuple(nearest_damages)
+            damages = tuple(upper_damages)
+            if "old_task_damages" in samples:
+                supplied_values = tuple(samples["old_task_damages"])
+                if any(isinstance(value, bool) for value in supplied_values):
+                    raise ValueError("old_task_damages must be finite numeric values")
+                try:
+                    supplied = tuple(float(value) for value in supplied_values)
+                except (TypeError, ValueError, OverflowError) as exc:
+                    raise ValueError("old_task_damages must be finite numeric values") from exc
+                if supplied not in (raw_damages, damages):
+                    raise ValueError("old_task_damages must equal candidate-minus-predecessor paired losses")
+        else:
+            if "old_task_damages" not in samples:
+                raise ValueError("sequential validation must return old_task_damages")
+            supplied_values = tuple(samples["old_task_damages"])
+            if any(isinstance(value, bool) for value in supplied_values):
+                raise ValueError("old_task_damages must be finite numeric values")
+            try:
+                raw_damages = tuple(float(value) for value in supplied_values)
+            except (TypeError, ValueError, OverflowError) as exc:
+                raise ValueError("old_task_damages must be finite numeric values") from exc
+            if len(raw_damages) != len(normalized_old):
+                raise ValueError("each retention observation must have one sampling-unit identifier")
+            if any(not isfinite(value) for value in raw_damages):
+                raise ValueError("old-task damages must be finite numeric values")
+            damages = raw_damages
+
         units = tuple((value, "future_gain") for value in normalized_future) + tuple(
             (value, "old_task_damage") for value in normalized_old
         )
@@ -493,6 +572,7 @@ class RIDFramework:
         evaluator_digest,
         validation_source_id,
         validation_unit_manifest,
+        retention_estimand_digest=None,
     ):
         """Run one fail-closed, durably tracked alpha-spending validation round.
 
@@ -502,8 +582,15 @@ class RIDFramework:
         is opened. The manifest's unit IDs are durably consumed at reservation;
         the callback must return exactly those IDs with its observations. These
         identifiers and caller-declared independence remain protocol assertions;
-        software
-        cannot infer scientific independence from strings.
+        software cannot infer scientific independence from strings.
+
+        When cumulative_retention_budget is configured, the caller must also
+        supply retention_estimand_digest. The validation callback must return
+        predecessor and candidate losses paired by the reserved old-task unit
+        IDs, plus retention_predecessor_version and the same estimand digest.
+        The engine computes each increment as candidate loss minus predecessor
+        loss. The IDs/digest bind declarations, not scientific truth or
+        independence. One-shot commit APIs reject cumulative-retention claims.
         """
         unit_manifest = self._sequential_unit_manifest(validation_unit_manifest)
         store = self.knowledge
@@ -516,6 +603,11 @@ class RIDFramework:
         retention_budget = self.retention_budget
         cumulative_retention_budget = self.cumulative_retention_budget
         retention_reference_id = self.retention_reference_id
+        if cumulative_retention_budget is not None:
+            if not isinstance(retention_estimand_digest, str) or len(retention_estimand_digest) != 64 or any(c not in "0123456789abcdef" for c in retention_estimand_digest):
+                raise ValueError("cumulative retention requires a lowercase SHA-256 retention_estimand_digest")
+        elif retention_estimand_digest is not None:
+            raise ValueError("retention_estimand_digest is only valid with cumulative_retention_budget")
         commit_transform = self.candidate_commit_transform
         engine_config_digest = self._sequential_configuration_digest({
             "confidence_method": confidence_method,
@@ -527,6 +619,7 @@ class RIDFramework:
             "retention_budget": retention_budget,
             "cumulative_retention_budget": cumulative_retention_budget,
             "retention_reference_id": retention_reference_id,
+            "retention_estimand_digest": retention_estimand_digest,
             "candidate_commit_transform": commit_transform,
             "discovery_evaluator": discovery_evaluator,
             "validation_evaluator": validation_evaluator,
@@ -555,6 +648,7 @@ class RIDFramework:
                     "retention_budget": retention_budget,
                     "cumulative_retention_budget": cumulative_retention_budget,
                     "retention_reference_id": retention_reference_id,
+                    "retention_estimand_digest": retention_estimand_digest,
                     "candidate_commit_transform": commit_transform,
                     "discovery_evaluator": discovery_evaluator,
                     "validation_evaluator": validation_evaluator,
@@ -599,6 +693,9 @@ class RIDFramework:
             "retention_budget": retention_budget,
             "future_gain_bounds": future_gain_bounds,
             "old_task_damage_bounds": old_task_damage_bounds,
+            "cumulative_retention_budget": cumulative_retention_budget,
+            "retention_estimand_digest": retention_estimand_digest,
+            "retention_reference_id": retention_reference_id,
         }
         reservation = store.reserve_sequential_round(
             candidate_digest=candidate_digest,
@@ -631,24 +728,24 @@ class RIDFramework:
         sample_units = ()
         try:
             validation_samples = validation_evaluator(proposed.candidate)
-            gains, damages, sample_units = self._sequential_sample_units(validation_samples)
+            gains, damages, sample_units = self._sequential_sample_units(
+                validation_samples,
+                require_retention_pairs=cumulative_retention_budget is not None,
+            )
             if set(sample_units) != set(unit_manifest):
                 raise ValueError(
                     "validation evaluator returned sampling-unit IDs that differ from "
                     "the pre-reserved manifest"
                 )
-            bounds = sequential_hoeffding_bounds(
-                gains,
-                damages,
-                round_index=round_index,
-                familywise_alpha=familywise_alpha,
-                future_gain_bounds=future_gain_bounds,
-                old_task_damage_bounds=old_task_damage_bounds,
-            )
+            if cumulative_retention_budget is not None:
+                if validation_samples.get("retention_predecessor_version") != expected_version:
+                    raise ValueError("retention evidence must identify the immediately preceding committed version")
+                if validation_samples.get("retention_estimand_digest") != retention_estimand_digest:
+                    raise ValueError("retention evidence estimand digest does not match the frozen estimand")
+                if "retention_pair_unit_ids" not in validation_samples:
+                    raise ValueError("retention evidence must include paired predecessor/candidate loss observations")
             if not configuration_unchanged():
                 raise RuntimeError("sequential evaluation configuration changed after reservation")
-            if bounds["per_claim_alpha"] != alpha_allocation["per_claim_alpha"]:
-                raise RuntimeError("computed alpha does not match the durable round allocation")
             validation = evaluate_candidate(
                 proposed.candidate,
                 gains,
@@ -657,9 +754,11 @@ class RIDFramework:
                 retention_budget=retention_budget,
                 confidence_z=confidence_z,
                 confidence_method=confidence_method,
-                confidence_alpha=bounds["per_claim_alpha"],
+                confidence_alpha=alpha_allocation["per_claim_alpha"],
                 future_gain_bounds=future_gain_bounds,
                 old_task_damage_bounds=old_task_damage_bounds,
+                sequential_round_index=round_index,
+                familywise_alpha=familywise_alpha,
             )
         except BaseException:
             abstain_round(sample_units)
@@ -678,13 +777,24 @@ class RIDFramework:
                 use_transform_override=True,
             )
             if cumulative_retention_budget is not None:
+                next_state = dict(current_state)
+                next_state.update(patch)
+                manifest_payload = json.dumps(
+                    list(sample_units), separators=(",", ":"), ensure_ascii=False
+                )
+                sample_manifest_digest = hashlib.sha256(manifest_payload.encode("utf-8")).hexdigest()
                 updated_state = append_retention_record(
                     current_state,
                     candidate_id=validation.candidate.candidate_id,
                     damage_upper_bound=validation.old_task_damage_ucb,
                     reference_id=retention_reference_id,
                     budget=cumulative_retention_budget,
+                    predecessor_version=expected_version,
                     committed_version=next_version,
+                    estimand_digest=retention_estimand_digest,
+                    predecessor_state_digest=retention_state_digest(current_state),
+                    committed_state_digest=retention_state_digest(next_state),
+                    sample_manifest_digest=sample_manifest_digest,
                 )
                 patch[LEDGER_KEY] = updated_state[LEDGER_KEY]
             return patch
@@ -705,6 +815,13 @@ class RIDFramework:
                 confidence_z=confidence_z,
                 future_gain_bounds=future_gain_bounds,
                 old_task_damage_bounds=old_task_damage_bounds,
+                cumulative_retention_budget=cumulative_retention_budget,
+                retention_estimand_digest=retention_estimand_digest,
+                retention_reference_id=retention_reference_id,
+                retention_candidate_losses=validation_samples.get("retention_candidate_losses"),
+                retention_predecessor_losses=validation_samples.get("retention_predecessor_losses"),
+                retention_pair_unit_ids=validation_samples.get("retention_pair_unit_ids"),
+                retention_predecessor_version=validation_samples.get("retention_predecessor_version"),
             )
         except RetentionBudgetExceeded:
             abstain_round(sample_units)

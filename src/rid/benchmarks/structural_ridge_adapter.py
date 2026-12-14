@@ -21,12 +21,20 @@ from rid.benchmarks.structural_intervention import (
     intervention_from_candidate,
 )
 from rid.core.evaluation import Candidate
+from rid.core.ridge_certificate import (
+    add_decimal_upper_bounds,
+    certify_ridge_minimizer_stability,
+    certify_ridge_solver_residual,
+)
 
 
 def _finite(value: object, name: str) -> float:
     if isinstance(value, bool) or not isinstance(value, Real):
         raise ValueError(f"{name} must contain finite real numbers")
-    result = float(value)
+    try:
+        result = float(value)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"{name} must contain finite real numbers") from exc
     if not isfinite(result):
         raise ValueError(f"{name} must contain finite real numbers")
     return result
@@ -172,6 +180,77 @@ class StructuralRidgeAdapter:
             interactions = tuple(x * g for x in sample for g in graph_vector)
             rows.append(tuple(sample) + graph_vector + interactions)
         return tuple(rows)
+
+    def certify_stability_pair(
+        self,
+        continuous_candidate: Candidate,
+        reference_candidate: Candidate,
+        support: RegressionBatch,
+    ) -> dict[str, str | bool | int]:
+        """Certify M4 minimizer stability for two candidates on one support set.
+
+        The certificate covers the exact centered float feature matrices
+        materialized here. It does not certify graph-feature semantics,
+        source-data provenance, or centering error relative to ideal reals.
+        """
+        if not isinstance(support, RegressionBatch):
+            raise TypeError("support must be a RegressionBatch")
+        continuous_graph = self.materialize(continuous_candidate)
+        reference_graph = self.materialize(reference_candidate)
+        continuous_x = self._model_inputs(continuous_graph, support)
+        reference_x = self._model_inputs(reference_graph, support)
+        n = len(support.example_ids)
+        width = support.feature_count + len(self.graph_features(continuous_graph)) * (support.feature_count + 1)
+        if len(continuous_x) != n or len(reference_x) != n:
+            raise RuntimeError("paired support feature construction changed row count")
+        if any(len(row) != width for row in (*continuous_x, *reference_x)):
+            raise RuntimeError("paired support feature construction changed feature width")
+        means_c = tuple(fsum(row[j] for row in continuous_x) / n for j in range(width))
+        means_r = tuple(fsum(row[j] for row in reference_x) / n for j in range(width))
+        # M4 compares structures using a common centered support-label vector.
+        # Each design is centered by its own column means, matching fit().
+        centered_c = tuple(tuple(row[j] - means_c[j] for j in range(width)) for row in continuous_x)
+        centered_r = tuple(tuple(row[j] - means_r[j] for j in range(width)) for row in reference_x)
+        target_mean = fsum(support.targets) / n
+        centered_y = tuple(value - target_mean for value in support.targets)
+        result = certify_ridge_minimizer_stability(
+            centered_c, centered_r, centered_y, alpha=self.alpha
+        )
+        # Fit the same centered systems used by RidgeFewShotRegressor.fit.
+        # fit_intercept=False avoids a second centering pass; the matrices and
+        # labels above are already centered using the adapter's fit convention.
+        continuous_fit = RidgeFewShotRegressor(
+            self.alpha, fit_intercept=False
+        ).fit(centered_c, centered_y)
+        reference_fit = RidgeFewShotRegressor(
+            self.alpha, fit_intercept=False
+        ).fit(centered_r, centered_y)
+        continuous_residual = certify_ridge_solver_residual(
+            centered_c, centered_y, continuous_fit.coef_, alpha=self.alpha
+        )
+        reference_residual = certify_ridge_solver_residual(
+            centered_r, centered_y, reference_fit.coef_, alpha=self.alpha
+        )
+        minimizer_distance = result["coefficient_distance_upper"]
+        computed_distance = add_decimal_upper_bounds(
+            minimizer_distance,
+            continuous_residual["solver_coefficient_error_upper"],
+            reference_residual["solver_coefficient_error_upper"],
+        )
+        return {
+            **result,
+            "exact_minimizer_distance_upper": minimizer_distance,
+            "continuous_solver_gradient_residual_upper": continuous_residual["gradient_residual_norm_upper"],
+            "continuous_solver_error_upper": continuous_residual["solver_coefficient_error_upper"],
+            "reference_solver_gradient_residual_upper": reference_residual["gradient_residual_norm_upper"],
+            "reference_solver_error_upper": reference_residual["solver_coefficient_error_upper"],
+            "coefficient_distance_upper": computed_distance,
+            "solver_error_basis": "exact rational gradient residual plus strong-convexity error bound",
+            "continuous_candidate_id": continuous_candidate.candidate_id,
+            "reference_candidate_id": reference_candidate.candidate_id,
+            "support_ids_sha256": _digest(support.example_ids),
+            "centering": "per-candidate feature means; common support-target mean",
+        }
 
     def adapt_and_score(
         self,

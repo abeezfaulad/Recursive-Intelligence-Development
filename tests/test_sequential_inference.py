@@ -1,4 +1,5 @@
 import math
+from fractions import Fraction
 
 import pytest
 
@@ -14,7 +15,7 @@ def test_sequential_bounds_match_closed_form_with_separate_sample_counts():
         future_gain_bounds=(-1.0, 1.0),
         old_task_damage_bounds=(-0.1, 0.2),
     )
-    round_alpha = 6.0 * 0.05 / (math.pi**2 * 3**2)
+    round_alpha = 0.05 / (3 * 4)
     per_claim_alpha = round_alpha / 2.0
     gain_radius = 2.0 * math.sqrt(
         math.log(1.0 / per_claim_alpha) / (2.0 * 4)
@@ -25,12 +26,29 @@ def test_sequential_bounds_match_closed_form_with_separate_sample_counts():
     assert result["round_alpha"] == pytest.approx(round_alpha)
     assert result["per_claim_alpha"] == pytest.approx(per_claim_alpha)
     assert result["future_gain_mean"] == pytest.approx(0.55)
-    assert result["future_gain_lcb"] == pytest.approx(0.55 - gain_radius)
+    assert result["future_gain_lcb"] <= 0.55 - gain_radius
+    assert result["future_gain_lcb"] == pytest.approx(0.55 - gain_radius, abs=1e-14)
     assert result["old_task_damage_mean"] == pytest.approx(-0.005)
-    assert result["old_task_damage_ucb"] == pytest.approx(-0.005 + damage_radius)
+    assert result["old_task_damage_ucb"] >= -0.005 + damage_radius
+    assert result["old_task_damage_ucb"] == pytest.approx(-0.005 + damage_radius, abs=1e-14)
     assert result["future_gain_observations"] == 4
     assert result["old_task_damage_observations"] == 2
-    assert result["confidence_method"] == "sequential_hoeffding_alpha_spending"
+    assert result["confidence_method"] == "sequential_hoeffding_alpha_spending_outward_rounded"
+    assert result["rounding"].startswith("exact rational")
+
+
+@pytest.mark.parametrize(("alpha", "round_index"), [(0.05, 1), (0.05, 7), (0.1, 3), (1e-12, 12)])
+def test_sequential_claim_alpha_never_exceeds_exact_rational_allocation(alpha, round_index):
+    result = sequential_hoeffding_bounds(
+        [0.2, 0.3],
+        [0.0, 0.0],
+        round_index=round_index,
+        familywise_alpha=alpha,
+    )
+    exact_claim_alpha = (
+        Fraction.from_float(alpha) / (2 * round_index * (round_index + 1))
+    )
+    assert Fraction.from_float(result["per_claim_alpha"]) <= exact_claim_alpha
 
 
 def test_sequential_bounds_have_zero_radius_for_constant_declared_range():
@@ -97,6 +115,8 @@ def test_sequential_bounds_support_subnormal_alpha_without_reciprocal_overflow()
     )
     assert math.isfinite(hoeffding["future_gain_lcb"])
     assert math.isfinite(hoeffding["old_task_damage_ucb"])
+    assert hoeffding["future_gain_lcb"] <= hoeffding["future_gain_mean"]
+    assert hoeffding["old_task_damage_ucb"] >= hoeffding["old_task_damage_mean"]
     assert math.isfinite(empirical["future_gain_lcb"])
     assert math.isfinite(empirical["old_task_damage_ucb"])
 

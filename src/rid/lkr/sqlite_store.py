@@ -1,6 +1,8 @@
 """Crash-conscious SQLite persistence adapter for LKR."""
 from __future__ import annotations
 import hashlib, json, math, sqlite3, unicodedata
+from fractions import Fraction
+from numbers import Real
 from pathlib import Path
 from typing import Any, Mapping
 from rid.core.evaluation import (
@@ -37,6 +39,70 @@ def _canonical_sequential_identifier(value, name):
     if not canonical:
         raise ValueError(f"{name} must remain non-empty after normalization")
     return canonical
+
+
+_UNSET = object()
+
+
+def _paired_loss_damage_upper_bounds(
+    candidate_losses, predecessor_losses, pair_unit_ids, expected_unit_ids
+):
+    """Reconstruct outward-rounded candidate-minus-predecessor damages."""
+    def vector(values, name):
+        if isinstance(values, (str, bytes, bytearray, Mapping)):
+            raise ValueError(f"{name} must be an explicit numeric sequence")
+        try:
+            items = tuple(values)
+        except TypeError as exc:
+            raise ValueError(f"{name} must be an explicit numeric sequence") from exc
+        result = []
+        for item in items:
+            if isinstance(item, bool) or not isinstance(item, Real):
+                raise ValueError(f"{name} must contain finite numeric values")
+            try:
+                number = float(item)
+            except (TypeError, ValueError, OverflowError) as exc:
+                raise ValueError(f"{name} must contain finite numeric values") from exc
+            if not math.isfinite(number):
+                raise ValueError(f"{name} must contain finite numeric values")
+            result.append(number)
+        return tuple(result)
+
+    candidate = vector(candidate_losses, "retention_candidate_losses")
+    predecessor = vector(predecessor_losses, "retention_predecessor_losses")
+    if len(candidate) != len(expected_unit_ids) or len(predecessor) != len(expected_unit_ids):
+        raise ValueError("paired retention loss vectors must match reserved old-task units")
+    if isinstance(pair_unit_ids, (str, bytes, bytearray, Mapping)):
+        raise ValueError("retention_pair_unit_ids must be an explicit ID sequence")
+    try:
+        pair_ids = tuple(
+            _canonical_sequential_identifier(value, "retention pair unit ID")
+            for value in pair_unit_ids
+        )
+    except TypeError as exc:
+        raise ValueError("retention_pair_unit_ids must be an explicit ID sequence") from exc
+    if len(pair_ids) != len(set(pair_ids)) or set(pair_ids) != set(expected_unit_ids):
+        raise ValueError("retention pair IDs must exactly match the reserved old-task unit set")
+
+    upper_bounds = []
+    for candidate_value, predecessor_value in zip(candidate, predecessor, strict=True):
+        exact_difference = (
+            Fraction.from_float(candidate_value)
+            - Fraction.from_float(predecessor_value)
+        )
+        try:
+            nearest = float(exact_difference)
+        except OverflowError as exc:
+            raise ValueError("paired retention difference is outside finite float range") from exc
+        if not math.isfinite(nearest):
+            raise ValueError("paired retention difference is outside finite float range")
+        upper = nearest
+        if Fraction.from_float(upper) < exact_difference:
+            upper = math.nextafter(upper, math.inf)
+        if not math.isfinite(upper):
+            raise ValueError("outward-rounded retention difference is outside finite float range")
+        upper_bounds.append(upper)
+    return tuple(upper_bounds)
 
 
 class SQLiteKnowledgeStore:
@@ -587,7 +653,12 @@ class SQLiteKnowledgeStore:
             "future_gain_bounds",
             "old_task_damage_bounds",
         }
-        if set(configuration) != required:
+        cumulative_keys = {
+            "cumulative_retention_budget",
+            "retention_estimand_digest",
+            "retention_reference_id",
+        }
+        if set(configuration) not in (required, required | cumulative_keys):
             raise ValueError("decision_config must contain exactly the frozen gate parameters")
         if configuration["confidence_method"] != "hoeffding":
             raise ValueError("sequential decision configuration requires Hoeffding confidence")
@@ -595,10 +666,13 @@ class SQLiteKnowledgeStore:
         def number(value, name, *, allow_infinite=False):
             if isinstance(value, bool) or not isinstance(value, (int, float)):
                 raise TypeError(f"{name} must be a real number")
-            value = float(value)
+            try:
+                value = float(value)
+            except (TypeError, ValueError, OverflowError) as exc:
+                raise ValueError(f"{name} must be representable as a finite real number") from exc
             if math.isnan(value) or (not allow_infinite and not math.isfinite(value)):
                 raise ValueError(f"{name} must be finite")
-            if (allow_infinite or name in {"confidence_z", "retention_weight"}) and value < 0:
+            if (allow_infinite or name in {"confidence_z", "retention_weight", "cumulative_retention_budget"}) and value < 0:
                 raise ValueError(f"{name} must be non-negative")
             return repr(value)
 
@@ -613,7 +687,7 @@ class SQLiteKnowledgeStore:
                 raise ValueError(f"{name} lower bound must not exceed its upper bound")
             return [lower, upper]
 
-        return {
+        payload = {
             "confidence_method": "hoeffding",
             "confidence_z": number(configuration["confidence_z"], "confidence_z"),
             "retention_weight": number(configuration["retention_weight"], "retention_weight"),
@@ -627,6 +701,35 @@ class SQLiteKnowledgeStore:
                 configuration["old_task_damage_bounds"], "old_task_damage_bounds"
             ),
         }
+        if cumulative_keys.issubset(configuration):
+            cumulative_budget = configuration["cumulative_retention_budget"]
+            estimand_digest = configuration["retention_estimand_digest"]
+            reference_id = configuration["retention_reference_id"]
+            if cumulative_budget is None:
+                if estimand_digest is not None or reference_id is not None:
+                    raise ValueError(
+                        "retention estimand and reference require a cumulative retention budget"
+                    )
+                payload.update({
+                    "cumulative_retention_budget": None,
+                    "retention_estimand_digest": None,
+                    "retention_reference_id": None,
+                })
+            else:
+                payload["cumulative_retention_budget"] = number(
+                    cumulative_budget, "cumulative_retention_budget"
+                )
+                if (
+                    not isinstance(estimand_digest, str)
+                    or len(estimand_digest) != 64
+                    or any(character not in "0123456789abcdef" for character in estimand_digest)
+                ):
+                    raise ValueError("retention_estimand_digest must be a lowercase SHA-256 digest")
+                if not isinstance(reference_id, str) or not reference_id.strip():
+                    raise ValueError("retention_reference_id must be a non-empty string")
+                payload["retention_estimand_digest"] = estimand_digest
+                payload["retention_reference_id"] = reference_id
+        return payload
 
     @classmethod
     def _sequential_decision_config_fingerprint(cls, configuration):
@@ -668,7 +771,12 @@ class SQLiteKnowledgeStore:
             "future_gain_bounds",
             "old_task_damage_bounds",
         }
-        if set(parsed) != expected or parsed.get("confidence_method") != "hoeffding":
+        cumulative_expected = expected | {
+            "cumulative_retention_budget",
+            "retention_estimand_digest",
+            "retention_reference_id",
+        }
+        if set(parsed) not in (expected, cumulative_expected) or parsed.get("confidence_method") != "hoeffding":
             raise RuntimeError(
                 f"sequential round {round_index} decision configuration payload is malformed"
             )
@@ -681,6 +789,14 @@ class SQLiteKnowledgeStore:
                 "retention_budget": float(parsed["retention_budget"]),
                 "future_gain_bounds": tuple(float(v) for v in parsed["future_gain_bounds"]),
                 "old_task_damage_bounds": tuple(float(v) for v in parsed["old_task_damage_bounds"]),
+                **({
+                    "cumulative_retention_budget": (
+                        None if parsed["cumulative_retention_budget"] is None
+                        else float(parsed["cumulative_retention_budget"])
+                    ),
+                    "retention_estimand_digest": parsed["retention_estimand_digest"],
+                    "retention_reference_id": parsed["retention_reference_id"],
+                } if set(parsed) == cumulative_expected else {}),
             })
             canonical = json.dumps(
                 normalized, sort_keys=True, separators=(",", ":"), allow_nan=False
@@ -745,7 +861,7 @@ class SQLiteKnowledgeStore:
     ):
         """Durably reserve a candidate/source and exact gate configuration.
 
-        decision_config is mandatory for protocol-v1 reservations. The
+        decision_config is mandatory for protocol-v2 reservations. The
         canonical configuration and its digest are persisted atomically with
         the reservation. Existing protocol-v0 rows remain readable as legacy
         history, but new reservations never use that protocol.
@@ -801,11 +917,22 @@ class SQLiteKnowledgeStore:
             ).fetchone()
             if used_source is not None:
                 raise ValueError("validation_source_id has already been consumed")
+            existing_protocols = {
+                int(row[0])
+                for row in self._db.execute(
+                    "SELECT DISTINCT protocol_version FROM sequential_rounds"
+                )
+            }
+            if existing_protocols and existing_protocols != {2}:
+                raise ValueError(
+                    "cannot mix legacy sequential alpha-spending protocols with protocol 2; "
+                    "start a new SQLite validation ledger"
+                )
             cursor = self._db.execute(
                 """INSERT INTO sequential_rounds
                    (candidate_digest,evaluator_digest,validation_source_id,
                     validation_source_key,expected_version,protocol_version,status)
-                   VALUES(?,?,?,?,?,1,'reserved')""",
+                   VALUES(?,?,?,?,?,2,'reserved')""",
                 (
                     candidate_digest,
                     evaluator_digest,
@@ -852,8 +979,19 @@ class SQLiteKnowledgeStore:
             raise ValueError("familywise_alpha must be between zero and one") from exc
         if not math.isfinite(alpha) or not 0.0 < alpha < 1.0:
             raise ValueError("familywise_alpha must be between zero and one")
-        round_alpha = 6.0 * alpha / (math.pi ** 2 * round_index ** 2)
-        per_claim_alpha = round_alpha / 2.0
+        round_fraction = Fraction.from_float(alpha) / (round_index * (round_index + 1))
+        claim_fraction = round_fraction / 2
+        round_alpha = float(round_fraction)
+        per_claim_alpha = float(claim_fraction)
+        if Fraction.from_float(per_claim_alpha) > claim_fraction:
+            per_claim_alpha = math.nextafter(per_claim_alpha, 0.0)
+        if (
+            not math.isfinite(round_alpha)
+            or not math.isfinite(per_claim_alpha)
+            or round_alpha <= 0.0
+            or per_claim_alpha <= 0.0
+        ):
+            raise ValueError("sequential alpha allocation underflowed; refusing an uncertifiable round")
         self._db.execute("BEGIN IMMEDIATE")
         try:
             family_row = self._db.execute(
@@ -970,8 +1108,29 @@ class SQLiteKnowledgeStore:
         future_gains, old_task_damages, retention_weight,
         retention_budget, confidence_z, future_gain_bounds,
         old_task_damage_bounds,
+        cumulative_retention_budget=_UNSET,
+        retention_estimand_digest=_UNSET,
+        retention_reference_id=_UNSET,
+        retention_candidate_losses=None,
+        retention_predecessor_losses=None,
+        retention_pair_unit_ids=None,
+        retention_predecessor_version=None,
     ):
-        """Atomically consume validation units, commit state, and finalize a round."""
+        """Atomically consume validation units, commit state, and finalize a round.
+
+        This is a persistence and decision-recomputation boundary, not a trusted
+        statistical evaluator. It verifies reserved unit identities and
+        recomputes the configured gate from the observations supplied by the
+        caller. When a cumulative-retention policy is frozen in the round
+        configuration, it also reconstructs candidate-minus-predecessor
+        differences from the raw paired arrays, checks their IDs against the
+        reserved old-task unit set, and verifies the appended ledger against
+        the committed state and sample manifest. It still cannot prove that
+        those arrays were actually measured on the declared units or that the
+        evaluator/source was honest. Direct callers must not treat this API as
+        independent provenance or evaluator verification; an externally
+        controlled evaluation/data-pipeline boundary remains necessary.
+        """
         from rid.core.evaluation import CandidateEvaluation
         from .store import ConcurrentKnowledgeUpdate
         if not isinstance(evaluation, CandidateEvaluation):
@@ -988,14 +1147,23 @@ class SQLiteKnowledgeStore:
         candidate_digest = self._validate_digest(candidate_digest, "candidate_digest")
         evaluator_digest = self._validate_digest(evaluator_digest, "evaluator_digest")
         engine_config_digest = self._validate_digest(engine_config_digest, "engine_config_digest")
-        decision_config_digest = self._sequential_decision_config_digest({
+        decision_configuration = {
             "confidence_method": "hoeffding",
             "confidence_z": confidence_z,
             "retention_weight": retention_weight,
             "retention_budget": retention_budget,
             "future_gain_bounds": future_gain_bounds,
             "old_task_damage_bounds": old_task_damage_bounds,
-        })
+        }
+        if cumulative_retention_budget is not _UNSET:
+            decision_configuration.update({
+                "cumulative_retention_budget": cumulative_retention_budget,
+                "retention_estimand_digest": retention_estimand_digest,
+                "retention_reference_id": retention_reference_id,
+            })
+        decision_config_digest = self._sequential_decision_config_digest(
+            decision_configuration
+        )
         if self._candidate_digest(evaluation.candidate) != candidate_digest:
             raise ValueError("evaluation candidate does not match the frozen candidate digest")
         if isinstance(round_index, bool) or not isinstance(round_index, int) or round_index < 1:
@@ -1003,7 +1171,8 @@ class SQLiteKnowledgeStore:
         self._db.execute("BEGIN IMMEDIATE")
         try:
             round_row = self._db.execute(
-                """SELECT candidate_digest,expected_version,status,per_claim_alpha,evaluator_digest
+                """SELECT candidate_digest,expected_version,status,per_claim_alpha,evaluator_digest,
+                          familywise_alpha
                    FROM sequential_rounds WHERE round_index=?""",
                 (round_index,),
             ).fetchone()
@@ -1045,10 +1214,11 @@ class SQLiteKnowledgeStore:
                 raise ValueError(
                     "decision configuration does not match the parameters frozen at reservation"
                 )
-            if round_row[3] is None:
+            if round_row[3] is None or round_row[5] is None:
                 raise ValueError("sequential round has no pre-validation alpha allocation")
-            if evaluation.confidence_method != "hoeffding" or not math.isclose(
-                evaluation.confidence_alpha, float(round_row[3]), rel_tol=1e-12, abs_tol=0.0
+            if (
+                evaluation.confidence_method != "hoeffding"
+                or evaluation.confidence_alpha != float(round_row[3])
             ):
                 raise ValueError("evaluation confidence level does not match the reserved alpha allocation")
             reserved_counts = self._verify_reserved_units(round_index, sample_units)
@@ -1059,6 +1229,58 @@ class SQLiteKnowledgeStore:
                 raise ValueError(
                     "validation observation counts do not match the reserved unit manifest"
                 )
+
+            stored_decision_config = json.loads(stored_decision_payload)
+            has_cumulative_config = "cumulative_retention_budget" in stored_decision_config
+            stored_cumulative_budget = (
+                None if not has_cumulative_config
+                or stored_decision_config.get("cumulative_retention_budget") is None
+                else float(stored_decision_config["cumulative_retention_budget"])
+            )
+            if stored_cumulative_budget is not None:
+                if (
+                    cumulative_retention_budget is _UNSET
+                    or retention_estimand_digest is _UNSET
+                    or retention_reference_id is _UNSET
+                ):
+                    raise ValueError("cumulative retention identity must be supplied to the transaction")
+                if (
+                    cumulative_retention_budget != stored_cumulative_budget
+                    or retention_estimand_digest != stored_decision_config["retention_estimand_digest"]
+                    or retention_reference_id != stored_decision_config["retention_reference_id"]
+                ):
+                    raise ValueError("cumulative retention identity differs from the frozen round configuration")
+                expected_version = int(round_row[1])
+                if type(retention_predecessor_version) is not int or retention_predecessor_version != expected_version:
+                    raise ValueError("retention predecessor version does not match the reserved state version")
+                reserved_rows = self._validated_unit_rows(round_index, sample_units)
+                expected_old_ids = tuple(
+                    row[0] for row in reserved_rows if row[2] == "old_task_damage"
+                )
+                if not expected_old_ids:
+                    raise ValueError("cumulative retention requires reserved old-task sampling units")
+                reconstructed_damages = _paired_loss_damage_upper_bounds(
+                    retention_candidate_losses,
+                    retention_predecessor_losses,
+                    retention_pair_unit_ids,
+                    expected_old_ids,
+                )
+                try:
+                    supplied_damages = tuple(float(value) for value in old_task_damages)
+                except (TypeError, ValueError, OverflowError) as exc:
+                    raise ValueError("old-task damages must be finite numeric values") from exc
+                if supplied_damages != reconstructed_damages:
+                    raise ValueError(
+                        "old-task damage vector does not match the storage-reconstructed paired losses"
+                    )
+            elif any(value is not None for value in (
+                retention_candidate_losses,
+                retention_predecessor_losses,
+                retention_pair_unit_ids,
+                retention_predecessor_version,
+            )):
+                raise ValueError("paired retention evidence supplied without a frozen cumulative retention policy")
+
             # Never trust the caller-constructible CandidateEvaluation as the
             # commit authorization. Recompute every gate from the supplied raw
             # observations and the alpha/configuration frozen for this round.
@@ -1073,6 +1295,8 @@ class SQLiteKnowledgeStore:
                 confidence_alpha=float(round_row[3]),
                 future_gain_bounds=future_gain_bounds,
                 old_task_damage_bounds=old_task_damage_bounds,
+                sequential_round_index=round_index,
+                familywise_alpha=float(round_row[5]),
             )
             if not recomputed.accepted:
                 raise ValueError(
@@ -1115,6 +1339,40 @@ class SQLiteKnowledgeStore:
                 raise TypeError("patch_factory must return a mapping")
             if any(not isinstance(key, str) for key in patch):
                 raise ValueError("commit patch keys must be strings")
+            if stored_cumulative_budget is not None:
+                from rid.core.retention import (
+                    LEDGER_KEY,
+                    retention_state_digest,
+                    validate_retention_ledger,
+                )
+                next_state = dict(state)
+                next_state.update(dict(patch))
+                ledger = next_state.get(LEDGER_KEY)
+                validated_ledger = validate_retention_ledger(
+                    ledger,
+                    reference_id=stored_decision_config["retention_reference_id"],
+                    budget=stored_cumulative_budget,
+                    estimand_digest=stored_decision_config["retention_estimand_digest"],
+                )
+                if ledger != validated_ledger or not validated_ledger["entries"]:
+                    raise ValueError("cumulative retention patch must contain a canonical appended ledger")
+                latest_entry = validated_ledger["entries"][-1]
+                manifest_payload = json.dumps(
+                    list(sample_units), separators=(",", ":"), ensure_ascii=False
+                )
+                expected_manifest_digest = _checksum(manifest_payload)
+                if (
+                    latest_entry["candidate_id"] != candidate_id
+                    or latest_entry["damage_upper_bound"] != recomputed.old_task_damage_ucb
+                    or latest_entry["predecessor_version"] != expected_version
+                    or latest_entry["committed_version"] != next_version
+                    or latest_entry["sample_manifest_digest"] != expected_manifest_digest
+                    or latest_entry["predecessor_state_digest"] != retention_state_digest(state)
+                    or latest_entry["committed_state_digest"] != retention_state_digest(next_state)
+                ):
+                    raise ValueError(
+                        "cumulative retention ledger entry does not bind this candidate, state, and paired sample manifest"
+                    )
             state.update(dict(patch))
             payload = _canonical(state)
             self._check_payload_size(payload)
@@ -1264,7 +1522,7 @@ class SQLiteKnowledgeStore:
                     raise RuntimeError(
                         f"legacy sequential round {round_index} has unexpected decision metadata"
                     )
-            elif protocol_version == 1:
+            elif protocol_version in {1, 2}:
                 if digest_row is None or payload_row is None:
                     raise RuntimeError(
                         f"sequential round {round_index} is missing decision configuration metadata"
@@ -1288,8 +1546,22 @@ class SQLiteKnowledgeStore:
                     )
                 if not math.isfinite(float(family_alpha)) or not 0.0 < float(family_alpha) < 1.0:
                     raise RuntimeError(f"invalid familywise alpha for round {round_index}")
-                expected_claim_alpha = 3.0 * float(family_alpha) / (math.pi ** 2 * round_index ** 2)
-                if not math.isclose(float(claim_alpha), expected_claim_alpha, rel_tol=1e-12, abs_tol=0.0):
+                if protocol_version in {0, 1}:
+                    # Preserve validation of historical protocol rows.
+                    expected_claim_alpha = 3.0 * float(family_alpha) / (math.pi ** 2 * round_index ** 2)
+                    valid_alpha = math.isclose(
+                        float(claim_alpha), expected_claim_alpha, rel_tol=1e-12, abs_tol=0.0
+                    )
+                else:
+                    exact_claim_alpha = (
+                        Fraction.from_float(float(family_alpha))
+                        / (2 * round_index * (round_index + 1))
+                    )
+                    expected_claim_alpha = float(exact_claim_alpha)
+                    if Fraction.from_float(expected_claim_alpha) > exact_claim_alpha:
+                        expected_claim_alpha = math.nextafter(expected_claim_alpha, 0.0)
+                    valid_alpha = float(claim_alpha) == expected_claim_alpha
+                if not valid_alpha:
                     raise RuntimeError(f"invalid alpha allocation for round {round_index}")
             if status == "committed":
                 if family_alpha is None or committed_version not in known:

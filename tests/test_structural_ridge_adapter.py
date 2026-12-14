@@ -1,5 +1,7 @@
 import inspect
 import json
+from decimal import Decimal
+from math import sqrt
 
 import pytest
 
@@ -155,3 +157,35 @@ def test_episode_runner_executes_real_adapter_before_query_evaluation():
     assert (rid_outcome.query_loss is None) == rid_outcome.abstained
     assert result.outcome("no_change").query_loss >= 0.0
     assert result.outcome("random").query_loss >= 0.0
+
+
+def test_adapter_emits_stability_certificate_for_one_shared_support_batch():
+    _, adapter, support, _, _, _, no_change, edited = _fixture()
+    result = adapter.certify_stability_pair(edited, no_change, support)
+    assert result["certified"] is True
+    assert result["support_count"] == len(support.example_ids)
+    assert result["continuous_candidate_id"] == edited.candidate_id
+    assert result["reference_candidate_id"] == no_change.candidate_id
+    assert len(result["support_ids_sha256"]) == 64
+    assert Decimal(result["coefficient_distance_upper"]) >= 0
+
+    from rid.adapt import RidgeFewShotRegressor
+
+    continuous_x = adapter._model_inputs(adapter.materialize(edited), support)
+    reference_x = adapter._model_inputs(adapter.materialize(no_change), support)
+    continuous_fit = RidgeFewShotRegressor(adapter.alpha).fit(continuous_x, support.targets)
+    reference_fit = RidgeFewShotRegressor(adapter.alpha).fit(reference_x, support.targets)
+    observed = sqrt(sum(
+        (left - right) ** 2
+        for left, right in zip(continuous_fit.coef_, reference_fit.coef_)
+    ))
+    assert Decimal(str(observed)) <= Decimal(result["coefficient_distance_upper"])
+
+
+
+def test_regression_batch_normalizes_oversized_integer_conversion_failure():
+    huge_integer = 10**10000
+    with pytest.raises(ValueError, match="finite real numbers"):
+        RegressionBatch(("oversized",), ((huge_integer,),), (0.0,))
+    with pytest.raises(ValueError, match="finite real numbers"):
+        RegressionBatch(("oversized-target",), ((1.0,),), (huge_integer,))

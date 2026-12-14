@@ -1,9 +1,11 @@
 import hashlib
 import json
+import math
 
 import pytest
 
 from rid import Candidate, RIDFramework, SQLiteKnowledgeStore
+from rid.core.evaluation import evaluate_candidate
 
 
 def _framework(store):
@@ -93,9 +95,10 @@ def test_alpha_allocation_is_durable_before_validation_callback(tmp_path):
             round_record = store.sequential_rounds[0]
             assert round_record["status"] == "reserved"
             assert round_record["familywise_alpha"] == pytest.approx(0.05)
-            assert round_record["per_claim_alpha"] == pytest.approx(
-                3.0 * 0.05 / (3.141592653589793 ** 2)
-            )
+            assert round_record["per_claim_alpha"] == pytest.approx(0.05 / 4.0)
+            assert store._db.execute(
+                "SELECT protocol_version FROM sequential_rounds WHERE round_index=1"
+            ).fetchone()[0] == 2
             return _validation("alpha")
 
         run = framework.evaluate_and_apply_sequential(
@@ -1109,7 +1112,7 @@ def test_legacy_identifier_migration_preserves_history_and_blocks_canonical_repl
                 decision_config=_decision_config(),
             )
 
-        with pytest.raises(ValueError, match="already been consumed"):
+        with pytest.raises(ValueError, match="cannot mix legacy sequential alpha-spending protocols"):
             store.reserve_sequential_round(
                 candidate_digest=candidate_digest,
                 evaluator_digest=digest,
@@ -1117,8 +1120,8 @@ def test_legacy_identifier_migration_preserves_history_and_blocks_canonical_repl
                 validation_source_id="new-source",
                 expected_version=0,
                 sample_units=(
-                    ("Cafe\u0301-Unit", "future_gain"),
-                    ("fresh-old-unit-check", "old_task_damage"),
+                    ("fresh-future-protocol-check", "future_gain"),
+                    ("fresh-old-protocol-check", "old_task_damage"),
                 ),
                 decision_config=_decision_config(),
             )
@@ -1215,4 +1218,213 @@ def test_sequential_per_task_retention_is_rejected_before_reservation_or_validat
         assert store.sequential_rounds == ()
         assert store.sequential_units == ()
         assert store.current.version == 0
+        assert store.verify_integrity()
+
+
+@pytest.mark.parametrize(
+    "field, value",
+    [
+        ("confidence_z", 10**10000),
+        ("retention_budget", 10**10000),
+        ("future_gain_bounds", (10**10000, 1.0)),
+    ],
+    ids=["confidence-z", "retention-budget", "future-gain-bound"],
+)
+def test_sequential_decision_config_normalizes_oversized_integer_inputs(field, value):
+    configuration = _decision_config(**{field: value})
+    with pytest.raises(ValueError, match="representable as a finite real number"):
+        SQLiteKnowledgeStore._sequential_decision_config_payload(configuration)
+
+
+
+def _ordinary_round_one_damage_boundary():
+    # The old float path rounds this radius one ULP below the directed result
+    # for the same represented alpha, range, and sample count.
+    return math.sqrt(-math.log(0.05 / 4.0) / (2.0 * 2))
+
+
+def _rounding_boundary_decision_config(budget):
+    return {
+        "confidence_method": "hoeffding",
+        "confidence_z": 1.645,
+        "retention_weight": 0.0,
+        "retention_budget": budget,
+        "future_gain_bounds": (0.99, 1.0),
+        "old_task_damage_bounds": (0.0, 1.0),
+    }
+
+
+def test_sequential_candidate_gate_uses_outward_rounded_bounds_end_to_end(tmp_path):
+    budget = _ordinary_round_one_damage_boundary()
+    candidate = Candidate("rounding-boundary", "reject inward-rounded damage UCB")
+    gains = [1.0, 1.0]
+    damages = [0.0, 0.0]
+
+    # Reproduce the formerly-authorizing path: the ordinary float UCB equals
+    # the budget, so the old comparison (UCB > budget) accepts.
+    ordinary = evaluate_candidate(
+        candidate,
+        gains,
+        damages,
+        retention_weight=0.0,
+        retention_budget=budget,
+        confidence_method="hoeffding",
+        confidence_alpha=0.05 / 4.0,
+        future_gain_bounds=(0.99, 1.0),
+        old_task_damage_bounds=(0.0, 1.0),
+    )
+    assert ordinary.accepted
+    assert ordinary.old_task_damage_ucb == budget
+
+    # The sequential evaluator recomputes the claim alpha from the exact
+    # rational alpha-spending allocation and rounds the UCB outward.
+    from rid.core.sequential import sequential_hoeffding_bounds
+
+    reference = sequential_hoeffding_bounds(
+        gains,
+        damages,
+        round_index=1,
+        familywise_alpha=0.05,
+        future_gain_bounds=(0.99, 1.0),
+        old_task_damage_bounds=(0.0, 1.0),
+    )
+    conservative = evaluate_candidate(
+        candidate,
+        gains,
+        damages,
+        retention_weight=0.0,
+        retention_budget=budget,
+        confidence_method="hoeffding",
+        confidence_alpha=reference["per_claim_alpha"],
+        future_gain_bounds=(0.99, 1.0),
+        old_task_damage_bounds=(0.0, 1.0),
+        sequential_round_index=1,
+        familywise_alpha=0.05,
+    )
+    assert conservative.future_gain_lcb == reference["future_gain_lcb"]
+    assert conservative.old_task_damage_ucb == reference["old_task_damage_ucb"]
+    assert conservative.old_task_damage_ucb > budget
+    assert not conservative.accepted
+    assert "retention_budget_exceeded" in conservative.reasons
+
+    # Exercise the complete engine path, including reservation before the
+    # validation callback. The candidate must abstain rather than commit.
+    validation = {
+        "future_gains": gains,
+        "old_task_damages": damages,
+        "future_unit_ids": ["rounding-future-0", "rounding-future-1"],
+        "old_task_unit_ids": ["rounding-old-0", "rounding-old-1"],
+    }
+
+    def discovery(_candidate):
+        return {
+            "future_gains": [1.0] * 30,
+            "old_task_damages": [0.0] * 30,
+        }
+
+    with SQLiteKnowledgeStore(tmp_path / "rounding-engine.sqlite", {}) as store:
+        framework = RIDFramework(
+            {},
+            knowledge_store=store,
+            confidence_method="hoeffding",
+            future_gain_bounds=(0.99, 1.0),
+            old_task_damage_bounds=(0.0, 1.0),
+            familywise_alpha=0.05,
+            retention_weight=0.0,
+            retention_budget=budget,
+        )
+        run = framework.evaluate_and_apply_sequential(
+            candidate,
+            discovery,
+            lambda _candidate: validation,
+            evaluator_digest=hashlib.sha256(b"rounding-evaluator").hexdigest(),
+            validation_source_id="rounding-engine-source",
+            validation_unit_manifest={
+                "future_unit_ids": validation["future_unit_ids"],
+                "old_task_unit_ids": validation["old_task_unit_ids"],
+            },
+        )
+        assert run.selected is None
+        assert run.committed_version is None
+        assert run.sequential_round_index == 1
+        assert store.current.version == 0
+        assert store.sequential_rounds[0]["status"] == "abstained"
+        assert store.verify_integrity()
+
+
+def test_sqlite_commit_recomputes_conservative_bounds_against_ordinary_float_evaluation(
+    tmp_path,
+):
+    budget = _ordinary_round_one_damage_boundary()
+    candidate = Candidate("sqlite-rounding-boundary", "reject forged inward-rounded result")
+    gains = [1.0, 1.0]
+    damages = [0.0, 0.0]
+    decision_config = _rounding_boundary_decision_config(budget)
+    candidate_digest = RIDFramework._candidate_digest(candidate)
+    evaluator_digest = hashlib.sha256(b"sqlite-rounding-evaluator").hexdigest()
+    engine_config_digest = hashlib.sha256(b"sqlite-rounding-engine-config").hexdigest()
+    sample_units = (
+        ("sqlite-rounding-future-0", "future_gain"),
+        ("sqlite-rounding-future-1", "future_gain"),
+        ("sqlite-rounding-old-0", "old_task_damage"),
+        ("sqlite-rounding-old-1", "old_task_damage"),
+    )
+
+    with SQLiteKnowledgeStore(tmp_path / "rounding-sqlite.sqlite", {}) as store:
+        reservation = store.reserve_sequential_round(
+            candidate_digest=candidate_digest,
+            evaluator_digest=evaluator_digest,
+            engine_config_digest=engine_config_digest,
+            validation_source_id="sqlite-rounding-source",
+            expected_version=0,
+            sample_units=sample_units,
+            decision_config=decision_config,
+        )
+        round_index = reservation["round_index"]
+        allocation = store.record_sequential_alpha(
+            round_index, familywise_alpha=0.05
+        )
+
+        # A caller supplying the old ordinary-float result would have passed
+        # the former storage recomputation, since its UCB equals the budget.
+        forged = evaluate_candidate(
+            candidate,
+            gains,
+            damages,
+            retention_weight=0.0,
+            retention_budget=budget,
+            confidence_method="hoeffding",
+            confidence_alpha=allocation["per_claim_alpha"],
+            future_gain_bounds=(0.99, 1.0),
+            old_task_damage_bounds=(0.0, 1.0),
+        )
+        assert forged.accepted
+        assert forged.old_task_damage_ucb == budget
+
+        with pytest.raises(
+            ValueError,
+            match="recomputed validation evidence fails the sequential commit gates",
+        ):
+            store.apply_sequential_transaction(
+                round_index,
+                forged,
+                lambda _state, _next_version: {"last_applied_candidate": candidate.candidate_id},
+                candidate_digest=candidate_digest,
+                evaluator_digest=evaluator_digest,
+                engine_config_digest=engine_config_digest,
+                sample_units=sample_units,
+                future_gains=gains,
+                old_task_damages=damages,
+                retention_weight=0.0,
+                retention_budget=budget,
+                confidence_z=1.645,
+                future_gain_bounds=(0.99, 1.0),
+                old_task_damage_bounds=(0.0, 1.0),
+            )
+
+        # The failed transaction rolls back; explicitly finalize as abstained
+        # while retaining the pre-reserved source and unit identities.
+        store.abstain_sequential_round(round_index, sample_units=sample_units)
+        assert store.current.version == 0
+        assert store.sequential_rounds[0]["status"] == "abstained"
         assert store.verify_integrity()
