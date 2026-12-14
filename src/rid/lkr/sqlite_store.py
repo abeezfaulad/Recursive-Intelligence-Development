@@ -80,8 +80,8 @@ def _paired_loss_damage_upper_bounds(
         )
     except TypeError as exc:
         raise ValueError("retention_pair_unit_ids must be an explicit ID sequence") from exc
-    if pair_ids != tuple(expected_unit_ids):
-        raise ValueError("retention pair IDs must exactly match reserved old-task units in order")
+    if len(pair_ids) != len(set(pair_ids)) or set(pair_ids) != set(expected_unit_ids):
+        raise ValueError("retention pair IDs must exactly match the reserved old-task unit set")
 
     upper_bounds = []
     for candidate_value, predecessor_value in zip(candidate, predecessor, strict=True):
