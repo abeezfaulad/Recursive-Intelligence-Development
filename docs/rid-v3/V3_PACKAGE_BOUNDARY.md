@@ -46,7 +46,7 @@ The current `prototypes/rid_v3` tree is deliberately separate from `src/rid`. Th
 
 ## 4. Packaging decision
 
-Do not change the root V2 `pyproject.toml` or the `ridpy==2.0.0` release.
+Do not change the root V2 `pyproject.toml` or describe `ridpy==2.0.0` as a published release; it remains an unpublished source candidate.
 
 Before a distributable V3 package is created:
 1. Choose a separate distribution name and import namespace; do not assume they must be identical.
