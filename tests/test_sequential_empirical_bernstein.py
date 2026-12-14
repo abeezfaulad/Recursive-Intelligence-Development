@@ -17,7 +17,7 @@ def test_sequential_empirical_bernstein_bounds_match_formula():
         future_gain_bounds=(-1.0, 1.0),
         old_task_damage_bounds=(-0.1, 0.2),
     )
-    round_alpha = 6.0 * 0.05 / (math.pi**2 * 3**2)
+    round_alpha = 0.05 / (3 * 4)
     per_claim_alpha = round_alpha / 2.0
     log_term = math.log(2.0 / per_claim_alpha)
     gain_mean = sum(gains) / len(gains)
@@ -29,7 +29,8 @@ def test_sequential_empirical_bernstein_bounds_match_formula():
     assert result["future_gain_mean"] == pytest.approx(gain_mean)
     assert result["future_gain_radius"] == pytest.approx(gain_radius)
     assert result["future_gain_lcb"] == pytest.approx(gain_mean - gain_radius)
-    assert result["confidence_method"] == "sequential_empirical_bernstein_alpha_spending"
+    assert result["confidence_method"] == "exploratory_empirical_bernstein"
+    assert "not a commit-assurance" in result["coverage_statement"]
 
 
 def test_empirical_bernstein_can_tighten_low_variance_bounds():
