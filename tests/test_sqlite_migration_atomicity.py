@@ -989,13 +989,13 @@ def test_wal_mode_setup_does_not_retry_unrelated_operational_errors(
 
 def test_wal_lock_classifier_prefers_numeric_sqlite_error_codes():
     busy = sqlite3.OperationalError("database is busy")
-    busy.sqlite_errorcode = sqlite3.SQLITE_BUSY | (1 << 8)
+    busy.sqlite_errorcode = getattr(sqlite3, "SQLITE_BUSY", 5) | (1 << 8)
     assert sqlite_store_module._is_sqlite_lock_error(busy)
 
     unrelated_with_misleading_text = sqlite3.OperationalError(
         "database is locked by an unrelated application error"
     )
-    unrelated_with_misleading_text.sqlite_errorcode = sqlite3.SQLITE_CONSTRAINT
+    unrelated_with_misleading_text.sqlite_errorcode = getattr(sqlite3, "SQLITE_CONSTRAINT", 19)
     assert not sqlite_store_module._is_sqlite_lock_error(
         unrelated_with_misleading_text
     )
@@ -1021,7 +1021,7 @@ def test_wal_retry_deadline_exhaustion_closes_connection(
         def execute(self, sql, parameters=()):
             if sql.strip().upper() == "PRAGMA JOURNAL_MODE=WAL":
                 error = sqlite3.OperationalError("database is locked")
-                error.sqlite_errorcode = sqlite3.SQLITE_BUSY
+                error.sqlite_errorcode = getattr(sqlite3, "SQLITE_BUSY", 5)
                 raise error
             return super().execute(sql, parameters)
 
