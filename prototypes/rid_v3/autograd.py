@@ -14,7 +14,7 @@ from weakref import ref
 from prototypes.rid_v3.memory import AllocationCategory
 from prototypes.rid_v3.tensor import Tensor, _Float64Workspace
 
-VJP = Callable[[_Float64Workspace], tuple[_Float64Workspace, ...]]
+VJP = Callable[[_Float64Workspace], tuple[_Float64Workspace | None, ...]]
 
 _Key = TypeVar("_Key")
 _Value = TypeVar("_Value")
@@ -263,8 +263,11 @@ def _accumulate_backward(
                 raise RuntimeError("autograd VJP must return a tuple of packed workspaces")
             if len(contributions) != len(node.parents):
                 raise RuntimeError("autograd VJP returned an invalid parent count")
-            contribution_ids = {id(item) for item in contributions}
-            if len(contribution_ids) != len(contributions):
+            workspace_contributions = [
+                item for item in contributions if item is not None
+            ]
+            contribution_ids = {id(item) for item in workspace_contributions}
+            if len(contribution_ids) != len(workspace_contributions):
                 raise RuntimeError("autograd VJP must return distinct workspace buffers")
             live_workspace_ids = {id(item) for item in accumulated.values()}
             if contribution_ids & live_workspace_ids:
@@ -273,17 +276,22 @@ def _accumulate_backward(
                 )
 
             for parent, contribution in zip(node.parents, contributions, strict=True):
+                if not parent.requires_grad:
+                    if contribution is not None:
+                        if not isinstance(contribution, _Float64Workspace):
+                            raise RuntimeError(
+                                "autograd VJP returned an invalid non-gradient contribution"
+                            )
+                        contribution.release()
+                    continue
                 if (
                     not isinstance(contribution, _Float64Workspace)
                     or contribution._engine is not parent.engine
                     or len(contribution) != parent.numel
                 ):
                     raise RuntimeError(
-                        "autograd VJP returned an invalid packed gradient workspace"
+                        "autograd VJP must return a valid workspace for each differentiable parent"
                     )
-                if not parent.requires_grad:
-                    contribution.release()
-                    continue
 
                 target = accumulated.get(parent)
                 if target is None:
