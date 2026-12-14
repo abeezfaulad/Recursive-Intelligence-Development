@@ -6,6 +6,7 @@ import json
 import pathlib
 import re
 import sys
+
 try:
     import tomllib
 except ModuleNotFoundError:  # Python 3.10 build-tool compatibility
@@ -19,12 +20,142 @@ FORBIDDEN = {
 }
 
 
+class _RuntimeImportVisitor(ast.NodeVisitor):
+    """Collect imports and fail closed on recognized dynamic-import aliases.
+
+    This is a conservative source audit, not a sandbox or proof against
+    arbitrary code execution. It recognizes direct imports, imported aliases,
+    module aliases, and simple assignment aliases for import functions.
+    """
+
+    def __init__(self, filename: str) -> None:
+        self.filename = filename
+        self.imports: set[str] = set()
+        self.violations: list[str] = []
+        self.importlib_modules: set[str] = set()
+        self.builtins_modules: set[str] = set()
+        self.dynamic_functions: set[str] = {"__import__"}
+
+    @staticmethod
+    def _assigned_names(target: ast.expr) -> set[str]:
+        if isinstance(target, ast.Name):
+            return {target.id}
+        if isinstance(target, (ast.Tuple, ast.List)):
+            names: set[str] = set()
+            for element in target.elts:
+                names.update(_RuntimeImportVisitor._assigned_names(element))
+            return names
+        return set()
+
+    def _is_dynamic_callable(self, expression: ast.expr) -> bool:
+        if isinstance(expression, ast.Name):
+            return expression.id in self.dynamic_functions
+        if isinstance(expression, ast.Attribute) and isinstance(expression.value, ast.Name):
+            return (
+                expression.attr == "import_module"
+                and expression.value.id in self.importlib_modules
+            ) or (
+                expression.attr == "__import__"
+                and expression.value.id in self.builtins_modules
+            )
+        if isinstance(expression, ast.Call) and isinstance(expression.func, ast.Name):
+            # getattr(importlib_alias, "import_module") and
+            # getattr(builtins_alias, "__import__") are common reflective aliases.
+            if expression.func.id == "getattr" and len(expression.args) >= 2:
+                owner, attribute = expression.args[:2]
+                if isinstance(owner, ast.Name) and isinstance(attribute, ast.Constant):
+                    if (
+                        attribute.value == "import_module"
+                        and owner.id in self.importlib_modules
+                    ):
+                        return True
+                    if (
+                        attribute.value == "__import__"
+                        and owner.id in self.builtins_modules
+                    ):
+                        return True
+        return False
+
+    @staticmethod
+    def _dynamic_import_argument(node: ast.Call) -> ast.expr | None:
+        if node.args:
+            return node.args[0]
+        for keyword in node.keywords:
+            if keyword.arg in {"name", "module"}:
+                return keyword.value
+        return None
+
+    def visit_Import(self, node: ast.Import) -> None:
+        for alias in node.names:
+            root = alias.name.split(".", 1)[0]
+            self.imports.add(root)
+            if alias.name == "importlib":
+                self.importlib_modules.add(alias.asname or "importlib")
+            elif alias.name == "builtins":
+                self.builtins_modules.add(alias.asname or "builtins")
+
+    def visit_ImportFrom(self, node: ast.ImportFrom) -> None:
+        if node.level != 0 or not node.module:
+            return
+        self.imports.add(node.module.split(".", 1)[0])
+        for alias in node.names:
+            bound_name = alias.asname or alias.name
+            if node.module == "importlib" and alias.name == "import_module":
+                self.dynamic_functions.add(bound_name)
+            elif node.module == "builtins" and alias.name == "__import__":
+                self.dynamic_functions.add(bound_name)
+
+    def visit_Assign(self, node: ast.Assign) -> None:
+        # Visit the value first so calls within it are audited before aliases
+        # are added to the local symbol set.
+        self.visit(node.value)
+        if self._is_dynamic_callable(node.value):
+            for target in node.targets:
+                self.dynamic_functions.update(self._assigned_names(target))
+        for target in node.targets:
+            if not isinstance(target, ast.Name):
+                self.visit(target)
+
+    def visit_AnnAssign(self, node: ast.AnnAssign) -> None:
+        if node.value is not None:
+            self.visit(node.value)
+            if self._is_dynamic_callable(node.value):
+                self.dynamic_functions.update(self._assigned_names(node.target))
+        self.visit(node.annotation)
+
+    def visit_NamedExpr(self, node: ast.NamedExpr) -> None:
+        self.visit(node.value)
+        if self._is_dynamic_callable(node.value):
+            self.dynamic_functions.update(self._assigned_names(node.target))
+
+    def visit_Call(self, node: ast.Call) -> None:
+        if self._is_dynamic_callable(node.func):
+            argument = self._dynamic_import_argument(node)
+            if isinstance(argument, ast.Constant) and isinstance(argument.value, str):
+                self.imports.add(argument.value.split(".", 1)[0])
+            else:
+                self.violations.append(
+                    f"{self.filename}:{node.lineno}: non-literal dynamic import"
+                )
+        self.generic_visit(node)
+
+
+def _scan_source(source: str, filename: str = "<source>") -> tuple[set[str], list[str]]:
+    tree = ast.parse(source, filename=filename)
+    visitor = _RuntimeImportVisitor(filename)
+    visitor.visit(tree)
+    return visitor.imports, visitor.violations
+
+
 def _pinned_requirements(path: pathlib.Path) -> list[str]:
     rows = [
         line.strip() for line in path.read_text(encoding="utf-8").splitlines()
         if line.strip() and not line.lstrip().startswith("#")
     ]
-    invalid = [row for row in rows if not re.fullmatch(r"[A-Za-z0-9_.-]+==[A-Za-z0-9_.+!-]+", row)]
+    invalid = [
+        row for row in rows
+        if not re.fullmatch(r"[A-Za-z0-9_.-]+==[A-Za-z0-9_.+!-]+", row)
+    ]
     if invalid:
         raise ValueError(f"build requirements must be exactly pinned with ==: {invalid}")
     return rows
@@ -36,25 +167,12 @@ def main() -> None:
     violations: list[str] = []
     imports: set[str] = set()
     for path in sorted(SOURCE.rglob("*.py")):
-        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Import):
-                imports.update(alias.name.split(".", 1)[0] for alias in node.names)
-            elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
-                imports.add(node.module.split(".", 1)[0])
-            elif isinstance(node, ast.Call):
-                fn = node.func
-                dynamic = (
-                    isinstance(fn, ast.Name) and fn.id == "__import__"
-                ) or (
-                    isinstance(fn, ast.Attribute) and fn.attr == "import_module"
-                )
-                if dynamic:
-                    arg = node.args[0] if node.args else None
-                    if isinstance(arg, ast.Constant) and isinstance(arg.value, str):
-                        imports.add(arg.value.split(".", 1)[0])
-                    else:
-                        violations.append(f"{path}:{node.lineno}: non-literal dynamic import")
+        found, source_violations = _scan_source(
+            path.read_text(encoding="utf-8"), str(path)
+        )
+        imports.update(found)
+        violations.extend(source_violations)
+
     for name in sorted(imports):
         if name in FORBIDDEN:
             violations.append(f"forbidden runtime import: {name}")
@@ -66,7 +184,9 @@ def main() -> None:
     runtime = project.get("dependencies", [])
     optional = project.get("optional-dependencies", {})
     if runtime or optional:
-        violations.append(f"runtime dependencies/extras must be reviewed explicitly: {runtime!r}, {optional!r}")
+        violations.append(
+            f"runtime dependencies/extras must be reviewed explicitly: {runtime!r}, {optional!r}"
+        )
     backend = config["build-system"]["requires"]
     frontend = _pinned_requirements(ROOT / "tools" / "build-requirements.txt")
     if any("==" not in requirement for requirement in backend):
@@ -79,7 +199,10 @@ def main() -> None:
         "imports": sorted(imports),
         "forbidden_imports": sorted(FORBIDDEN),
         "violations": violations,
-        "scope": "static AST/manifest audit plus separate runtime import-hook CI; not a proof against arbitrary code execution",
+        "scope": (
+            "static AST/manifest audit plus separate runtime import-hook CI; "
+            "not a proof against arbitrary code execution"
+        ),
     }
     print(json.dumps(report, indent=2, sort_keys=True))
     if violations:
