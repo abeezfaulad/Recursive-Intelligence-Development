@@ -161,7 +161,7 @@ def test_unknown_intervention_in_mapping_is_rejected_even_when_corner_is_unused(
 
 
 def test_duplicate_members_in_mapping_key_are_rejected():
-    class MalformedMapping:
+    class MalformedMapping(dict):
         def items(self):
             return [
                 ((), 10.0),
