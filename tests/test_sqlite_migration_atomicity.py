@@ -1069,7 +1069,7 @@ def test_concurrent_initializers_synchronize_at_wal_setup_boundary(
                         if not state["injected"]:
                             state["injected"] = True
                             error = sqlite3.OperationalError("database is locked")
-                            error.sqlite_errorcode = sqlite3.SQLITE_BUSY
+                            error.sqlite_errorcode = getattr(sqlite3, "SQLITE_BUSY", 5)
                             raise error
             return super().execute(sql, parameters)
 
