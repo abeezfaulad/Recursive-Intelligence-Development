@@ -1,6 +1,6 @@
 # RID v3 Resource Budget Policy — Design Proposal
 
-**Status:** Partially integrated research prototype; backward workspace accounting remains open  
+**Status:** Partially integrated research prototype; graph/runtime overhead and legacy unowned allocations remain open  
 **Applies to:** Research CPU tensor/autodiff runtime  
 **Does not change:** RIDPy V2, the current per-tensor 256 MiB prototype ceiling, or any public package contract
 
@@ -125,7 +125,9 @@ Detached lists returned through an explicit public conversion remain caller-owne
 
 `TensorEngine(memory_limit_bytes)` now owns a budget and constructs tensors through `engine.tensor(...)`. Engine-owned tensor storage reserves its float64 payload before consuming caller values, commits the reservation only after successful construction, and retains the reservation for the storage owner's lifetime. Copies and native operations preserve engine ownership; combining tensors from different engines is rejected. Backward-created gradient tensors are charged to the autodiff category, and failed gradient construction explicitly clears unpublished gradient tensors so their reservations are released without waiting for traceback collection. The binary64 storage representation is checked before payload allocation.
 
-This integration remains deliberately partial. The legacy `Tensor.from_flat(...)` path without an explicit engine remains unbudgeted. Native forward operations and VJP closures now read saved operands directly from parent tensor storage rather than retaining detached full-tensor Python-list copies. However, Python-list workspaces are still created for backward upstream gradients, VJP contribution arrays, and accumulated gradients; these are not charged. The temporary category is not yet wired into operation workspaces. The budget does not account for Python object overhead or measure process RSS. Callers only receive aggregate payload accounting when they construct tensors through one explicit `TensorEngine`; do not claim the full aggregate memory gate is closed.
+Native forward operations and VJP closures read saved operands directly from parent tensor storage rather than retaining detached full-tensor operand copies. Reverse-mode backward now uses internal packed `array('d')` workspaces for its seed, VJP contribution buffers, and accumulated numeric gradients. Each workspace reserves its exact logical float64 payload from the same engine budget in the temporary category before consuming values or allocating the payload, then releases that reservation when the workspace is reclaimed. These temporary charges coexist with persistent tensor and autodiff-gradient charges during backward, so peak payload pressure is represented.
+
+This integration remains deliberately partial. The legacy `Tensor.from_flat(...)` path without an explicit engine remains unbudgeted. Python object overhead and allocator capacity/header overhead are excluded; graph traversal's `order`, `stack`, `visited`, dictionaries, node objects, and other Python runtime bookkeeping are not charged. Public detached-list conversions remain caller-owned and outside the engine budget. The budget does not measure process RSS or total process memory. Callers only receive aggregate payload accounting when they construct tensors through one explicit `TensorEngine`; do not claim a total-process-memory guarantee or that the complete resource gate is closed.
 
 ## 9. Phase exit evidence
 
