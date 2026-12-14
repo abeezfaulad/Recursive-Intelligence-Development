@@ -1,7 +1,7 @@
 """Reproducible peak engine-managed payload measurements for RID v3.
 
 Run from the repository root:
-    python benchmarks/rid_v3_memory_budget.py --elements 100000 --iterations 5
+    python -m benchmarks.rid_v3_memory_budget --elements 100000 --iterations 5
 """
 
 from __future__ import annotations
