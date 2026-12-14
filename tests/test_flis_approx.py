@@ -3,6 +3,7 @@ import math
 import pytest
 
 from rid.core import (
+    FLISRegularityCertificate,
     FullFaceThirdDerivativeCertificate,
     approximate_flis_from_loss_derivatives,
     binary_logistic_affine_third_derivative_bound,
@@ -755,3 +756,144 @@ def test_outward_division_preserves_positive_subnormal_contributions():
     assert _div_up(smallest, 6.0) >= smallest
     assert _div_up(smallest, 2.0) >= smallest
     assert _div_up(0.0, 6.0) == 0.0
+
+
+def test_certified_smoothing_adds_the_boolean_corner_mismatch_bound():
+    certificate = FLISRegularityCertificate(
+        route="certified_smoothing",
+        face_coordinates=(0, 1),
+        objective_sup_error_bound=0.01,
+        proof_method="uniform approximation proof",
+        provenance="smoothing certificate: smooth-model-17",
+        verification_state="caller_asserted",
+    )
+    result = approximate_flis_from_loss_derivatives(
+        [0.0, 0.0],
+        [[0.0, 0.0], [0.0, 0.0]],
+        third_derivative_bound=0.0,
+        subsets=[(0, 1)],
+        regularity_certificate=certificate,
+    )
+    key = frozenset({0, 1})
+    assert result.truncation_error_bounds[key] == 0.0
+    assert result.regularity_approximation_error_bounds[key] == pytest.approx(0.04)
+    assert result.absolute_error_bounds[key] >= 0.04
+    report = audit_flis_approximation(result)
+    assert report["regularity_components_checked"] == 1
+    assert report["nonsmooth_certificates_checked"] == 0
+
+
+def test_nonsmooth_theorem_route_certifies_relu_kink_without_a_c3_m3_claim():
+    # L(x)=max(0, x-1/2)^2 has baseline derivatives g=h=0, but
+    # L(1)-L(0)=1/4. Its third derivative is undefined at the kink.
+    # A direct theorem bound of 1/4 covers the singleton interaction.
+    certificate = FLISRegularityCertificate(
+        route="nonsmooth_theorem",
+        face_coordinates=(0,),
+        interaction_error_bounds={frozenset({0}): 0.25},
+        proof_method="direct finite-difference theorem",
+        provenance="closed-form ReLU-square kink example",
+        verification_state="caller_asserted",
+    )
+    result = approximate_flis_from_loss_derivatives(
+        [0.0],
+        [[0.0]],
+        third_derivative_bound=None,
+        subsets=[(0,)],
+        regularity_certificate=certificate,
+    )
+    key = frozenset({0})
+    assert result.third_derivative_bound is None
+    assert result.bound_methods[key] == "nonsmooth_nonsmooth_theorem"
+    assert result.truncation_error_bounds[key] == 0.0
+    assert result.regularity_approximation_error_bounds[key] == 0.25
+    lower, upper = result.interval((0,))
+    assert lower <= -0.25 <= upper
+    report = audit_flis_approximation(result)
+    assert report["nonsmooth_certificates_checked"] == 1
+    assert report["global_certificates_checked"] == 0
+
+
+def test_activation_region_partition_requires_explicit_boundary_handling():
+    certificate = FLISRegularityCertificate(
+        route="activation_region_partition",
+        face_coordinates=(0, 1),
+        interaction_error_bounds={frozenset({0, 1}): 0.12},
+        proof_method="piecewise-polynomial region aggregation",
+        provenance="partition proof artifact: relu-grid-2",
+        verification_state="caller_asserted",
+        boundary_handling="all shared faces and kink intersections included",
+    )
+    result = approximate_flis_from_loss_derivatives(
+        [0.0, 0.0],
+        [[0.0, 0.0], [0.0, 0.0]],
+        third_derivative_bound=None,
+        subsets=[(0, 1)],
+        regularity_certificate=certificate,
+    )
+    key = frozenset({0, 1})
+    assert result.bound_methods[key] == "nonsmooth_activation_region_partition"
+    assert result.regularity_approximation_error_bounds[key] == 0.12
+    assert audit_flis_approximation(result)["nonsmooth_certificates_checked"] == 1
+
+
+def test_direct_nonsmooth_route_rejects_mixed_c3_certificates():
+    certificate = FLISRegularityCertificate(
+        route="nonsmooth_theorem",
+        face_coordinates=(0,),
+        interaction_error_bounds={frozenset({0}): 0.1},
+        proof_method="direct theorem",
+        provenance="test artifact",
+        verification_state="caller_asserted",
+    )
+    with pytest.raises(ValueError, match="cannot be mixed with C3"):
+        approximate_flis_from_loss_derivatives(
+            [0.0],
+            [[0.0]],
+            third_derivative_bound=0.0,
+            subsets=[(0,)],
+            regularity_certificate=certificate,
+        )
+
+
+def test_smoothing_certificate_requires_uniform_objective_gap():
+    with pytest.raises(ValueError, match="requires objective_sup_error_bound"):
+        FLISRegularityCertificate(
+            route="certified_smoothing",
+            face_coordinates=(0,),
+            proof_method="uniform proof",
+            provenance="test",
+            verification_state="caller_asserted",
+        )
+
+
+def test_activation_partition_requires_boundary_contract():
+    with pytest.raises(ValueError, match="explicit boundary_handling"):
+        FLISRegularityCertificate(
+            route="activation_region_partition",
+            face_coordinates=(0,),
+            interaction_error_bounds={frozenset({0}): 0.1},
+            proof_method="region partition",
+            provenance="test",
+            verification_state="caller_asserted",
+        )
+
+
+def test_nonsmooth_regularization_certificate_must_cover_every_requested_subset():
+    certificate = FLISRegularityCertificate(
+        route="nonsmooth_theorem",
+        face_coordinates=(0, 1),
+        interaction_error_bounds={frozenset({0}): 0.1},
+        proof_method="direct theorem",
+        provenance="partial coverage test",
+        verification_state="caller_asserted",
+    )
+    with pytest.raises(ValueError, match="coverage mismatch"):
+        approximate_flis_from_loss_derivatives(
+            [0.0, 0.0],
+            [[0.0, 0.0], [0.0, 0.0]],
+            third_derivative_bound=None,
+            subsets=[(0,), (1,)],
+            regularity_certificate=certificate,
+        )
+
