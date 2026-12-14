@@ -1,4 +1,5 @@
 import math
+from fractions import Fraction
 
 import pytest
 
@@ -34,6 +35,20 @@ def test_sequential_bounds_match_closed_form_with_separate_sample_counts():
     assert result["old_task_damage_observations"] == 2
     assert result["confidence_method"] == "sequential_hoeffding_alpha_spending_outward_rounded"
     assert result["rounding"].startswith("exact rational")
+
+
+@pytest.mark.parametrize(("alpha", "round_index"), [(0.05, 1), (0.05, 7), (0.1, 3), (1e-12, 12)])
+def test_sequential_claim_alpha_never_exceeds_exact_rational_allocation(alpha, round_index):
+    result = sequential_hoeffding_bounds(
+        [0.2, 0.3],
+        [0.0, 0.0],
+        round_index=round_index,
+        familywise_alpha=alpha,
+    )
+    exact_claim_alpha = (
+        Fraction.from_float(alpha) / (2 * round_index * (round_index + 1))
+    )
+    assert Fraction.from_float(result["per_claim_alpha"]) <= exact_claim_alpha
 
 
 def test_sequential_bounds_have_zero_radius_for_constant_declared_range():
