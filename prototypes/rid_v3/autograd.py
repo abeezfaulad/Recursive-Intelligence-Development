@@ -148,10 +148,8 @@ def backward(
             if tensor.requires_grad:
                 previous = _GRADIENTS.get(tensor)
                 if previous is not None:
-                    values = [
-                        previous._read_flat(index) + new
-                        for index, new in enumerate(values)
-                    ]
+                    for index, new in enumerate(values):
+                        values[index] = previous._read_flat(index) + new
                 if tensor.engine is None:
                     pending_gradients[tensor] = Tensor.from_flat(values, tensor.shape)
                 else:
