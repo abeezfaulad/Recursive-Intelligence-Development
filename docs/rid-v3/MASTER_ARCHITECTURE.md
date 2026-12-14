@@ -2,7 +2,7 @@
 
 **Status:** Research and architecture proposal  
 **Target implementation:** RIDPy 3.x  
-**Baseline:** RIDPy 2.0.0 remains the stable, separate release  
+**V2 source candidate:** RIDPy 2.0.0 remains separate and unpublished  
 **Branch:** `research/rid-v3-native-ai-architecture`
 
 ## 1. Purpose
