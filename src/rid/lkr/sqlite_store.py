@@ -1171,7 +1171,8 @@ class SQLiteKnowledgeStore:
         self._db.execute("BEGIN IMMEDIATE")
         try:
             round_row = self._db.execute(
-                """SELECT candidate_digest,expected_version,status,per_claim_alpha,evaluator_digest
+                """SELECT candidate_digest,expected_version,status,per_claim_alpha,evaluator_digest,
+                          familywise_alpha
                    FROM sequential_rounds WHERE round_index=?""",
                 (round_index,),
             ).fetchone()
@@ -1213,10 +1214,11 @@ class SQLiteKnowledgeStore:
                 raise ValueError(
                     "decision configuration does not match the parameters frozen at reservation"
                 )
-            if round_row[3] is None:
+            if round_row[3] is None or round_row[5] is None:
                 raise ValueError("sequential round has no pre-validation alpha allocation")
-            if evaluation.confidence_method != "hoeffding" or not math.isclose(
-                evaluation.confidence_alpha, float(round_row[3]), rel_tol=1e-12, abs_tol=0.0
+            if (
+                evaluation.confidence_method != "hoeffding"
+                or evaluation.confidence_alpha != float(round_row[3])
             ):
                 raise ValueError("evaluation confidence level does not match the reserved alpha allocation")
             reserved_counts = self._verify_reserved_units(round_index, sample_units)
@@ -1293,6 +1295,8 @@ class SQLiteKnowledgeStore:
                 confidence_alpha=float(round_row[3]),
                 future_gain_bounds=future_gain_bounds,
                 old_task_damage_bounds=old_task_damage_bounds,
+                sequential_round_index=round_index,
+                familywise_alpha=float(round_row[5]),
             )
             if not recomputed.accepted:
                 raise ValueError(
