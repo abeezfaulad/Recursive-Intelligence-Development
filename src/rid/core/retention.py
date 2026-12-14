@@ -11,7 +11,8 @@ from __future__ import annotations
 
 import hashlib
 import json
-from math import isfinite
+from decimal import Decimal, ROUND_CEILING, localcontext
+from math import inf, isfinite, nextafter
 from typing import Any, Mapping
 
 LEDGER_KEY = "_rid_cumulative_retention_ledger"
@@ -22,6 +23,8 @@ class RetentionBudgetExceeded(ValueError):
 
 
 def _finite(value: Any, name: str) -> float:
+    if isinstance(value, bool):
+        raise ValueError(f"{name} must be a finite real number")
     try:
         result = float(value)
     except (TypeError, ValueError) as exc:
@@ -29,6 +32,41 @@ def _finite(value: Any, name: str) -> float:
     if not isfinite(result):
         raise ValueError(f"{name} must be a finite real number")
     return result
+
+
+def _float_upper(value: Decimal) -> float:
+    """Convert a Decimal upper bound to the least float not below it."""
+    result = float(value)
+    if not isfinite(result):
+        raise ValueError("retention cumulative bound exceeds finite float range")
+    if Decimal.from_float(result) < value:
+        result = nextafter(result, inf)
+    if not isfinite(result):
+        raise ValueError("retention cumulative bound exceeds finite float range")
+    return result
+
+
+def _float_lower(value: Decimal) -> float:
+    """Convert a Decimal lower bound to the greatest float not above it."""
+    result = float(value)
+    if not isfinite(result):
+        raise ValueError("retention remaining budget exceeds finite float range")
+    if Decimal.from_float(result) > value:
+        result = nextafter(result, -inf)
+    if not isfinite(result):
+        raise ValueError("retention remaining budget exceeds finite float range")
+    return result
+
+
+def _sum_upper(values) -> float:
+    """Sum represented float bounds with Decimal upward rounding."""
+    with localcontext() as ctx:
+        ctx.prec = 80
+        ctx.rounding = ROUND_CEILING
+        total = Decimal(0)
+        for value in values:
+            total = total + Decimal.from_float(_finite(value, "damage_upper_bound"))
+        return _float_upper(total)
 
 
 def _digest(value: Any, name: str) -> str:
@@ -57,7 +95,7 @@ def validate_retention_ledger(
     """Validate and normalize a predecessor-linked ledger."""
     if not isinstance(ledger, Mapping):
         raise ValueError("retention ledger must be a mapping")
-    if ledger.get("schema_version") != 2:
+    if ledger.get("schema_version") != 3:
         raise ValueError("unsupported retention ledger schema; schema version 2 is required")
     if ledger.get("reference_id") != reference_id:
         raise ValueError("retention reference_id does not match the existing ledger")
@@ -71,7 +109,7 @@ def validate_retention_ledger(
         raise ValueError("retention ledger entries must be a list")
     entries: list[dict[str, Any]] = []
     seen: set[str] = set()
-    total = 0.0
+    bounds = []
     previous_version = None
     previous_state_digest = None
     for index, raw in enumerate(raw_entries):
@@ -108,17 +146,21 @@ def validate_retention_ledger(
         })
         previous_version = version
         previous_state_digest = committed_digest
-        total += upper_bound
+        bounds.append(upper_bound)
+    total = _sum_upper(bounds)
     recorded_total = _finite(ledger.get("cumulative_upper_bound"), "cumulative_upper_bound")
-    if abs(recorded_total - total) > 1e-10 * max(1.0, abs(total)):
-        raise ValueError("retention ledger cumulative total does not match its entries")
+    if recorded_total != total:
+        raise ValueError("retention ledger cumulative upper bound does not match its entries")
     if total > budget:
         raise ValueError("existing retention ledger already exceeds its budget")
+    remaining = _float_lower(
+        Decimal.from_float(budget) - Decimal.from_float(total)
+    )
     return {
-        "schema_version": 2, "reference_id": reference_id,
+        "schema_version": 3, "reference_id": reference_id,
         "estimand_digest": estimand_digest, "budget": budget,
         "entries": entries, "cumulative_upper_bound": total,
-        "remaining_budget": budget - total,
+        "remaining_budget": remaining,
     }
 
 
@@ -159,7 +201,7 @@ def append_retention_record(
     existing = state.get(LEDGER_KEY)
     if existing is None:
         ledger = {
-            "schema_version": 2, "reference_id": reference_id,
+            "schema_version": 3, "reference_id": reference_id,
             "estimand_digest": estimand_digest, "budget": budget_value,
             "entries": [], "cumulative_upper_bound": 0.0,
             "remaining_budget": budget_value,
@@ -178,7 +220,9 @@ def append_retention_record(
             raise ValueError("new retention increment does not follow the last committed version")
         if predecessor_state_digest != last["committed_state_digest"]:
             raise ValueError("new retention increment does not follow the last committed state")
-    cumulative = ledger["cumulative_upper_bound"] + damage
+    cumulative = _sum_upper(
+        [item["damage_upper_bound"] for item in entries] + [damage]
+    )
     if cumulative > budget_value:
         raise RetentionBudgetExceeded(
             f"cumulative retention upper bound {cumulative:.12g} exceeds budget {budget_value:.12g}"
@@ -193,10 +237,12 @@ def append_retention_record(
     })
     updated = dict(state)
     updated[LEDGER_KEY] = {
-        "schema_version": 2, "reference_id": reference_id,
+        "schema_version": 3, "reference_id": reference_id,
         "estimand_digest": estimand_digest, "budget": budget_value,
         "entries": entries, "cumulative_upper_bound": cumulative,
-        "remaining_budget": budget_value - cumulative,
+        "remaining_budget": _float_lower(
+            Decimal.from_float(budget_value) - Decimal.from_float(cumulative)
+        ),
     }
     return updated
 
