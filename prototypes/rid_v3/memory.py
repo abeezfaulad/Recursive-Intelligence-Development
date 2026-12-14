@@ -67,13 +67,17 @@ class MemoryBudget:
 
 class Reservation:
     """Single-use reservation token; pending tokens roll back on context exit."""
-    __slots__ = ("_budget", "size_bytes", "_state", "_category")
+    __slots__ = ("_budget", "_size_bytes", "_state", "_category")
 
     def __init__(self, budget: MemoryBudget, size_bytes: int) -> None:
         self._budget = budget
-        self.size_bytes = size_bytes
+        self._size_bytes = size_bytes
         self._state = "pending"
         self._category: AllocationCategory | None = None
+
+    @property
+    def size_bytes(self) -> int:
+        return self._size_bytes
 
     @property
     def state(self) -> str:
