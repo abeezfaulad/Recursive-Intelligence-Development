@@ -445,36 +445,108 @@ This section records the observed GitHub state and supersedes earlier pending-CI
 
 ---
 
-## 10. Phase 0 gate decision — 14 December 2026
+## 10. Phase 0 gate decision — 15 December 2026
 
-**Decision: NOT PASSED — independent technical review is CONDITIONAL PASS.** The independent AI review accepted the first-order mathematics, tested graph behavior, engine-managed payload accounting, and V3 distribution boundary within their stated limits. Its concrete V2 audit findings have been corrected; the forward-mean overflow and asynchronous-interruption boundaries are documented; randomized DAGs now force trainable/trainable multiplication and division edges. The SQLite WAL retry and its regression tests are integrated. All six configured workflows pass on exact head `c3b2fa3007463c9d435667a09709e9a90b7b9bb4ac9c8efae1f914aea0c84d93`. The independent review assessed parent head `0a2091d5…`, so a read-only follow-up review of this final integrated head remains pending before Phase 0 can be reconsidered.
+**Decision: CONDITIONAL PASS — Phase 0 remains open pending closeout-commit CI and focused re-review.**
 
-### Evidence now available
+The final independent AI technical review inspected PR #244 at exact head
+`55030a7de1e715c2b1887a639b88317948c9e4a5696e628d5b45f26d73820320` and
+returned **CONDITIONAL PASS**. It found no incorrect VJP formula in the
+supported first-order primitive set and accepted the graph lifecycle evidence,
+engine-managed logical-payload accounting, and V3 package boundary within
+their documented limits. The reviewer also verified all six configured
+workflows on that exact head.
 
-- A RID-owned first-order reverse-mode implementation with documented VJP formulas for every currently supported differentiable operation.
-- Analytic fixtures, directional adjoint checks, exact-rational references for selected reductions/dot/matrix cases, rectangular matrix VJP references, finite-difference composition checks, and deterministic randomized graph checks against an independent dual-number oracle.
-- Explicit first-order-only behavior: gradient seeds requiring gradients are rejected; VJP results are not recorded as a differentiable graph; forward-mode and higher-order AD are unsupported.
-- Graph lifecycle, failure-atomicity, workspace-release, engine synchronization, and memory reservation regression tests.
-- A separate V3 distribution candidate with no declared runtime dependencies, exact artifact allowlists, source-parity checks, import guards, and artifact-bound SBOM verification.
-- A completed active-V2 third-party import inventory and declared-extra map, with a pinned 103-distribution dependency-resolution snapshot for Linux x86_64 / CPython 3.11.18; portability outside that snapshot remains an explicit limitation.
+This is an independent AI technical assessment, not a submitted GitHub review,
+GitHub approval, or human specialist sign-off. PR #244 remains open, draft, and
+unmerged. No release or tag is authorized by this decision.
 
-### Remaining blockers
+### Exact-head evidence reviewed
 
-1. **Independent review:** an independent AI technical review of candidate head `0a2091d52752aa9ead7ad4bef79ff2c4633b4a00226ea73a49de3915821714a9` returned **CONDITIONAL PASS**. It accepted the first-order VJP formulas, tested graph behavior, engine-managed logical-payload budget, and V3 package boundary within their documented limits. Its V2 audit corrections and caveats were addressed/documented. A follow-up review of integrated head `c3b2fa3007463c9d435667a09709e9a90b7b9bb4ac9c8efae1f914aea0c84d93` is still needed because it also contains the SQLite repair and expanded randomized tests. This is a technical assessment, not a GitHub review submission or human specialist sign-off; no GitHub review submission or inline thread is recorded.
-2. **Memory boundary:** the budget covers engine-managed logical payload reservations, not Python graph/object overhead, allocator capacity, interpreter memory, or process RSS. The public no-engine tensor construction path remains unbudgeted. This scope is documented but is not a total-memory guarantee.
-3. **V2 source/dependency audit:** the independent review found and the current follow-up corrects two traceability errors: `torch_backend.py` was missing from the NumPy import map, and scikit-learn was incorrectly presented as an active source import. The `[gnn]` extra declares scikit-learn, but no direct import was found in the audited source snapshot. The 103-distribution lock remains a bounded Linux x86_64 / CPython 3.11.18 closure; cross-platform/all-supported-Python hash-lock coverage remains partial.
-4. **Exact-head validation:** all six configured workflows passed on integrated head `c3b2fa3007463c9d435667a09709e9a90b7b9bb4ac9c8efae1f914aea0c84d93`: Python compatibility, package build, benchmark/tests, optional GCN-GAT, V3 storage prototype, and V3 distribution isolation. The benchmark suite reported 1,164 passed / 11 skipped; the V3 prototype suite reported 326 passed; PyTorch backend 37 passed / 1 skipped; optional GNN 2 passed. A new exact-head run is required after any further code or documentation commit.
-5. **Review of mathematical scope:** the independent reviewer found no incorrect VJP formula in the supported first-order set, but correctly noted that tests do not prove correctness for every float64 input or graph. The randomized DAG suite is scalar-only, but now forces trainable/trainable multiplication and division edges in every generated graph and also mixes trainable/constant paths.
-6. **Forward reduction stability:** sequential float64 accumulation means `mean([1e308, 1e308])` currently overflows before division, despite a finite exact mean. This limitation is now documented and has an explicit regression test; the reduction algorithm itself is not yet numerically compensated or rescaled.
-7. **Asynchronous interruption:** registry publication uses three module-level reference stores under a lock. The contract now explicitly excludes asynchronous interruption during the publication statement; no reproduction or normal-path failure was found.
+All six workflow runs below reported success for exact head
+`55030a7de1e715c2b1887a639b88317948c9e4a5696e628d5b45f26d73820320`:
 
-### Required before reconsidering the gate
+| Workflow | Run ID | Reviewed result |
+|---|---:|---|
+| RID Python compatibility | 49357475692 | Python 3.10–3.13 passed |
+| RID Package Build | 49357475855 | Passed |
+| RID Benchmark and Tests | 49357475801 | 1,164 passed, 11 skipped |
+| RID Optional GCN-GAT Lab | 49357475671 | 2 passed |
+| RID v3 Storage Prototype | 49357475645 | 326 passed; Ruff checks passed |
+| RID V3 Distribution Isolation | 49357475898 | Python 3.10–3.13 passed |
 
-- Complete final exact-head CI and resolve every failure.
-- Re-run all required workflows on the exact integrated head after the V2 audit corrections, numerical-boundary addition, and SQLite repair integration.
-- Preserve the independent review's conditional acceptance and its limits in the gate record; obtain human specialist review if required by the project's governance before a stable release.
-- Keep the engine-managed payload budget and no-engine compatibility path explicitly bounded; do not claim RSS/process-memory protection.
-- Resolve or formally accept the documented forward-mean overflow and asynchronous-interruption limitations.
-- Update this decision only after all required evidence is recorded.
+The PyTorch backend sub-suite reported 37 passed and 1 skipped. The aggregate
+core and PyTorch skip reasons were not individually established by the review;
+do not attribute every skip to CUDA or optional dependencies without inspecting
+the relevant test report.
 
-No neural-network layers, transformer engine, or stable V3 release should be promoted on the basis of this incomplete gate.
+### Accepted technical boundaries
+
+- The first-order VJP formulas were reviewed and no incorrect formula was
+  identified in the supported primitive set. This does not prove correctness
+  for every float64 input, tensor shape, or graph.
+- Randomized dual-number DAG checks are deterministic and scalar-only. Each
+  generated graph now includes trainable/trainable multiplication and division.
+- Sequential float64 mean accumulation can overflow for
+  `mean([1e308, 1e308])` before division. This is tested and documented as a
+  forward numerical-stability limitation, not a mean-VJP defect.
+- Registry publication updates three module-level references under a lock.
+  Cooperating readers are protected; asynchronous interruption during the
+  publication statement and process termination are excluded from the guarantee.
+- The memory budget covers engine-managed logical payload reservations, not
+  Python object/graph overhead, allocator capacity, interpreter memory, or
+  process RSS. The no-engine compatibility path is explicitly unbudgeted.
+- The V3 distribution has no declared runtime dependencies and passed its
+  automated artifact/import checks. Static import checks and runtime guards are
+  not a security sandbox.
+- The V2 dependency closure is pinned for Linux x86_64 / CPython 3.11.18;
+  cross-platform and all-supported-Python hash-lock coverage remains partial.
+
+### SQLite WAL review findings and closeout work
+
+The independent review accepted the integrated SQLite repair conditionally and
+identified two defensive qualifications:
+
+1. **Timeout semantics:** the 30-second Python retry deadline bounds retries
+   and sleeps, but does not impose a strict 30-second total constructor limit.
+   An in-flight SQLite call can consume the connection's own 30-second busy
+   timeout after the retry deadline has nearly elapsed. The intended contract
+   is now explicitly documented as a bounded best-effort retry window, not a
+   strict 30-second total startup SLA. A retry-exhaustion test verifies that
+   the constructor closes its connection when the retry window expires.
+2. **Error classification:** when a numeric SQLite error code is present, it
+   is now authoritative. Message matching is used only when the code is
+   unavailable. Regression tests cover extended lock codes, misleading text
+   paired with a non-lock code, and the compatibility fallback.
+
+Additional deterministic test coverage synchronizes two constructors at the
+post-commit WAL setup boundary and injects a transient BUSY condition so the
+retry path is exercised under concurrent initialization.
+
+### Closeout commit validation
+
+The closeout changes above are being added to the existing PR #244 branch. The
+new exact head must pass all six configured workflows before the evidence
+record can be reconsidered. Do not reuse the earlier `55030a7…` green runs as
+proof that a later closeout commit passed.
+
+The independent reviewer also identified documentation traceability gaps in
+the roadmap, package README, and package-independence audit. This section and
+those records now distinguish the reviewed `55030a7…` candidate from the
+subsequent closeout candidate.
+
+### Required before Phase 0 can be closed
+
+- Confirm the closeout code and regression tests pass on the exact new PR #244
+  head, including all six configured workflows.
+- Record the new exact-head run identifiers and inspect skip reasons where
+  recoverable.
+- Obtain a focused read-only re-review of the new exact head, especially the
+  SQLite classifier, timeout contract, exhaustion cleanup, and synchronized
+  WAL-boundary test.
+- Preserve all accepted limitations above; do not convert conditional review
+  findings into broader correctness, security, or memory guarantees.
+- Keep PR #244 unmerged until the user explicitly authorizes a merge.
+
+No neural-network layers, transformer engine, stable V3 release, tag, or
+publication should be promoted on the basis of this Phase 0 conditional pass.
