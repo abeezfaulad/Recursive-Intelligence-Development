@@ -804,7 +804,7 @@ def test_nonsmooth_theorem_route_certifies_relu_kink_without_a_c3_m3_claim():
     )
     key = frozenset({0})
     assert result.third_derivative_bound is None
-    assert result.bound_methods[key] == "nonsmooth_nonsmooth_theorem"
+    assert result.bound_methods[key] == "regularity_nonsmooth_theorem"
     assert result.truncation_error_bounds[key] == 0.0
     assert result.regularity_approximation_error_bounds[key] == 0.25
     lower, upper = result.interval((0,))
@@ -832,7 +832,7 @@ def test_activation_region_partition_requires_explicit_boundary_handling():
         regularity_certificate=certificate,
     )
     key = frozenset({0, 1})
-    assert result.bound_methods[key] == "nonsmooth_activation_region_partition"
+    assert result.bound_methods[key] == "regularity_activation_region_partition"
     assert result.regularity_approximation_error_bounds[key] == 0.12
     assert audit_flis_approximation(result)["nonsmooth_certificates_checked"] == 1
 
@@ -896,4 +896,35 @@ def test_nonsmooth_regularization_certificate_must_cover_every_requested_subset(
             subsets=[(0,), (1,)],
             regularity_certificate=certificate,
         )
+
+
+
+def test_regularity_certificate_rejects_invalid_types_and_duplicate_normalized_keys():
+    with pytest.raises(ValueError, match="unsupported FLIS regularity route"):
+        FLISRegularityCertificate(
+            route=[],
+            face_coordinates=(0,),
+            proof_method="analytic",
+            provenance="test",
+            verification_state="caller_asserted",
+        )
+    with pytest.raises(ValueError, match="interaction_error_bounds must be a mapping"):
+        FLISRegularityCertificate(
+            route="nonsmooth_theorem",
+            face_coordinates=(0, 1),
+            interaction_error_bounds=None,
+            proof_method="analytic",
+            provenance="test",
+            verification_state="caller_asserted",
+        )
+    with pytest.raises(ValueError, match="duplicate normalized subsets"):
+        FLISRegularityCertificate(
+            route="nonsmooth_theorem",
+            face_coordinates=(0, 1),
+            interaction_error_bounds={(0, 1): 0.1, (1, 0): 0.1},
+            proof_method="analytic",
+            provenance="test",
+            verification_state="caller_asserted",
+        )
+
 
