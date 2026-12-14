@@ -133,3 +133,21 @@ Tests added:
 - `tests/test_structural_ridge_adapter.py::test_adapter_emits_stability_certificate_for_one_shared_support_batch`
 
 **Status:** implementation present; do not mark V-01 closed until CI passes and independent numerical review confirms the outward-rounding argument and the adapter correspondence.
+
+
+## 8. Floating-point solver residual certificate
+
+The minimizer perturbation bound alone concerns exact minimizers of the two centered ridge objectives. The adapter returns floating-point Cholesky solutions, so its implementation certificate now adds a residual-based bridge.
+
+For each computed coefficient vector (widehat w), the certificate evaluates
+[
+
+abla F(widehat w)=Z^T(Zwidehat w-y)/s+lambdawidehat w
+]
+as an exact rational expression over the exact rational values represented by the binary-float inputs. It obtains an upward-rounded Decimal bound (R) on the gradient norm and applies strong convexity:
+[
+|widehat w-w^*|_2le R/lambda.
+]
+The adapter adds the continuous and reference solver-error bounds to the exact-minimizer perturbation bound, using upward Decimal arithmetic. Thus its final `coefficient_distance_upper` is a bound on the distance between the two computed coefficient vectors, subject to the stated exact-input and solver correspondence.
+
+The certificate does **not** bound the recovered intercept or errors in upstream graph feature construction relative to an ideal-real model. The M4 coefficient theorem does not itself establish those quantities.
