@@ -263,6 +263,8 @@ def _accumulate_backward(
                 raise RuntimeError("autograd VJP must return a tuple of packed workspaces")
             if len(contributions) != len(node.parents):
                 raise RuntimeError("autograd VJP returned an invalid parent count")
+            if len({id(item) for item in contributions}) != len(contributions):
+                raise RuntimeError("autograd VJP must return distinct workspace buffers")
 
             for parent, contribution in zip(node.parents, contributions, strict=True):
                 if (
