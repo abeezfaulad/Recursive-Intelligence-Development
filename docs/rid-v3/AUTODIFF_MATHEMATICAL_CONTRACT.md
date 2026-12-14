@@ -133,15 +133,16 @@ The graph engine must satisfy these invariants:
 7. A released graph cannot be traversed again; retained graphs may be reused and extended under the documented lifecycle. If another previously constructed output graph still references a released intermediate, backward on that other root must fail explicitly before publishing gradients; it must not silently treat the missing intermediate as a leaf.
 8. First-order only: gradient seeds cannot themselves require gradients, and VJP results are not recorded as a higher-order graph.
 
-The backward transaction has a strong failure guarantee at the registry boundary: compute all VJPs, validate them, allocate all replacement gradient tensors, construct a replacement weak gradient registry, then commit by one reference assignment. A failure before that assignment must preserve the prior registry and graph lifecycle. Graph release occurs only after the gradient commit succeeds.
+The backward transaction computes all VJPs, validates them, allocates replacement gradient tensors, and constructs replacement weak registries before publishing the new registry references while holding the registry lock. Readers and writers that cooperate by taking this lock cannot observe a partially published registry. A synchronous failure before publication must preserve the prior registry and graph lifecycle. Graph release occurs only as part of the successful publication.
 
-This is a single-threaded exception-safety guarantee, not a concurrency or process-crash durability guarantee.
+The current implementation assigns the three module-level registry references in one Python tuple-assignment statement; Python does not guarantee that stores to separate global names are indivisible. The exception-safety guarantee therefore excludes asynchronous interruption (for example, `KeyboardInterrupt`) during that publication statement, as well as process termination. This is not a process-crash durability guarantee.
 
 ## 5. Differentiability and numerical caveats
 
 The formulas describe derivatives over real arithmetic at points where the primitive is differentiable. The implementation evaluates them using float64. Consequently:
 
 - A finite mathematical derivative may overflow to infinity or underflow.
+- Forward reductions use sequential float64 accumulation. For example, `mean([1e308, 1e308])` currently returns positive infinity because the intermediate sum overflows before division, although the exact real-valued mean is `1e308`. This is a known forward numerical-stability limitation, not an incorrect mean VJP; no compensated or scaled reduction guarantee is provided.
 - NaN inputs may yield NaN derivatives.
 - The derivative of division is undefined at zero divisors, which the forward operation rejects.
 - Finite-difference tests are diagnostics, not proofs; step-size cancellation and truncation error must be considered.
