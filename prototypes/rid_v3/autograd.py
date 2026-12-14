@@ -132,6 +132,11 @@ def backward(
             else:
                 for index, value in enumerate(contribution):
                     target[index] += value
+        # Drop unused duplicate-parent contributions before the next node's
+        # VJP allocates additional temporary workspaces.
+        if node.parents:
+            del parent, contribution
+        del contributions
 
     # Prepare every replacement gradient before mutating the gradient registry.
     # Allocation or validation failure therefore cannot partially commit a
