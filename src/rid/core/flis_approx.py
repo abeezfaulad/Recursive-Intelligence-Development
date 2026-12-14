@@ -126,9 +126,16 @@ class FLISApproximation:
         key = frozenset(subset)
         if self.sampling_confidence_level is None:
             raise ValueError("no sampling uncertainty procedure was supplied")
+        try:
+            confidence = _finite_float(
+                self.sampling_confidence_level, "sampling_confidence_level"
+            )
+        except ValueError as exc:
+            raise ValueError(
+                "sampling confidence, method, and provenance must be valid"
+            ) from exc
         if (
-            not isfinite(self.sampling_confidence_level)
-            or not 0.0 < self.sampling_confidence_level < 1.0
+            not 0.0 < confidence < 1.0
             or not isinstance(self.sampling_method, str)
             or not self.sampling_method.strip()
             or not isinstance(self.sampling_provenance, str)
@@ -219,14 +226,19 @@ def _compose_error_components(
         Fraction(0),
     )
     estimate_error = _estimate_rounding_error(members, estimate, gradient, hessian)
-    total = _fraction_to_float_up(
-        component_sum + estimate_error,
+    unrounded_total = component_sum + estimate_error
+    first_total = _fraction_to_float_up(
+        unrounded_total,
         "aggregate deterministic error bound",
     )
-    slack = Fraction.from_float(total) - component_sum
+    aggregation_rounding = Fraction.from_float(first_total) - unrounded_total
     floating_point = _fraction_to_float_up(
-        slack,
+        estimate_error + aggregation_rounding,
         "floating-point enclosure bound",
+    )
+    total = _fraction_to_float_up(
+        component_sum + Fraction.from_float(floating_point),
+        "aggregate deterministic error bound",
     )
     return total, floating_point
 
