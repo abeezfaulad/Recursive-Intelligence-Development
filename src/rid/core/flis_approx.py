@@ -447,7 +447,9 @@ def approximate_flis_from_loss_derivatives(
       singleton {i}: M_iii / 6
       pair {i,j}: (M_iij + M_ijj) / 2
       triple {i,j,k}: M_ijk
-    Missing or looser local bounds fall back to the global Taylor certificate.
+    Missing or looser local bounds use a global certificate only when M3 is
+    supplied. With M3=None, every requested interaction must be covered by
+    an applicable local certificate or the function raises ValueError.
     For order three and above, callers may instead provide typed
     full_face_third_derivative_certificates. Each record bounds one distinct
     third mixed partial over its declared complete face. A record applies to
