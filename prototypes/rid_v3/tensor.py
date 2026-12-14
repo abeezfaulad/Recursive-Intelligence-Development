@@ -96,6 +96,13 @@ class DType(str, Enum):
 class TensorEngine:
     """Explicit owner for tensors and their aggregate engine-managed payload budget."""
 
+    __slots__ = ("_memory_budget", "_autograd_lock")
+
+    def __setattr__(self, name: str, value: object) -> None:
+        if hasattr(self, name):
+            raise AttributeError("TensorEngine ownership fields are immutable")
+        object.__setattr__(self, name, value)
+
     def __init__(self, memory_limit_bytes: int) -> None:
         self._memory_budget = MemoryBudget(memory_limit_bytes)
         # Serializes graph/gradient mutations for this engine while allowing
@@ -125,6 +132,11 @@ class _Float64Workspace:
     """Internal packed float64 scratch buffer with temporary-budget ownership."""
 
     __slots__ = ("_values", "_engine", "_reservation", "_released")
+
+    def __setattr__(self, name: str, value: object) -> None:
+        if hasattr(self, name):
+            raise AttributeError("workspace ownership fields are immutable")
+        object.__setattr__(self, name, value)
 
     def __init__(
         self,
@@ -159,7 +171,7 @@ class _Float64Workspace:
         self._reservation = None
         self._released = False
         reservation = engine.memory_budget.reserve(size * _FLOAT64_BYTES) if engine else None
-        self._reservation = reservation
+        object.__setattr__(self, "_reservation", reservation)
         try:
             if values is None:
                 if type(fill) not in (int, float):
@@ -192,11 +204,11 @@ class _Float64Workspace:
 
             if reservation is not None:
                 reservation.commit(AllocationCategory.TEMPORARY)
-            self._values = packed
+            object.__setattr__(self, "_values", packed)
         except BaseException:
             if reservation is not None:
                 reservation.release()
-            self._reservation = None
+            object.__setattr__(self, "_reservation", None)
             raise
 
     @classmethod
@@ -226,11 +238,11 @@ class _Float64Workspace:
             return
         reservation = self._reservation
         # Drop the packed payload before releasing its logical-byte reservation.
-        self._values = None
+        object.__setattr__(self, "_values", None)
         if reservation is not None:
             reservation.release()
-        self._reservation = None
-        self._released = True
+        object.__setattr__(self, "_reservation", None)
+        object.__setattr__(self, "_released", True)
 
     def __len__(self) -> int:
         self._ensure_open()
@@ -269,6 +281,11 @@ class _TensorAllocation:
         self.storage = storage
         self.engine = engine
         self.reservation = reservation
+
+    def __setattr__(self, name: str, value: object) -> None:
+        if hasattr(self, name):
+            raise AttributeError("tensor allocation ownership fields are immutable")
+        object.__setattr__(self, name, value)
 
     def __del__(self) -> None:
         reservation = getattr(self, "reservation", None)

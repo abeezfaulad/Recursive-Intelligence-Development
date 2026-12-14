@@ -231,3 +231,25 @@ def test_snapshot_reports_monotonic_peak_reserved_payload_bytes():
     assert snapshot["peak_reserved_bytes"] == 56
 
 
+
+
+def test_memory_budget_limit_lock_and_accounting_map_references_are_immutable():
+    budget = MemoryBudget(64)
+    original_lock = budget._lock
+    original_used = budget._used
+
+    with pytest.raises(AttributeError, match="configuration fields are immutable"):
+        budget._limit = 128
+    with pytest.raises(AttributeError, match="configuration fields are immutable"):
+        budget._lock = object()
+    with pytest.raises(AttributeError, match="configuration fields are immutable"):
+        budget._used = {}
+
+    assert budget.limit_bytes == 64
+    assert budget._lock is original_lock
+    assert budget._used is original_used
+
+    reservation = budget.reserve(16)
+    reservation.commit(AllocationCategory.PERSISTENT)
+    assert budget.snapshot()["persistent"] == 16
+    assert budget.snapshot()["peak_reserved_bytes"] == 16
