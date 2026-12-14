@@ -547,3 +547,27 @@ def test_workspace_explicit_release_is_idempotent_and_rejects_further_access():
         len(workspace)
     with pytest.raises(RuntimeError, match="released"):
         workspace[0]
+
+
+def test_matmul_vjp_releases_first_workspace_when_second_allocation_fails():
+    engine = TensorEngine(208)
+    left = engine.tensor(
+        [1.0, 2.0, 3.0, 4.0], (2, 2), requires_grad=True
+    )
+    right = engine.tensor(
+        [5.0, 6.0, 7.0, 8.0], (2, 2), requires_grad=True
+    )
+    output = matmul(left, right)
+    seed = engine.tensor([1.0, 1.0, 1.0, 1.0], (2, 2))
+
+    with pytest.raises(MemoryError) as failure:
+        output.backward(seed)
+
+    assert failure.value.__traceback__ is not None
+    snapshot = engine.memory_snapshot()
+    assert snapshot["persistent"] == 128
+    assert snapshot["autodiff"] == 0
+    assert snapshot["temporary"] == 0
+    assert snapshot["pending"] == 0
+    assert left.grad is None
+    assert right.grad is None
