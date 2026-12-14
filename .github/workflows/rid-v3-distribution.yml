@@ -1,0 +1,113 @@
+name: RID V3 Distribution Isolation
+
+on:
+  pull_request:
+    paths:
+      - "packages/rid-v3/**"
+      - ".github/workflows/rid-v3-distribution.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-audit-install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install pinned build frontend, backend, and tooling
+        working-directory: packages/rid-v3
+        run: |
+          python -m pip install --disable-pip-version-check -r tools/build-requirements.txt
+          python -m pip freeze --all > build-dependencies.txt
+      - name: Audit runtime imports and dependency declarations
+        working-directory: packages/rid-v3
+        run: python tools/audit_dependencies.py > dependency-audit.json
+      - name: Build wheel and source distribution
+        working-directory: packages/rid-v3
+        run: python -m build --no-isolation
+      - name: Verify exact distribution contents
+        working-directory: packages/rid-v3
+        run: python tools/verify_artifacts.py dist
+      - name: Generate and verify artifact-bound CycloneDX SBOM
+        working-directory: packages/rid-v3
+        run: |
+          python tools/build_sbom.py dist
+          python tools/verify_sbom.py dist
+      - name: Install wheel in a clean isolated environment with import guards
+        working-directory: packages/rid-v3
+        shell: bash
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install --no-deps dist/*.whl
+          .venv/bin/python -m pip check
+          .venv/bin/python -I - <<'PY'
+          import builtins
+          import importlib
+          import importlib.abc
+          import importlib.metadata as metadata
+          import pathlib
+          import sys
+
+          forbidden = {"rid", "numpy", "torch", "tensorflow", "jax", "scipy", "sklearn", "keras", "autograd", "torch_geometric"}
+          def root_name(name):
+              return name.split(".", 1)[0]
+          original_import = builtins.__import__
+          def guarded_import(name, *args, **kwargs):
+              # Relative imports such as "from . import autograd" are local
+              # package modules, not the external top-level autograd library.
+              level = args[3] if len(args) > 3 else kwargs.get("level", 0)
+              if level == 0 and root_name(name) in forbidden:
+                  raise AssertionError("forbidden import attempted: " + name)
+              return original_import(name, *args, **kwargs)
+          class ForbiddenFinder(importlib.abc.MetaPathFinder):
+              def find_spec(self, fullname, path=None, target=None):
+                  if root_name(fullname) in forbidden:
+                      raise AssertionError("forbidden importlib load attempted: " + fullname)
+                  return None
+          original_import_module = importlib.import_module
+          def guarded_import_module(name, package=None):
+              if root_name(name) in forbidden:
+                  raise AssertionError("forbidden importlib.import_module attempted: " + name)
+              return original_import_module(name, package)
+          builtins.__import__ = guarded_import
+          importlib.import_module = guarded_import_module
+          sys.meta_path.insert(0, ForbiddenFinder())
+
+          import rid_v3
+          from rid_v3 import Tensor, add, sum
+          distribution = metadata.distribution("rid-v3-core")
+          assert distribution.requires is None
+          root = pathlib.Path(rid_v3.__file__).resolve().parent
+          expected = {"__init__.py", "tensor.py", "ops.py", "autograd.py", "storage.py", "__pycache__"}
+          actual = {p.name for p in root.iterdir()}
+          assert actual <= expected, actual - expected
+          x = Tensor.from_flat([2.0, 3.0], (2,), requires_grad=True)
+          loss = sum(add(x, x))
+          loss.backward()
+          assert x.grad.to_flat_list() == [2.0, 2.0]
+          try:
+              original_import_module("numpy")
+          except AssertionError:
+              pass
+          else:
+              raise AssertionError("runtime import guard did not reject numpy")
+          print("isolated import, exact package boundary, runtime dependency metadata, dynamic import guards, and autodiff smoke test passed")
+          PY
+      - name: Upload distribution, SBOM, and audit evidence
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: rid-v3-distribution-evidence
+          path: |
+            packages/rid-v3/dist/*
+            packages/rid-v3/dependency-audit.json
+            packages/rid-v3/build-dependencies.txt
+          if-no-files-found: error
+          retention-days: 30
