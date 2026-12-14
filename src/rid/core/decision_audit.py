@@ -12,7 +12,9 @@ from typing import Any
 from rid.core.evaluation import CandidateEvaluation
 from rid.core.flis_approx import (
     FLISApproximation,
+    FullFaceThirdDerivativeCertificate,
     _add_up,
+    _best_full_face_certificate,
     _global_interaction_error_certificate,
     _up,
 )
@@ -144,10 +146,14 @@ def audit_flis_approximation(approximation: FLISApproximation, *,
         raise ValueError("interaction and certificate-method keys differ")
     if not set(local_bounds) <= interaction_keys:
         raise ValueError("face-local certificate keys contain an unknown interaction")
+    full_face_records = dict(approximation.full_face_certificates)
+    if not set(full_face_records) <= interaction_keys:
+        raise ValueError("full-face certificate keys contain an unknown interaction")
     checked = 0
     local_checked = 0
     global_checked = 0
     direct_ftc_checked = 0
+    full_face_checked = 0
     for subset, estimate in approximation.interactions.items():
         if not isinstance(subset, frozenset) or not subset or any(
             isinstance(index, bool) or not isinstance(index, int)
@@ -160,27 +166,37 @@ def audit_flis_approximation(approximation: FLISApproximation, *,
             raise ValueError("interaction estimates and bounds must be finite; bounds non-negative")
         order = len(subset)
         expected_global, expected_global_method = _global_interaction_error_certificate(order, m3)
+        local_value = float(local_bounds[subset]) if subset in local_bounds else None
+        full_face_record = full_face_records.get(subset)
+        full_face_candidate = (
+            _best_full_face_certificate(tuple(sorted(subset)), (full_face_record,))
+            if full_face_record is not None else None
+        )
         method = methods.get(subset, expected_global_method)
         if method == "global_operator_norm_taylor":
             if expected_global_method != method:
                 raise ValueError("certificate provenance selects a looser global bound")
-            if subset in local_bounds:
-                local_value = float(local_bounds[subset])
+            if local_value is not None:
                 if not isfinite(local_value) or local_value < 0:
                     raise ValueError("face-local error bounds must be finite and non-negative")
                 if local_value <= expected_global:
                     raise ValueError("certificate provenance selects a looser global bound")
+            if full_face_candidate is not None and full_face_candidate[0] <= expected_global:
+                raise ValueError("certificate provenance omitted a tighter full-face certificate")
+            if full_face_record is not None and full_face_candidate is None:
+                raise ValueError("full-face certificate does not cover its recorded interaction")
             expected = expected_global
             global_checked += 1
         elif method == "global_operator_norm_direct_ftc":
             if expected_global_method != method:
                 raise ValueError("certificate provenance selects a looser global bound")
-            if subset in local_bounds:
-                local_value = float(local_bounds[subset])
+            if local_value is not None:
                 if not isfinite(local_value) or local_value < 0:
                     raise ValueError("face-local error bounds must be finite and non-negative")
                 if local_value <= expected_global:
                     raise ValueError("certificate provenance selects a looser global bound")
+            if full_face_candidate is not None and full_face_candidate[0] <= expected_global:
+                raise ValueError("certificate provenance omitted a tighter full-face certificate")
             expected = expected_global
             direct_ftc_checked += 1
         elif method == "face_local_third_partial":
@@ -191,8 +207,23 @@ def audit_flis_approximation(approximation: FLISApproximation, *,
                 raise ValueError("face-local error bounds must be finite and non-negative")
             if local_value > expected_global:
                 raise ValueError("face-local certificate is looser than the global certificate")
+            if full_face_candidate is not None and full_face_candidate[0] < local_value:
+                raise ValueError("certificate provenance omitted a tighter full-face certificate")
             expected = local_value
             local_checked += 1
+        elif method == "full_face_coordinate_partial_direct_ftc":
+            if full_face_record is None or full_face_candidate is None:
+                raise ValueError("full-face certificate provenance is incomplete")
+            certificate_bound = full_face_candidate[0]
+            if certificate_bound > expected_global:
+                raise ValueError("full-face certificate is looser than the global certificate")
+            if local_value is not None:
+                if not isfinite(local_value) or local_value < 0:
+                    raise ValueError("face-local error bounds must be finite and non-negative")
+                if local_value <= certificate_bound:
+                    raise ValueError("certificate provenance selects a looser full-face bound")
+            expected = certificate_bound
+            full_face_checked += 1
         else:
             raise ValueError(f"unknown certificate method {method!r}")
         members = tuple(sorted(subset))
@@ -218,6 +249,7 @@ def audit_flis_approximation(approximation: FLISApproximation, *,
         "global_certificates_checked": global_checked,
         "direct_ftc_certificates_checked": direct_ftc_checked,
         "face_local_certificates_checked": local_checked,
+        "full_face_certificates_checked": full_face_checked,
         "third_derivative_bound": m3,
         "taylor_order": approximation.taylor_order,
         "certified_bound_warning": (
