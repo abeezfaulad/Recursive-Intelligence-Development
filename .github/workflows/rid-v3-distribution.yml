@@ -61,7 +61,10 @@ jobs:
               return name.split(".", 1)[0]
           original_import = builtins.__import__
           def guarded_import(name, *args, **kwargs):
-              if root_name(name) in forbidden:
+              # Relative imports such as "from . import autograd" are local
+              # package modules, not the external top-level autograd library.
+              level = args[3] if len(args) > 3 else kwargs.get("level", 0)
+              if level == 0 and root_name(name) in forbidden:
                   raise AssertionError("forbidden import attempted: " + name)
               return original_import(name, *args, **kwargs)
           class ForbiddenFinder(importlib.abc.MetaPathFinder):
