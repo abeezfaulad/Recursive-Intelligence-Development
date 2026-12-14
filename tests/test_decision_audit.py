@@ -132,6 +132,23 @@ def test_flis_audit_rejects_full_face_certificate_outside_target_domain():
         audit_flis_approximation(forged)
 
 
+
+def test_flis_audit_rejects_global_method_when_no_global_m3_was_supplied():
+    approximation = approximate_flis_from_loss_derivatives(
+        [0.0],
+        [[0.0]],
+        third_derivative_bound=None,
+        subsets=[(0,)],
+        coordinatewise_third_derivative_bounds={(0, 0, 0): 0.06},
+    )
+    forged = replace(
+        approximation,
+        bound_methods={frozenset({0}): "global_operator_norm_taylor"},
+    )
+    with pytest.raises(ValueError, match="global_operator_norm_taylor"):
+        audit_flis_approximation(forged)
+
+
 def test_flis_audit_rejects_forged_error_bound():
     from rid.core.flis_approx import FLISApproximation
     from types import MappingProxyType
