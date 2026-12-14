@@ -130,7 +130,7 @@ The graph engine must satisfy these invariants:
 4. A parent's total cotangent is the sum of contributions from every reachable child.
 5. Existing leaf gradients accumulate across separate backward calls until explicitly cleared.
 6. Non-differentiable parents receive no gradient.
-7. A released graph cannot be traversed again; retained graphs may be reused and extended under the documented lifecycle.
+7. A released graph cannot be traversed again; retained graphs may be reused and extended under the documented lifecycle. If another previously constructed output graph still references a released intermediate, backward on that other root must fail explicitly before publishing gradients; it must not silently treat the missing intermediate as a leaf.
 8. First-order only: gradient seeds cannot themselves require gradients, and VJP results are not recorded as a higher-order graph.
 
 The backward transaction has a strong failure guarantee at the registry boundary: compute all VJPs, validate them, allocate all replacement gradient tensors, construct a replacement weak gradient registry, then commit by one reference assignment. A failure before that assignment must preserve the prior registry and graph lifecycle. Graph release occurs only after the gradient commit succeeds.
