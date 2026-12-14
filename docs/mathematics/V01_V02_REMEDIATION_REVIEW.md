@@ -149,3 +149,17 @@ The implementation/test commit `e10cc4fe0dae683d206c0702f94bb2bf4acee019503695cd
 The latest branch commit after this tested commit changes only the sequential-retention API docstring; no executable logic changed after the tested code commit.
 
 **Review gate remains:** CI is green, but no independent mathematical/numerical reviewer has yet reviewed the certificate and retention evidence contract. Therefore V-01 and V-02 are implementation- and CI-validated, not independently certified. The PR remains draft and `main` remains unchanged.
+
+
+## Paired-loss enforcement addendum
+
+The sequential cumulative-retention callback now requires:
+- `retention_predecessor_losses`: loss for the immediately preceding committed state on each reserved old-task unit;
+- `retention_candidate_losses`: loss for the proposed candidate on those same units;
+- `retention_pair_unit_ids`: IDs exactly matching the reserved `old_task_unit_ids`, in the same order;
+- `retention_predecessor_version` and the frozen `retention_estimand_digest`.
+
+The engine computes each observed increment as
+`candidate_loss - predecessor_loss`; it no longer relies on a caller-supplied increment vector. If a legacy `old_task_damages` vector is also supplied, it must exactly match the computed differences. Missing pairs, misaligned IDs, or conflicting values cause abstention before commit.
+
+This closes the implementation ambiguity between candidate-minus-immediate-predecessor and candidate-minus-original-baseline at the API boundary. It still cannot prove that the callback actually evaluated both declared states, used the same underlying episode/support/query data, or supplied fresh independent units. Those remain evaluator/provenance obligations and require independent data-pipeline audit.
