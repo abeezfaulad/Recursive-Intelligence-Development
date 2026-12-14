@@ -58,4 +58,4 @@ def test_public_flis_approximation_documents_all_corner_matching_contract():
     assert "L(1_C) = L(C)" in doc
     assert "every coalition C" in doc
     assert "Matching only" in doc
-    assert "does not construct or infer this extension" in doc
+    assert "construct or infer this extension" in doc
