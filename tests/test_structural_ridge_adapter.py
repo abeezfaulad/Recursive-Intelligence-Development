@@ -181,3 +181,11 @@ def test_adapter_emits_stability_certificate_for_one_shared_support_batch():
     ))
     assert Decimal(str(observed)) <= Decimal(result["coefficient_distance_upper"])
 
+
+
+def test_regression_batch_normalizes_oversized_integer_conversion_failure():
+    huge_integer = 10**10000
+    with pytest.raises(ValueError, match="finite real numbers"):
+        RegressionBatch(("oversized",), ((huge_integer,),), (0.0,))
+    with pytest.raises(ValueError, match="finite real numbers"):
+        RegressionBatch(("oversized-target",), ((1.0,),), (huge_integer,))
