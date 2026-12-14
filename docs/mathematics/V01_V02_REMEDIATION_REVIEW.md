@@ -211,7 +211,7 @@ Protocol v2 now:
 - computes represented-float sample means through exact rational arithmetic;
 - uses directed Decimal arithmetic and outward float conversion for confidence bounds;
 - persists a new SQLite sequential protocol version and refuses to mix legacy and v2 spending schedules;
-- rounds paired candidate-minus-predecessor loss differences upward before the damage UCB;
+- computes paired candidate-minus-predecessor loss differences as exact rationals over represented binary64 losses, then converts them upward before the damage UCB;
 - labels empirical-Bernstein estimates exploratory and excludes them from commit authorization.
 
 Regression tests cover the revised alpha allocation, outward confidence-bound direction, protocol version, and paired-loss difference enclosure.
