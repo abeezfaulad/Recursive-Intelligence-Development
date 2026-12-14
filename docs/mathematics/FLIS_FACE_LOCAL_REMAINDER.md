@@ -318,3 +318,50 @@ The compatibility field absolute_error_bounds and the ordinary interval() are de
 The floating-point enclosure is computed from exact rational representations of the binary64 inputs and the exact discrepancy between the stored second-order interaction estimate and its real-valued expression over those inputs. The deterministic component sum is then rounded upward. Internal truncation and derivative-component calculations already use outward-rounded component values; their conservative slack remains inside their respective component. The interval endpoints are also rounded outward. Error in how gradient/Hessian estimates were obtained belongs in the supplied derivative-estimation bounds, not in the floating-point enclosure.
 
 Measurement and distribution-shift maps default to zero only when the caller supplies no additional allowance. Non-zero values are assumptions that must be justified. Sampling radii cannot be supplied without a confidence level, method, and provenance. No output field should be described as a confidence interval unless the sampling procedure actually supports the stated coverage.
+
+
+## 13. Regularity contract: classical C3, smoothing, and nonsmooth objectives
+
+The ordinary FLIS approximation path remains conditional on the classical assumptions already stated above: a declared continuous extension matching all Boolean coalition corners, and valid uniform third-derivative bounds on the relevant complete faces. The API does not infer regularity from a model class. In particular, supplying an almost-everywhere or sampled derivative maximum for a ReLU network does not turn a nonsmooth objective into a C3 objective.
+
+The optional \`FLISRegularityCertificate\` makes an alternative regularity argument explicit. It records the complete face, proof method, provenance, and caller-provided verification state. These fields are structural metadata: RID validates the metadata and arithmetic, but does not authenticate a proof, an independent reviewer, or a claimed uniform bound.
+
+### Certified smoothing
+
+Let \(L\) be the original objective and \(\widetilde L\) the smooth objective used to supply the baseline gradient, Hessian, and any C3 derivative certificates. Suppose a proof establishes
+
+\[
+\sup_{x\in[0,1]^D}|L(x)-\widetilde L(x)|\le\varepsilon
+\]
+
+on a declared face whose free-coordinate set \(D\) contains the requested coalition \(B\). The finite-set interaction is a signed sum over the \(2^{|B|}\) Boolean corners. Applying the triangle inequality to the corner-wise objective mismatch gives
+
+\[
+|I_B(L)-I_B(\widetilde L)|
+\le 2^{|B|}\varepsilon.
+\]
+
+The API therefore adds \(2^k\varepsilon\), \(k=|B|\), as a separate regularity-approximation component. The Taylor truncation component is still computed for \(\widetilde L\) from its own derivative certificates. The resulting deterministic interval covers the original objective only if both the smoothing-gap claim and the smooth-objective derivative certificates are valid on their declared domains. Smoothing changes the objective; the mismatch term must not be omitted.
+
+### Direct nonsmooth routes
+
+Two direct routes are available for caller-supplied proofs about the original objective:
+
+1. \`activation_region_partition\`: supplies a distinct remainder bound for every requested interaction, over a face containing that interaction, and requires a non-empty boundary-handling declaration. A partition argument must account for all activation regions, shared region boundaries, kink intersections, and any boundary contributions needed by its theorem.
+2. \`nonsmooth_theorem\`: supplies a distinct per-interaction bound established by a theorem applicable to the declared objective and complete face.
+
+For either route, the supplied number bounds \(|I_B(L)-\widehat I_2(B)|\) directly for that requested \(B\). The complete requested-subset map is required; a missing or extra interaction fails closed. These direct nonsmooth routes cannot be combined with a classical C3 global/local derivative certificate in the same call. Their numerical bound is stored in the regularity-approximation component, not mislabelled as a Taylor C3 truncation certificate.
+
+### ReLU-square kink counterexample
+
+Consider
+
+\[
+L(x)=\max(0,x-\tfrac12)^2,\qquad x\in[0,1].
+\]
+
+At \(x=0\), the gradient and Hessian are both zero, so the second-order improvement estimate is zero. But \(L(0)=0\) and \(L(1)=1/4\), giving exact baseline-minus-coalition improvement \(-1/4\). The third derivative is zero away from the kink and undefined at the kink. Thus an almost-everywhere derivative value or sampled maximum \(M_3=0\) fails to bound the true interaction error. The regression uses a caller-declared direct nonsmooth remainder of \(1/4\); it tests the API's contract and interval containment, not a general ReLU-network certification algorithm.
+
+### Limits
+
+RID does not currently derive activation partitions, prove nonsmooth remainder theorems, choose a smoothing scheme, or generate a valid uniform smoothing-gap bound for arbitrary neural/GNN models. Those are external proof obligations. A \`verification_state="independently_reviewed"\` value is caller-provided metadata and is not a signature or evidence that independent review occurred. The classical C3 route remains the default unless an explicit regularity certificate is supplied.
