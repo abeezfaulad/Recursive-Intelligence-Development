@@ -159,7 +159,84 @@ over all 2^k corners. Applying the triangle inequality gives
 This is a deterministic truncation-error bound. It can be conservative,
 especially for large k. It is rigorous only if the derivatives and the
 uniform M3 bound are valid over the entire cube. A Hessian measured only at
-the baseline does not by itself certify M3.
+the baseline does not by itself certify M3. For interactions of order k >= 3,
+the implementation uses the strictly tighter direct-FTC bound in the next
+section instead of this Taylor-sum bound.
+
+### Direct FTC bound for interactions of order three or higher
+
+For a requested interaction B with k = |B| >= 3, choose any three distinct
+coordinates T = {i,j,l} within B. For each fixed R subseteq B \ T, applying
+the three-coordinate fundamental theorem of calculus on the translated face
+gives
+
+~~~math
+\Delta_T L(1_R) =
+\int_{[0,1]^3}
+\partial_{ijl}L(1_R + u_i e_i + u_j e_j + u_l e_l)
+\,du_i\,du_j\,du_l.
+~~~
+
+The full B mixed difference is the alternating sum of these translated
+third-order differences. It contains exactly 2^(k-3) such terms, each with
+unit integration volume. Every integration point lies on the full B-face.
+Since each coordinate vector has Euclidean norm one, the global M3 operator
+bound also bounds the selected mixed partial. Therefore
+
+~~~math
+|\Delta(B)-\widehat{\Delta}_2(B)|
+=|\Delta(B)|
+\le 2^{k-3}M_3,\qquad k\ge3.
+~~~
+
+This requires the same C^3 and full-cube M3 assumptions as the Taylor-sum
+bound above; it does not require a fourth derivative. It is strictly tighter
+for every k >= 3. In fact, for the earlier Taylor-sum coefficient
+
+~~~math
+C_k = \frac{1}{6}\sum_{m=1}^{k}\binom{k}{m}m^{3/2},
+~~~
+
+we have C_k >= k*2^(k-1)/6, so C_k / 2^(k-3) >= 2k/3 > 1.
+
+The Python implementation now uses the Taylor-sum global bound for orders
+one and two, and the direct-FTC global bound for every order k >= 3. It then
+takes the minimum with any valid local certificate available for the exact
+target face.
+
+For order four and higher, a caller can provide a domain-labelled
+third-partial certificate using **full_face_third_derivative_bounds**. Each
+key has the form **(target_face_coordinates, derivative_coordinates)**, where
+the target tuple names the complete requested coalition face and the second
+tuple names three distinct coordinates contained in that face. Its value must
+bound the absolute derivative uniformly over the entire target face:
+
+~~~python
+higher_order = approximate_flis_from_loss_derivatives(
+    loss_gradient=[0.0] * 4,
+    loss_hessian=[[0.0] * 4 for _ in range(4)],
+    third_derivative_bound=24.0,
+    subsets=[(0, 1, 2, 3)],
+    full_face_third_derivative_bounds={
+        ((0, 1, 2, 3), (0, 1, 2)): 1.0,
+    },
+)
+~~~
+
+The resulting coordinatewise bound is 2^(k-3) times that face supremum.
+It is compared with the global direct-FTC fallback. The pre-existing
+**coordinatewise_third_derivative_bounds** input retains its original meaning:
+its three-index key describes only the face spanned by those coordinates and
+is used for the singleton, pair, and triple formulas. It is never reused as a
+certificate over a larger target face. For example, for
+L(x) = x0*x1*x2*x3, partial_012 L = x3 is zero on the triple face x3 = 0
+but has supremum one on the complete four-face; the four-way dividend has
+magnitude one.
+
+All derivative suprema are still caller-supplied assumptions. The API
+validates their keys and numeric values but does not prove that they are true
+uniform suprema. Sampled maxima and pointwise autodiff probes remain
+diagnostics, not certificates.
 
 ### Python API
 
