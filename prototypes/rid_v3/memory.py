@@ -37,6 +37,9 @@ class MemoryBudget:
             raise TypeError("reservation size must be an integer")
         if size_bytes < 0:
             raise ValueError("reservation size must be non-negative")
+        # Construct the token before charging the budget. If token allocation
+        # itself fails, no pending bytes are left behind.
+        token = Reservation(self, size_bytes, _factory_key=_RESERVATION_FACTORY_KEY)
         with self._lock:
             used = sum(self._used.values())
             available = self._limit - used
@@ -46,7 +49,7 @@ class MemoryBudget:
                     f"{available} available"
                 )
             self._used["pending"] += size_bytes
-        return Reservation(self, size_bytes, _factory_key=_RESERVATION_FACTORY_KEY)
+        return token
 
     def snapshot(self) -> dict[str, int]:
         with self._lock:
