@@ -1,6 +1,9 @@
 
 import pytest
 from decimal import Decimal
+from math import sqrt
+
+from rid.adapt import RidgeFewShotRegressor
 
 from rid.core.ridge_certificate import certify_ridge_minimizer_stability
 
@@ -13,6 +16,10 @@ def test_certificate_covers_small_exact_ridge_pair():
     assert result["certified"] is True
     assert Decimal(result["coefficient_distance_upper"]) >= 0
     assert Decimal(result["reference_minimizer_norm_upper"]) >= 0
+    continuous = RidgeFewShotRegressor(alpha=0.6, fit_intercept=False).fit(zc, y)
+    reference = RidgeFewShotRegressor(alpha=0.6, fit_intercept=False).fit(zd, y)
+    observed = sqrt(sum((a - b) ** 2 for a, b in zip(continuous.coef_, reference.coef_)))
+    assert Decimal(str(observed)) <= Decimal(result["coefficient_distance_upper"])
 
 
 def test_certificate_zero_difference_gives_zero_stability_bound():
