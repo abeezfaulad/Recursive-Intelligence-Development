@@ -379,3 +379,46 @@ def test_retention_ledger_validation_rejects_tampered_remaining_budget():
             budget=0.08,
             estimand_digest=_hash("old-task-population-v1|metric=mse|protocol=v1"),
         )
+
+
+def test_sqlite_commit_reconstructs_paired_losses_before_commit(tmp_path, monkeypatch):
+    estimand = _hash("old-task-population-v1|metric=mse|protocol=v1")
+    with SQLiteKnowledgeStore(tmp_path / "paired-storage-boundary.sqlite", {}) as store:
+        rid = RIDFramework(
+            {}, knowledge_store=store, confidence_method="hoeffding",
+            future_gain_bounds=(0.0, 1.0), old_task_damage_bounds=(0.0, 0.2),
+            retention_budget=0.1, cumulative_retention_budget=0.2,
+            retention_reference_id="fixed-old-task-reference",
+        )
+        samples = _validation("storage-boundary", 0, estimand)
+        original_apply = store.apply_sequential_transaction
+
+        def tamper_derived_damage(*args, **kwargs):
+            kwargs["old_task_damages"] = tuple(
+                0.0 for _ in kwargs["old_task_damages"]
+            )
+            return original_apply(*args, **kwargs)
+
+        monkeypatch.setattr(
+            store, "apply_sequential_transaction", tamper_derived_damage
+        )
+        with pytest.raises(
+            ValueError, match="storage-reconstructed paired losses"
+        ):
+            rid.evaluate_and_apply_sequential(
+                Candidate("tampered-pair-damage", "tampered paired damage"),
+                lambda _candidate: {
+                    "future_gains": [0.95] * 30,
+                    "old_task_damages": [0.001] * 30,
+                },
+                lambda _candidate: samples,
+                evaluator_digest=_hash("frozen-evaluator-v1"),
+                validation_source_id="storage-boundary-source",
+                validation_unit_manifest={
+                    "future_unit_ids": samples["future_unit_ids"],
+                    "old_task_unit_ids": samples["old_task_unit_ids"],
+                },
+                retention_estimand_digest=estimand,
+            )
+        assert store.current.version == 0
+        assert LEDGER_KEY not in store.current.state
