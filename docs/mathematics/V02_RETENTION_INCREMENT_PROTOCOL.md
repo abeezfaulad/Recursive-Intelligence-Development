@@ -45,7 +45,7 @@ The ledger stores a string `reference_id`. It cannot prove that the identifier d
 Suppose each round supplies a random upper confidence bound (B_t). A cumulative probabilistic claim requires control of the event
 
 [
-\bigcapigcap_{t=1}^{T}{r_t\le B_t}.
+\bigcap_{t=1}^{T}{r_t\le B_t}.
 ]
 
 If
@@ -57,8 +57,8 @@ P(r_t>B_t\mid\mathcal F_{t-1})\le\alpha_t,
 then the union bound gives
 
 [
-P!left(\forallorall tle T:r_tle B_tight)
-\ge1-\sum_{t=1}^{T}\alpha_t.
+P\left(\forall t\le T:r_t\le B_tight)
+\ge 1-\sum_{t=1}^{T}\alpha_t.
 ]
 
 A fixed per-round confidence level reused indefinitely does not, by itself, provide a fixed familywise error guarantee over an unbounded sequence. A valid implementation needs a predeclared finite-horizon allocation or a time-uniform confidence sequence, with sampling assumptions that remain valid under adaptive commits.
