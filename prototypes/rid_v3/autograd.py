@@ -128,6 +128,7 @@ def backward(
     # Allocation or validation failure therefore cannot partially commit a
     # backward pass's gradient accumulation.
     pending_gradients: dict[Tensor, Tensor] = {}
+    next_gradients: WeakKeyDictionary[Tensor, Tensor] | None = None
     try:
         for tensor, values in accumulated.items():
             if tensor.requires_grad:
@@ -148,17 +149,20 @@ def backward(
                         engine=tensor.engine,
                         _allocation_category=AllocationCategory.AUTODIFF,
                     )
+
+        # Build the complete replacement registry off to the side. Only the
+        # final module-level reference assignment commits the transaction.
+        next_gradients = WeakKeyDictionary(_GRADIENTS)
+        next_gradients.update(pending_gradients)
     except BaseException:
         # Drop every not-yet-published gradient immediately. This releases
         # engine-managed reservations even when the caller retains the
         # propagated exception and its traceback.
         pending_gradients.clear()
+        if next_gradients is not None:
+            next_gradients.clear()
         raise
 
-    # Build the complete replacement registry off to the side. Only the final
-    # module-level reference assignment commits the transaction.
-    next_gradients = WeakKeyDictionary(_GRADIENTS)
-    next_gradients.update(pending_gradients)
     _GRADIENTS = next_gradients
 
     if not retain_graph:
