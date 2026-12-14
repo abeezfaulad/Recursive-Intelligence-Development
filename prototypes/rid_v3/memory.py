@@ -63,8 +63,8 @@ class MemoryBudget:
                 raise RuntimeError("only a pending reservation can be committed")
             self._used["pending"] -= token._size_bytes
             self._used[category.value] += token._size_bytes
-            token._category = category
-            token._state = "committed"
+            object.__setattr__(token, "_category", category)
+            object.__setattr__(token, "_state", "committed")
 
     def _rollback_pending(self, token: Reservation) -> None:
         """Atomically roll back only a still-pending token on context exit."""
@@ -73,7 +73,7 @@ class MemoryBudget:
                 raise ValueError("reservation belongs to a different budget")
             if token._state == "pending":
                 self._used["pending"] -= token._size_bytes
-                token._state = "released"
+                object.__setattr__(token, "_state", "released")
             elif token._state not in ("committed", "released"):
                 raise RuntimeError("reservation has an invalid lifecycle state")
 
@@ -90,7 +90,7 @@ class MemoryBudget:
             else:
                 raise RuntimeError("reservation has an invalid lifecycle state")
             self._used[key] -= token._size_bytes
-            token._state = "released"
+            object.__setattr__(token, "_state", "released")
 
 
 class Reservation:
@@ -111,6 +111,11 @@ class Reservation:
         self._size_bytes = size_bytes
         self._state = "pending"
         self._category: AllocationCategory | None = None
+
+    def __setattr__(self, name: str, value: object) -> None:
+        if hasattr(self, name):
+            raise AttributeError("reservation fields are managed internally")
+        object.__setattr__(self, name, value)
 
     @property
     def size_bytes(self) -> int:
