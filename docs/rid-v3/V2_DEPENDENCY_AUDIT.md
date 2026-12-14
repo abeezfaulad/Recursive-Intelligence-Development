@@ -1,6 +1,6 @@
 # RID v3 — RIDPy v2 Dependency Baseline and Independence Plan
 
-**Status:** Initial repository audit; source-level import audit still required  
+**Status:** Active-source import inventory and declared-extra mapping complete for the audited V2 snapshot; resolved dependency closure recorded for Linux x86_64 / CPython 3.11.18. Cross-platform/all-supported-Python hash-lock coverage remains partial.  
 **Purpose:** Separate current V2 facts from V3 architectural requirements  
 **Reviewed inputs:** `pyproject.toml`, `docs/architecture/AI_ENGINE_V0_1.md`, repository README
 
@@ -10,7 +10,7 @@ RIDPy 2.0.0 is not currently a native AI framework. Its package metadata defines
 
 RID v3 must not inherit these backend assumptions as its computational foundation. V3 must implement its own numerical, tensor, kernel, and automatic-differentiation systems and build its neural-network and transformer systems on those native primitives.
 
-This document is a metadata/documentation audit, not yet a complete source-code import graph or software bill of materials.
+This document combines the original V2 metadata baseline with the completed, bounded active-source import inventory and one pinned transitive-resolution snapshot. It is not a universal all-platform lock or a security certification.
 
 ## 2. V2 package metadata observed
 
@@ -112,9 +112,9 @@ A package may move between tiers only through a documented architecture decision
 - Treat conversion from external arrays as an optional boundary adapter, not as the internal representation.
 - Keep V2 and V3 release/version claims separate.
 
-## 8. Follow-up source audit
+## 8. Original follow-up source-audit plan (superseded)
 
-Before implementation, perform a source-level audit that:
+The following was the original audit plan. Its active-source inventory and declared-extra mapping are now addressed in sections 10–12; cross-platform hash-lock coverage remains partial. The original plan was to:
 - maps imports for `rid` package modules;
 - identifies all NumPy and PyTorch import sites;
 - classifies each site as core, optional, benchmark, test, or documentation;
@@ -124,9 +124,9 @@ Before implementation, perform a source-level audit that:
 
 The audit should produce a machine-checkable dependency policy test for V3 once the package layout exists.
 
-## 9. Acceptance criteria
+## 9. Original acceptance criteria and current status
 
-This baseline audit is complete as a metadata/documentation snapshot. The broader V3 independence objective is not complete until:
+The original baseline was complete as a metadata/documentation snapshot. The V2 source-level inventory and bounded closure are now recorded in sections 10–12. The separate V3 independence objective is assessed in the V3 package audit and still requires its own gates. Its original criteria were:
 - the source-level import map exists;
 - the V3 core has no prohibited framework runtime dependency;
 - clean-environment installation succeeds without those frameworks;
@@ -161,16 +161,16 @@ The active V2 metadata has no `ogb` extra. Retired GOOD-PCBA/OGB loaders and ada
 | External package | Active source locations / usage | Declared group | Boundary |
 |---|---|---|---|
 | `rfc8785` | `src/rid/core/flis_v2.py` | Base | Imported by the FLIS v2 adapter and required by normal public API import |
-| `numpy` | `src/rid/nn/model.py`; structural and numerical benchmark modules including `structural_baselines.py`, `retention_bounds.py`, and GNN-lab helpers | `nn`, `structural`, `gnn`, `dev` | Model import is deferred until construction; selected benchmark modules import NumPy when those modules are loaded |
+| `numpy` | `src/rid/nn/model.py`, `src/rid/nn/torch_backend.py` (direct NumPy import in the model-state load path); structural and numerical benchmark modules including `structural_baselines.py`, `retention_bounds.py`, and GNN-lab helpers | `nn`, `structural`, `gnn`, `dev` | Model import is deferred until construction; selected benchmark modules import NumPy when those modules are loaded |
 | `torch` | `src/rid/nn/torch_backend.py`, `src/rid/nn/interaction_net.py`, GNN-lab model/synthetic modules | `torch`, `gnn` | Import is deferred to backend/model construction or optional GNN entry points |
 | `torch_geometric` | `src/rid/benchmarks/gnn_lab/models.py`, `synthetic.py` | `gnn` | Optional GCN/GAT lab only |
-| `scikit-learn` (`sklearn`) | Optional GNN-lab metric/evaluation paths | `gnn` | Optional GNN lab only |
 
-The source search found no active direct runtime import of SciPy, pandas, NetworkX, or Requests under `src/rid`. Standard-library modules cover core orchestration, persistence, serialization, hashing, statistics, and import discovery. `tomli` is a Python 3.10 development/test compatibility dependency, not a runtime dependency.
+
+The `[gnn]` extra declares scikit-learn, but the audited active `src/rid` tree contains no direct `sklearn` import; treat it as a declared optional dependency with no identified direct source use in this snapshot, not as a confirmed source import. The source search found no active direct runtime import of SciPy, pandas, NetworkX, or Requests under `src/rid`. Standard-library modules cover core orchestration, persistence, serialization, hashing, statistics, and import discovery. `tomli` is a Python 3.10 development/test compatibility dependency, not a runtime dependency.
 
 ### Core import behavior
 
-The public facade `src/rid/api.py` imports `rid.nn` classes, but the NumPy and PyTorch implementations defer their third-party imports until model construction/use. The backend registry detects PyTorch availability through `find_spec`; the GNN lab is outside the normal public-facade import path. Therefore the declared base dependency is `rfc8785`, not NumPy, PyTorch, PyG, or scikit-learn. The corresponding extras remain necessary when those optional backends or research modules are executed.
+The public facade `src/rid/api.py` imports `rid.nn` classes, but the NumPy and PyTorch implementations defer their third-party imports until model construction/use. The backend registry detects PyTorch availability through `find_spec`; the GNN lab is outside the normal public-facade import path. Therefore the declared base dependency is `rfc8785`, not NumPy, PyTorch, or PyG. The corresponding extras remain necessary when those optional backends or research modules are executed. Although scikit-learn is declared in `[gnn]`, no direct import/use was identified in the audited active source snapshot.
 
 ## 11. Resolved transitive dependency closure
 
