@@ -278,11 +278,9 @@ def _accumulate_backward(
             for parent, contribution in zip(node.parents, contributions, strict=True):
                 if not parent.requires_grad:
                     if contribution is not None:
-                        if not isinstance(contribution, _Float64Workspace):
-                            raise RuntimeError(
-                                "autograd VJP returned an invalid non-gradient contribution"
-                            )
-                        contribution.release()
+                        raise RuntimeError(
+                            "autograd VJP must return None for a non-differentiable parent"
+                        )
                     continue
                 if (
                     not isinstance(contribution, _Float64Workspace)
