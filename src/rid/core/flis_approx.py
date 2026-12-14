@@ -291,6 +291,7 @@ def _compose_error_components(
     derivative_estimation: float,
     measurement: float,
     distribution_shift: float,
+    regularity_approximation: float,
     gradient: Sequence[float],
     hessian: Sequence[Sequence[float]],
 ) -> tuple[float, float]:
@@ -307,6 +308,7 @@ def _compose_error_components(
             Fraction.from_float(derivative_estimation),
             Fraction.from_float(measurement),
             Fraction.from_float(distribution_shift),
+            Fraction.from_float(regularity_approximation),
         ),
         Fraction(0),
     )
@@ -784,13 +786,22 @@ def approximate_flis_from_loss_derivatives(
     level, method, and provenance; sampling_interval() adds the radius to the
     deterministic interval, with coverage conditional on the external method.
 
+    A FLISRegularityCertificate makes nonsmooth assumptions explicit.
+    certified_smoothing requires all supplied derivatives and C3 certificates
+    to refer to the smoothed objective, and adds 2^k times the uniform
+    objective-gap bound for each order-k interaction. activation_region_partition
+    and nonsmooth_theorem require direct per-interaction remainder bounds over
+    the complete target face; the partition route also requires an explicit
+    boundary-handling declaration. Direct nonsmooth routes cannot be mixed
+    with C3 M3/local derivative certificates in this API path.
+
     Result objects expose truncation, derivative-estimation, measurement,
-    distribution-shift, sampling, and floating-point components separately.
-    absolute_error_bounds aggregates the deterministic components only;
-    it does not include statistical sampling uncertainty. Floating-point
-    enclosure covers rounding of the interaction estimate and aggregate
-    composition; derivative-computation error must be included in the
-    derivative-estimation bounds. Bound truth and sampling coverage remain
+    distribution-shift, regularity-approximation, sampling, and floating-point
+    components separately. absolute_error_bounds aggregates the deterministic
+    components only; it does not include statistical sampling uncertainty.
+    Floating-point enclosure covers rounding of the interaction estimate and
+    aggregate composition; derivative-computation error must be included in
+    the derivative-estimation bounds. Bound truth and sampling coverage remain
     caller obligations.
     """
     gradient, hessian = _normalize_derivatives(
@@ -856,6 +867,19 @@ def approximate_flis_from_loss_derivatives(
     full_face_certificates = _normalize_full_face_third_derivative_certificates(
         full_face_third_derivative_certificates, dimension
     )
+    regularity = _normalize_regularity_certificate(
+        regularity_certificate, requested, dimension
+    )
+    direct_nonsmooth_route = (
+        regularity is not None
+        and regularity.route in {"activation_region_partition", "nonsmooth_theorem"}
+    )
+    if direct_nonsmooth_route and (
+        m3 is not None or local_bounds or full_face_certificates
+    ):
+        raise ValueError(
+            "direct nonsmooth remainder routes cannot be mixed with C3 derivative certificates"
+        )
     estimates: dict[frozenset[int], float] = {}
     bounds: dict[frozenset[int], float] = {}
     bound_methods: dict[frozenset[int], str] = {}
@@ -864,6 +888,7 @@ def approximate_flis_from_loss_derivatives(
     truncation_errors: dict[frozenset[int], float] = {}
     derivative_estimation_errors: dict[frozenset[int], float] = {}
     floating_point_enclosures: dict[frozenset[int], float] = {}
+    regularity_error_bounds: dict[frozenset[int], float] = {}
 
     for subset in requested:
         members = tuple(sorted(subset))
@@ -889,28 +914,40 @@ def approximate_flis_from_loss_derivatives(
             _best_full_face_certificate(members, full_face_certificates)
             if len(members) >= 3 else None
         )
-        candidates: list[tuple[float, str, FullFaceThirdDerivativeCertificate | None]] = []
-        if local_bound is not None:
-            candidates.append((local_bound, "face_local_third_partial", None))
-        if full_face_candidate is not None:
-            candidates.append((
-                full_face_candidate[0],
-                "full_face_coordinate_partial_direct_ftc",
-                full_face_candidate[1],
-            ))
-        if global_candidate is not None:
-            candidates.append((global_candidate[0], global_candidate[1], None))
-        if not candidates:
-            raise ValueError(
-                "third_derivative_bound=None requires a valid local certificate "
-                f"for every requested interaction; missing {sorted(subset)}"
+        regularity_error = 0.0
+        if regularity is not None and regularity.route == "certified_smoothing":
+            regularity_error = _regularity_smoothing_error_bound(
+                len(subset), regularity.objective_sup_error_bound
             )
-        truncation_bound, selected_method, selected_certificate = min(
-            candidates, key=lambda candidate: candidate[0]
-        )
+        if direct_nonsmooth_route:
+            truncation_bound = 0.0
+            selected_method = f"nonsmooth_{regularity.route}"
+            selected_certificate = None
+            regularity_error = regularity.interaction_error_bounds[subset]
+        else:
+            candidates: list[tuple[float, str, FullFaceThirdDerivativeCertificate | None]] = []
+            if local_bound is not None:
+                candidates.append((local_bound, "face_local_third_partial", None))
+            if full_face_candidate is not None:
+                candidates.append((
+                    full_face_candidate[0],
+                    "full_face_coordinate_partial_direct_ftc",
+                    full_face_candidate[1],
+                ))
+            if global_candidate is not None:
+                candidates.append((global_candidate[0], global_candidate[1], None))
+            if not candidates:
+                raise ValueError(
+                    "third_derivative_bound=None requires a valid local certificate "
+                    f"for every requested interaction; missing {sorted(subset)}"
+                )
+            truncation_bound, selected_method, selected_certificate = min(
+                candidates, key=lambda candidate: candidate[0]
+            )
         bound_methods[subset] = selected_method
         if selected_certificate is not None:
             selected_full_face_certificates[subset] = selected_certificate
+        regularity_error_bounds[subset] = regularity_error
         if len(members) == 1:
             i = members[0]
             derivative_uncertainty = _add_up(gradient_errors[i], _mul_up(0.5, hessian_errors[i][i]))
@@ -928,6 +965,7 @@ def approximate_flis_from_loss_derivatives(
             derivative_uncertainty,
             measurement_bounds[subset],
             distribution_bounds[subset],
+            regularity_error_bounds[subset],
             gradient,
             hessian,
         )
@@ -942,6 +980,8 @@ def approximate_flis_from_loss_derivatives(
         bound_methods=MappingProxyType(bound_methods),
         face_local_error_bounds=MappingProxyType(face_local_error_bounds),
         full_face_certificates=MappingProxyType(selected_full_face_certificates),
+        regularity_certificate=regularity,
+        regularity_approximation_error_bounds=MappingProxyType(regularity_error_bounds),
         truncation_error_bounds=MappingProxyType(truncation_errors),
         derivative_estimation_error_bounds=MappingProxyType(derivative_estimation_errors),
         measurement_error_bounds=measurement_bounds,
