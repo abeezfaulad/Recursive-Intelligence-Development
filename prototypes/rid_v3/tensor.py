@@ -8,10 +8,10 @@ from __future__ import annotations
 
 import array
 import sys
-from threading import RLock
 from collections.abc import Iterable
 from enum import Enum
 from itertools import islice
+from threading import RLock
 
 from prototypes.rid_v3.memory import AllocationCategory, MemoryBudget, Reservation
 from prototypes.rid_v3.storage_comparison import ArrayStorage
