@@ -82,8 +82,8 @@ def _build_random_dag(seed: int, case: int):
             tensors.append(negate(tensors[left_index]))
             continue
 
-        if operation_name == "divide":
-            # Keep every denominator safely away from zero for the smooth oracle.
+        if operation_name in ("multiply", "divide"):
+            # Keep generated magnitudes controlled and division smooth.
             right_index = rng.randrange(constant_start, constant_end)
         else:
             right_index = rng.randrange(len(values))
