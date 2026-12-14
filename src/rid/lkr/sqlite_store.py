@@ -588,7 +588,12 @@ class SQLiteKnowledgeStore:
             "future_gain_bounds",
             "old_task_damage_bounds",
         }
-        if set(configuration) != required:
+        cumulative_keys = {
+            "cumulative_retention_budget",
+            "retention_estimand_digest",
+            "retention_reference_id",
+        }
+        if set(configuration) not in (required, required | cumulative_keys):
             raise ValueError("decision_config must contain exactly the frozen gate parameters")
         if configuration["confidence_method"] != "hoeffding":
             raise ValueError("sequential decision configuration requires Hoeffding confidence")
@@ -602,7 +607,7 @@ class SQLiteKnowledgeStore:
                 raise ValueError(f"{name} must be representable as a finite real number") from exc
             if math.isnan(value) or (not allow_infinite and not math.isfinite(value)):
                 raise ValueError(f"{name} must be finite")
-            if (allow_infinite or name in {"confidence_z", "retention_weight"}) and value < 0:
+            if (allow_infinite or name in {"confidence_z", "retention_weight", "cumulative_retention_budget"}) and value < 0:
                 raise ValueError(f"{name} must be non-negative")
             return repr(value)
 
@@ -617,7 +622,7 @@ class SQLiteKnowledgeStore:
                 raise ValueError(f"{name} lower bound must not exceed its upper bound")
             return [lower, upper]
 
-        return {
+        payload = {
             "confidence_method": "hoeffding",
             "confidence_z": number(configuration["confidence_z"], "confidence_z"),
             "retention_weight": number(configuration["retention_weight"], "retention_weight"),
@@ -631,6 +636,35 @@ class SQLiteKnowledgeStore:
                 configuration["old_task_damage_bounds"], "old_task_damage_bounds"
             ),
         }
+        if cumulative_keys.issubset(configuration):
+            cumulative_budget = configuration["cumulative_retention_budget"]
+            estimand_digest = configuration["retention_estimand_digest"]
+            reference_id = configuration["retention_reference_id"]
+            if cumulative_budget is None:
+                if estimand_digest is not None or reference_id is not None:
+                    raise ValueError(
+                        "retention estimand and reference require a cumulative retention budget"
+                    )
+                payload.update({
+                    "cumulative_retention_budget": None,
+                    "retention_estimand_digest": None,
+                    "retention_reference_id": None,
+                })
+            else:
+                payload["cumulative_retention_budget"] = number(
+                    cumulative_budget, "cumulative_retention_budget"
+                )
+                if (
+                    not isinstance(estimand_digest, str)
+                    or len(estimand_digest) != 64
+                    or any(character not in "0123456789abcdef" for character in estimand_digest)
+                ):
+                    raise ValueError("retention_estimand_digest must be a lowercase SHA-256 digest")
+                if not isinstance(reference_id, str) or not reference_id.strip():
+                    raise ValueError("retention_reference_id must be a non-empty string")
+                payload["retention_estimand_digest"] = estimand_digest
+                payload["retention_reference_id"] = reference_id
+        return payload
 
     @classmethod
     def _sequential_decision_config_fingerprint(cls, configuration):
@@ -672,7 +706,12 @@ class SQLiteKnowledgeStore:
             "future_gain_bounds",
             "old_task_damage_bounds",
         }
-        if set(parsed) != expected or parsed.get("confidence_method") != "hoeffding":
+        cumulative_expected = expected | {
+            "cumulative_retention_budget",
+            "retention_estimand_digest",
+            "retention_reference_id",
+        }
+        if set(parsed) not in (expected, cumulative_expected) or parsed.get("confidence_method") != "hoeffding":
             raise RuntimeError(
                 f"sequential round {round_index} decision configuration payload is malformed"
             )
@@ -685,6 +724,14 @@ class SQLiteKnowledgeStore:
                 "retention_budget": float(parsed["retention_budget"]),
                 "future_gain_bounds": tuple(float(v) for v in parsed["future_gain_bounds"]),
                 "old_task_damage_bounds": tuple(float(v) for v in parsed["old_task_damage_bounds"]),
+                **({
+                    "cumulative_retention_budget": (
+                        None if parsed["cumulative_retention_budget"] is None
+                        else float(parsed["cumulative_retention_budget"])
+                    ),
+                    "retention_estimand_digest": parsed["retention_estimand_digest"],
+                    "retention_reference_id": parsed["retention_reference_id"],
+                } if set(parsed) == cumulative_expected else {}),
             })
             canonical = json.dumps(
                 normalized, sort_keys=True, separators=(",", ":"), allow_nan=False
