@@ -17,7 +17,7 @@ The implementation in `src/rid/adapt.py` minimizes
 
 [
 sum_{i=1}^{s}(y_i-langle w,x_iangle-b)^2+
-\texttt{alpha},|w|_2^2,
+\texttt{alpha},\|w\|_2^2,
 ]
 
 where the intercept (b) is unregularized. When fitting with an intercept, it centers the support features and targets, solves for (w), then recovers (b).
@@ -25,15 +25,15 @@ where the intercept (b) is unregularized. When fitting with an intercept, it cen
 After centering, divide the implemented objective by (2s):
 
 [
-\frac{1}{2s}|widetilde Z w-widetilde y|_2^2+
-\frac{\texttt{alpha}}{2s}|w|_2^2.
+\frac{1}{2s}\|\widetilde Z w-\widetilde y\|_2^2+
+\frac{\texttt{alpha}}{2s}\|w\|_2^2.
 ]
 
 This matches the M4 objective
 
 [
-F(w)=\frac{1}{2s}|Zw-y|_2^2+
-\frac{lambda}{2}|w|_2^2
+F(w)=\frac{1}{2s}\|Zw-y\|_2^2+
+\frac{lambda}{2}\|w\|_2^2
 ]
 
 under the correspondence
@@ -51,21 +51,21 @@ For a fixed support batch and two candidate structures, let (Z_c,Z_d) be the act
 The minimizer result in M4 §4.5 requires:
 
 [
-|Z_c|_2,|Z_d|_2le B,qquad
-|Z_c-Z_d|_2ledelta_Z,qquad
-|y|_2le Y,
+\|Z_c\|_2,\|Z_d\|_2le B,qquad
+\|Z_c-Z_d\|_2le\delta_Z,qquad
+\|y\|_2le Y,
 ]
 
-and a bound (|w_d^*|_2le W). With (s) support rows and (lambda=\texttt{alpha}/s), define
+and a bound (|w_d^*|_2le W). With (s) support rows and (\lambda=\texttt{alpha}/s), define
 
 [
-\varepsilon_g=\frac{delta_Z}{s}(2BW+Y).
+\varepsilon_g=\frac{\delta_Z}{s}(2BW+Y).
 ]
 
 Then the conditional theorem gives
 
 [
-|w_c^*-w_d^*|_2le
+\|w_c^*-w_d^*\|_2le
 \frac{\varepsilon_g}{lambda}.
 ]
 
@@ -86,9 +86,9 @@ The table and initial disposition in §§4–6 record the pre-certificate audit 
 | Same support examples and labels for paired candidates | Adapter interface accepts one shared support batch; tests verify shared support IDs in the fixture. The caller must preserve this protocol in real experiments. |
 | Finite values and compatible feature dimensions | Runtime-enforced by batch and ridge input validation. |
 | Positive ridge regularization | Runtime-enforced; theorem parameter is `alpha / support_count` under the centered objective. |
-| (|Z_c|_2,|Z_d|_2le B) | Not computed or enforced. |
-| (|Z_c-Z_d|_2ledelta_Z) | Not computed or enforced. |
-| (|y|_2le Y) | Not computed or enforced. |
+| (\|Z_c\|_2,\|Z_d\|_2le B) | Not computed or enforced. |
+| (\|Z_c-Z_d\|_2le\delta_Z) | Not computed or enforced. |
+| (\|y\|_2le Y) | Not computed or enforced. |
 | (|w_d^*|_2le W) | Coefficients exist after fitting, but no theorem-linked bound record is emitted or checked. |
 | Numerical correctness of computed norm bounds | No outward-rounded/certified norm calculation exists. |
 | Query-set separation | The adapter checks support/evaluation ID disjointness; this cannot prove IDs correspond to distinct underlying examples or that query data were never previously exposed. |
@@ -99,9 +99,9 @@ A finite-value check is not a norm bound. A hash is not a norm bound. A test on 
 
 Do not impose arbitrary clipping or silently reject large-but-valid examples. The next implementation increment should add an **opt-in diagnostic/certificate record** for a paired comparison, containing:
 
-1. support count (s), `alpha`, and derived (lambda=\texttt{alpha}/s);
+1. support count (s), `alpha`, and derived (\lambda=\texttt{alpha}/s);
 2. centering convention and deterministic identities for the paired support batch;
-3. conservative upper bounds for (|Z_c|_2,|Z_d|_2,|Z_c-Z_d|_2,|y|_2,|w_d^*|_2);
+3. conservative upper bounds for (\|Z_c\|_2,\|Z_d\|_2,\|Z_c-Z_d\|_2,\|y\|_2,|w_d^*|_2);
 4. the resulting theorem bound and observed coefficient distance;
 5. an explicit certification status that fails closed if any bound is missing, non-finite, numerically uncertified, or inconsistent.
 
