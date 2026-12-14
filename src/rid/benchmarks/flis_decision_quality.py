@@ -170,6 +170,8 @@ def audit_flis_decision_quality(
     absolute_errors = [
         abs(exact[candidate] - estimated[candidate]) for candidate in candidates
     ]
+    if any(not isfinite(value) for value in absolute_errors):
+        raise ValueError("absolute error exceeds finite numeric range")
     relative_errors = [
         error / max(abs(exact[candidate]), floor)
         for candidate, error in zip(candidates, absolute_errors)
@@ -186,6 +188,8 @@ def audit_flis_decision_quality(
     exact_top = _first_max_candidate(candidates, exact)
     estimated_top = _first_max_candidate(candidates, estimated)
     regret = exact[exact_top] - exact[estimated_top]
+    if not isfinite(regret):
+        raise ValueError("selection regret exceeds finite numeric range")
 
     interval_coverage = None
     useful_coverage = None
@@ -213,7 +217,12 @@ def audit_flis_decision_quality(
             useful_covered.append(inside and width <= useful_width)
         interval_coverage = sum(covered) / len(candidates)
         useful_coverage = sum(useful_covered) / len(candidates)
-        mean_interval_width = fsum(widths) / len(widths)
+        try:
+            mean_interval_width = fsum(widths) / len(widths)
+        except OverflowError as exc:
+            raise ValueError("mean interval width exceeds finite numeric range") from exc
+        if not isfinite(mean_interval_width):
+            raise ValueError("mean interval width exceeds finite numeric range")
 
     if (exact_evaluations is None) != (estimated_evaluations is None):
         raise ValueError("exact_evaluations and estimated_evaluations must be supplied together")
@@ -225,13 +234,24 @@ def audit_flis_decision_quality(
         ):
             if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
                 raise ValueError(f"{label} must be a positive integer")
-        call_ratio = estimated_evaluations / exact_evaluations
+        try:
+            call_ratio = estimated_evaluations / exact_evaluations
+        except OverflowError as exc:
+            raise ValueError("evaluation call ratio exceeds finite numeric range") from exc
+        if not isfinite(call_ratio):
+            raise ValueError("evaluation call ratio exceeds finite numeric range")
+
+    try:
+        mean_absolute_error = fsum(absolute_errors) / len(absolute_errors)
+        mean_relative_error = fsum(relative_errors) / len(relative_errors)
+    except OverflowError as exc:
+        raise ValueError("mean error exceeds finite numeric range") from exc
 
     return FLISDecisionQuality(
         candidate_count=len(candidates),
-        mean_absolute_error=fsum(absolute_errors) / len(absolute_errors),
+        mean_absolute_error=mean_absolute_error,
         max_absolute_error=max(absolute_errors),
-        mean_relative_error=fsum(relative_errors) / len(relative_errors),
+        mean_relative_error=mean_relative_error,
         max_relative_error=max(relative_errors),
         spearman_rank_correlation=rank_correlation,
         exact_top_candidate=exact_top,
