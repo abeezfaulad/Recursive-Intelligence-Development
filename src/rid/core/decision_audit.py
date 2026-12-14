@@ -115,8 +115,9 @@ def audit_flis_approximation(approximation: FLISApproximation, *,
             or not isinstance(approximation.dimension, int)
             or approximation.dimension < 1):
         raise ValueError("dimension must be a positive integer")
-    m3 = float(approximation.third_derivative_bound)
-    if not isfinite(m3) or m3 < 0:
+    raw_m3 = approximation.third_derivative_bound
+    m3 = None if raw_m3 is None else float(raw_m3)
+    if m3 is not None and (not isfinite(m3) or m3 < 0):
         raise ValueError("third_derivative_bound must be finite and non-negative")
     if approximation.gradient_error_bounds and len(approximation.gradient_error_bounds) != approximation.dimension:
         raise ValueError("gradient error-bound dimension mismatch")
@@ -165,7 +166,11 @@ def audit_flis_approximation(approximation: FLISApproximation, *,
         if not isfinite(estimate_value) or not isfinite(bound_value) or bound_value < 0:
             raise ValueError("interaction estimates and bounds must be finite; bounds non-negative")
         order = len(subset)
-        expected_global, expected_global_method = _global_interaction_error_certificate(order, m3)
+        if m3 is None:
+            expected_global = None
+            expected_global_method = None
+        else:
+            expected_global, expected_global_method = _global_interaction_error_certificate(order, m3)
         local_value = float(local_bounds[subset]) if subset in local_bounds else None
         full_face_record = full_face_records.get(subset)
         full_face_candidate = (
@@ -178,7 +183,7 @@ def audit_flis_approximation(approximation: FLISApproximation, *,
         if (method == "full_face_coordinate_partial_direct_ftc") != (full_face_record is not None):
             raise ValueError("full-face certificate provenance does not match the selected bound method")
         if method == "global_operator_norm_taylor":
-            if expected_global_method != method:
+            if expected_global is None or expected_global_method != method:
                 raise ValueError("certificate provenance selects a looser global bound")
             if local_value is not None:
                 if not isfinite(local_value) or local_value < 0:
@@ -192,7 +197,7 @@ def audit_flis_approximation(approximation: FLISApproximation, *,
             expected = expected_global
             global_checked += 1
         elif method == "global_operator_norm_direct_ftc":
-            if expected_global_method != method:
+            if expected_global is None or expected_global_method != method:
                 raise ValueError("certificate provenance selects a looser global bound")
             if local_value is not None:
                 if not isfinite(local_value) or local_value < 0:
@@ -209,7 +214,7 @@ def audit_flis_approximation(approximation: FLISApproximation, *,
             local_value = float(local_bounds[subset])
             if not isfinite(local_value) or local_value < 0:
                 raise ValueError("face-local error bounds must be finite and non-negative")
-            if local_value > expected_global:
+            if expected_global is not None and local_value > expected_global:
                 raise ValueError("face-local certificate is looser than the global certificate")
             if full_face_candidate is not None and full_face_candidate[0] < local_value:
                 raise ValueError("certificate provenance omitted a tighter full-face certificate")
@@ -219,7 +224,7 @@ def audit_flis_approximation(approximation: FLISApproximation, *,
             if full_face_record is None or full_face_candidate is None:
                 raise ValueError("full-face certificate provenance is incomplete")
             certificate_bound = full_face_candidate[0]
-            if certificate_bound > expected_global:
+            if expected_global is not None and certificate_bound > expected_global:
                 raise ValueError("full-face certificate is looser than the global certificate")
             if local_value is not None:
                 if not isfinite(local_value) or local_value < 0:
@@ -257,8 +262,8 @@ def audit_flis_approximation(approximation: FLISApproximation, *,
         "third_derivative_bound": m3,
         "taylor_order": approximation.taylor_order,
         "certified_bound_warning": (
-            "The audit recomputes the formula but cannot certify that the caller-supplied "
-            "third-derivative bound holds uniformly over the intervention cube."
+            "The audit recomputes the formula but cannot certify the truth of caller-supplied "
+            "global or face-local derivative bounds, or authenticate their review provenance."
         ),
     }
 

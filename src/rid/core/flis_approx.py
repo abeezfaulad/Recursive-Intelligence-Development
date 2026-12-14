@@ -80,7 +80,7 @@ class FLISApproximation:
     dimension: int
     interactions: Mapping[frozenset[int], float]
     absolute_error_bounds: Mapping[frozenset[int], float]
-    third_derivative_bound: float
+    third_derivative_bound: float | None
     taylor_order: int = 2
     bound_methods: Mapping[frozenset[int], str] = field(default_factory=dict)
     face_local_error_bounds: Mapping[frozenset[int], float] = field(default_factory=dict)
@@ -401,7 +401,7 @@ def approximate_flis_from_loss_derivatives(
     loss_gradient: Sequence[float],
     loss_hessian: Sequence[Sequence[float]],
     *,
-    third_derivative_bound: float,
+    third_derivative_bound: float | None,
     subsets: Iterable[Iterable[int]] | None = None,
     symmetry_tolerance: float = 1e-8,
     coordinatewise_third_derivative_bounds: Mapping[tuple[int, int, int], float] | None = None,
@@ -413,8 +413,11 @@ def approximate_flis_from_loss_derivatives(
 
     Derivatives are evaluated at the no-intervention baseline x=0. Each
     intervention is represented by a binary coordinate x_i in {0, 1}.
-    third_derivative_bound must be a valid upper bound M3 on the operator
-    norm of D^3 L(x), uniformly for every x in [0, 1]^dimension.
+    When supplied, third_derivative_bound must be a valid upper bound M3 on
+    the operator norm of D^3 L(x), uniformly on the full intervention cube.
+    When omitted (None), every requested subset must have an applicable
+    face-local certificate; the routine then fails closed for any uncovered
+    interaction and never silently falls back to a global estimate.
 
     The second-order Taylor polynomial gives the following improvement
     interactions (where improvement is baseline loss minus coalition loss):
@@ -444,7 +447,9 @@ def approximate_flis_from_loss_derivatives(
       singleton {i}: M_iii / 6
       pair {i,j}: (M_iij + M_ijj) / 2
       triple {i,j,k}: M_ijk
-    Missing or looser local bounds fall back to the global Taylor certificate.
+    Missing or looser local bounds use a global certificate only when M3 is
+    supplied. With M3=None, every requested interaction must be covered by
+    an applicable local certificate or the function raises ValueError.
     For order three and above, callers may instead provide typed
     full_face_third_derivative_certificates. Each record bounds one distinct
     third mixed partial over its declared complete face. A record applies to
@@ -486,8 +491,12 @@ def approximate_flis_from_loss_derivatives(
         for j in range(dimension):
             if abs(hessian_errors[i][j] - hessian_errors[j][i]) > 1e-12:
                 raise ValueError("hessian_error_bounds must be symmetric")
-    m3 = _finite_float(third_derivative_bound, "third_derivative_bound")
-    if m3 < 0:
+    m3 = (
+        None
+        if third_derivative_bound is None
+        else _finite_float(third_derivative_bound, "third_derivative_bound")
+    )
+    if m3 is not None and m3 < 0:
         raise ValueError("third_derivative_bound must be non-negative")
 
     requested = _normalize_subsets(subsets, dimension)
@@ -516,8 +525,9 @@ def approximate_flis_from_loss_derivatives(
 
         estimate = _finite_float(estimate, "FLIS interaction estimate")
         estimates[subset] = estimate
-        global_bound, global_method = _global_interaction_error_certificate(
-            len(subset), m3
+        global_candidate = (
+            _global_interaction_error_certificate(len(subset), m3)
+            if m3 is not None else None
         )
         local_bound = _local_interaction_error_bound(members, local_bounds)
         if local_bound is not None:
@@ -535,7 +545,13 @@ def approximate_flis_from_loss_derivatives(
                 "full_face_coordinate_partial_direct_ftc",
                 full_face_candidate[1],
             ))
-        candidates.append((global_bound, global_method, None))
+        if global_candidate is not None:
+            candidates.append((global_candidate[0], global_candidate[1], None))
+        if not candidates:
+            raise ValueError(
+                "third_derivative_bound=None requires a valid local certificate "
+                f"for every requested interaction; missing {sorted(subset)}"
+            )
         truncation_bound, selected_method, selected_certificate = min(
             candidates, key=lambda candidate: candidate[0]
         )

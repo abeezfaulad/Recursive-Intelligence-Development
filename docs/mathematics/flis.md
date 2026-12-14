@@ -194,3 +194,15 @@ For requested interactions of order (k\ge3), a full-target-face bound (M_3) on t
 ### Full-target-face coordinate-partial certificates
 
 For interactions of order at least three, callers may supply FullFaceThirdDerivativeCertificate records. Each record states a bound on one distinct third mixed partial over an explicitly listed complete face, along with its norm contract, proof method, provenance, and caller-provided verification state. It is applicable to a target coalition only when the declared face contains the full target coalition and the derivative multi-index is contained in that coalition. The resulting direct-FTC bound is (2^{k-3}M_{ijk,D}). The old coordinatewise triple-face mapping is never reinterpreted as a certificate for a larger coalition. This metadata is structurally audited but the library cannot prove the truth of a claimed supremum or authenticate an independent review.
+
+
+### Local-only certification
+
+third_derivative_bound=None selects local-only certification. Every requested
+interaction must have a complete applicable certificate: singleton/pair
+records use the coordinatewise partial map, and order-three-or-higher
+interactions use a matching triple-face or typed full-target-face record.
+One missing certificate raises an error for the whole request; no global
+fallback is inferred or sampled. The audit records a null global bound and
+checks that all selected methods are local. As with other certificates, the
+caller remains responsible for proving the derivative supremum claims.

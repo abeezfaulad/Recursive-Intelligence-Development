@@ -222,7 +222,17 @@ A record can be used for target (B) only if its face contains all of (B) and its
 The verification-state field is provenance metadata, not an authenticated review. The runtime validates the record's structure, domain inclusion, and resulting arithmetic; it cannot validate the truth of the supremum or whether an external review was actually independent. A sampled maximum must not be submitted as a certified supremum.
 
 
-## 8. Assumptions and failure modes
+
+## 8. Local-only certification mode
+
+The approximation API accepts (third_derivative_bound=None) only when every requested interaction is covered by a local certificate. Singleton and pair interactions use the existing coordinatewise partial records. A triple may use the exact triple-face partial record or a typed full-face record. An interaction of order four or higher requires a typed full-face record whose declared face contains the entire target coalition and whose derivative triple lies inside it.
+
+The check is performed independently for every requested subset. If even one requested interaction is uncovered, the function raises (ValueError) and returns no partially certified result. It does not sample, infer, or substitute a global bound. When a global (M_3) is supplied, local and global options continue to be compared and the tightest available bound is retained.
+
+Local-only mode removes the requirement for a global operator-norm certificate, but it does not weaken the validity requirement for the local derivative supremum claims. The caller must still justify each local bound over its complete declared face. The structural audit recomputes the selected formulas and confirms that no global method was recorded when (M_3) is absent; it cannot validate the truth of any derivative supremum.
+
+
+## 9. Assumptions and failure modes
 
 1. (L\in C^3) on a neighborhood of the full intervention cube/faces used by the certificate. Differentiability only at (0) is insufficient.
 2. Every supplied (M_{iii},M_{iij},M_{ijj},M_{ijk}) is a valid supremum over its entire specified face. A sampled maximum or pointwise derivative is not a certificate.
@@ -230,7 +240,7 @@ The verification-state field is provenance metadata, not an authenticated review
 4. The local and global certificates are deterministic approximation bounds. They are not statistical uncertainty intervals, do not cover data sampling error, and do not establish that the FLIS-selected action improves future-task performance.
 5. For nonsmooth models (including ReLU networks at activation boundaries), classical (C^3) assumptions may fail. A smoothed objective or a different nonsmooth analysis is required; a pointwise Hessian does not automatically satisfy these hypotheses.
 
-## 9. Implementation correspondence
+## 10. Implementation correspondence
 
 - `M_iii/6`: singleton local certificate.
 - `(M_iij + M_ijj)/2`: pair local certificate.
@@ -242,7 +252,7 @@ The verification-state field is provenance metadata, not an authenticated review
 The constructed-cubic scaling benchmark checks containment when the derivative suprema are analytically known for that synthetic objective. It is not a validation of caller-supplied bounds for arbitrary real or learned losses.
 
 
-## 10. Model-specific uniform bound for affine-logit binary logistic loss
+## 11. Model-specific uniform bound for affine-logit binary logistic loss
 
 A general global third-derivative bound is still a caller responsibility, but one useful loss family now has an explicit global certificate. Let
 \[
