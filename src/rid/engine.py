@@ -4,6 +4,7 @@ import hashlib
 import json
 from copy import deepcopy
 from dataclasses import dataclass, replace
+from fractions import Fraction
 from math import isfinite, nextafter
 
 from rid.asse.selection import rank_candidates
@@ -505,21 +506,32 @@ class RIDFramework:
                 raise ValueError("paired retention loss vectors must match the old-task unit count")
             if any(isinstance(value, bool) for value in (*candidate_losses, *predecessor_losses)):
                 raise ValueError("paired retention losses must be finite numeric values")
+            nearest_damages = []
+            upper_damages = []
             try:
-                raw_damages = tuple(
-                    float(candidate) - float(predecessor)
-                    for candidate, predecessor in zip(candidate_losses, predecessor_losses)
-                )
+                for candidate, predecessor in zip(candidate_losses, predecessor_losses):
+                    candidate_value = float(candidate)
+                    predecessor_value = float(predecessor)
+                    if not isfinite(candidate_value) or not isfinite(predecessor_value):
+                        raise ValueError("paired retention losses must be finite numeric values")
+                    exact_difference = (
+                        Fraction.from_float(candidate_value)
+                        - Fraction.from_float(predecessor_value)
+                    )
+                    nearest = float(exact_difference)
+                    if not isfinite(nearest):
+                        raise ValueError("paired retention difference is outside finite float range")
+                    upper = nearest
+                    if Fraction.from_float(upper) < exact_difference:
+                        upper = nextafter(upper, float("inf"))
+                    if not isfinite(upper):
+                        raise ValueError("outward-rounded retention difference is outside finite float range")
+                    nearest_damages.append(nearest)
+                    upper_damages.append(upper)
             except (TypeError, ValueError, OverflowError) as exc:
                 raise ValueError("paired retention losses must be finite numeric values") from exc
-            if any(not isfinite(value) for value in raw_damages):
-                raise ValueError("paired retention differences must be finite")
-            # Each binary64 subtraction is correctly rounded to nearest.
-            # Moving one representable value upward encloses its exact
-            # real-valued difference for the one-sided damage UCB.
-            damages = tuple(nextafter(value, float("inf")) for value in raw_damages)
-            if any(not isfinite(value) for value in damages):
-                raise ValueError("outward-rounded retention difference is outside finite float range")
+            raw_damages = tuple(nearest_damages)
+            damages = tuple(upper_damages)
             if "old_task_damages" in samples:
                 supplied_values = tuple(samples["old_task_damages"])
                 if any(isinstance(value, bool) for value in supplied_values):
