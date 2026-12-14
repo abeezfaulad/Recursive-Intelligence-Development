@@ -5,6 +5,7 @@ import math
 import statistics
 import weakref
 from dataclasses import dataclass
+from fractions import Fraction
 from typing import Mapping, Sequence
 from statistics import NormalDist
 
@@ -18,6 +19,32 @@ def _samples(values: Sequence[float], name: str) -> tuple[float, ...]:
 
 def _se(values):
     return statistics.stdev(values) / math.sqrt(len(values)) if len(values) > 1 else 0.0
+
+
+def _sequential_net_gain_lower(
+    future_gain_lcb: float,
+    retention_weight: float,
+    old_task_damage_ucb: float,
+    candidate_cost: float,
+) -> float:
+    """Round the sequential net-gain expression toward negative infinity."""
+    exact = (
+        Fraction.from_float(future_gain_lcb)
+        - Fraction.from_float(retention_weight)
+        * Fraction.from_float(old_task_damage_ucb)
+        - Fraction.from_float(candidate_cost)
+    )
+    try:
+        result = float(exact)
+    except (OverflowError, ValueError) as exc:
+        raise ValueError("sequential net-gain bound is outside finite float range") from exc
+    if not math.isfinite(result):
+        raise ValueError("sequential net-gain bound is outside finite float range")
+    if Fraction.from_float(result) > exact:
+        result = math.nextafter(result, -math.inf)
+    if not math.isfinite(result):
+        raise ValueError("sequential net-gain bound is outside finite float range")
+    return result
 
 
 def upper_normal_quantile(alpha: float) -> float:
@@ -79,6 +106,8 @@ class CandidateEvaluation:
     old_task_damage_observations: int = 0
     # (task_id, mean, standard_error, upper_bound, sample_count, budget)
     per_task_retention: tuple[tuple[str, float, float, float, int, float], ...] = ()
+    # Set only when the decision uses the durable sequential alpha-spending rule.
+    sequential_round_index: int | None = None
 
     def __post_init__(self) -> None:
         # Preserve the legacy observations field as the future-sample count.
@@ -115,11 +144,26 @@ def validate_candidate_evaluation_decision(
     )
     if any(not math.isfinite(value) for value in values):
         raise ValueError("evaluation bounds and net gain must be finite")
-    expected_net = (
-        evaluation.future_gain_lcb
-        - retention_weight * evaluation.old_task_damage_ucb
-        - evaluation.candidate.cost
-    )
+    if evaluation.sequential_round_index is not None:
+        if (
+            isinstance(evaluation.sequential_round_index, bool)
+            or not isinstance(evaluation.sequential_round_index, int)
+            or evaluation.sequential_round_index < 1
+            or evaluation.confidence_method != "hoeffding"
+        ):
+            raise ValueError("invalid sequential CandidateEvaluation metadata")
+        expected_net = _sequential_net_gain_lower(
+            evaluation.future_gain_lcb,
+            retention_weight,
+            evaluation.old_task_damage_ucb,
+            evaluation.candidate.cost,
+        )
+    else:
+        expected_net = (
+            evaluation.future_gain_lcb
+            - retention_weight * evaluation.old_task_damage_ucb
+            - evaluation.candidate.cost
+        )
     reasons = []
     if evaluation.future_gain_lcb <= 0:
         reasons.append("future_gain_not_confidently_positive")
@@ -169,6 +213,8 @@ def evaluate_candidate(
     per_task_old_task_damage_samples: Mapping[str, Sequence[float]] | None = None,
     per_task_retention_budgets: Mapping[str, float] | None = None,
     per_task_old_task_damage_bounds: Mapping[str, tuple[float, float]] | None = None,
+    sequential_round_index: int | None = None,
+    familywise_alpha: float | None = None,
 ) -> CandidateEvaluation:
     """Evaluate a candidate with normal-approximation or bounded Hoeffding bounds.
 
@@ -218,8 +264,43 @@ def evaluate_candidate(
     if task_data and confidence_method == "hoeffding" and per_task_old_task_damage_bounds is None and old_task_damage_bounds is None:
         raise ValueError("per-task Hoeffding inference requires declared damage bounds")
 
-    gm, dm = statistics.fmean(gains), statistics.fmean(damage)
     gs, ds = _se(gains), _se(damage)
+    if sequential_round_index is not None:
+        if (
+            isinstance(sequential_round_index, bool)
+            or not isinstance(sequential_round_index, int)
+            or sequential_round_index < 1
+        ):
+            raise ValueError("sequential_round_index must be a positive integer")
+        if confidence_method != "hoeffding":
+            raise ValueError("sequential bounds require confidence_method='hoeffding'")
+        if familywise_alpha is None:
+            raise ValueError("sequential bounds require familywise_alpha")
+        if task_data:
+            raise ValueError("sequential per-task retention is not supported")
+        from .sequential import sequential_hoeffding_bounds
+
+        sequential_bounds = sequential_hoeffding_bounds(
+            gains,
+            damage,
+            round_index=sequential_round_index,
+            familywise_alpha=familywise_alpha,
+            future_gain_bounds=future_gain_bounds,
+            old_task_damage_bounds=old_task_damage_bounds,
+        )
+        allocated_alpha = sequential_bounds["per_claim_alpha"]
+        if confidence_alpha != allocated_alpha:
+            raise ValueError(
+                "confidence_alpha does not match the exact sequential alpha allocation"
+            )
+        gm = sequential_bounds["future_gain_mean"]
+        dm = sequential_bounds["old_task_damage_mean"]
+        gl = sequential_bounds["future_gain_lcb"]
+        du = sequential_bounds["old_task_damage_ucb"]
+    else:
+        if familywise_alpha is not None:
+            raise ValueError("familywise_alpha is only valid with sequential_round_index")
+        gm, dm = statistics.fmean(gains), statistics.fmean(damage)
     damage_alpha = confidence_alpha / (len(task_data) + 1) if task_data else confidence_alpha
     if not math.isfinite(damage_alpha) or not 0.0 < damage_alpha < 1.0:
         raise ValueError("per-task damage alpha allocation underflowed or is invalid")
@@ -231,7 +312,7 @@ def evaluate_candidate(
         for task_id, (samples, budget) in task_data.items():
             mean, se = statistics.fmean(samples), _se(samples)
             task_records.append((task_id, mean, se, mean + damage_z * se, len(samples), budget))
-    else:
+    elif sequential_round_index is None:
         gain_lower, gain_upper = _validated_range(
             future_gain_bounds, gains, "future_gain_bounds"
         )
@@ -261,7 +342,11 @@ def evaluate_candidate(
             mean, se = statistics.fmean(samples), _se(samples)
             task_records.append((task_id, mean, se, mean + radius, len(samples), budget))
 
-    net = gl - retention_weight * du - candidate.cost
+    net = (
+        _sequential_net_gain_lower(gl, retention_weight, du, candidate.cost)
+        if sequential_round_index is not None
+        else gl - retention_weight * du - candidate.cost
+    )
     reasons = []
     if gl <= 0:
         reasons.append("future_gain_not_confidently_positive")
@@ -289,6 +374,7 @@ def evaluate_candidate(
         future_observations=len(gains),
         old_task_damage_observations=len(damage),
         per_task_retention=tuple(task_records),
+        sequential_round_index=sequential_round_index,
     )
     _ISSUED_EVALUATIONS[id(result)] = result
     return result
