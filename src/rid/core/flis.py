@@ -369,6 +369,7 @@ def compute_low_order_flis(
             )
         losses = {coalition: normalized[coalition] for coalition in required_order}
     elif callable(coalition_losses):
+        losses = {}
         for coalition in required_order:
             losses[coalition] = _finite_number(
                 coalition_losses(coalition), "coalition loss"
