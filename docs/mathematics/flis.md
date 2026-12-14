@@ -184,3 +184,56 @@ statistical uncertainty in estimated derivatives into a confidence interval.
 
 The exact Möbius implementation remains the reference for small intervention
 sets and for checking approximation error on fully evaluated coalitions.
+
+
+### Higher-order interaction remainder
+
+For requested interactions of order (k\ge3), a full-target-face bound (M_3) on the third-derivative operator norm also gives the direct-FTC remainder (2^{k-3}M_3). RID compares this with the earlier global Taylor-sum certificate and uses the tighter valid global bound. The face-local coordinatewise map is not extrapolated beyond the complete face identified by its key. See [the derivation and four-coordinate counterexample](FLIS_FACE_LOCAL_REMAINDER.md#6-direct-ftc-bound-for-every-higher-order-interaction).
+
+
+### Full-target-face coordinate-partial certificates
+
+For interactions of order at least three, callers may supply FullFaceThirdDerivativeCertificate records. Each record states a bound on one distinct third mixed partial over an explicitly listed complete face, along with its norm contract, proof method, provenance, and caller-provided verification state. It is applicable to a target coalition only when the declared face contains the full target coalition and the derivative multi-index is contained in that coalition. The resulting direct-FTC bound is (2^{k-3}M_{ijk,D}). The old coordinatewise triple-face mapping is never reinterpreted as a certificate for a larger coalition. This metadata is structurally audited but the library cannot prove the truth of a claimed supremum or authenticate an independent review.
+
+
+### Local-only certification
+
+third_derivative_bound=None selects local-only certification. Every requested
+interaction must have a complete applicable certificate: singleton/pair
+records use the coordinatewise partial map, and order-three-or-higher
+interactions use a matching triple-face or typed full-target-face record.
+One missing certificate raises an error for the whole request; no global
+fallback is inferred or sampled. The audit records a null global bound and
+checks that all selected methods are local. As with other certificates, the
+caller remains responsible for proving the derivative supremum claims.
+
+
+### Error-component separation
+
+Results expose separate truncation, derivative-estimation, deterministic measurement,
+sampling, distribution-shift, and floating-point enclosure fields. The legacy
+absolute_error_bounds and interval() are deterministic and include truncation,
+derivative-estimation, measurement, shift, and floating-point components, but
+exclude statistical sampling uncertainty. sampling_interval() adds the supplied
+sampling radius and records its caller-declared confidence level, method, and
+provenance; coverage remains conditional on the external procedure. Measurement
+and shift allowances are explicit caller assumptions, not automatically
+validated by RID.
+
+
+### Nonsmooth and smoothing regularity contracts
+
+The legacy approximation API assumes a valid classical C3 extension and uniform
+derivative certificates. It does not automatically treat ReLU objectives as
+C3. The optional FLISRegularityCertificate distinguishes:
+- certified smoothing, with a uniform objective-gap epsilon and an added
+  Boolean-corner mismatch radius 2^k epsilon per order-k interaction;
+- activation-region partitioning, with a direct per-interaction remainder and
+  an explicit boundary-handling declaration;
+- a direct nonsmooth theorem, with a direct per-interaction remainder.
+
+Direct nonsmooth routes require complete coverage of the requested interactions
+and cannot be mixed with C3 derivative certificates. Caller proof/provenance/
+review fields are metadata only. RID does not derive region partitions, prove
+nonsmooth theorems, or certify smoothing gaps for general neural/GNN models.
+See the [regularity contract and ReLU-square kink example](FLIS_FACE_LOCAL_REMAINDER.md#13-regularity-contract-classical-c3-smoothing-and-nonsmooth-objectives).

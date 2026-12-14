@@ -34,6 +34,11 @@ def test_exact_coalition_count_is_exponential_and_approximation_is_certified():
         * (3 + 3 * 2 ** 1.5 + 3 ** 1.5) / 6
     )
     assert rows[-1]["max_global_certified_error_bound"] == pytest.approx(expected_global)
+    expected_direct_ftc = 0.002 * (6 * 20) ** 0.5
+    assert rows[-1]["max_direct_ftc_certified_error_bound"] == pytest.approx(expected_direct_ftc)
+    assert rows[-1]["max_direct_ftc_certified_error_bound"] < (
+        rows[-1]["max_global_certified_error_bound"]
+    )
     assert rows[-1]["max_global_certified_error_bound"] > (
         rows[-1]["max_certified_error_bound"]
     )

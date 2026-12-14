@@ -168,3 +168,21 @@ estimation errors bounded or justified separately. The general F-13 blocker
 therefore remains open; the affine-logit binary-logistic subcase now has a
 proved, executable uniform third-derivative certificate pending independent
 mathematical review.
+
+
+## Direct-FTC follow-up profile (10 interventions)
+
+A later run of the benchmark on PR #227, run [49303554433](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/49303554433), audited exact head df8e47d4bcea1ba86a3983af8442ecd122839674d9c922c6d19e6237f96a4c40. The new runner reports the historical Taylor-sum metric and the direct-FTC metric separately. The earlier table above remains a historical snapshot and is not rewritten.
+
+| Interventions (k) | Exact coalitions (2^k) | Face-local max bound | Earlier Taylor-sum max bound | Direct-FTC max bound |
+|---:|---:|---:|---:|---:|
+| 3 | 8 | 0.0020000 | 0.0136203 | 0.0048990 |
+| 4 | 16 | 0.0020000 | 0.0272407 | 0.0097980 |
+| 5 | 32 | 0.0020000 | 0.0430713 | 0.0154919 |
+| 6 | 64 | 0.0020000 | 0.0609120 | 0.0219089 |
+| 7 | 128 | 0.0020000 | 0.0805790 | 0.0289828 |
+| 8 | 256 | 0.0020000 | 0.1019252 | 0.0366606 |
+| 9 | 512 | 0.0020000 | 0.1248324 | 0.0448999 |
+| 10 | 1,024 | 0.0020000 | 0.1492033 | 0.0536656 |
+
+For this constructed cubic objective, the direct-FTC global certificate is about 64% smaller than the older Taylor-sum certificate at each shown order, while remaining wider than the analytically available face-local certificate. Every requested interaction remained inside its selected certificate. This is an algorithmic and mathematical check on a synthetic polynomial with known derivatives; it does not certify a neural/GNN model or demonstrate a practical learning benefit. The benchmark artifact contains the full precision values and runtime measurements.

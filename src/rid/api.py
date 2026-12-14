@@ -2,7 +2,7 @@
 from rid.asse import rank_candidates
 from rid.ckee import ScenarioComparison, ScenarioOutcome, compare_scenarios
 from rid.core import (
-    FLISApproximation, FLISResult, FLISV2Error, MAX_INTERVENTIONS, compute_flis_v2,
+    FLISApproximation, FullFaceThirdDerivativeCertificate, FLISRegularityCertificate, FLISResult, FLISV2Error, MAX_INTERVENTIONS, compute_flis_v2,
     compute_flis_v2_json, flis_v2_error_envelope, serialize_flis_v2_error,
     approximate_flis_from_loss_derivatives,
     binary_logistic_affine_third_derivative_bound,
@@ -32,7 +32,7 @@ from rid.nn import (
 
 __all__ = [
     "BackendCapabilities", "LayerState", "ModelState", "ParameterTensor", "Candidate", "CandidateEvaluation",
-    "FLISApproximation", "FLISResult", "FLISV2Error", "MAX_INTERVENTIONS", "ModelBackend",
+    "FLISApproximation", "FullFaceThirdDerivativeCertificate", "FLISRegularityCertificate", "FLISResult", "FLISV2Error", "MAX_INTERVENTIONS", "ModelBackend",
     "RetentionBudgetExceeded", "Hypothesis", "HypothesisRegistry", "RIDTorchModel",
     "KnowledgeStoreProtocol", "KnowledgeVersion", "PipelineRun", "RIDFramework", "RIDModel",
     "RIDPipeline", "RIDRun", "RegisteredProposal", "SQLiteKnowledgeStore",

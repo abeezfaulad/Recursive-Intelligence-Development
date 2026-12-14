@@ -11,6 +11,8 @@ from .flis_v2 import (
 )
 from .flis_approx import (
     FLISApproximation,
+    FullFaceThirdDerivativeCertificate,
+    FLISRegularityCertificate,
     approximate_flis_from_loss_derivatives,
     binary_logistic_affine_third_derivative_bound,
 )
@@ -23,7 +25,7 @@ from .retention import (
 )
 
 __all__ = [
-    "Candidate", "CandidateEvaluation", "FLISApproximation", "FLISResult",
+    "Candidate", "CandidateEvaluation", "FLISApproximation", "FullFaceThirdDerivativeCertificate", "FLISRegularityCertificate", "FLISResult",
     "LEDGER_KEY", "MAX_INTERVENTIONS", "RetentionBudgetExceeded", "append_retention_record",
     "approximate_flis_from_loss_derivatives", "binary_logistic_affine_third_derivative_bound", "audit_flis_approximation",
     "compute_flis", "compute_flis_v2", "compute_flis_v2_json", "FLISV2Error",
