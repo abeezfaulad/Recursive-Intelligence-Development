@@ -1096,7 +1096,7 @@ def test_legacy_identifier_migration_preserves_history_and_blocks_canonical_repl
         engine_digest = hashlib.sha256(b"legacy-frozen-config").hexdigest()
         candidate_digest = hashlib.sha256(b"new-candidate").hexdigest()
 
-        with pytest.raises(ValueError, match="cannot mix legacy sequential alpha-spending protocols"):
+        with pytest.raises(ValueError, match="already been consumed"):
             store.reserve_sequential_round(
                 candidate_digest=candidate_digest,
                 evaluator_digest=digest,
@@ -1106,6 +1106,20 @@ def test_legacy_identifier_migration_preserves_history_and_blocks_canonical_repl
                 sample_units=(
                     ("fresh-future-source-check", "future_gain"),
                     ("fresh-old-source-check", "old_task_damage"),
+                ),
+                decision_config=_decision_config(),
+            )
+
+        with pytest.raises(ValueError, match="cannot mix legacy sequential alpha-spending protocols"):
+            store.reserve_sequential_round(
+                candidate_digest=candidate_digest,
+                evaluator_digest=digest,
+                engine_config_digest=engine_digest,
+                validation_source_id="new-source",
+                expected_version=0,
+                sample_units=(
+                    ("fresh-future-protocol-check", "future_gain"),
+                    ("fresh-old-protocol-check", "old_task_damage"),
                 ),
                 decision_config=_decision_config(),
             )
