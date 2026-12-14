@@ -694,6 +694,9 @@ class RIDFramework:
             "retention_budget": retention_budget,
             "future_gain_bounds": future_gain_bounds,
             "old_task_damage_bounds": old_task_damage_bounds,
+            "cumulative_retention_budget": cumulative_retention_budget,
+            "retention_estimand_digest": retention_estimand_digest,
+            "retention_reference_id": retention_reference_id,
         }
         reservation = store.reserve_sequential_round(
             candidate_digest=candidate_digest,
@@ -821,6 +824,13 @@ class RIDFramework:
                 confidence_z=confidence_z,
                 future_gain_bounds=future_gain_bounds,
                 old_task_damage_bounds=old_task_damage_bounds,
+                cumulative_retention_budget=cumulative_retention_budget,
+                retention_estimand_digest=retention_estimand_digest,
+                retention_reference_id=retention_reference_id,
+                retention_candidate_losses=validation_samples.get("retention_candidate_losses"),
+                retention_predecessor_losses=validation_samples.get("retention_predecessor_losses"),
+                retention_pair_unit_ids=validation_samples.get("retention_pair_unit_ids"),
+                retention_predecessor_version=validation_samples.get("retention_predecessor_version"),
             )
         except RetentionBudgetExceeded:
             abstain_round(sample_units)
