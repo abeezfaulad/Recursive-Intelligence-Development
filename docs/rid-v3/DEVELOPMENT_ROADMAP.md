@@ -447,7 +447,7 @@ This section records the observed GitHub state and supersedes earlier pending-CI
 
 ## 10. Phase 0 gate decision — 15 December 2026
 
-**Decision: CONDITIONAL PASS — Phase 0 remains open pending closeout-commit CI and focused re-review.**
+**Decision: CONDITIONAL PASS — the technical closeout and exact-head CI are accepted within the declared scope; Phase 0 remains open pending a separate independent package/supply-chain review and final governance acceptance.**
 
 The final independent AI technical review inspected PR #244 at exact head
 `55030a7de1e715c2b1887a639b88317948c9e4a5696e628d5b45f26d73820320` and
@@ -544,21 +544,48 @@ skip reasons are not individually attributed by the workflow logs. The earlier
 candidate; the run IDs above are the fresh exact-head evidence for the SQLite
 closeout candidate.
 
-The documentation traceability corrections now distinguish the reviewed
-`55030a7…` candidate from the closeout candidate. A focused read-only
-independent re-review of the closeout candidate remains pending.
+The focused read-only closeout re-review was completed on 15 December 2026.
+It inspected the SQLite source/test candidate
+`8e72dc848ab71d7f6da10a2a2d0b6382692703f34191181f174e42e4a3a5e71b`
+and verified that it is an ancestor of the current documentation-only PR head
+`bff8a0574f9fe6d759b38c1fc28c384add2ef09c109cb9ff48f56d9594669957`.
+The review returned **CONDITIONAL PASS**: SQLite classification, best-effort
+timeout semantics, retry exhaustion/cleanup, synchronized WAL-boundary
+coverage, migration transaction behavior, and Python 3.10 compatibility
+passed within the documented contract. The review also reconfirmed the
+first-order autodiff, graph lifecycle, engine-managed memory, V3 package
+boundary, V2 audit, numerical caveats, and registry exception-safety limits.
 
-### Required before Phase 0 can be closed
+The current PR head `bff8a057…` is a documentation-only follow-up. All six
+configured workflows were independently verified on that exact head:
 
-- Obtain a focused read-only re-review of exact source/test candidate
-  `8e72dc848ab71d7f6da10a2a2d0b6382692703f34191181f174e42e4a3a5e71b`,
-  including the SQLite classifier, timeout contract, exhaustion cleanup, and
-  synchronized WAL-boundary test.
-- Preserve the recorded exact-head CI run IDs above; inspect individual skip
-  reasons where recoverable, without inventing attributions for aggregate
-  skip counts.
-- Preserve all accepted limitations above; do not convert conditional review
-  findings into broader correctness, security, or memory guarantees.
+| Workflow | Run ID | Result |
+|---|---:|---|
+| RID Python compatibility | 49370275241 | Python 3.10–3.13 passed |
+| RID V3 Distribution Isolation | 49370275186 | Python 3.10–3.13 passed |
+| RID Optional GCN-GAT Lab | 49370275069 | 2 passed |
+| RID Package Build | 49370275076 | Passed |
+| RID v3 Storage Prototype | 49370275229 | 326 passed; Ruff checks passed |
+| RID Benchmark and Tests | 49370275257 | 1,168 passed, 11 skipped |
+
+The PyTorch backend sub-suite reported 37 passed and 1 skipped. Aggregate
+skip reasons are not individually attributed by the workflow logs. These
+current-head runs are distinct from the six successful runs recorded above
+for the source/test candidate `8e72dc8…`. The focused re-review verified
+the exact current PR head, its ancestry, and the current-head CI evidence.
+
+### Remaining before Phase 0 can be formally closed
+
+- Complete a separate independent package/supply-chain review, or obtain an
+  explicit project-governance decision that defines the existing automated
+  artifact/import/SBOM evidence plus the completed AI review as sufficient.
+  The current AI review is not a human specialist sign-off or security
+  certification.
+- Preserve the exact-head CI run IDs and the unresolved aggregate skip-reason
+  limitation; do not invent attributions for skips.
+- Preserve all accepted technical limitations above; do not convert
+  conditional findings into broader correctness, security, or memory
+  guarantees.
 - Keep PR #244 unmerged until the user explicitly authorizes a merge.
 
 No neural-network layers, transformer engine, stable V3 release, tag, or
