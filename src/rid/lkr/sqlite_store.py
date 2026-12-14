@@ -40,6 +40,70 @@ def _canonical_sequential_identifier(value, name):
     return canonical
 
 
+_UNSET = object()
+
+
+def _paired_loss_damage_upper_bounds(
+    candidate_losses, predecessor_losses, pair_unit_ids, expected_unit_ids
+):
+    """Reconstruct outward-rounded candidate-minus-predecessor damages."""
+    def vector(values, name):
+        if isinstance(values, (str, bytes, bytearray, Mapping)):
+            raise ValueError(f"{name} must be an explicit numeric sequence")
+        try:
+            items = tuple(values)
+        except TypeError as exc:
+            raise ValueError(f"{name} must be an explicit numeric sequence") from exc
+        result = []
+        for item in items:
+            if isinstance(item, bool):
+                raise ValueError(f"{name} must contain finite numeric values")
+            try:
+                number = float(item)
+            except (TypeError, ValueError, OverflowError) as exc:
+                raise ValueError(f"{name} must contain finite numeric values") from exc
+            if not math.isfinite(number):
+                raise ValueError(f"{name} must contain finite numeric values")
+            result.append(number)
+        return tuple(result)
+
+    candidate = vector(candidate_losses, "retention_candidate_losses")
+    predecessor = vector(predecessor_losses, "retention_predecessor_losses")
+    if len(candidate) != len(expected_unit_ids) or len(predecessor) != len(expected_unit_ids):
+        raise ValueError("paired retention loss vectors must match reserved old-task units")
+    if isinstance(pair_unit_ids, (str, bytes, bytearray, Mapping)):
+        raise ValueError("retention_pair_unit_ids must be an explicit ID sequence")
+    try:
+        pair_ids = tuple(
+            _canonical_sequential_identifier(value, "retention pair unit ID")
+            for value in pair_unit_ids
+        )
+    except TypeError as exc:
+        raise ValueError("retention_pair_unit_ids must be an explicit ID sequence") from exc
+    if pair_ids != tuple(expected_unit_ids):
+        raise ValueError("retention pair IDs must exactly match reserved old-task units in order")
+
+    upper_bounds = []
+    for candidate_value, predecessor_value in zip(candidate, predecessor, strict=True):
+        exact_difference = (
+            Fraction.from_float(candidate_value)
+            - Fraction.from_float(predecessor_value)
+        )
+        try:
+            nearest = float(exact_difference)
+        except OverflowError as exc:
+            raise ValueError("paired retention difference is outside finite float range") from exc
+        if not math.isfinite(nearest):
+            raise ValueError("paired retention difference is outside finite float range")
+        upper = nearest
+        if Fraction.from_float(upper) < exact_difference:
+            upper = math.nextafter(upper, math.inf)
+        if not math.isfinite(upper):
+            raise ValueError("outward-rounded retention difference is outside finite float range")
+        upper_bounds.append(upper)
+    return tuple(upper_bounds)
+
+
 class SQLiteKnowledgeStore:
     """Versioned JSON state in SQLite WAL mode with FULL synchronous commits.
 
@@ -1043,6 +1107,13 @@ class SQLiteKnowledgeStore:
         future_gains, old_task_damages, retention_weight,
         retention_budget, confidence_z, future_gain_bounds,
         old_task_damage_bounds,
+        cumulative_retention_budget=_UNSET,
+        retention_estimand_digest=_UNSET,
+        retention_reference_id=_UNSET,
+        retention_candidate_losses=None,
+        retention_predecessor_losses=None,
+        retention_pair_unit_ids=None,
+        retention_predecessor_version=None,
     ):
         """Atomically consume validation units, commit state, and finalize a round.
 
@@ -1072,14 +1143,23 @@ class SQLiteKnowledgeStore:
         candidate_digest = self._validate_digest(candidate_digest, "candidate_digest")
         evaluator_digest = self._validate_digest(evaluator_digest, "evaluator_digest")
         engine_config_digest = self._validate_digest(engine_config_digest, "engine_config_digest")
-        decision_config_digest = self._sequential_decision_config_digest({
+        decision_configuration = {
             "confidence_method": "hoeffding",
             "confidence_z": confidence_z,
             "retention_weight": retention_weight,
             "retention_budget": retention_budget,
             "future_gain_bounds": future_gain_bounds,
             "old_task_damage_bounds": old_task_damage_bounds,
-        })
+        }
+        if cumulative_retention_budget is not _UNSET:
+            decision_configuration.update({
+                "cumulative_retention_budget": cumulative_retention_budget,
+                "retention_estimand_digest": retention_estimand_digest,
+                "retention_reference_id": retention_reference_id,
+            })
+        decision_config_digest = self._sequential_decision_config_digest(
+            decision_configuration
+        )
         if self._candidate_digest(evaluation.candidate) != candidate_digest:
             raise ValueError("evaluation candidate does not match the frozen candidate digest")
         if isinstance(round_index, bool) or not isinstance(round_index, int) or round_index < 1:
