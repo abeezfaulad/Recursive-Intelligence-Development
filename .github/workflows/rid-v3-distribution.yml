@@ -95,13 +95,14 @@ jobs:
           loss.backward()
           assert x.grad.to_flat_list() == [2.0, 2.0]
           snapshot = engine.memory_snapshot()
-          assert snapshot["persistent"] == 40
+          assert 0 < snapshot["persistent"] <= 40
           assert snapshot["temporary"] == 0
           assert snapshot["pending"] == 0
+          before_legacy = engine.memory_snapshot()
           legacy = Tensor.from_flat([3.0], (), requires_grad=True)
           sum(legacy).backward()
           assert legacy.engine is None
-          assert engine.memory_snapshot()["persistent"] == 40
+          assert engine.memory_snapshot() == before_legacy
           try:
               original_import_module("numpy")
           except AssertionError:

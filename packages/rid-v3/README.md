@@ -58,7 +58,10 @@ arbitrary Python code execution or deliberate reflective bypasses.
 ## Memory and numerical limitations
 
 Engine-owned tensors reserve their packed float64 payload and engine-managed
-autodiff/workspace payloads against one shared logical budget. The legacy
+autodiff/workspace payloads against one shared logical budget. Scratch workspaces
+have explicit release; persistent tensor payload reservations are released when
+the allocation owner is finalized, so exact reclamation timing follows the
+Python runtime garbage-collection semantics. The legacy
 `Tensor.from_flat(..., engine=None)` path remains deliberately unbudgeted.
 The budget does not measure process RSS, Python object/graph overhead,
 allocator capacity/header overhead, or interpreter memory. The single-tensor
