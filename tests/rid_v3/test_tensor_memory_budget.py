@@ -418,6 +418,7 @@ def test_autograd_weak_registries_are_safe_across_independent_engines():
 def test_concurrent_autograd_registry_weakref_cleanup_is_safe():
     from prototypes.rid_v3 import autograd
 
+    gc.collect()
     engine = TensorEngine(4096)
     parent = engine.tensor([2.0], (), requires_grad=True)
     baseline = len(autograd._NODES)
@@ -479,8 +480,28 @@ def test_weakref_cleanup_overlaps_registry_access_on_other_engines():
         second.result()
 
     gc.collect()
-    from prototypes.rid_v3 import autograd
-
     assert right.grad is None
     assert engines[0].memory_snapshot()["temporary"] == 0
     assert engines[1].memory_snapshot()["temporary"] == 0
+
+
+def test_locked_weak_registry_clear_is_synchronized_and_reusable():
+    from prototypes.rid_v3.autograd import _LockedWeakKeyDictionary
+    from threading import RLock
+
+    registry = _LockedWeakKeyDictionary(RLock())
+    first = TensorEngine(32).tensor([1.0], ())
+    second = TensorEngine(32).tensor([2.0], ())
+    registry[first] = "first"
+    registry[second] = "second"
+
+    assert len(registry) == 2
+    assert registry.get(first) == "first"
+    assert len(registry.items()) == 2
+
+    registry.clear()
+    assert len(registry) == 0
+    assert registry.get(first) is None
+
+    registry[second] = "reused"
+    assert registry[second] == "reused"
