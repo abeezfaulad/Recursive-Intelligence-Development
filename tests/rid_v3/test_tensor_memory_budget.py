@@ -277,10 +277,13 @@ def test_packed_workspace_is_charged_to_temporary_category_and_released():
     snapshot = engine.memory_snapshot()
     assert snapshot["temporary"] == 16
     assert snapshot["persistent"] == 0
+    assert snapshot["peak_reserved_bytes"] == 16
 
     del workspace
     gc.collect()
-    assert engine.memory_snapshot()["temporary"] == 0
+    released = engine.memory_snapshot()
+    assert released["temporary"] == 0
+    assert released["peak_reserved_bytes"] == 16
 
 
 def test_workspace_budget_failure_precedes_iterable_consumption():
