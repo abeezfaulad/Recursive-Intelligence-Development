@@ -132,8 +132,9 @@ class _TensorAllocation:
         self.reservation = reservation
 
     def __del__(self) -> None:
-        if self.reservation is not None:
-            self.reservation.release()
+        reservation = getattr(self, "reservation", None)
+        if reservation is not None:
+            reservation.release()
 
 
 class Tensor:
