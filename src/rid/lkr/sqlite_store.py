@@ -1231,8 +1231,9 @@ class SQLiteKnowledgeStore:
             stored_decision_config = json.loads(stored_decision_payload)
             has_cumulative_config = "cumulative_retention_budget" in stored_decision_config
             stored_cumulative_budget = (
-                stored_decision_config.get("cumulative_retention_budget")
-                if has_cumulative_config else None
+                None if not has_cumulative_config
+                or stored_decision_config.get("cumulative_retention_budget") is None
+                else float(stored_decision_config["cumulative_retention_budget"])
             )
             if stored_cumulative_budget is not None:
                 if (
