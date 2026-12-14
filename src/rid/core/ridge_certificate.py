@@ -44,7 +44,10 @@ def _sqrt_upper(value: Decimal) -> Decimal:
 def _decimal(value: object, name: str) -> Decimal:
     if isinstance(value, bool) or not isinstance(value, Real):
         raise ValueError(f"{name} must contain finite real values")
-    number = float(value)
+    try:
+        number = float(value)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"{name} must contain finite real values") from exc
     if not isfinite(number):
         raise ValueError(f"{name} must contain finite real values")
     # Decimal.from_float preserves the exact binary floating-point input.
