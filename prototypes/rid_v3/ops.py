@@ -7,7 +7,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 
 from prototypes.rid_v3.autograd import record_operation
-from prototypes.rid_v3.tensor import Tensor, TensorEngine, _element_count
+from prototypes.rid_v3.tensor import Tensor, TensorEngine, _Float64Workspace, _element_count
 
 
 def _require_tensor(value: Tensor, argument_name: str) -> None:
@@ -67,7 +67,10 @@ def subtract(left: Tensor, right: Tensor) -> Tensor:
     """Elementwise subtraction; operands must have identical shapes."""
     return _binary(
         left, right, "subtract", lambda a, b: a - b,
-        lambda g, a, b: (g.copy(), [-value for value in g]),
+        lambda g, a, b: (
+            g.copy(),
+            _Float64Workspace.from_values(a.engine, len(g), (-value for value in g)),
+        ),
     )
 
 
@@ -76,8 +79,16 @@ def multiply(left: Tensor, right: Tensor) -> Tensor:
     return _binary(
         left, right, "multiply", lambda a, b: a * b,
         lambda g, a, b: (
-            [up * b._read_flat(index) for index, up in enumerate(g)],
-            [up * a._read_flat(index) for index, up in enumerate(g)],
+            _Float64Workspace.from_values(
+                a.engine,
+                len(g),
+                (up * b._read_flat(index) for index, up in enumerate(g)),
+            ),
+            _Float64Workspace.from_values(
+                a.engine,
+                len(g),
+                (up * a._read_flat(index) for index, up in enumerate(g)),
+            ),
         ),
     )
 
@@ -93,12 +104,20 @@ def divide(left: Tensor, right: Tensor) -> Tensor:
         if any(b._read_flat(index) == 0.0 for index in range(b.numel)):
             raise ZeroDivisionError("division backward encountered a zero divisor")
         return (
-            [up / b._read_flat(index) for index, up in enumerate(g)],
-            [
-                -(up * a._read_flat(index) / b._read_flat(index))
-                / b._read_flat(index)
-                for index, up in enumerate(g)
-            ],
+            _Float64Workspace.from_values(
+                a.engine,
+                len(g),
+                (up / b._read_flat(index) for index, up in enumerate(g)),
+            ),
+            _Float64Workspace.from_values(
+                a.engine,
+                len(g),
+                (
+                    -(up * a._read_flat(index) / b._read_flat(index))
+                    / b._read_flat(index)
+                    for index, up in enumerate(g)
+                ),
+            ),
         )
 
     return _binary(left, right, "divide", quotient, quotient_vjp)
@@ -114,7 +133,15 @@ def negate(tensor: Tensor) -> Tensor:
         engine=tensor.engine,
     )
     if result.requires_grad:
-        record_operation(result, (tensor,), lambda g: ([-value for value in g],))
+        record_operation(
+            result,
+            (tensor,),
+            lambda g: (
+                _Float64Workspace.from_values(
+                    tensor.engine, len(g), (-value for value in g)
+                ),
+            ),
+        )
     return result
 
 
@@ -175,7 +202,13 @@ def _reduce(tensor: Tensor, axis: int | None, keepdims: bool, mean: bool) -> Ten
             divisor = tensor.numel if mean else 1
             record_operation(
                 result, (tensor,),
-                lambda g: ([g[0] / divisor] * tensor.numel,),
+                lambda g: (
+                    _Float64Workspace.from_values(
+                        engine,
+                        tensor.numel,
+                        (g[0] / divisor for _ in range(tensor.numel)),
+                    ),
+                ),
             )
         return result
 
@@ -211,7 +244,7 @@ def _reduce(tensor: Tensor, axis: int | None, keepdims: bool, mean: bool) -> Ten
     if result.requires_grad:
         divisor = reduced_size if mean else 1
         def reduction_vjp(upstream):
-            gradients = [0.0] * tensor.numel
+            gradients = _Float64Workspace.zeros(engine, tensor.numel)
             for output_coordinate, upstream_value in zip(
                 _coordinates(result_shape), upstream, strict=True
             ):
@@ -261,8 +294,16 @@ def dot(left: Tensor, right: Tensor) -> Tensor:
         record_operation(
             result, (left, right),
             lambda g: (
-                [g[0] * right._read_flat(index) for index in range(right.numel)],
-                [g[0] * left._read_flat(index) for index in range(left.numel)],
+                _Float64Workspace.from_values(
+                    engine,
+                    right.numel,
+                    (g[0] * right._read_flat(index) for index in range(right.numel)),
+                ),
+                _Float64Workspace.from_values(
+                    engine,
+                    left.numel,
+                    (g[0] * left._read_flat(index) for index in range(left.numel)),
+                ),
             ),
         )
     return result
@@ -300,8 +341,8 @@ def matmul(left: Tensor, right: Tensor) -> Tensor:
     )
     if result.requires_grad:
         def matmul_vjp(upstream):
-            grad_a = [0.0] * left.numel
-            grad_b = [0.0] * right.numel
+            grad_a = _Float64Workspace.zeros(engine, left.numel)
+            grad_b = _Float64Workspace.zeros(engine, right.numel)
             for row in range(rows):
                 for column in range(columns):
                     g = upstream[row * columns + column]

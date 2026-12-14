@@ -27,6 +27,7 @@ class MemoryBudget:
         self._limit = limit_bytes
         self._lock = Lock()
         self._used = {"persistent": 0, "autodiff": 0, "temporary": 0, "pending": 0}
+        self._peak_reserved_bytes = 0
 
     @property
     def limit_bytes(self) -> int:
@@ -49,12 +50,19 @@ class MemoryBudget:
                     f"{available} available"
                 )
             self._used["pending"] += size_bytes
+            self._peak_reserved_bytes = max(
+                self._peak_reserved_bytes, sum(self._used.values())
+            )
         return token
 
     def snapshot(self) -> dict[str, int]:
         with self._lock:
             result = dict(self._used)
-            result.update(limit=self._limit, total=sum(self._used.values()))
+            result.update(
+                limit=self._limit,
+                total=sum(self._used.values()),
+                peak_reserved_bytes=self._peak_reserved_bytes,
+            )
             result["available"] = self._limit - result["total"]
             return result
 
