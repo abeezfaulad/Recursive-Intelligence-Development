@@ -101,3 +101,17 @@ A future schema change may add these fields, but it must be versioned and migrat
 ## 6. Disposition
 
 **V-02 remains open.** The deterministic telescoping identity and the ledger's arithmetic behavior are supported. The current ledger cannot verify that its scalar inputs are valid consecutive-increment upper bounds, and the ordinary repeated-evaluation path does not establish a joint confidence guarantee across commits. No cumulative statistical retention guarantee is claimed from the ledger alone.
+
+
+## Paired-loss enforcement addendum
+
+The sequential cumulative-retention callback now requires:
+- `retention_predecessor_losses`: loss for the immediately preceding committed state on each reserved old-task unit;
+- `retention_candidate_losses`: loss for the proposed candidate on those same units;
+- `retention_pair_unit_ids`: IDs exactly matching the reserved `old_task_unit_ids`, in the same order;
+- `retention_predecessor_version` and the frozen `retention_estimand_digest`.
+
+The engine computes each observed increment as
+`candidate_loss - predecessor_loss`; it no longer relies on a caller-supplied increment vector. If a legacy `old_task_damages` vector is also supplied, it must exactly match the computed differences. Missing pairs, misaligned IDs, or conflicting values cause abstention before commit.
+
+This closes the implementation ambiguity between candidate-minus-immediate-predecessor and candidate-minus-original-baseline at the API boundary. It still cannot prove that the callback actually evaluated both declared states, used the same underlying episode/support/query data, or supplied fresh independent units. Those remain evaluator/provenance obligations and require independent data-pipeline audit.
