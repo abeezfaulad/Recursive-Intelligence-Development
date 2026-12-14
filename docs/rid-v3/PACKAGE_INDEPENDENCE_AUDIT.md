@@ -33,12 +33,13 @@ The static auditor and runtime guards are not a proof against arbitrary Python c
 
 ## 4. V2 audit remains separate
 
-The root V2 package retains its own base dependency and optional extras. The existing V2 source-import inventory is preliminary; exhaustive branch-pinned import mapping, complete optional-extra resolution, and full transitive dependency closure have not been independently reviewed.
+The root V2 package retains its own base dependency and optional extras. The active V2 source import inventory and declared-extra mapping are now recorded in `V2_DEPENDENCY_AUDIT.md`. A 103-distribution lock captures the union of declared extras for Linux x86_64 / CPython 3.11.18. This is a bounded resolved closure, not a portable all-platform/hash lock; independent package/supply-chain review remains outstanding.
 
 Therefore:
 
 - V3 distribution independence: automated gate passed for the exact PR #222 candidate.
-- V2 repository-wide dependency audit: incomplete.
+- V2 active-source import inventory and declared-extra mapping: complete for the audited source snapshot.
+- V2 resolved dependency closure: complete for the recorded Linux x86_64 / CPython 3.11.18 audit environment; cross-platform/all-supported-Python lock coverage remains partial.
 - Stable V3 publication or release: not authorized.
 
 ## 5. Acceptance
