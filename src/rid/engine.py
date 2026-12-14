@@ -603,8 +603,6 @@ class RIDFramework:
             "retention_budget": retention_budget,
             "future_gain_bounds": future_gain_bounds,
             "old_task_damage_bounds": old_task_damage_bounds,
-            "retention_estimand_digest": retention_estimand_digest,
-            "retention_increment_basis": "candidate_minus_immediate_predecessor",
         }
         reservation = store.reserve_sequential_round(
             candidate_digest=candidate_digest,
