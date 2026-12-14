@@ -1223,6 +1223,57 @@ class SQLiteKnowledgeStore:
                 raise ValueError(
                     "validation observation counts do not match the reserved unit manifest"
                 )
+
+            stored_decision_config = json.loads(stored_decision_payload)
+            has_cumulative_config = "cumulative_retention_budget" in stored_decision_config
+            stored_cumulative_budget = (
+                stored_decision_config.get("cumulative_retention_budget")
+                if has_cumulative_config else None
+            )
+            if stored_cumulative_budget is not None:
+                if (
+                    cumulative_retention_budget is _UNSET
+                    or retention_estimand_digest is _UNSET
+                    or retention_reference_id is _UNSET
+                ):
+                    raise ValueError("cumulative retention identity must be supplied to the transaction")
+                if (
+                    cumulative_retention_budget != stored_cumulative_budget
+                    or retention_estimand_digest != stored_decision_config["retention_estimand_digest"]
+                    or retention_reference_id != stored_decision_config["retention_reference_id"]
+                ):
+                    raise ValueError("cumulative retention identity differs from the frozen round configuration")
+                expected_version = int(round_row[1])
+                if type(retention_predecessor_version) is not int or retention_predecessor_version != expected_version:
+                    raise ValueError("retention predecessor version does not match the reserved state version")
+                reserved_rows = self._validated_unit_rows(round_index, sample_units)
+                expected_old_ids = tuple(
+                    row[0] for row in reserved_rows if row[2] == "old_task_damage"
+                )
+                if not expected_old_ids:
+                    raise ValueError("cumulative retention requires reserved old-task sampling units")
+                reconstructed_damages = _paired_loss_damage_upper_bounds(
+                    retention_candidate_losses,
+                    retention_predecessor_losses,
+                    retention_pair_unit_ids,
+                    expected_old_ids,
+                )
+                try:
+                    supplied_damages = tuple(float(value) for value in old_task_damages)
+                except (TypeError, ValueError, OverflowError) as exc:
+                    raise ValueError("old-task damages must be finite numeric values") from exc
+                if supplied_damages != reconstructed_damages:
+                    raise ValueError(
+                        "old-task damage vector does not match the storage-reconstructed paired losses"
+                    )
+            elif any(value is not None for value in (
+                retention_candidate_losses,
+                retention_predecessor_losses,
+                retention_pair_unit_ids,
+                retention_predecessor_version,
+            )):
+                raise ValueError("paired retention evidence supplied without a frozen cumulative retention policy")
+
             # Never trust the caller-constructible CandidateEvaluation as the
             # commit authorization. Recompute every gate from the supplied raw
             # observations and the alpha/configuration frozen for this round.
