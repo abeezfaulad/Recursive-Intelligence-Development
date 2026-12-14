@@ -95,14 +95,20 @@ def validate_retention_ledger(
     """Validate and normalize a predecessor-linked ledger."""
     if not isinstance(ledger, Mapping):
         raise ValueError("retention ledger must be a mapping")
+    if not isinstance(reference_id, str) or not reference_id.strip():
+        raise ValueError("reference_id is required")
+    estimand_digest = _digest(estimand_digest, "estimand_digest")
+    budget_value = _finite(budget, "budget")
+    if budget_value < 0:
+        raise ValueError("budget must be non-negative")
     if ledger.get("schema_version") != 3:
         raise ValueError("unsupported retention ledger schema; schema version 3 is required")
     if ledger.get("reference_id") != reference_id:
         raise ValueError("retention reference_id does not match the existing ledger")
-    if ledger.get("estimand_digest") != _digest(estimand_digest, "estimand_digest"):
+    if ledger.get("estimand_digest") != estimand_digest:
         raise ValueError("retention estimand digest does not match the existing ledger")
     stored_budget = _finite(ledger.get("budget"), "stored retention budget")
-    if stored_budget != budget:
+    if stored_budget != budget_value:
         raise ValueError("retention budget cannot change within a ledger")
     raw_entries = ledger.get("entries")
     if not isinstance(raw_entries, list):
@@ -151,14 +157,14 @@ def validate_retention_ledger(
     recorded_total = _finite(ledger.get("cumulative_upper_bound"), "cumulative_upper_bound")
     if recorded_total != total:
         raise ValueError("retention ledger cumulative upper bound does not match its entries")
-    if total > budget:
+    if total > budget_value:
         raise ValueError("existing retention ledger already exceeds its budget")
     remaining = _float_lower(
-        Decimal.from_float(budget) - Decimal.from_float(total)
+        Decimal.from_float(budget_value) - Decimal.from_float(total)
     )
     return {
         "schema_version": 3, "reference_id": reference_id,
-        "estimand_digest": estimand_digest, "budget": budget,
+        "estimand_digest": estimand_digest, "budget": budget_value,
         "entries": entries, "cumulative_upper_bound": total,
         "remaining_budget": remaining,
     }
