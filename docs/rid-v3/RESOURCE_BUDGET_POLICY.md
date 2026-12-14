@@ -1,6 +1,6 @@
 # RID v3 Resource Budget Policy — Design Proposal
 
-**Status:** Partially implemented research primitive; storage/autodiff integration and independent review remain open  
+**Status:** Partially integrated research prototype; operation workspace and saved VJP accounting remain open  
 **Applies to:** Research CPU tensor/autodiff runtime  
 **Does not change:** RIDPy V2, the current per-tensor 256 MiB prototype ceiling, or any public package contract
 
@@ -123,7 +123,9 @@ Detached lists returned through an explicit public conversion remain caller-owne
 
 `prototypes/rid_v3/memory.py` provides an explicit `MemoryBudget`, shared-limit accounting across persistent/autodiff/temporary/pending categories, atomic reservation, commit, rollback, idempotent release, and synchronized snapshots. Reservation construction is factory-controlled; token accounting fields cannot be reassigned through ordinary attribute writes; context rollback is atomic relative to commit. `tests/rid_v3/test_memory_budget.py` covers limit boundaries, category accounting, exception rollback, factory-only construction, field immutability, token lifecycle, cross-budget misuse, concurrent reservations, and commit/release/context-exit races.
 
-This is only the accounting primitive. It is **not yet wired into `Tensor.from_flat`, `ArrayStorage`, operation output allocation, autodiff saved values, or gradient ownership**. Therefore the running tensor/autodiff prototype still has no aggregate memory protection. The primitive does not account for Python object overhead and does not measure process RSS. Do not claim the aggregate memory gate is closed.
+`TensorEngine(memory_limit_bytes)` now owns a budget and constructs tensors through `engine.tensor(...)`. Engine-owned tensor storage reserves its float64 payload before consuming caller values, commits the reservation only after successful construction, and retains the reservation for the storage owner's lifetime. Copies and native operations preserve engine ownership; combining tensors from different engines is rejected. Backward-created gradient tensors are charged to the autodiff category, and failed gradient construction explicitly clears unpublished gradient tensors so their reservations are released without waiting for traceback collection. The binary64 storage representation is checked before payload allocation.
+
+This integration remains deliberately partial. The legacy `Tensor.from_flat(...)` path without an explicit engine remains unbudgeted. Operations still create detached Python lists, and VJP closures retain copied operand values; those temporary and saved values are not yet charged. Autograd's Python-list accumulation/traversal state is also not charged, and the temporary category is not yet wired into operation workspaces. The budget does not account for Python object overhead or measure process RSS. Callers only receive aggregate payload accounting when they construct tensors through one explicit `TensorEngine`; do not claim the full aggregate memory gate is closed.
 
 ## 9. Phase exit evidence
 
