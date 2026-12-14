@@ -82,7 +82,8 @@ The repository-level verification stack also includes exact-rational
 rectangular matrix multiplication forward/VJP references, division VJP
 boundary cases designed to expose avoidable intermediate overflow and
 underflow, subnormal and large reduction cotangents, and deterministic
-randomized scalar DAG comparisons against an independent dual-number oracle.
+randomized scalar DAG comparisons against an independent dual-number oracle,
+including trainable/trainable multiplication and division edges.
 These are repository tests, not additional runtime dependencies or packaged
 features.
 
