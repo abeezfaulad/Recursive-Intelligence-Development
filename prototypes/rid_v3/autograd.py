@@ -80,7 +80,7 @@ def backward(
             raise ValueError("grad_output shape must match output shape")
         if grad_output.requires_grad:
             raise ValueError("gradient seeds cannot require gradients; higher-order AD is unsupported")
-        if grad_output.engine is not None and grad_output.engine is not output.engine:
+        if grad_output.engine is not output.engine:
             raise ValueError("gradient seed must belong to the output TensorEngine")
         seed = grad_output.to_flat_list()
 
