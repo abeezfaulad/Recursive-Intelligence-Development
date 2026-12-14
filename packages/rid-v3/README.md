@@ -105,8 +105,16 @@ qualifications. The follow-up closeout work documents that the 30-second Python
 retry deadline is not a strict total constructor SLA, makes numeric SQLite
 error codes authoritative when present, and adds retry-exhaustion cleanup,
 error-classification, and synchronized WAL-boundary regression tests. The
-new closeout candidate still requires exact-head CI and focused independent
-re-review; the earlier green runs do not validate later commits.
+closeout candidate at exact head
+`8e72dc848ab71d7f6da10a2a2d0b6382692703f34191181f174e42e4a3a5e71b` passed
+all six configured workflows: Python compatibility run 49369794536,
+distribution isolation run 49369794520, benchmark/tests run 49369794429
+(1,168 passed / 11 skipped), optional GCN-GAT run 49369794417 (2 passed),
+storage prototype run 49369794544 (326 passed; Ruff checks passed), and
+package build run 49369794482. The PyTorch backend sub-suite reported
+37 passed / 1 skipped. Aggregate skip reasons are not individually attributed
+by the workflow logs. A focused independent re-review of this exact closeout
+candidate remains pending.
 
 The independent review is an AI technical assessment, not a GitHub approval or
 human specialist sign-off. The package remains a research distribution
