@@ -9,8 +9,8 @@ loss for every coalition C in the finite FLIS table. Any continuous extension
 L used for derivatives and Taylor remainders must satisfy
 
 \[
-L(1_C)=L_{\\mathrm{measured}}(C)
-\\qquad\\text{for every coalition }C\\subseteq[d].
+L(1_C)=L_{\mathrm{measured}}(C)
+\qquad\text{for every coalition }C\subseteq[d].
 \]
 
 The extension is not uniquely determined by these Boolean corner values.
