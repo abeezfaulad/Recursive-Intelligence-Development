@@ -94,3 +94,14 @@ def test_vector_norm_uses_certified_upward_square_root():
     with __import__("decimal").localcontext() as ctx:
         ctx.prec = 180
         assert upper * upper >= Decimal(3)
+
+
+def test_certificate_normalizes_oversized_integer_conversion_failure():
+    huge_integer = 10**10000
+    with pytest.raises(ValueError, match="finite real values"):
+        certify_ridge_minimizer_stability(
+            ((huge_integer,),),
+            ((1.0,),),
+            (1.0,),
+            alpha=1.0,
+        )
