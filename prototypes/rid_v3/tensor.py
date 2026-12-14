@@ -12,6 +12,7 @@ from enum import Enum
 from itertools import islice
 from weakref import WeakKeyDictionary
 
+from prototypes.rid_v3.memory import AllocationCategory, MemoryBudget, Reservation
 from prototypes.rid_v3.storage_comparison import ArrayStorage
 
 
@@ -91,11 +92,56 @@ class DType(str, Enum):
     FLOAT64 = "float64"
 
 
+class TensorEngine:
+    """Explicit owner for tensors and their aggregate engine-managed payload budget."""
+
+    def __init__(self, memory_limit_bytes: int) -> None:
+        self._memory_budget = MemoryBudget(memory_limit_bytes)
+
+    @property
+    def memory_budget(self) -> MemoryBudget:
+        return self._memory_budget
+
+    def memory_snapshot(self) -> dict[str, int]:
+        """Return a synchronized snapshot of this engine's managed payload budget."""
+        return self._memory_budget.snapshot()
+
+    def tensor(
+        self,
+        values: Iterable[float],
+        shape: Iterable[int],
+        *,
+        requires_grad: bool = False,
+    ) -> Tensor:
+        """Construct an owning tensor under this engine's shared memory budget."""
+        return Tensor.from_flat(values, shape, requires_grad=requires_grad, engine=self)
+
+
+class _TensorAllocation:
+    """Storage owner that releases its reservation when the storage becomes unreachable."""
+
+    __slots__ = ("storage", "engine", "reservation")
+
+    def __init__(
+        self,
+        storage: ArrayStorage,
+        engine: TensorEngine | None,
+        reservation: Reservation | None,
+    ) -> None:
+        self.storage = storage
+        self.engine = engine
+        self.reservation = reservation
+
+    def __del__(self) -> None:
+        if self.reservation is not None:
+            self.reservation.release()
+
+
 # Storage is deliberately kept out of each Tensor instance. The weak-key map
-# ties the allocation lifetime to its descriptor without exposing a mutable
-# buffer through tensor attributes. This is encapsulation, not a security
-# boundary against hostile Python introspection.
-_STORAGE: WeakKeyDictionary[Tensor, ArrayStorage]
+# ties the allocation owner (storage + engine + reservation) to its descriptor.
+# It remains an encapsulation boundary, not a security boundary against hostile
+# Python introspection.
+_STORAGE: WeakKeyDictionary[Tensor, _TensorAllocation]
 
 
 class Tensor:
@@ -111,7 +157,13 @@ class Tensor:
 
     @classmethod
     def from_flat(
-        cls, values: Iterable[float], shape: Iterable[int], *, requires_grad: bool = False
+        cls,
+        values: Iterable[float],
+        shape: Iterable[int],
+        *,
+        requires_grad: bool = False,
+        engine: TensorEngine | None = None,
+        _allocation_category: AllocationCategory = AllocationCategory.PERSISTENT,
     ) -> Tensor:
         """Copy exactly the required values into a new owning tensor.
 
@@ -124,35 +176,54 @@ class Tensor:
         expected = _element_count(normalized_shape)
         if type(requires_grad) is not bool:
             raise TypeError("requires_grad must be a boolean")
+        if engine is not None and not isinstance(engine, TensorEngine):
+            raise TypeError("engine must be a TensorEngine or None")
+        if not isinstance(_allocation_category, AllocationCategory):
+            raise TypeError("_allocation_category must be an AllocationCategory")
+        if engine is None and _allocation_category is not AllocationCategory.PERSISTENT:
+            raise ValueError("non-persistent allocation categories require a TensorEngine")
 
-        try:
-            iterator = iter(values)
-        except TypeError as exc:
-            raise TypeError("values must be an iterable of Python numbers") from exc
-
-        storage = ArrayStorage(
-            _coerce_float64(value, index)
-            for index, value in enumerate(islice(iterator, expected))
+        reservation = (
+            engine.memory_budget.reserve(expected * _FLOAT64_BYTES)
+            if engine is not None
+            else None
         )
-        if len(storage) != expected:
-            raise ValueError(
-                f"shape {normalized_shape} requires {expected} values; "
-                f"received {len(storage)}"
-            )
-        sentinel = object()
-        if next(iterator, sentinel) is not sentinel:
-            raise ValueError(
-                f"shape {normalized_shape} requires {expected} values; "
-                "received at least one extra value"
-            )
+        try:
+            try:
+                iterator = iter(values)
+            except TypeError as exc:
+                raise TypeError("values must be an iterable of Python numbers") from exc
 
-        tensor = object.__new__(cls)
-        object.__setattr__(tensor, "_shape", normalized_shape)
-        object.__setattr__(tensor, "_strides", _contiguous_strides(normalized_shape))
-        object.__setattr__(tensor, "_numel", expected)
-        object.__setattr__(tensor, "_requires_grad", requires_grad)
-        _STORAGE[tensor] = storage
-        return tensor
+            storage = ArrayStorage(
+                _coerce_float64(value, index)
+                for index, value in enumerate(islice(iterator, expected))
+            )
+            if len(storage) != expected:
+                raise ValueError(
+                    f"shape {normalized_shape} requires {expected} values; "
+                    f"received {len(storage)}"
+                )
+            sentinel = object()
+            if next(iterator, sentinel) is not sentinel:
+                raise ValueError(
+                    f"shape {normalized_shape} requires {expected} values; "
+                    "received at least one extra value"
+                )
+
+            tensor = object.__new__(cls)
+            object.__setattr__(tensor, "_shape", normalized_shape)
+            object.__setattr__(tensor, "_strides", _contiguous_strides(normalized_shape))
+            object.__setattr__(tensor, "_numel", expected)
+            object.__setattr__(tensor, "_requires_grad", requires_grad)
+            allocation = _TensorAllocation(storage, engine, reservation)
+            if reservation is not None:
+                reservation.commit(_allocation_category)
+            _STORAGE[tensor] = allocation
+            return tensor
+        except BaseException:
+            if reservation is not None:
+                reservation.release()
+            raise
 
     @property
     def shape(self) -> tuple[int, ...]:
@@ -173,6 +244,11 @@ class Tensor:
     @property
     def requires_grad(self) -> bool:
         return self._requires_grad
+
+    @property
+    def engine(self) -> TensorEngine | None:
+        """Return the explicit owner, or None for unbudgeted compatibility tensors."""
+        return _STORAGE[self].engine
 
     @property
     def grad(self) -> Tensor | None:
@@ -224,22 +300,25 @@ class Tensor:
                     f"with size {dimension}"
                 )
             offset += index * stride
-        return _STORAGE[self].read(offset)
+        return _STORAGE[self].storage.read(offset)
 
     def item(self) -> float:
         """Return the value of a rank-zero scalar tensor."""
         if self.rank != 0:
             raise ValueError("item() is only valid for a scalar tensor")
-        return _STORAGE[self].read(0)
+        return _STORAGE[self].storage.read(0)
 
     def to_flat_list(self) -> list[float]:
         """Return a detached Python list in logical row-major order."""
-        return _STORAGE[self].to_list()
+        return _STORAGE[self].storage.to_list()
 
     def copy(self) -> Tensor:
         """Create an independent owning tensor with identical metadata/values."""
         copied = type(self).from_flat(
-            self.to_flat_list(), self._shape, requires_grad=self._requires_grad
+            self.to_flat_list(),
+            self._shape,
+            requires_grad=self._requires_grad,
+            engine=self.engine,
         )
         if self._requires_grad:
             from prototypes.rid_v3.autograd import record_operation
