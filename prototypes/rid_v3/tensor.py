@@ -96,6 +96,13 @@ class DType(str, Enum):
 class TensorEngine:
     """Explicit owner for tensors and their aggregate engine-managed payload budget."""
 
+    __slots__ = ("_memory_budget", "_autograd_lock")
+
+    def __setattr__(self, name: str, value: object) -> None:
+        if hasattr(self, name):
+            raise AttributeError("TensorEngine ownership fields are immutable")
+        object.__setattr__(self, name, value)
+
     def __init__(self, memory_limit_bytes: int) -> None:
         self._memory_budget = MemoryBudget(memory_limit_bytes)
         # Serializes graph/gradient mutations for this engine while allowing
@@ -269,6 +276,11 @@ class _TensorAllocation:
         self.storage = storage
         self.engine = engine
         self.reservation = reservation
+
+    def __setattr__(self, name: str, value: object) -> None:
+        if hasattr(self, name):
+            raise AttributeError("tensor allocation ownership fields are immutable")
+        object.__setattr__(self, name, value)
 
     def __del__(self) -> None:
         reservation = getattr(self, "reservation", None)
