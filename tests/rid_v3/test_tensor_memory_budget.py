@@ -345,3 +345,18 @@ def test_vjp_failure_releases_temporary_buffers_and_preserves_graph():
 def test_workspace_rejects_non_engine_owner_before_allocation():
     with pytest.raises(TypeError, match="workspace engine"):
         _Float64Workspace.zeros(object(), 1)
+
+
+def test_explicit_backward_seed_uses_temporary_budget_and_releases_it():
+    engine = TensorEngine(256)
+    variable = engine.tensor([2.0, 3.0], (2,), requires_grad=True)
+    output = multiply(variable, variable)
+    seed = engine.tensor([1.0, 2.0], (2,))
+
+    output.backward(seed)
+
+    snapshot = engine.memory_snapshot()
+    assert variable.grad.to_flat_list() == [4.0, 12.0]
+    assert snapshot["temporary"] == 0
+    assert snapshot["pending"] == 0
+    assert snapshot["autodiff"] == 32
