@@ -23,7 +23,7 @@ The dedicated RID V3 Distribution Isolation workflow:
 9. Blocks imports of V2 and prohibited numerical/ML frameworks through direct-import and importlib guards.
 10. Exercises tensor creation, operations, backward, failure cleanup, and engine-budget behavior from the installed package.
 
-The exact PR #222 head was checked across Python 3.10, 3.11, 3.12, and 3.13. Its distribution isolation workflow and the other configured workflows completed successfully.
+The earlier PR #222 run is historical evidence only. The final integrated PR #244 candidate at exact head `55030a7de1e715c2b1887a639b88317948c9e4a5696e628d5b45f26d73820320` was independently verified by distribution-isolation workflow run [49357475898](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/49357475898), which passed on Python 3.10, 3.11, 3.12, and 3.13. A subsequent closeout commit changes the SQLite retry classifier and tests; it requires a fresh exact-head distribution-isolation run before its status can be carried forward.
 
 ## 3. What this proves—and what it does not
 
@@ -37,11 +37,11 @@ The root V2 package retains its own base dependency and optional extras. The act
 
 Therefore:
 
-- V3 distribution independence: automated gate passed for the exact PR #222 candidate.
+- V3 distribution independence: automated gate passed for PR #244 candidate `55030a7…` (run 49357475898); the later closeout candidate must rerun this workflow.
 - V2 active-source import inventory and declared-extra mapping: complete for the audited source snapshot.
 - V2 resolved dependency closure: complete for the recorded Linux x86_64 / CPython 3.11.18 audit environment; cross-platform/all-supported-Python lock coverage remains partial.
 - Stable V3 publication or release: not authorized.
 
 ## 5. Acceptance
 
-The V3 package-independence implementation gate has strong automated evidence. Independent package/supply-chain review is still required before acceptance. Phase 0 must remain open until that review, the remaining V2 audit decision, and all other Phase 0 gates are resolved.
+The V3 package-independence implementation gate has strong automated evidence. Independent package/supply-chain review is still required before acceptance. Phase 0 remains open with a CONDITIONAL PASS from the final independent AI technical review of PR #244 head `55030a7…`. The SQLite closeout changes and exact-head CI/re-review are still pending; this is not a release authorization or human specialist sign-off.
