@@ -340,3 +340,8 @@ def test_vjp_failure_releases_temporary_buffers_and_preserves_graph():
     after_success = engine.memory_snapshot()
     assert after_success["temporary"] == 0
     assert after_success["autodiff"] > 0
+
+
+def test_workspace_rejects_non_engine_owner_before_allocation():
+    with pytest.raises(TypeError, match="workspace engine"):
+        _Float64Workspace.zeros(object(), 1)
