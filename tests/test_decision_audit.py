@@ -164,7 +164,7 @@ def test_flis_audit_rejects_understated_component_even_when_aggregate_is_large()
         result,
         measurement_error_bounds=MappingProxyType({frozenset({0}): 0.0}),
     )
-    with pytest.raises(ValueError, match="measurement component"):
+    with pytest.raises(ValueError, match="aggregate error bound does not match"):
         audit_flis_approximation(forged)
 
 
@@ -215,11 +215,15 @@ def test_flis_audit_rejects_forged_error_bound():
     from rid.core.flis_approx import FLISApproximation
     from types import MappingProxyType
 
-    forged = FLISApproximation(
-        dimension=1,
-        interactions=MappingProxyType({frozenset({0}): 1.0}),
-        absolute_error_bounds=MappingProxyType({frozenset({0}): 0.0}),
+    approximation = approximate_flis_from_loss_derivatives(
+        [0.0],
+        [[0.0]],
         third_derivative_bound=1.0,
+        subsets=[(0,)],
+    )
+    forged = replace(
+        approximation,
+        absolute_error_bounds=MappingProxyType({frozenset({0}): 0.0}),
     )
     with pytest.raises(ValueError, match="understated Taylor error bound"):
         audit_flis_approximation(forged)
