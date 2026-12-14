@@ -18,6 +18,7 @@ Use this directory for literature reviews, originality audits, research question
 - [Second graph-level dataset assessment](second-dataset-assessment.md): historical GOOD-PCBA scaffold/covariate assessment; benchmark retired from active RID research.
 - [GOOD-PCBA metadata preflight](goodpcba-preflight.md): historical engineering preflight record only; GOOD-PCBA is retired and the workflow must not be rerun.
 - [Decision audit and cumulative retention](DECISION_AUDIT_AND_RETENTION.md): interpretable gate checks, FLIS bound auditing, and fixed-reference cumulative retention accounting.
+- [FLIS derivative and certificate construction cost audit](FLIS_CERTIFICATE_COST_AUDIT.md): separately measures baseline derivative, global M3, full-face certificate, P2 processing, and exact coalition costs on a smooth synthetic polynomial.
 - [Cluster-aware inference](CLUSTER_AWARE_INFERENCE.md): paired cluster bootstrap with observation-weighted and equal-cluster-weighted estimands.
 - [Bootstrap calibration](BOOTSTRAP_CALIBRATION.md): simulation-based coverage, type-I error, and power diagnostics under a documented hierarchical generator.
 - [Bounded finite-sample inference](BOUNDED_INFERENCE.md): optional Hoeffding bounds for independent bounded episode outcomes with per-call Bonferroni allocation.
