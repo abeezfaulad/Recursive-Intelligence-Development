@@ -1,0 +1,244 @@
+"""Tests for TensorEngine-owned persistent and autodiff tensor allocations."""
+
+import gc
+from builtins import sum as builtin_sum
+from concurrent.futures import ThreadPoolExecutor
+
+import pytest
+
+from prototypes.rid_v3.ops import add, divide, dot, matmul, mean, multiply, negate, subtract, sum
+from prototypes.rid_v3.tensor import Tensor, TensorEngine
+
+
+def test_engine_tracks_live_tensor_storage_and_releases_on_collection():
+    engine = TensorEngine(32)
+    left = engine.tensor([1.0, 2.0], (2,))
+    assert engine.memory_snapshot()["persistent"] == 16
+
+    result = add(left, left)
+    assert result.engine is engine
+    assert engine.memory_snapshot()["persistent"] == 32
+
+    with pytest.raises(MemoryError, match="budget exceeded"):
+        engine.tensor([3.0], (1,))
+
+    del result
+    gc.collect()
+    snapshot = engine.memory_snapshot()
+    assert snapshot["persistent"] == 16
+    assert snapshot["total"] == 16
+
+    del left
+    gc.collect()
+    assert engine.memory_snapshot()["total"] == 0
+
+
+def test_budget_exhaustion_occurs_before_consuming_caller_values():
+    engine = TensorEngine(8)
+    consumed = 0
+
+    def values():
+        nonlocal consumed
+        consumed += 1
+        yield 1.0
+        consumed += 1
+        yield 2.0
+
+    with pytest.raises(MemoryError):
+        engine.tensor(values(), (2,))
+
+    assert consumed == 0
+    assert engine.memory_snapshot()["total"] == 0
+
+
+def test_failed_tensor_population_rolls_back_pending_reservation():
+    engine = TensorEngine(32)
+
+    with pytest.raises(TypeError, match="Python int or float"):
+        engine.tensor([1.0, "invalid"], (2,))
+
+    snapshot = engine.memory_snapshot()
+    assert snapshot["pending"] == 0
+    assert snapshot["persistent"] == 0
+    assert snapshot["total"] == 0
+
+
+def test_shape_mismatch_after_storage_creation_rolls_back_reservation():
+    engine = TensorEngine(32)
+
+    with pytest.raises(ValueError, match="extra value"):
+        engine.tensor([1.0, 2.0, 3.0], (2,))
+
+    assert engine.memory_snapshot()["total"] == 0
+
+
+def test_tensor_copy_keeps_engine_ownership_and_is_charged_separately():
+    engine = TensorEngine(32)
+    original = engine.tensor([2.0, 4.0], (2,))
+    copied = original.copy()
+
+    assert copied.engine is engine
+    assert copied.to_flat_list() == original.to_flat_list()
+    assert engine.memory_snapshot()["persistent"] == 32
+
+    del copied
+    gc.collect()
+    assert engine.memory_snapshot()["persistent"] == 16
+
+
+def test_operations_reject_operands_from_different_engines():
+    first_engine = TensorEngine(32)
+    second_engine = TensorEngine(32)
+    left = first_engine.tensor([1.0], (1,))
+    right = second_engine.tensor([2.0], (1,))
+
+    with pytest.raises(ValueError, match="same TensorEngine"):
+        add(left, right)
+
+    assert first_engine.memory_snapshot()["persistent"] == 8
+    assert second_engine.memory_snapshot()["persistent"] == 8
+
+
+def test_all_native_operation_families_preserve_engine_ownership():
+    engine = TensorEngine(4096)
+    matrix_left = engine.tensor([1.0, 2.0, 3.0, 4.0], (2, 2))
+    matrix_right = engine.tensor([5.0, 6.0, 7.0, 8.0], (2, 2))
+    vector_left = engine.tensor([1.0, 2.0], (2,))
+    vector_right = engine.tensor([3.0, 4.0], (2,))
+
+    outputs = (
+        add(matrix_left, matrix_right),
+        subtract(matrix_left, matrix_right),
+        multiply(matrix_left, matrix_right),
+        divide(matrix_left, matrix_right),
+        negate(matrix_left),
+        sum(matrix_left),
+        mean(matrix_left, axis=0),
+        dot(vector_left, vector_right),
+        matmul(matrix_left, matrix_right),
+    )
+    assert all(output.engine is engine for output in outputs)
+    input_bytes = builtin_sum(
+        tensor.numel * 8
+        for tensor in (matrix_left, matrix_right, vector_left, vector_right)
+    )
+    output_bytes = builtin_sum(output.numel * 8 for output in outputs)
+    assert engine.memory_snapshot()["persistent"] == input_bytes + output_bytes
+
+
+def test_autograd_gradient_tensors_are_charged_to_autodiff_category():
+    engine = TensorEngine(128)
+    variable = engine.tensor([2.0, 3.0], (2,), requires_grad=True)
+    intermediate = multiply(variable, variable)
+    loss = sum(intermediate)
+
+    before = engine.memory_snapshot()
+    assert before["persistent"] == 40
+    assert before["autodiff"] == 0
+
+    loss.backward()
+    after = engine.memory_snapshot()
+    assert after["persistent"] == 40
+    assert after["autodiff"] == 40
+    assert variable.grad.engine is engine
+
+    variable.zero_grad()
+    intermediate.zero_grad()
+    loss.zero_grad()
+    gc.collect()
+    assert engine.memory_snapshot()["autodiff"] == 0
+
+
+def test_gradient_allocation_failure_rolls_back_without_partial_commit():
+    engine = TensorEngine(32)
+    variable = engine.tensor([2.0], (), requires_grad=True)
+    intermediate = multiply(variable, variable)
+    loss = sum(intermediate)
+
+    assert engine.memory_snapshot()["persistent"] == 24
+    with pytest.raises(MemoryError):
+        loss.backward()
+
+    snapshot = engine.memory_snapshot()
+    assert variable.grad is None
+    assert intermediate.grad is None
+    assert loss.grad is None
+    assert snapshot["persistent"] == 24
+    assert snapshot["autodiff"] == 0
+    assert snapshot["pending"] == 0
+
+
+def test_engine_owned_gradient_seed_must_share_output_engine():
+    engine = TensorEngine(64)
+    other_engine = TensorEngine(64)
+    variable = engine.tensor([1.0], (1,), requires_grad=True)
+    output = multiply(variable, variable)
+    seed = other_engine.tensor([1.0], (1,))
+    unowned_seed = Tensor.from_flat([1.0], (1,))
+
+    with pytest.raises(ValueError, match="gradient seed"):
+        output.backward(seed)
+    with pytest.raises(ValueError, match="gradient seed"):
+        output.backward(unowned_seed)
+
+    assert variable.grad is None
+    assert engine.memory_snapshot()["autodiff"] == 0
+
+
+def test_native_ops_copy_and_first_order_vjps_avoid_full_input_lists(monkeypatch):
+    engine = TensorEngine(2048)
+    left = engine.tensor([1.0, 2.0], (2,), requires_grad=True)
+    right = engine.tensor([3.0, 4.0], (2,), requires_grad=True)
+
+    def reject_list_materialization(self):
+        raise AssertionError("native engine path must not materialize a full input list")
+
+    monkeypatch.setattr(Tensor, "to_flat_list", reject_list_materialization)
+
+    copied = left.copy()
+    combined = add(copied, right)
+    difference = subtract(copied, right)
+    product = multiply(combined, difference)
+    loss = sum(product)
+
+    # Exercise every native operation family while public list conversion is
+    # disabled; these results are independent of the differentiated loss.
+    divide(copied, right)
+    negate(copied)
+    mean(copied)
+    dot(copied, right)
+    matrix_left = engine.tensor([1.0, 2.0, 3.0, 4.0], (2, 2))
+    matrix_right = engine.tensor([5.0, 6.0, 7.0, 8.0], (2, 2))
+    matmul(matrix_left, matrix_right)
+
+    loss.backward(retain_graph=True)
+    loss.backward()
+
+    snapshot = engine.memory_snapshot()
+    assert snapshot["persistent"] > 0
+    assert snapshot["autodiff"] > 0
+    assert snapshot["pending"] == 0
+
+
+def test_concurrent_engine_tensor_allocations_never_exceed_shared_budget():
+    engine = TensorEngine(80)
+
+    def allocate(_):
+        try:
+            return engine.tensor([1.0], (1,))
+        except MemoryError:
+            return None
+
+    with ThreadPoolExecutor(max_workers=16) as executor:
+        tensors = list(executor.map(allocate, range(40)))
+
+    live = [tensor for tensor in tensors if tensor is not None]
+    assert len(live) == 10
+    snapshot = engine.memory_snapshot()
+    assert snapshot["persistent"] == 80
+    assert snapshot["total"] <= snapshot["limit"]
+
+    del live
+    del tensors
+    gc.collect()
+    assert engine.memory_snapshot()["total"] == 0

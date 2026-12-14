@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from typing import Callable
 from weakref import WeakKeyDictionary, WeakSet
 
+from prototypes.rid_v3.memory import AllocationCategory
 from prototypes.rid_v3.tensor import Tensor
 
 VJP = Callable[[list[float]], tuple[list[float], ...]]
@@ -31,6 +32,8 @@ def record_operation(output: Tensor, parents: tuple[Tensor, ...], vjp: VJP) -> N
         return
     if any(parent in _FREED for parent in parents):
         raise RuntimeError("cannot extend a graph whose backward state was freed")
+    if any(parent.engine is not output.engine for parent in parents):
+        raise ValueError("autograd graph tensors must belong to the same TensorEngine")
     _NODES[output] = _Node(
         tuple(parents),
         vjp,
@@ -77,6 +80,8 @@ def backward(
             raise ValueError("grad_output shape must match output shape")
         if grad_output.requires_grad:
             raise ValueError("gradient seeds cannot require gradients; higher-order AD is unsupported")
+        if grad_output.engine is not output.engine:
+            raise ValueError("gradient seed must belong to the output TensorEngine")
         seed = grad_output.to_flat_list()
 
     order: list[Tensor] = []
@@ -123,22 +128,39 @@ def backward(
     # Allocation or validation failure therefore cannot partially commit a
     # backward pass's gradient accumulation.
     pending_gradients: dict[Tensor, Tensor] = {}
-    for tensor, values in accumulated.items():
-        if tensor.requires_grad:
-            previous = _GRADIENTS.get(tensor)
-            if previous is not None:
-                values = [
-                    old + new
-                    for old, new in zip(
-                        previous.to_flat_list(), values, strict=True
+    next_gradients: WeakKeyDictionary[Tensor, Tensor] | None = None
+    try:
+        for tensor, values in accumulated.items():
+            if tensor.requires_grad:
+                previous = _GRADIENTS.get(tensor)
+                if previous is not None:
+                    values = [
+                        previous._read_flat(index) + new
+                        for index, new in enumerate(values)
+                    ]
+                if tensor.engine is None:
+                    pending_gradients[tensor] = Tensor.from_flat(values, tensor.shape)
+                else:
+                    pending_gradients[tensor] = Tensor.from_flat(
+                        values,
+                        tensor.shape,
+                        engine=tensor.engine,
+                        _allocation_category=AllocationCategory.AUTODIFF,
                     )
-                ]
-            pending_gradients[tensor] = Tensor.from_flat(values, tensor.shape)
 
-    # Build the complete replacement registry off to the side. Only the final
-    # module-level reference assignment commits the transaction.
-    next_gradients = WeakKeyDictionary(_GRADIENTS)
-    next_gradients.update(pending_gradients)
+        # Build the complete replacement registry off to the side. Only the
+        # final module-level reference assignment commits the transaction.
+        next_gradients = WeakKeyDictionary(_GRADIENTS)
+        next_gradients.update(pending_gradients)
+    except BaseException:
+        # Drop every not-yet-published gradient immediately. This releases
+        # engine-managed reservations even when the caller retains the
+        # propagated exception and its traceback.
+        pending_gradients.clear()
+        if next_gradients is not None:
+            next_gradients.clear()
+        raise
+
     _GRADIENTS = next_gradients
 
     if not retain_graph:
