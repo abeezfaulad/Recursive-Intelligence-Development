@@ -8,6 +8,7 @@ from threading import Barrier
 
 import pytest
 
+from prototypes.rid_v3.memory import MemoryBudget
 from prototypes.rid_v3.ops import add, divide, dot, matmul, mean, multiply, negate, subtract, sum
 from prototypes.rid_v3.tensor import Tensor, TensorEngine, _Float64Workspace
 
@@ -786,3 +787,35 @@ def test_matmul_vjp_skips_buffer_for_frozen_left_parent():
     snapshot = engine.memory_snapshot()
     assert snapshot["temporary"] == 0
     assert snapshot["pending"] == 0
+
+
+def test_tensor_engine_and_storage_owner_cannot_be_replaced():
+    engine = TensorEngine(64)
+    original_budget = engine.memory_budget
+    original_lock = engine._autograd_lock
+
+    with pytest.raises(AttributeError, match="ownership fields are immutable"):
+        engine._memory_budget = MemoryBudget(128)
+    with pytest.raises(AttributeError, match="ownership fields are immutable"):
+        engine._autograd_lock = object()
+    with pytest.raises(AttributeError):
+        engine.extra_state = object()
+
+    tensor = engine.tensor([1.0], ())
+    allocation = tensor._allocation
+    original_storage = allocation.storage
+    original_reservation = allocation.reservation
+
+    with pytest.raises(AttributeError, match="ownership fields are immutable"):
+        allocation.storage = object()
+    with pytest.raises(AttributeError, match="ownership fields are immutable"):
+        allocation.engine = TensorEngine(128)
+    with pytest.raises(AttributeError, match="ownership fields are immutable"):
+        allocation.reservation = None
+
+    assert engine.memory_budget is original_budget
+    assert engine._autograd_lock is original_lock
+    assert allocation.storage is original_storage
+    assert allocation.reservation is original_reservation
+    assert tensor.engine is engine
+    assert engine.memory_snapshot()["persistent"] == 8
