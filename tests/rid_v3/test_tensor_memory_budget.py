@@ -571,3 +571,33 @@ def test_matmul_vjp_releases_first_workspace_when_second_allocation_fails():
     assert snapshot["pending"] == 0
     assert left.grad is None
     assert right.grad is None
+
+
+def test_vjp_rejects_aliased_parent_workspaces_and_releases_them():
+    from prototypes.rid_v3 import autograd
+
+    engine = TensorEngine(128)
+    left = engine.tensor([2.0], (), requires_grad=True)
+    right = engine.tensor([3.0], (), requires_grad=True)
+    output = add(left, right)
+    original = autograd._NODES[output]
+    shared = _Float64Workspace.zeros(engine, 1)
+    autograd._NODES[output] = autograd._Node(
+        original.parents,
+        lambda _upstream: (shared, shared),
+    )
+
+    with pytest.raises(RuntimeError, match="distinct workspace buffers") as failure:
+        output.backward()
+
+    autograd._NODES[output] = original
+    assert failure.value.__traceback__ is not None
+    snapshot = engine.memory_snapshot()
+    assert snapshot["temporary"] == 0
+    assert snapshot["autodiff"] == 0
+    assert snapshot["pending"] == 0
+    assert left.grad is None
+    assert right.grad is None
+    with pytest.raises(RuntimeError, match="released"):
+        shared[0]
+
