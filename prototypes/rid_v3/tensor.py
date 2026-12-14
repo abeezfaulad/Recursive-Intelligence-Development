@@ -10,7 +10,6 @@ import sys
 from collections.abc import Iterable
 from enum import Enum
 from itertools import islice
-from weakref import WeakKeyDictionary
 
 from prototypes.rid_v3.memory import AllocationCategory, MemoryBudget, Reservation
 from prototypes.rid_v3.storage_comparison import ArrayStorage
@@ -137,17 +136,17 @@ class _TensorAllocation:
             self.reservation.release()
 
 
-# Storage is deliberately kept out of each Tensor instance. The weak-key map
-# ties the allocation owner (storage + engine + reservation) to its descriptor.
-# It remains an encapsulation boundary, not a security boundary against hostile
-# Python introspection.
-_STORAGE: WeakKeyDictionary[Tensor, _TensorAllocation]
-
-
 class Tensor:
-    """Immutable metadata and privately associated contiguous float64 storage."""
+    """Immutable metadata and privately owned contiguous float64 storage."""
 
-    __slots__ = ("_shape", "_strides", "_numel", "_requires_grad", "__weakref__")
+    __slots__ = (
+        "_shape",
+        "_strides",
+        "_numel",
+        "_requires_grad",
+        "_allocation",
+        "__weakref__",
+    )
 
     def __init__(self, *_args: object, **_kwargs: object) -> None:
         raise TypeError("use Tensor.from_flat() to construct an owning tensor")
@@ -218,7 +217,7 @@ class Tensor:
             allocation = _TensorAllocation(storage, engine, reservation)
             if reservation is not None:
                 reservation.commit(_allocation_category)
-            _STORAGE[tensor] = allocation
+            object.__setattr__(tensor, "_allocation", allocation)
             return tensor
         except BaseException:
             if reservation is not None:
@@ -248,7 +247,7 @@ class Tensor:
     @property
     def engine(self) -> TensorEngine | None:
         """Return the explicit owner, or None for unbudgeted compatibility tensors."""
-        return _STORAGE[self].engine
+        return self._allocation.engine
 
     @property
     def grad(self) -> Tensor | None:
@@ -286,7 +285,7 @@ class Tensor:
             raise TypeError("flat storage index must be an integer")
         if index < 0 or index >= self._numel:
             raise IndexError("flat storage index out of range")
-        return _STORAGE[self].storage.read(index)
+        return self._allocation.storage.read(index)
 
     def at(self, *indices: int) -> float:
         """Read one element using a checked row-major multi-index."""
@@ -308,17 +307,17 @@ class Tensor:
                     f"with size {dimension}"
                 )
             offset += index * stride
-        return _STORAGE[self].storage.read(offset)
+        return self._allocation.storage.read(offset)
 
     def item(self) -> float:
         """Return the value of a rank-zero scalar tensor."""
         if self.rank != 0:
             raise ValueError("item() is only valid for a scalar tensor")
-        return _STORAGE[self].storage.read(0)
+        return self._allocation.storage.read(0)
 
     def to_flat_list(self) -> list[float]:
         """Return a detached Python list in logical row-major order."""
-        return _STORAGE[self].storage.to_list()
+        return self._allocation.storage.to_list()
 
     def copy(self) -> Tensor:
         """Create an independent owning tensor with identical metadata/values."""
@@ -345,5 +344,3 @@ class Tensor:
             f"device='cpu', numel={self._numel})"
         )
 
-
-_STORAGE = WeakKeyDictionary()
