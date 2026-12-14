@@ -1,0 +1,289 @@
+"""RID-owned CPU reference operations for contiguous float64 tensors.
+
+No broadcasting, views, mutation, fused kernels, or external numerical runtime.
+"""
+from __future__ import annotations
+
+from collections.abc import Iterable, Iterator
+
+from prototypes.rid_v3.autograd import record_operation
+from prototypes.rid_v3.tensor import Tensor, _element_count
+
+
+def _require_tensor(value: Tensor, argument_name: str) -> None:
+    if not isinstance(value, Tensor):
+        raise TypeError(f"{argument_name} must be a Tensor")
+
+
+def _same_shape(left: Tensor, right: Tensor, operation: str) -> None:
+    if left.shape != right.shape:
+        raise ValueError(
+            f"{operation} requires equal shapes; got {left.shape} and {right.shape}"
+        )
+
+
+def _binary(
+    left: Tensor, right: Tensor, operation: str, function, vjp
+) -> Tensor:
+    _require_tensor(left, "left")
+    _require_tensor(right, "right")
+    _same_shape(left, right, operation)
+    left_values = left.to_flat_list()
+    right_values = right.to_flat_list()
+    result = Tensor.from_flat(
+        (function(a, b) for a, b in zip(left_values, right_values, strict=True)),
+        left.shape,
+        requires_grad=left.requires_grad or right.requires_grad,
+    )
+    if result.requires_grad:
+        record_operation(
+            result,
+            (left, right),
+            lambda upstream: vjp(upstream, left_values, right_values),
+        )
+    return result
+
+
+def add(left: Tensor, right: Tensor) -> Tensor:
+    """Elementwise addition; operands must have identical shapes."""
+    return _binary(
+        left, right, "add", lambda a, b: a + b,
+        lambda g, a, b: (g.copy(), g.copy()),
+    )
+
+
+def subtract(left: Tensor, right: Tensor) -> Tensor:
+    """Elementwise subtraction; operands must have identical shapes."""
+    return _binary(
+        left, right, "subtract", lambda a, b: a - b,
+        lambda g, a, b: (g.copy(), [-value for value in g]),
+    )
+
+
+def multiply(left: Tensor, right: Tensor) -> Tensor:
+    """Elementwise multiplication; operands must have identical shapes."""
+    return _binary(
+        left, right, "multiply", lambda a, b: a * b,
+        lambda g, a, b: (
+            [up * value for up, value in zip(g, b, strict=True)],
+            [up * value for up, value in zip(g, a, strict=True)],
+        ),
+    )
+
+
+def divide(left: Tensor, right: Tensor) -> Tensor:
+    """Elementwise division; any positive or negative zero divisor is rejected."""
+    def quotient(a: float, b: float) -> float:
+        if b == 0.0:
+            raise ZeroDivisionError("division by a zero tensor element")
+        return a / b
+
+    def quotient_vjp(g, a, b):
+        if any(value == 0.0 for value in b):
+            raise ZeroDivisionError("division backward encountered a zero divisor")
+        return (
+            [up / divisor for up, divisor in zip(g, b, strict=True)],
+            [
+                -(up * numerator) / (divisor * divisor)
+                for up, numerator, divisor in zip(g, a, b, strict=True)
+            ],
+        )
+
+    return _binary(left, right, "divide", quotient, quotient_vjp)
+
+
+def negate(tensor: Tensor) -> Tensor:
+    """Elementwise negation."""
+    _require_tensor(tensor, "tensor")
+    values = tensor.to_flat_list()
+    result = Tensor.from_flat(
+        (-value for value in values), tensor.shape,
+        requires_grad=tensor.requires_grad,
+    )
+    if result.requires_grad:
+        record_operation(result, (tensor,), lambda g: ([-value for value in g],))
+    return result
+
+
+def _coordinates(shape: tuple[int, ...]) -> Iterator[tuple[int, ...]]:
+    if not shape:
+        yield ()
+        return
+    if any(size == 0 for size in shape):
+        return
+    coordinates: list[int] = [0] * len(shape)
+    while True:
+        yield tuple(coordinates)
+        for axis in range(len(shape) - 1, -1, -1):
+            coordinates[axis] += 1
+            if coordinates[axis] < shape[axis]:
+                break
+            coordinates[axis] = 0
+        else:
+            return
+
+
+def _flat_index(coordinates: tuple[int, ...], shape: tuple[int, ...]) -> int:
+    offset = 0
+    for index, size in zip(coordinates, shape, strict=True):
+        offset = offset * size + index
+    return offset
+
+
+def _normalize_axis(axis: int, rank: int) -> int:
+    if type(axis) is not int:
+        raise TypeError("axis must be an integer or None")
+    normalized = axis + rank if axis < 0 else axis
+    if normalized < 0 or normalized >= rank:
+        raise ValueError(f"axis {axis} is out of range for rank {rank}")
+    return normalized
+
+
+def _reduce(tensor: Tensor, axis: int | None, keepdims: bool, mean: bool) -> Tensor:
+    _require_tensor(tensor, "tensor")
+    if type(keepdims) is not bool:
+        raise TypeError("keepdims must be a boolean")
+    values = tensor.to_flat_list()
+    if axis is None:
+        if mean and tensor.numel == 0:
+            raise ValueError("mean of an empty tensor is undefined")
+        total = 0.0
+        for value in values:
+            total += value
+        result_values = [total / tensor.numel] if mean else [total]
+        result_shape = (1,) * tensor.rank if keepdims else ()
+        result = Tensor.from_flat(
+            result_values, result_shape, requires_grad=tensor.requires_grad
+        )
+        if result.requires_grad:
+            divisor = tensor.numel if mean else 1
+            record_operation(
+                result, (tensor,),
+                lambda g: ([g[0] / divisor] * tensor.numel,),
+            )
+        return result
+
+    normalized_axis = _normalize_axis(axis, tensor.rank)
+    reduced_size = tensor.shape[normalized_axis]
+    result_shape = (
+        tensor.shape[:normalized_axis] + (1,) + tensor.shape[normalized_axis + 1:]
+        if keepdims
+        else tensor.shape[:normalized_axis] + tensor.shape[normalized_axis + 1:]
+    )
+    if mean and reduced_size == 0 and _element_count(result_shape) > 0:
+        raise ValueError("mean of an empty reduction is undefined")
+
+    result_values: list[float] = []
+    output_coordinates = list(_coordinates(result_shape))
+    for output_coordinate in output_coordinates:
+        if keepdims:
+            base = output_coordinate[:normalized_axis] + output_coordinate[normalized_axis + 1:]
+        else:
+            base = output_coordinate
+        total = 0.0
+        for reduced_index in range(reduced_size):
+            source = (
+                base[:normalized_axis] + (reduced_index,) + base[normalized_axis:]
+            )
+            total += values[_flat_index(source, tensor.shape)]
+        result_values.append(total / reduced_size if mean else total)
+
+    result = Tensor.from_flat(
+        result_values, result_shape, requires_grad=tensor.requires_grad
+    )
+    if result.requires_grad:
+        divisor = reduced_size if mean else 1
+        def reduction_vjp(upstream):
+            gradients = [0.0] * tensor.numel
+            for output_coordinate, upstream_value in zip(
+                output_coordinates, upstream, strict=True
+            ):
+                base = (
+                    output_coordinate[:normalized_axis]
+                    + output_coordinate[normalized_axis + 1:]
+                    if keepdims else output_coordinate
+                )
+                contribution = upstream_value / divisor if mean and divisor else upstream_value
+                for reduced_index in range(reduced_size):
+                    source = base[:normalized_axis] + (reduced_index,) + base[normalized_axis:]
+                    gradients[_flat_index(source, tensor.shape)] += contribution
+            return (gradients,)
+        record_operation(result, (tensor,), reduction_vjp)
+    return result
+
+
+def sum(tensor: Tensor, axis: int | None = None, *, keepdims: bool = False) -> Tensor:
+    """Sequential float64 sum; empty reductions return the additive identity 0."""
+    return _reduce(tensor, axis, keepdims, False)
+
+
+def mean(tensor: Tensor, axis: int | None = None, *, keepdims: bool = False) -> Tensor:
+    """Sequential float64 mean; a non-empty reduction group is required."""
+    return _reduce(tensor, axis, keepdims, True)
+
+
+def dot(left: Tensor, right: Tensor) -> Tensor:
+    """Left-to-right float64 dot product of equal-length rank-one tensors."""
+    _require_tensor(left, "left")
+    _require_tensor(right, "right")
+    if left.rank != 1 or right.rank != 1:
+        raise ValueError("dot requires two rank-one tensors")
+    if left.shape != right.shape:
+        raise ValueError("dot requires vectors with equal lengths")
+    a = left.to_flat_list()
+    b = right.to_flat_list()
+    total = 0.0
+    for x, y in zip(a, b, strict=True):
+        total += x * y
+    result = Tensor.from_flat(
+        [total], (), requires_grad=left.requires_grad or right.requires_grad
+    )
+    if result.requires_grad:
+        record_operation(
+            result, (left, right),
+            lambda g: (
+                [g[0] * value for value in b],
+                [g[0] * value for value in a],
+            ),
+        )
+    return result
+
+
+def matmul(left: Tensor, right: Tensor) -> Tensor:
+    """Reference rank-two matrix multiplication with left-to-right accumulation."""
+    _require_tensor(left, "left")
+    _require_tensor(right, "right")
+    if left.rank != 2 or right.rank != 2:
+        raise ValueError("matmul currently requires two rank-two tensors")
+    rows, inner_left = left.shape
+    inner_right, columns = right.shape
+    if inner_left != inner_right:
+        raise ValueError(
+            "matmul inner dimensions must match; "
+            f"got {left.shape} and {right.shape}"
+        )
+    a, b = left.to_flat_list(), right.to_flat_list()
+    output = []
+    for row in range(rows):
+        for column in range(columns):
+            total = 0.0
+            for inner in range(inner_left):
+                total += a[row * inner_left + inner] * b[inner * columns + column]
+            output.append(total)
+    result = Tensor.from_flat(
+        output, (rows, columns),
+        requires_grad=left.requires_grad or right.requires_grad,
+    )
+    if result.requires_grad:
+        def matmul_vjp(upstream):
+            grad_a = [0.0] * left.numel
+            grad_b = [0.0] * right.numel
+            for row in range(rows):
+                for column in range(columns):
+                    g = upstream[row * columns + column]
+                    for inner in range(inner_left):
+                        grad_a[row * inner_left + inner] += g * b[inner * columns + column]
+                        grad_b[inner * columns + column] += g * a[row * inner_left + inner]
+            return grad_a, grad_b
+        record_operation(result, (left, right), matmul_vjp)
+    return result

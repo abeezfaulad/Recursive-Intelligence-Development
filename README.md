@@ -2,11 +2,21 @@
 
 **Beyond learning. Toward improving how intelligence learns.**
 
-RID is an experimental research framework for studying how structured knowledge and candidate changes can be evaluated, validated, and governed during learning. Its Python distribution is RIDPy (ridpy); the Python import namespace is rid.
+RID is a research programme for studying structural knowledge, adaptation, transfer, retention, and controlled improvement of learning processes. Its Python implementation is RIDPy (distribution name: `ridpy`; import namespace: `rid`).
 
-> **RIDPy 2.0.0 status:** release candidate under final software and publication checks. The package metadata is aligned at 2.0.0, but the stable tag and PyPI 2.0.0 publication have not yet been created. This is an experimental software release, not a validated scientific result or production system.
+## Current published PyPI release: RIDPy 1.0.0
 
-## What RIDPy contains
+PyPI currently publishes `ridpy==1.0.0`. The repository's root package metadata targets `2.0.0`, but that version is **not yet published**. The 2.0.0 source candidate remains subject to its software/release gates. A repository branch, tag, or pull request is not evidence of a PyPI publication; use the published release record when reporting installable versions.
+
+Install the current published release:
+
+```bash
+python -m pip install --upgrade "ridpy==1.0.0"
+```
+
+RIDPy is an experimental research framework, not a validated scientific breakthrough, production AI platform, or autonomous self-improving system. Its research claims and limitations are described below and in the linked research records.
+
+## What the RIDPy 2.0.0 source candidate contains
 
 RIDPy V2 integrates five research modules into an evaluator-driven workflow:
 
@@ -20,36 +30,64 @@ RIDPy V2 integrates five research modules into an evaluator-driven workflow:
 
 The integrated pipeline makes proposals and evaluates them through explicit gates. It is **not an autonomous self-improving agent**: evidence quality, data provenance, task construction, and final research decisions remain the responsibility of the operator.
 
+## RID v3 — Architecture programme
+
+RID v3 is a separate, long-term research and engineering programme. Its goal is to develop an independently engineered AI framework with RID-owned:
+
+- numerical and tensor engines;
+- tensor operation kernels and memory/runtime foundations;
+- automatic differentiation;
+- neural-network abstractions and layers;
+- transformer and attention systems;
+- optimization, training, and inference infrastructure;
+- model serialization and data interfaces;
+- structural knowledge, adaptation, evaluation, and recursive-development systems.
+
+The intended core runtime will not depend on NumPy, PyTorch, TensorFlow, JAX, or an external automatic-differentiation/neural-network framework. Python is the planned public API; native implementation choices remain subject to prototypes and evidence.
+
+**RID v3 is not released.** The repository contains limited research prototypes for dense owning CPU float64 tensors, selected reference operations, and first-order reverse-mode autodiff. The broader framework described above—including neural-network layers, transformer/attention systems, optimization, training, inference, serialization, and integrated recursive-development systems—remains planned or specified, not implemented as a complete framework. The architecture documents are research proposals/specifications, not claims of production readiness or validated intelligence capabilities. RIDPy 2.0.0 remains an unreleased source candidate and is not silently redefined by the v3 programme.
+
+- [RID v3 master architecture](docs/rid-v3/MASTER_ARCHITECTURE.md)
+- [RID v3 Phase 0 foundations specification](docs/rid-v3/PHASE_0_FOUNDATIONS.md)
+- [RID v3 tensor semantics contract](docs/rid-v3/TENSOR_SEMANTICS.md)
+- [RID v3 CPU storage experiment results](docs/rid-v3/STORAGE_EXPERIMENT_RESULTS.md)
+- [RID v3 dependency baseline and independence plan](docs/rid-v3/V2_DEPENDENCY_AUDIT.md)
+- [Initial V2 source import audit](docs/rid-v3/V2_SOURCE_IMPORT_AUDIT.md)
+
 ## Install
 
-When RIDPy 2.0.0 is published:
+Install the current published release:
 
-\`\`\`bash
-python -m pip install ridpy
-\`\`\`
+```bash
+python -m pip install --upgrade "ridpy==1.0.0"
+```
 
-Until then, the public PyPI project still serves the previously published version. To test the V2 source candidate:
+To test the unpublished 2.0.0 source candidate, use the repository checkout instructions below.
 
-\`\`\`bash
+To work from the repository source:
+
+```bash
 git clone https://github.com/abeezfaulad/Recursive-Intelligence-Development.git
 cd Recursive-Intelligence-Development
 python -m pip install .
-\`\`\`
+```
 
-Optional model backends:
+### RIDPy 2.0.0 source-candidate optional model backends
 
-\`\`\`bash
+V2 includes early optional MLP backends:
+
+```bash
 python -m pip install "ridpy[nn]"     # NumPy MLP backend
 python -m pip install "ridpy[torch]"  # PyTorch MLP backend
-\`\`\`
+```
 
-The base package does not require PyTorch. These are early MLP implementations, not replacements for PyTorch or TensorFlow and not evidence of a RID-specific learning advantage. See [AI Engine v0.1: scope and limitations](docs/architecture/AI_ENGINE_V0_1.md).
+These are **V2-only optional integrations**. They are not RID-native tensor/autograd systems and are not the architectural direction for the RID v3 core. The base V2 package does not require PyTorch. See [AI Engine v0.1: scope and limitations](docs/architecture/AI_ENGINE_V0_1.md).
 
 ## Quick start: support/query regression
 
 The dependency-light few-shot evaluator fits a fresh ridge estimator on each task's support partition and scores it on that task's query partition:
 
-\`\`\`python
+```python
 from rid import FewShotRegressionTask, evaluate_few_shot_regression
 
 tasks = [
@@ -64,7 +102,7 @@ tasks = [
 
 result = evaluate_few_shot_regression(tasks)
 print(result.mean_mse, result.standard_error, result.n_tasks)
-\`\`\`
+```
 
 The reported standard error is descriptive, not a confidence certificate. The caller is responsible for genuinely disjoint support/query data, defensible task sampling, and any confirmatory inference. See the [few-shot adaptation guide](docs/architecture/FEW_SHOT_ADAPTATION.md).
 
@@ -103,16 +141,17 @@ The repository includes Python 3.10–3.13 compatibility tests, package/build ch
 
 Useful commands from a development checkout:
 
-\`\`\`bash
+```bash
 python -m pip install ".[dev]"
 pytest -q
 python -m build
 python -m twine check dist/*
-\`\`\`
+```
 
 ## Project links
 
 - [Architecture and module documentation](docs/architecture/)
+- [RID v3 architecture programme](docs/rid-v3/)
 - [Research notes and evidence](docs/research/)
 - [Changelog](CHANGELOG.md)
 - [License](LICENSE)
