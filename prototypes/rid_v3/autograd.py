@@ -10,9 +10,9 @@ from typing import Callable
 from weakref import WeakKeyDictionary, WeakSet
 
 from prototypes.rid_v3.memory import AllocationCategory
-from prototypes.rid_v3.tensor import Tensor
+from prototypes.rid_v3.tensor import Tensor, _Float64Workspace
 
-VJP = Callable[[list[float]], tuple[list[float], ...]]
+VJP = Callable[[_Float64Workspace], tuple[_Float64Workspace, ...]]
 
 
 @dataclass(frozen=True)
@@ -72,7 +72,7 @@ def backward(
     if grad_output is None:
         if output.rank != 0:
             raise ValueError("non-scalar backward requires an explicit gradient")
-        seed = [1.0]
+        seed = _Float64Workspace.from_values(output.engine, 1, (1.0,))
     else:
         if not isinstance(grad_output, Tensor):
             raise TypeError("grad_output must be a Tensor")
@@ -82,7 +82,11 @@ def backward(
             raise ValueError("gradient seeds cannot require gradients; higher-order AD is unsupported")
         if grad_output.engine is not output.engine:
             raise ValueError("gradient seed must belong to the output TensorEngine")
-        seed = grad_output.to_flat_list()
+        seed = _Float64Workspace.from_values(
+            output.engine,
+            grad_output.numel,
+            (grad_output._read_flat(index) for index in range(grad_output.numel)),
+        )
 
     order: list[Tensor] = []
     visited: set[Tensor] = set()
@@ -102,7 +106,7 @@ def backward(
                 if parent not in visited:
                     stack.append((parent, False))
 
-    accumulated: dict[Tensor, list[float]] = {output: seed}
+    accumulated: dict[Tensor, _Float64Workspace] = {output: seed}
     for current in reversed(order):
         upstream = accumulated.get(current)
         if upstream is None:
@@ -116,13 +120,23 @@ def backward(
         for parent, contribution in zip(node.parents, contributions, strict=True):
             if not parent.requires_grad:
                 continue
-            if type(contribution) is not list or len(contribution) != parent.numel:
-                raise RuntimeError("autograd VJP returned an invalid gradient size")
-            if any(type(value) not in (int, float) for value in contribution):
-                raise TypeError("autograd VJP gradients must contain Python int or float values")
-            target = accumulated.setdefault(parent, [0.0] * parent.numel)
-            for index, value in enumerate(contribution):
-                target[index] += value
+            if (
+                not isinstance(contribution, _Float64Workspace)
+                or contribution._engine is not parent.engine
+                or len(contribution) != parent.numel
+            ):
+                raise RuntimeError("autograd VJP returned an invalid packed gradient workspace")
+            target = accumulated.get(parent)
+            if target is None:
+                accumulated[parent] = contribution
+            else:
+                for index, value in enumerate(contribution):
+                    target[index] += value
+        # Drop unused duplicate-parent contributions before the next node's
+        # VJP allocates additional temporary workspaces.
+        if node.parents:
+            del parent, contribution
+        del contributions
 
     # Prepare every replacement gradient before mutating the gradient registry.
     # Allocation or validation failure therefore cannot partially commit a
@@ -134,10 +148,8 @@ def backward(
             if tensor.requires_grad:
                 previous = _GRADIENTS.get(tensor)
                 if previous is not None:
-                    values = [
-                        previous._read_flat(index) + new
-                        for index, new in enumerate(values)
-                    ]
+                    for index, new in enumerate(values):
+                        values[index] = previous._read_flat(index) + new
                 if tensor.engine is None:
                     pending_gradients[tensor] = Tensor.from_flat(values, tensor.shape)
                 else:
