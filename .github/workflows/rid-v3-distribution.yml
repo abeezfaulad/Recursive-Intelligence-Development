@@ -35,6 +35,9 @@ jobs:
       - name: Test static import auditor alias handling
         working-directory: packages/rid-v3
         run: python tools/test_audit_dependencies.py
+      - name: Verify packaged sources match the integrated V3 prototype
+        working-directory: packages/rid-v3
+        run: python tools/verify_prototype_parity.py
       - name: Audit runtime imports and dependency declarations
         working-directory: packages/rid-v3
         run: python tools/audit_dependencies.py > dependency-audit.json
@@ -90,7 +93,8 @@ jobs:
           sys.meta_path.insert(0, ForbiddenFinder())
 
           import rid_v3
-          from rid_v3 import Tensor, TensorEngine, add, sum
+          from rid_v3 import Tensor, TensorEngine, add, multiply, sum
+          import rid_v3.autograd as autograd
           distribution = metadata.distribution("rid-v3-core")
           assert distribution.requires is None
           root = pathlib.Path(rid_v3.__file__).resolve().parent
@@ -102,6 +106,31 @@ jobs:
           loss = sum(add(x, x))
           loss.backward()
           assert x.grad.to_flat_list() == [2.0, 2.0]
+
+          # A failure while staging graph finalization must not publish gradients
+          # or free the graph in the installed distribution.
+          variable = engine.tensor([3.0], (), requires_grad=True)
+          failure_loss = sum(multiply(variable, variable))
+          original_add = autograd._LockedWeakSet.add
+          def fail_freed_registry_add(_self, _item):
+              raise MemoryError("injected graph finalization failure")
+          autograd._LockedWeakSet.add = fail_freed_registry_add
+          try:
+              try:
+                  failure_loss.backward()
+              except MemoryError as error:
+                  assert "graph finalization" in str(error)
+              else:
+                  raise AssertionError("injected graph finalization failure was not raised")
+          finally:
+              autograd._LockedWeakSet.add = original_add
+          assert variable.grad is None
+          assert failure_loss in autograd._NODES
+          assert engine.memory_snapshot()["temporary"] == 0
+          assert engine.memory_snapshot()["pending"] == 0
+          failure_loss.backward()
+          assert variable.grad.item() == 6.0
+
           snapshot = engine.memory_snapshot()
           assert 0 < snapshot["persistent"] <= 40
           assert snapshot["temporary"] == 0
