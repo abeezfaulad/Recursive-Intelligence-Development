@@ -283,7 +283,7 @@ def audit_flis_approximation(approximation: FLISApproximation, *,
             raise ValueError("full-face certificate does not cover its recorded interaction")
         method = methods.get(subset, expected_global_method)
         if direct_nonsmooth_route:
-            expected_method = f"nonsmooth_{regularity.route}"
+            expected_method = f"regularity_{regularity.route}"
             if method != expected_method:
                 raise ValueError("nonsmooth certificate provenance does not match the selected method")
             if subset in local_bounds or subset in full_face_records:
