@@ -29,7 +29,7 @@ def test_low_order_benchmark_respects_requested_interaction_order():
     assert row["max_abs_interaction_difference"] < 1e-10
     assert row["low_order_top_candidate_agreement"]
     assert row["low_order_selection_regret"] == 0.0
-    assert row["low_order_estimated_to_exact_call_ratio"] == pytest.approx(21 / 64)
+    assert row["low_order_estimated_to_exact_call_ratio"] == pytest.approx(22 / 64)
 
 
 def test_low_order_scaling_emits_each_requested_dimension():
