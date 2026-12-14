@@ -122,6 +122,7 @@ def backward(
                 continue
             if (
                 not isinstance(contribution, _Float64Workspace)
+                or contribution._engine is not parent.engine
                 or len(contribution) != parent.numel
             ):
                 raise RuntimeError("autograd VJP returned an invalid packed gradient workspace")
