@@ -184,3 +184,8 @@ statistical uncertainty in estimated derivatives into a confidence interval.
 
 The exact Möbius implementation remains the reference for small intervention
 sets and for checking approximation error on fully evaluated coalitions.
+
+
+### Higher-order interaction remainder
+
+For requested interactions of order (k\ge3), a full-target-face bound (M_3) on the third-derivative operator norm also gives the direct-FTC remainder (2^{k-3}M_3). RID compares this with the earlier global Taylor-sum certificate and uses the tighter valid global bound. The face-local coordinatewise map is not extrapolated beyond the complete face identified by its key. See [the derivation and four-coordinate counterexample](FLIS_FACE_LOCAL_REMAINDER.md#6-direct-ftc-bound-for-every-higher-order-interaction).
