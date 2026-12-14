@@ -1,6 +1,6 @@
 """Crash-conscious SQLite persistence adapter for LKR."""
 from __future__ import annotations
-import hashlib, json, math, sqlite3, unicodedata
+import hashlib, json, math, sqlite3, time, unicodedata
 from pathlib import Path
 from typing import Any, Mapping
 from rid.core.evaluation import (
@@ -174,7 +174,27 @@ class SQLiteKnowledgeStore:
         # If post-commit connection setup fails, the migration remains committed,
         # but the incomplete constructor must still release its SQLite handle.
         try:
-            self._db.execute("PRAGMA journal_mode=WAL")
+            # Two constructors can both commit their serialized migrations and
+            # then race while changing the persistent journal mode. SQLite may
+            # return SQLITE_BUSY/SQLITE_LOCKED immediately for this PRAGMA even
+            # though the connection has a busy timeout. Retry only that lock
+            # class; never hide unrelated setup failures.
+            deadline = time.monotonic() + 30.0
+            while True:
+                try:
+                    self._db.execute("PRAGMA journal_mode=WAL")
+                    break
+                except sqlite3.OperationalError as exc:
+                    code = getattr(exc, "sqlite_errorcode", None)
+                    primary_code = code & 0xFF if isinstance(code, int) else None
+                    lock_error = primary_code in (
+                        getattr(sqlite3, "SQLITE_BUSY", 5),
+                        getattr(sqlite3, "SQLITE_LOCKED", 6),
+                    ) or "locked" in str(exc).lower() or "busy" in str(exc).lower()
+                    remaining = deadline - time.monotonic()
+                    if not lock_error or remaining <= 0.0:
+                        raise
+                    time.sleep(min(0.01, remaining))
             self._db.execute("PRAGMA synchronous=FULL")
         except BaseException:
             try:
