@@ -7,6 +7,7 @@ from rid.adapt import RidgeFewShotRegressor
 
 from rid.core.ridge_certificate import (
     _sqrt_upper,
+    _upper_vector_norm,
     certify_ridge_minimizer_stability,
     certify_ridge_solver_residual,
 )
@@ -85,3 +86,11 @@ def test_exact_rational_gradient_residual_bounds_ridge_solver_error():
     assert result["certified"] is True
     assert Decimal(result["gradient_residual_norm_upper"]) >= 0
     assert Decimal(result["solver_coefficient_error_upper"]) >= 0
+
+
+def test_vector_norm_uses_certified_upward_square_root():
+    # sqrt(3) is not exactly representable at the certificate precision.
+    upper = _upper_vector_norm((Decimal(1), Decimal(1), Decimal(1)))
+    with __import__("decimal").localcontext() as ctx:
+        ctx.prec = 180
+        assert upper * upper >= Decimal(3)
