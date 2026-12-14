@@ -625,3 +625,33 @@ def test_vjp_rejects_aliasing_an_existing_live_upstream_workspace():
     assert snapshot["autodiff"] == 0
     assert snapshot["pending"] == 0
     assert variable.grad is None
+
+
+def test_binary_vjp_skips_workspace_for_non_differentiable_parent(monkeypatch):
+    engine = TensorEngine(256)
+    variable = engine.tensor([2.0], (), requires_grad=True)
+    constant = engine.tensor([3.0], ())
+    output = multiply(variable, constant)
+
+    created_sizes = []
+    original = _Float64Workspace.from_values
+
+    def track_workspace(cls, owner, size, values):
+        created_sizes.append(size)
+        return original(owner, size, values)
+
+    monkeypatch.setattr(
+        _Float64Workspace,
+        "from_values",
+        classmethod(track_workspace),
+    )
+    output.backward()
+
+    # One workspace is the scalar seed; only the differentiable parent gets
+    # a second workspace. The constant's unused gradient is not materialized.
+    assert created_sizes == [1, 1]
+    assert variable.grad.item() == 3.0
+    assert constant.grad is None
+    snapshot = engine.memory_snapshot()
+    assert snapshot["temporary"] == 0
+    assert snapshot["pending"] == 0
