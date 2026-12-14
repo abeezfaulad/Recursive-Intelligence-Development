@@ -86,7 +86,11 @@ randomized scalar DAG comparisons against an independent dual-number oracle.
 These are repository tests, not additional runtime dependencies or packaged
 features.
 
-Passing those tests and the distribution-isolation workflow is necessary
-engineering evidence, not independent acceptance of the mathematics, memory
-accounting, or package boundary. Phase 0 remains open until independent review
-and the remaining documented gate requirements are satisfied.
+An independent AI technical review of the earlier candidate returned
+CONDITIONAL PASS for the first-order VJPs, graph behavior, engine-managed
+payload budget, and V3 distribution boundary within their documented limits.
+The review also identified audit-traceability and numerical-documentation
+corrections that are being integrated. This is not a GitHub approval or human
+specialist sign-off. Phase 0 remains open until the corrected integrated head
+passes its exact-head checks and all findings are resolved or explicitly
+accepted.
