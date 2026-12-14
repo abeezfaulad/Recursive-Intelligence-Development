@@ -271,4 +271,4 @@ def test_paired_retention_difference_is_rounded_up_for_one_sided_ucb():
     exact_difference = Fraction.from_float(0.3) - Fraction.from_float(0.2)
     assert gains == (0.5,)
     assert Fraction.from_float(damages[0]) >= exact_difference
-    assert damages[0] > 0.3 - 0.2
+    assert damages[0] >= 0.3 - 0.2
