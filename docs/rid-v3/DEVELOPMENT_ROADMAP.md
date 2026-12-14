@@ -358,3 +358,18 @@ A stable v3 release is considered only when RID can demonstrate:
 10. reproducible builds, documented compatibility, security review, and stable APIs.
 
 These are release targets, not current capabilities.
+
+
+## 14. Recovered mathematical research follow-ups
+
+The recovered *RID Mathematical Foundations* compendium has been reconciled against the current repository and converted into the [Recovered Compendium Follow-up Register](../mathematics/RECOVERED_COMPENDIUM_FOLLOW_UP_REGISTER.md).
+
+That register is the authoritative carry-forward list for:
+- V2 FLIS mathematical and certificate work that remains open;
+- empirical falsification, S1, matched baselines, retention, and replication;
+- M1–M6 proof, calibration, and deployment obligations;
+- independent mathematical/ML review and originality boundaries.
+
+The register deliberately marks later repository fixes as implemented so historical PDF TODOs are not duplicated. It also keeps V2 FLIS follow-ups separate from V3 engineering. V3's phase gates in this roadmap remain authoritative for tensor/autodiff/kernel/NN/transformer sequencing.
+
+**Research priority:** validate the central intervention-guided future-task hypothesis with a fresh, rights-cleared, independently reviewed S1 protocol before expanding research datasets or backends. The retired GOOD-PCBA path must not be reused, and ToxCast remains deferred until the S1 gate is satisfied.
