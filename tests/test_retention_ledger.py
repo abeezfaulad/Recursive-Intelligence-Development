@@ -296,3 +296,33 @@ def test_retention_rejects_integer_values_outside_finite_float_range():
     common["budget"] = 10**10000
     with pytest.raises(ValueError, match="budget must be a finite real number"):
         append_retention_record(**common)
+
+def test_sequential_configuration_digest_binds_fixed_retention_estimand():
+    def discovery(_candidate):
+        return {"future_gains": (0.5,)}
+
+    def validation(_candidate):
+        return {"future_gains": (0.5,), "old_task_damages": (0.0,)}
+
+    configuration = {
+        "confidence_method": "hoeffding",
+        "familywise_alpha": 0.05,
+        "future_gain_bounds": (0.0, 1.0),
+        "old_task_damage_bounds": (0.0, 0.2),
+        "confidence_z": 1.96,
+        "retention_weight": 0.0,
+        "retention_budget": 0.2,
+        "cumulative_retention_budget": 0.08,
+        "retention_reference_id": "fixed-old-task-reference",
+        "retention_estimand_digest": _hash("old-task-population-v1|metric=mse|protocol=v1"),
+        "candidate_commit_transform": None,
+        "discovery_evaluator": discovery,
+        "validation_evaluator": validation,
+    }
+    first = RIDFramework._sequential_configuration_digest(configuration)
+    changed = dict(configuration)
+    changed["retention_estimand_digest"] = _hash(
+        "different-old-task-population|metric=mse|protocol=v1"
+    )
+    second = RIDFramework._sequential_configuration_digest(changed)
+    assert first != second
