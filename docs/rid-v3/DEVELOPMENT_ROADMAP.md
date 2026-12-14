@@ -442,3 +442,35 @@ This section records the observed GitHub state and supersedes earlier pending-CI
 - **Repository policy:** keep the work on the existing v3 branches/PRs; do not push to `main`, merge, tag, release, package, modify the Rule Book, or touch protected PRs #128, #131, #133, or #134. Dataset-rights-blocked research remains out of scope for this engineering sequence.
 
 **Next execution gate:** fix/reconcile the PR #212 architecture branch's exact-head failure, preserve PR #213's successful test state, request independent review, and close Phase 0–4 gates with evidence before opening Phase 5 NN work.
+
+---
+
+## 10. Phase 0 gate decision — 14 December 2026
+
+**Decision: NOT PASSED.** The current evidence supports continued first-order CPU prototype work, but it does not satisfy every Phase 0 exit requirement.
+
+### Evidence now available
+
+- A RID-owned first-order reverse-mode implementation with documented VJP formulas for every currently supported differentiable operation.
+- Analytic fixtures, directional adjoint checks, exact-rational references for selected reductions/dot/matrix cases, rectangular matrix VJP references, finite-difference composition checks, and deterministic randomized graph checks against an independent dual-number oracle.
+- Explicit first-order-only behavior: gradient seeds requiring gradients are rejected; VJP results are not recorded as a differentiable graph; forward-mode and higher-order AD are unsupported.
+- Graph lifecycle, failure-atomicity, workspace-release, engine synchronization, and memory reservation regression tests.
+- A separate V3 distribution candidate with no declared runtime dependencies, exact artifact allowlists, source-parity checks, import guards, and artifact-bound SBOM verification.
+
+### Remaining blockers
+
+1. **Independent review:** no independent review submissions or inline review threads are recorded for the current V3 stack. Mathematical, implementation, memory-accounting, and package-boundary review remain outstanding.
+2. **Memory boundary:** the budget covers engine-managed logical payload reservations, not Python graph/object overhead, allocator capacity, interpreter memory, or process RSS. The public no-engine tensor construction path remains unbudgeted. This scope is documented but is not a total-memory guarantee.
+3. **V2 source/dependency audit:** the V3 distribution boundary has strong automated evidence, but the V2 source import inventory and complete transitive dependency closure remain preliminary.
+4. **Exact-head validation:** all mandatory checks must be green on the final head after the randomized graph and shared-subgraph lifecycle changes. Earlier green runs do not substitute for the final exact head.
+5. **Review of mathematical scope:** the formulas and automated tests cover the current first-order primitive set; they do not prove correctness for every representable float64 input or every possible graph.
+
+### Required before reconsidering the gate
+
+- Complete final exact-head CI and resolve every failure.
+- Obtain independent mathematical/autodiff review and independent memory/package review.
+- Close or explicitly narrow the V2 source/dependency audit requirement with evidence.
+- Confirm the engine-managed memory scope and its exclusions are accepted in review.
+- Update this decision only after all required evidence is recorded.
+
+No neural-network layers, transformer engine, or stable V3 release should be promoted on the basis of this incomplete gate.
