@@ -4,17 +4,19 @@
 
 RID is a research programme for studying structural knowledge, adaptation, transfer, retention, and controlled improvement of learning processes. Its Python implementation is RIDPy (distribution name: `ridpy`; import namespace: `rid`).
 
-## Current stable release: RIDPy 2.0.0
+## Current published PyPI release: RIDPy 1.0.0
 
-RIDPy 2.0.0 is the stable published software release:
+PyPI currently publishes `ridpy==1.0.0`. The repository's root package metadata targets `2.0.0`, but that version is **not yet published**. The 2.0.0 source candidate remains subject to its software/release gates. A repository branch, tag, or pull request is not evidence of a PyPI publication; use the published release record when reporting installable versions.
+
+Install the current published release:
 
 ```bash
-python -m pip install --upgrade "ridpy==2.0.0"
+python -m pip install --upgrade "ridpy==1.0.0"
 ```
 
-RIDPy 2.0.0 is an experimental research framework, not a validated scientific breakthrough, production AI platform, or autonomous self-improving system. Its research claims and limitations are described below and in the linked research records.
+RIDPy is an experimental research framework, not a validated scientific breakthrough, production AI platform, or autonomous self-improving system. Its research claims and limitations are described below and in the linked research records.
 
-## What RIDPy 2.0.0 contains
+## What the RIDPy 2.0.0 source candidate contains
 
 RIDPy V2 integrates five research modules into an evaluator-driven workflow:
 
@@ -43,7 +45,7 @@ RID v3 is a separate, long-term research and engineering programme. Its goal is 
 
 The intended core runtime will not depend on NumPy, PyTorch, TensorFlow, JAX, or an external automatic-differentiation/neural-network framework. Python is the planned public API; native implementation choices remain subject to prototypes and evidence.
 
-**RID v3 is not released and these capabilities are not yet implemented.** The v3 architecture documents are proposals and specifications, not claims of working functionality. RIDPy 2.0.0 remains the stable release and is not silently redefined by the v3 programme.
+**RID v3 is not released.** The repository contains limited research prototypes for dense owning CPU float64 tensors, selected reference operations, and first-order reverse-mode autodiff. The broader framework described above—including neural-network layers, transformer/attention systems, optimization, training, inference, serialization, and integrated recursive-development systems—remains planned or specified, not implemented as a complete framework. The architecture documents are research proposals/specifications, not claims of production readiness or validated intelligence capabilities. RIDPy 2.0.0 remains an unreleased source candidate and is not silently redefined by the v3 programme.
 
 - [RID v3 master architecture](docs/rid-v3/MASTER_ARCHITECTURE.md)
 - [RID v3 Phase 0 foundations specification](docs/rid-v3/PHASE_0_FOUNDATIONS.md)
@@ -54,11 +56,13 @@ The intended core runtime will not depend on NumPy, PyTorch, TensorFlow, JAX, or
 
 ## Install
 
-Install the current stable release:
+Install the current published release:
 
 ```bash
-python -m pip install --upgrade "ridpy==2.0.0"
+python -m pip install --upgrade "ridpy==1.0.0"
 ```
+
+To test the unpublished 2.0.0 source candidate, use the repository checkout instructions below.
 
 To work from the repository source:
 
@@ -68,7 +72,7 @@ cd Recursive-Intelligence-Development
 python -m pip install .
 ```
 
-### RIDPy 2.0.0 optional model backends
+### RIDPy 2.0.0 source-candidate optional model backends
 
 V2 includes early optional MLP backends:
 

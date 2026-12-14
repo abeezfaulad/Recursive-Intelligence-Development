@@ -4,7 +4,7 @@
 **Integration PR:** `#212` (base branch `research/rid-v3-native-ai-architecture`)  
 **Current implementation branch:** `research/rid-v3-phase1-implementation`  
 **Current PR:** [#212 — Research: establish RID v3 native AI architecture](https://github.com/abeezfaulad/Recursive-Intelligence-Development/pull/212)  
-**Stable baseline:** RIDPy 2.0.0 remains separate and unchanged  
+**V2 source candidate:** RIDPy 2.0.0 remains separate and unpublished  
 **Research identity:** RID Architecture  
 **Initial public implementation:** RIDPy
 
@@ -48,7 +48,7 @@ RID must own:
 
 ### 2.2 Separation and compatibility
 
-- RIDPy 2.0.0 is the stable historical baseline. Do not alter its tag or silently change its published behavior.
+- RIDPy 2.0.0 is an unpublished V2 source candidate, separate from V3. Do not silently change its intended V2 behavior or represent it as a published release.
 - V3 work stays isolated until its release gates are met.
 - Research prototypes are not public package APIs.
 - Python is the initial public API. A native systems language is selected only after profiling and prototype evidence.
