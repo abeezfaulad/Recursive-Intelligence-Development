@@ -82,3 +82,16 @@ Each confirmatory run should retain:
 This matrix establishes traceability for the inspected M1–M6 implementation paths. It does **not** close V-01 through V-08. It does not certify all Notes 01–90, prove empirical future-task superiority, establish autonomous recursive improvement, certify general safety, or approve novelty claims.
 
 **Next gate:** close V-01, V-02, V-03, V-04, and V-05 with code/protocol evidence, then commission independent mathematical and implementation review. Keep the validation work isolated from `main` until review findings are resolved.
+
+
+## 5. V-01 / V-02 remediation and CI status
+
+Tested implementation commit: `e10cc4fe0dae683d206c0702f94bb2bf4acee019503695cde7bb31549731dd29`.
+
+Successful GitHub Actions:
+- Python compatibility matrix: Python 3.10, 3.11, 3.12, and 3.13 core tests passed.
+- Package build: Ruff, test suite, sdist/wheel builds, metadata checks, isolated wheel installation, and GNN-extra installation passed.
+- RID benchmark/test workflow: automated tests, synthetic benchmark, structural few-shot transfer simulation, and FLIS scaling audit passed.
+- Optional GCN/GAT workflow: optional tests and synthetic lab passed.
+
+**Interpretation:** these runs validate the code/test state at the listed commit. They do not replace an independent proof review, certify the external scientific assumptions, or establish population-level transfer or retention claims. V-01/V-02 are implementation-remediated and CI-passing; independent review remains pending. Do not advance the validation workflow to V-03/V-04 until that review gate is satisfied.
