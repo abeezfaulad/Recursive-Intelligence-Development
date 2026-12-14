@@ -6,6 +6,7 @@ on:
       - "prototypes/rid_v3/**"
       - "tests/rid_v3/**"
       - "benchmarks/rid_v3_memory_budget.py"
+      - "benchmarks/__init__.py"
       - "benchmarks/README.md"
       - ".github/workflows/rid-v3-storage.yml"
   workflow_dispatch:
