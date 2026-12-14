@@ -13,7 +13,7 @@ from itertools import combinations
 from math import comb, fsum, isfinite, ldexp, nextafter, inf
 from numbers import Real
 from types import MappingProxyType
-from typing import Iterable, Mapping, Sequence
+from typing import Any, Iterable, Mapping, Sequence
 
 
 @dataclass(frozen=True)
