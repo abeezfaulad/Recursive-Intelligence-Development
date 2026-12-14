@@ -5,7 +5,7 @@ from math import sqrt
 
 from rid.adapt import RidgeFewShotRegressor
 
-from rid.core.ridge_certificate import certify_ridge_minimizer_stability
+from rid.core.ridge_certificate import certify_ridge_minimizer_stability, _sqrt_upper
 
 
 def test_certificate_covers_small_exact_ridge_pair():
@@ -55,3 +55,16 @@ def test_certificate_handles_large_finite_values_without_float_square_overflow()
     assert result["certified"] is True
     assert Decimal(result["continuous_feature_frobenius_upper"]) > 0
     assert Decimal(result["coefficient_distance_upper"]) >= 0
+
+
+def test_decimal_square_root_norm_rounds_up_even_when_sqrt_uses_half_even():
+    from decimal import ROUND_CEILING, localcontext
+
+    with localcontext() as ctx:
+        ctx.prec = 80
+        ctx.rounding = ROUND_CEILING
+        exact_squared_norm = Decimal(3)
+        upper = _sqrt_upper(exact_squared_norm)
+        with localcontext() as check:
+            check.prec = 180
+            assert upper * upper >= exact_squared_norm
