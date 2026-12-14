@@ -2,7 +2,7 @@
 
 **Status:** Preliminary source/manifest audit; not a complete transitive dependency audit  
 **Audited branch:** `research/rid-v3-phase1-implementation`  
-**Purpose:** Preserve the RIDPy 2.0.0 contract while ensuring RID v3 becomes an independently installable, framework-owned runtime.
+**Purpose:** Preserve the unpublished RIDPy 2.0.0 V2 source-candidate contract while ensuring RID v3 becomes an independently installable, framework-owned runtime.
 
 ## 1. V2 distribution boundary
 
