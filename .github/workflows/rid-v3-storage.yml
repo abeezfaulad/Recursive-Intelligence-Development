@@ -5,6 +5,8 @@ on:
     paths:
       - "prototypes/rid_v3/**"
       - "tests/rid_v3/**"
+      - "benchmarks/rid_v3_memory_budget.py"
+      - "benchmarks/README.md"
       - ".github/workflows/rid-v3-storage.yml"
   workflow_dispatch:
 
@@ -40,6 +42,17 @@ jobs:
           --repetitions 7
           > rid-v3-storage-results.json
 
+      - name: Run reproducible engine-managed memory benchmark
+        run: >-
+          python -m benchmarks.rid_v3_memory_budget
+          --elements 100000
+          --iterations 5
+          --memory-limit-mib 256
+          --output rid-v3-memory-results.json
+
+      - name: Print memory benchmark results for audit log
+        run: cat rid-v3-memory-results.json
+
       - name: Print benchmark results for audit log
         run: cat rid-v3-storage-results.json
 
@@ -48,5 +61,13 @@ jobs:
         with:
           name: rid-v3-storage-results
           path: rid-v3-storage-results.json
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload memory benchmark results
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: rid-v3-memory-results
+          path: rid-v3-memory-results.json
           if-no-files-found: error
           retention-days: 30
