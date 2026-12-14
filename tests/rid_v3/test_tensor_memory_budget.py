@@ -755,3 +755,34 @@ def test_vjp_rejects_workspace_for_non_differentiable_parent_and_releases_it():
     assert snapshot["pending"] == 0
     with pytest.raises(RuntimeError, match="released"):
         unwanted[0]
+
+
+def test_dot_vjp_skips_buffer_for_frozen_left_parent():
+    engine = TensorEngine(256)
+    frozen = engine.tensor([4.0, 5.0], (2,))
+    trainable = engine.tensor([2.0, 3.0], (2,), requires_grad=True)
+    loss = dot(frozen, trainable)
+
+    loss.backward()
+
+    assert frozen.grad is None
+    assert trainable.grad.to_flat_list() == [4.0, 5.0]
+    assert engine.memory_snapshot()["temporary"] == 0
+
+
+def test_matmul_vjp_skips_buffer_for_frozen_left_parent():
+    engine = TensorEngine(512)
+    frozen = engine.tensor([1.0, 2.0, 3.0, 4.0], (2, 2))
+    trainable = engine.tensor(
+        [5.0, 6.0, 7.0, 8.0], (2, 2), requires_grad=True
+    )
+    output = matmul(frozen, trainable)
+    seed = engine.tensor([1.0, 1.0, 1.0, 1.0], (2, 2))
+
+    output.backward(seed)
+
+    assert frozen.grad is None
+    assert trainable.grad.to_flat_list() == [4.0, 6.0, 4.0, 6.0]
+    snapshot = engine.memory_snapshot()
+    assert snapshot["temporary"] == 0
+    assert snapshot["pending"] == 0
