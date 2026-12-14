@@ -21,6 +21,7 @@ from rid.benchmarks.structural_intervention import (
     intervention_from_candidate,
 )
 from rid.core.evaluation import Candidate
+from rid.core.ridge_certificate import certify_ridge_minimizer_stability
 
 
 def _finite(value: object, name: str) -> float:
@@ -172,6 +173,49 @@ class StructuralRidgeAdapter:
             interactions = tuple(x * g for x in sample for g in graph_vector)
             rows.append(tuple(sample) + graph_vector + interactions)
         return tuple(rows)
+
+    def certify_stability_pair(
+        self,
+        continuous_candidate: Candidate,
+        reference_candidate: Candidate,
+        support: RegressionBatch,
+    ) -> dict[str, str | bool | int]:
+        """Certify M4 minimizer stability for two candidates on one support set.
+
+        The certificate covers the exact centered float feature matrices
+        materialized here. It does not certify graph-feature semantics,
+        source-data provenance, or centering error relative to ideal reals.
+        """
+        if not isinstance(support, RegressionBatch):
+            raise TypeError("support must be a RegressionBatch")
+        continuous_graph = self.materialize(continuous_candidate)
+        reference_graph = self.materialize(reference_candidate)
+        continuous_x = self._model_inputs(continuous_graph, support)
+        reference_x = self._model_inputs(reference_graph, support)
+        n = len(support.example_ids)
+        width = support.feature_count + len(self.graph_features(continuous_graph)) * (support.feature_count + 1)
+        if len(continuous_x) != n or len(reference_x) != n:
+            raise RuntimeError("paired support feature construction changed row count")
+        if any(len(row) != width for row in (*continuous_x, *reference_x)):
+            raise RuntimeError("paired support feature construction changed feature width")
+        means_c = tuple(fsum(row[j] for row in continuous_x) / n for j in range(width))
+        means_r = tuple(fsum(row[j] for row in reference_x) / n for j in range(width))
+        # M4 compares structures using a common centered support-label vector.
+        # Each design is centered by its own column means, matching fit().
+        centered_c = tuple(tuple(row[j] - means_c[j] for j in range(width)) for row in continuous_x)
+        centered_r = tuple(tuple(row[j] - means_r[j] for j in range(width)) for row in reference_x)
+        target_mean = fsum(support.targets) / n
+        centered_y = tuple(value - target_mean for value in support.targets)
+        result = certify_ridge_minimizer_stability(
+            centered_c, centered_r, centered_y, alpha=self.alpha
+        )
+        return {
+            **result,
+            "continuous_candidate_id": continuous_candidate.candidate_id,
+            "reference_candidate_id": reference_candidate.candidate_id,
+            "support_ids_sha256": _digest(support.example_ids),
+            "centering": "per-candidate feature means; common support-target mean",
+        }
 
     def adapt_and_score(
         self,
