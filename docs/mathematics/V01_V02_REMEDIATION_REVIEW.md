@@ -92,7 +92,7 @@ Do not interpret the ordinary scalar ledger alone as a confidence certificate.
 
 No theorem has been weakened and no scientific claim has been upgraded beyond its evidence. V-01 requires a genuine numerical certificate, not a diagnostic norm. V-02 has a usable conditional sequential route, but caller obligations and the gap between identifiers and scientific provenance remain explicit.
 
-**Next pair:** V-03 (FLIS derivative certification) and V-04 (independent sampling units / clustered inference).
+**Sequencing gate:** Do not begin V-03 or V-04 until V-01 and V-02 have completed the required numerical/statistical review and are either closed with evidence or explicitly dispositioned as non-certified limitations. The next pair remains V-03/V-04 only after that gate is satisfied.
 
 
 ---
