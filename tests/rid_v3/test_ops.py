@@ -223,3 +223,58 @@ def test_matmul_zero_dimension_boundaries(
     result = matmul(left, right)
     assert result.shape == expected_shape
     assert result.to_flat_list() == expected_values
+
+
+@pytest.mark.parametrize(
+    ("numerator_value", "denominator_value", "upstream_value"),
+    [
+        (1e-308, 1e-308, 1e-308),
+        (1e308, 1e308, 1e308),
+    ],
+)
+def test_division_denominator_gradient_avoids_intermediate_underflow_and_overflow(
+    numerator_value, denominator_value, upstream_value
+):
+    numerator = Tensor.from_flat([numerator_value], (1,), requires_grad=True)
+    denominator = Tensor.from_flat([denominator_value], (1,), requires_grad=True)
+    upstream = Tensor.from_flat([upstream_value], (1,))
+
+    output = divide(numerator, denominator)
+    output.backward(upstream)
+
+    assert output.at(0) == 1.0
+    assert numerator.grad.at(0) == 1.0
+    assert denominator.grad.at(0) == -1.0
+
+
+@pytest.mark.parametrize(
+    ("numerator_value", "denominator_value", "seed_value", "expected_num_grad", "den_grad_kind"),
+    [
+        (math.inf, 2.0, 1.0, 0.5, "negative_infinity"),
+        (1.0, math.inf, 1.0, 0.0, "negative_zero"),
+        (math.nan, 2.0, 1.0, 0.5, "nan"),
+    ],
+)
+def test_division_vjp_preserves_non_finite_ieee_propagation(
+    numerator_value,
+    denominator_value,
+    seed_value,
+    expected_num_grad,
+    den_grad_kind,
+):
+    numerator = Tensor.from_flat([numerator_value], (1,), requires_grad=True)
+    denominator = Tensor.from_flat([denominator_value], (1,), requires_grad=True)
+    output = divide(
+        numerator, denominator
+    )
+    output.backward(Tensor.from_flat([seed_value], (1,)))
+
+    assert numerator.grad.at(0) == expected_num_grad
+    denominator_gradient = denominator.grad.at(0)
+    if den_grad_kind == "negative_infinity":
+        assert denominator_gradient == -math.inf
+    elif den_grad_kind == "negative_zero":
+        assert denominator_gradient == 0.0
+        assert math.copysign(1.0, denominator_gradient) == -1.0
+    else:
+        assert math.isnan(denominator_gradient)

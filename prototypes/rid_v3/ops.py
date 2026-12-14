@@ -5,6 +5,7 @@ No broadcasting, views, mutation, fused kernels, or external numerical runtime.
 from __future__ import annotations
 
 from collections.abc import Iterator
+import math
 
 from prototypes.rid_v3.autograd import record_operation
 from prototypes.rid_v3.tensor import Tensor, TensorEngine, _Float64Workspace, _element_count
@@ -113,6 +114,28 @@ def multiply(left: Tensor, right: Tensor) -> Tensor:
     )
 
 
+def _division_denominator_gradient(
+    upstream: float, numerator: float, denominator: float
+) -> float:
+    """Evaluate -upstream*numerator/denominator**2 without avoidable range loss."""
+    if not all(math.isfinite(value) for value in (upstream, numerator, denominator)):
+        return -(upstream * numerator / denominator) / denominator
+
+    upstream_mantissa, upstream_exponent = math.frexp(upstream)
+    numerator_mantissa, numerator_exponent = math.frexp(numerator)
+    denominator_mantissa, denominator_exponent = math.frexp(denominator)
+    mantissa = (
+        upstream_mantissa
+        * numerator_mantissa
+        / (denominator_mantissa * denominator_mantissa)
+    )
+    exponent = upstream_exponent + numerator_exponent - 2 * denominator_exponent
+    try:
+        return -math.ldexp(mantissa, exponent)
+    except OverflowError:
+        return math.copysign(math.inf, -mantissa)
+
+
 def divide(left: Tensor, right: Tensor) -> Tensor:
     """Elementwise division; any positive or negative zero divisor is rejected."""
     def quotient(a: float, b: float) -> float:
@@ -129,8 +152,11 @@ def divide(left: Tensor, right: Tensor) -> Tensor:
             len(g),
             (up / b._read_flat(index) for index, up in enumerate(g)),
             (
-                -(up * a._read_flat(index) / b._read_flat(index))
-                / b._read_flat(index)
+                _division_denominator_gradient(
+                    up,
+                    a._read_flat(index),
+                    b._read_flat(index),
+                )
                 for index, up in enumerate(g)
             ),
         )
