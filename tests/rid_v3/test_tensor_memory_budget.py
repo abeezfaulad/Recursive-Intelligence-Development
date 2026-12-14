@@ -156,7 +156,8 @@ def test_gradient_allocation_failure_rolls_back_without_partial_commit():
 
     assert engine.memory_snapshot()["persistent"] == 24
     with pytest.raises(MemoryError):
-        loss.backward()
+        loss.backward(retain_graph=True)
+    loss.backward()
 
     snapshot = engine.memory_snapshot()
     assert variable.grad is None
