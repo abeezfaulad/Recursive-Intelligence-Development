@@ -802,6 +802,17 @@ class SQLiteKnowledgeStore:
             ).fetchone()
             if used_source is not None:
                 raise ValueError("validation_source_id has already been consumed")
+            existing_protocols = {
+                int(row[0])
+                for row in self._db.execute(
+                    "SELECT DISTINCT protocol_version FROM sequential_rounds"
+                )
+            }
+            if existing_protocols and existing_protocols != {2}:
+                raise ValueError(
+                    "cannot mix legacy sequential alpha-spending protocols with protocol 2; "
+                    "start a new SQLite validation ledger"
+                )
             cursor = self._db.execute(
                 """INSERT INTO sequential_rounds
                    (candidate_digest,evaluator_digest,validation_source_id,
