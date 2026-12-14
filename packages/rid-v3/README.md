@@ -30,7 +30,7 @@ runtime dependencies.
 
 ## Build locally
 
-From this directory, use Python 3.11 or later for the audit tooling:
+From this directory, use Python 3.10 or later for the audit tooling:
 
 ```bash
 python -m pip install -r tools/build-requirements.txt

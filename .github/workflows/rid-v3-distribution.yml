@@ -1,4 +1,4 @@
-name: RID V3 Distribution Isolation
+name: RID V3 Distribution Isolation (Python ${{ matrix.python-version }})
 
 on:
   pull_request:
@@ -12,6 +12,10 @@ permissions:
 
 jobs:
   build-audit-install:
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12", "3.13"]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -20,7 +24,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python-version }}
           cache: pip
       - name: Install pinned build frontend, backend, and tooling
         working-directory: packages/rid-v3
@@ -114,7 +118,7 @@ jobs:
       - name: Upload distribution, SBOM, and audit evidence
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: rid-v3-distribution-evidence
+          name: rid-v3-distribution-evidence-${{ matrix.python-version }}
           path: |
             packages/rid-v3/dist/*
             packages/rid-v3/dependency-audit.json
