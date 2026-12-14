@@ -34,10 +34,8 @@ def test_elementwise_shape_and_type_validation(operation):
 
 @pytest.mark.parametrize("zero", [0.0, -0.0])
 def test_division_rejects_both_signed_zeros(zero):
-    a = Tensor.from_flat([1.0], (1,))
-    b = Tensor.from_flat([zero], (1,))
     with pytest.raises(ZeroDivisionError):
-        divide(a, b)
+        divide(Tensor.from_flat([1.0], (1,)), Tensor.from_flat([zero], (1,)))
 
 
 def test_reductions_scalar_empty_and_axis_contract():
@@ -87,9 +85,7 @@ def test_matmul_hand_derived_fixtures_and_empty_inner_dimension():
     a = Tensor.from_flat([1, 2, 3, 4], (2, 2))
     b = Tensor.from_flat([5, 6, 7, 8], (2, 2))
     assert matmul(a, b).to_flat_list() == [19.0, 22.0, 43.0, 50.0]
-    empty_left = Tensor.from_flat([], (2, 0))
-    empty_right = Tensor.from_flat([], (0, 3))
-    assert matmul(empty_left, empty_right).to_flat_list() == [0.0] * 6
+    assert matmul(Tensor.from_flat([], (2, 0)), Tensor.from_flat([], (0, 3))).to_flat_list() == [0.0] * 6
 
 
 def test_deterministic_randomized_dot_matches_exact_fraction_reference():
@@ -97,15 +93,9 @@ def test_deterministic_randomized_dot_matches_exact_fraction_reference():
     for length in range(1, 20):
         left = [rng.uniform(-2.0, 2.0) for _ in range(length)]
         right = [rng.uniform(-2.0, 2.0) for _ in range(length)]
-        exact = py_sum(
-            (Fraction.from_float(x) * Fraction.from_float(y)
-             for x, y in zip(left, right, strict=True)),
-            Fraction(0),
-        )
-        actual = dot(
-            Tensor.from_flat(left, (length,)),
-            Tensor.from_flat(right, (length,)),
-        ).item()
+        exact = py_sum((Fraction.from_float(x) * Fraction.from_float(y)
+                        for x, y in zip(left, right, strict=True)), Fraction(0))
+        actual = dot(Tensor.from_flat(left, (length,)), Tensor.from_flat(right, (length,))).item()
         assert math.isclose(actual, float(exact), rel_tol=2e-14, abs_tol=2e-14)
 
 
@@ -118,8 +108,7 @@ def test_deterministic_randomized_sum_matches_exact_fraction_reference():
 
 
 def test_accumulation_order_is_explicit_and_deterministic():
-    values = Tensor.from_flat([1e16, 1.0, -1e16], (3,))
-    assert sum(values).item() == 0.0
+    assert sum(Tensor.from_flat([1e16, 1.0, -1e16], (3,))).item() == 0.0
 
 
 def test_tensor_allocation_limit_is_checked_before_consuming_input():
@@ -129,7 +118,108 @@ def test_tensor_allocation_limit_is_checked_before_consuming_input():
         while True:
             consumed += 1
             yield 1.0
-    too_many = MAX_TENSOR_BYTES // 8 + 1
     with pytest.raises(MemoryError, match="prototype limit"):
-        Tensor.from_flat(source(), (too_many,))
+        Tensor.from_flat(source(), (MAX_TENSOR_BYTES // 8 + 1,))
     assert consumed == 0
+
+
+def test_float64_non_finite_and_underflow_behavior():
+    overflow = multiply(
+        Tensor.from_flat([1e308], (1,)),
+        Tensor.from_flat([1e308], (1,)),
+    )
+    assert math.isinf(overflow.at(0))
+    underflow = multiply(
+        Tensor.from_flat([5e-324], (1,)),
+        Tensor.from_flat([0.5], (1,)),
+    )
+    assert underflow.at(0) == 0.0
+    nan_result = add(
+        Tensor.from_flat([math.nan], (1,)),
+        Tensor.from_flat([1.0], (1,)),
+    )
+    assert math.isnan(nan_result.at(0))
+
+
+def test_division_gradient_does_not_fail_on_squared_divisor_underflow():
+    numerator = Tensor.from_flat([1.0], (1,), requires_grad=True)
+    denominator = Tensor.from_flat([1e-200], (1,), requires_grad=True)
+    divide(numerator, denominator).backward(Tensor.from_flat([1.0], (1,)))
+    assert math.isinf(denominator.grad.at(0))
+
+
+
+@pytest.mark.parametrize(
+    ("shape", "axis", "expected_shape", "expected_sum", "expected_mean"),
+    [
+        ((0, 3), 0, (3,), [0.0, 0.0, 0.0], None),
+        ((0, 3), 1, (0,), [], []),
+        ((2, 0, 3), 1, (2, 3), [0.0] * 6, None),
+        ((2, 0, 3), 0, (0, 3), [], []),
+        ((2, 0, 3), 2, (2, 0), [], []),
+    ],
+)
+def test_reductions_over_zero_sized_dimensions(
+    shape, axis, expected_shape, expected_sum, expected_mean
+):
+    tensor = Tensor.from_flat([], shape)
+    summed = sum(tensor, axis=axis)
+    assert summed.shape == expected_shape
+    assert summed.to_flat_list() == expected_sum
+    if expected_mean is None:
+        with pytest.raises(ValueError, match="empty reduction"):
+            mean(tensor, axis=axis)
+    else:
+        averaged = mean(tensor, axis=axis)
+        assert averaged.shape == expected_shape
+        assert averaged.to_flat_list() == expected_mean
+
+
+@pytest.mark.parametrize(
+    ("shape", "axis", "expected_shape"),
+    [
+        ((0, 3), 0, (1, 3)),
+        ((0, 3), 1, (0, 1)),
+        ((2, 0, 3), 1, (2, 1, 3)),
+        ((2, 0, 3), 0, (1, 0, 3)),
+        ((2, 0, 3), 2, (2, 0, 1)),
+    ],
+)
+def test_keepdims_shapes_for_empty_axis_reductions(shape, axis, expected_shape):
+    tensor = Tensor.from_flat([], shape)
+    assert sum(tensor, axis=axis, keepdims=True).shape == expected_shape
+    if axis == 0 and shape == (0, 3) or axis == 1 and shape == (2, 0, 3):
+        with pytest.raises(ValueError, match="empty reduction"):
+            mean(tensor, axis=axis, keepdims=True)
+    else:
+        assert mean(tensor, axis=axis, keepdims=True).shape == expected_shape
+
+
+def test_global_empty_reduction_contract():
+    empty = Tensor.from_flat([], (2, 0, 3))
+    assert sum(empty).shape == ()
+    assert sum(empty).item() == 0.0
+    assert sum(empty, keepdims=True).shape == (1, 1, 1)
+    with pytest.raises(ValueError, match="empty"):
+        mean(empty)
+    with pytest.raises(ValueError, match="empty"):
+        mean(empty, keepdims=True)
+
+
+@pytest.mark.parametrize(
+    ("left_shape", "right_shape", "expected_shape", "expected_values"),
+    [
+        ((0, 2), (2, 3), (0, 3), []),
+        ((2, 0), (0, 3), (2, 3), [0.0] * 6),
+        ((2, 3), (3, 0), (2, 0), []),
+        ((0, 0), (0, 4), (0, 4), []),
+    ],
+)
+def test_matmul_zero_dimension_boundaries(
+    left_shape, right_shape, expected_shape, expected_values
+):
+    left = Tensor.from_flat([0.0] * math.prod(left_shape), left_shape)
+    right = Tensor.from_flat([0.0] * math.prod(right_shape), right_shape)
+    result = matmul(left, right)
+    assert result.shape == expected_shape
+    assert result.to_flat_list() == expected_values

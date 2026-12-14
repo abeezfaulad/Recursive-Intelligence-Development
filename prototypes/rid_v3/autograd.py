@@ -56,8 +56,11 @@ def backward(
     Non-scalar outputs require an explicit gradient tensor of identical shape.
     Graph nodes are released after backward unless retain_graph=True.
     """
+    global _GRADIENTS
     if not isinstance(output, Tensor):
         raise TypeError("output must be a Tensor")
+    if type(retain_graph) is not bool:
+        raise TypeError("retain_graph must be a boolean")
     if not output.requires_grad:
         raise RuntimeError("cannot call backward on a tensor without requires_grad")
     if output in _FREED:
@@ -72,6 +75,8 @@ def backward(
             raise TypeError("grad_output must be a Tensor")
         if grad_output.shape != output.shape:
             raise ValueError("grad_output shape must match output shape")
+        if grad_output.requires_grad:
+            raise ValueError("gradient seeds cannot require gradients; higher-order AD is unsupported")
         seed = grad_output.to_flat_list()
 
     order: list[Tensor] = []
@@ -106,12 +111,18 @@ def backward(
         for parent, contribution in zip(node.parents, contributions, strict=True):
             if not parent.requires_grad:
                 continue
-            if len(contribution) != parent.numel:
+            if type(contribution) is not list or len(contribution) != parent.numel:
                 raise RuntimeError("autograd VJP returned an invalid gradient size")
+            if any(type(value) not in (int, float) for value in contribution):
+                raise TypeError("autograd VJP gradients must contain Python int or float values")
             target = accumulated.setdefault(parent, [0.0] * parent.numel)
             for index, value in enumerate(contribution):
                 target[index] += value
 
+    # Prepare every replacement gradient before mutating the gradient registry.
+    # Allocation or validation failure therefore cannot partially commit a
+    # backward pass's gradient accumulation.
+    pending_gradients: dict[Tensor, Tensor] = {}
     for tensor, values in accumulated.items():
         if tensor.requires_grad:
             previous = _GRADIENTS.get(tensor)
@@ -122,7 +133,13 @@ def backward(
                         previous.to_flat_list(), values, strict=True
                     )
                 ]
-            _GRADIENTS[tensor] = Tensor.from_flat(values, tensor.shape)
+            pending_gradients[tensor] = Tensor.from_flat(values, tensor.shape)
+
+    # Build the complete replacement registry off to the side. Only the final
+    # module-level reference assignment commits the transaction.
+    next_gradients = WeakKeyDictionary(_GRADIENTS)
+    next_gradients.update(pending_gradients)
+    _GRADIENTS = next_gradients
 
     if not retain_graph:
         for tensor in order:

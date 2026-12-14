@@ -12,6 +12,9 @@ FORBIDDEN_ROOTS = {
     "autograd",
     "keras",
     "scipy",
+    "sklearn",
+    "torch_geometric",
+    "rid",  # V3 prototypes must not import the legacy V2 package.
 }
 
 
@@ -58,3 +61,34 @@ def test_rid_v3_source_is_present_and_nonempty():
     source_files = list(V3_SOURCE.rglob("*.py"))
     assert source_files
     assert all(path.read_text(encoding="utf-8").strip() for path in source_files)
+
+
+
+def test_v3_core_import_and_execution_without_external_ml_frameworks():
+    import subprocess
+    import sys
+
+    script = r'''
+import builtins
+blocked = {"numpy", "torch", "tensorflow", "jax", "scipy", "keras", "autograd", "sklearn", "torch_geometric", "rid"}
+original_import = builtins.__import__
+def guarded_import(name, *args, **kwargs):
+    if name.split(".", 1)[0] in blocked:
+        raise AssertionError("forbidden runtime import attempted: " + name)
+    return original_import(name, *args, **kwargs)
+builtins.__import__ = guarded_import
+
+from prototypes.rid_v3.tensor import Tensor
+from prototypes.rid_v3.ops import multiply, sum
+x = Tensor.from_flat([2.0, 3.0], (2,), requires_grad=True)
+loss = sum(multiply(x, x))
+loss.backward()
+assert x.grad.to_flat_list() == [4.0, 6.0]
+'''
+    completed = subprocess.run(
+        [sys.executable, "-c", script],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    assert completed.returncode == 0, completed.stderr

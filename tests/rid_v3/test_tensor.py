@@ -1,7 +1,9 @@
 """Tests for the initial RID v3 tensor descriptor."""
 
+import gc
 import math
 import sys
+import weakref
 
 import pytest
 
@@ -198,3 +200,60 @@ def test_empty_shape_with_huge_unreachable_dimensions_is_valid():
     assert tensor.numel == 0
     assert tensor.strides == (0, 0, 0)
     assert tensor.to_flat_list() == []
+
+
+
+def test_tensor_storage_lifetime_is_tied_to_descriptor():
+    from prototypes.rid_v3.tensor import _STORAGE
+
+    gc.collect()
+    baseline = len(_STORAGE)
+    tensor = Tensor.from_flat([1.0, 2.0], (2,))
+    reference = weakref.ref(tensor)
+    assert len(_STORAGE) == baseline + 1
+    del tensor
+    gc.collect()
+    assert reference() is None
+    assert len(_STORAGE) == baseline
+
+
+def test_constructor_consumes_single_use_iterable_exactly_once():
+    calls = 0
+    def source():
+        nonlocal calls
+        calls += 1
+        yield 1
+        yield 2
+    tensor = Tensor.from_flat(source(), (2,))
+    assert tensor.to_flat_list() == [1.0, 2.0]
+    assert calls == 1
+
+
+def test_copy_preserves_autograd_as_an_identity_operation():
+    original = Tensor.from_flat([1.0, 2.0], (2,), requires_grad=True)
+    copied = original.copy()
+    from prototypes.rid_v3.ops import sum
+    sum(copied).backward()
+    assert original.grad.to_flat_list() == [1.0, 1.0]
+
+
+def test_requires_grad_metadata_is_immutable_and_strict():
+    tensor = Tensor.from_flat([1.0], (1,), requires_grad=True)
+    assert tensor.requires_grad is True
+    with pytest.raises(AttributeError):
+        tensor._requires_grad = False
+    with pytest.raises(TypeError, match="requires_grad"):
+        Tensor.from_flat([1.0], (1,), requires_grad=1)
+
+
+
+def test_shape_rank_limit_bounds_infinite_shape_iterables():
+    consumed = 0
+    def dimensions():
+        nonlocal consumed
+        while True:
+            consumed += 1
+            yield 1
+    with pytest.raises(ValueError, match="rank exceeds"):
+        Tensor.from_flat([], dimensions())
+    assert consumed == 65

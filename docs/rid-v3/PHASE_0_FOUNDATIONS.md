@@ -1,15 +1,15 @@
 # RID v3 Phase 0 — Numerical, Tensor, and Differentiation Foundations
 
-**Status:** Initial engineering/research specification  
+**Status:** Implemented prototype specification; formal review and release gates remain open  
 **Depends on:** RID v3 Master Architecture  
-**Implementation status:** Not implemented by this document  
+**Implementation status:** Initial CPU tensor, reference operations, and first-order reverse-mode prototypes exist; not a stable API  
 **Scope:** Requirements and decisions for L0–L1; no premature API freeze
 
 ## 1. Objective
 
 Define the mathematical and engineering contracts that must precede implementation of RID's numerical engine, tensor system, CPU kernels, and automatic differentiation engine.
 
-The first deliverable is not a fast tensor library. It is a small, independently testable computational core with explicit semantics, a transparent reference path, and reliable correctness evidence.
+The first deliverable is not a fast tensor library. It is a small, independently testable computational core with explicit semantics, a transparent reference path, and reliable correctness evidence. The current prototype's numeric contract is in [NUMERICAL_SEMANTICS.md](NUMERICAL_SEMANTICS.md), and its initial security boundaries are in [THREAT_MODEL.md](THREAT_MODEL.md).
 
 ## 2. Scope boundaries
 
@@ -276,39 +276,57 @@ A dependency audit must inspect imports, package metadata, optional extras, and 
 
 These decisions must be settled through small prototypes and written decision records, not intuition alone.
 
-### Current storage and tensor prototypes
+### Current storage, tensor, numerical, and autodiff prototypes
 
-Phase 0 research-only code and evidence:
-- [ADR-0001: Initial CPU Tensor Storage Strategy](decisions/ADR-0001-tensor-storage.md)
-- [Storage experiment results](STORAGE_EXPERIMENT_RESULTS.md)
-- [Tensor semantics contract](TENSOR_SEMANTICS.md)
-- `prototypes/rid_v3/storage_comparison.py`
-- `prototypes/rid_v3/tensor.py`
-- `tests/rid_v3/`
+The current research branch now contains:
+- a CPU contiguous owning float64 tensor with immutable shape/stride/rank/gradient metadata;
+- weak-key descriptor-to-storage ownership, bounded iterable consumption, a 64-dimension rank ceiling, and a 256 MiB per-tensor allocation ceiling;
+- independent copy semantics and storage lifetime tests;
+- equal-shape add/subtract/multiply/divide, negation, all-element and single-axis sum/mean, vector dot, and rank-two matrix multiplication;
+- deterministic left-to-right binary64 accumulation, explicit zero-divisor errors, and empty reduction rules;
+- first-order RID-owned reverse-mode differentiation for the implemented operations and identity copy;
+- hand-derived and deterministic randomized numerical tests, exact-rational reference fixtures, analytic gradient fixtures, and finite-difference checks.
 
-The controlled comparison selected `array.array('d')` as provisional contiguous reference storage for the next CPU tensor prototype. It is compact, typed, and exposes the standard-library buffer protocol; its pure-Python elementwise loop was modestly slower than the Python-list baseline. The explicit little-endian byte-buffer candidate was slower for per-element access and arithmetic. These results are from one hosted CPython runner and are not broad performance claims.
+Normative operation and rounding behavior is recorded in [NUMERICAL_SEMANTICS.md](NUMERICAL_SEMANTICS.md). The tensor contract remains limited to owning contiguous CPU float64 tensors: broadcasting, views, mutation, additional dtypes, forward-mode AD, higher-order AD, and optimized kernels remain deferred.
 
-The tensor prototype currently supports only owning, contiguous, CPU float64 tensors. It defines scalar and empty shape behavior, a RID-owned float64 dtype identifier, checked multi-index reads, immutable metadata, detached list conversion, and independent copies. The first transparent reference operations now include equal-shape elementwise addition/multiplication and rank-two matrix multiplication. Broadcasting, views, mutation, autodiff, optimized kernels, and non-float64 dtypes are not implemented.
-
-Run the prototype suite and comparison from the repository root:
+Run from the repository root:
 
 ```bash
 python -m pytest -q tests/rid_v3
-python prototypes/rid_v3/storage_comparison.py --sizes 1000 10000 100000 --warmups 2 --repetitions 7
 ```
 
-The dedicated `RID v3 Storage Prototype` workflow runs the suite and publishes machine-readable benchmark results as an artifact. Storage selection remains provisional and must be revisited when native kernels, additional dtypes, or new supported platforms are introduced.
+The isolated v3 workflow also runs the tests. Do not mark these prototypes validated until the exact-head CI results are green and failures are reviewed.
+
 
 ## 13. Exit criteria
 
-Phase 0 is complete only when:
-- the semantic decisions are documented;
-- a dependency policy is enforceable;
-- a minimal tensor prototype passes its declared correctness suite;
-- core kernels have reference comparisons;
-- the selected autograd primitives pass analytic and numerical checks;
-- memory and mutation behavior are documented;
-- performance baselines are reproducible;
-- unresolved risks and deferred features are explicit.
+Phase 0 exit checklist (do not infer completion from code presence):
 
-Only then should RID begin building its neural-network engine on this foundation.
+| Gate | Evidence required | Current status |
+|---|---|---|
+| Architecture and V2 boundary | Master architecture, dependency/source audits, separate V2/V3 release boundary | Documented; source audit remains explicitly non-exhaustive |
+| Numerical semantics | Float64 conversion, rounding, accumulation, overflow/non-finite, division, reduction and error contracts | Specified in NUMERICAL_SEMANTICS.md; pending independent review |
+| Tensor ownership | Descriptor invariants, bounded allocations/iterables, copy, weak lifetime behavior | Prototype tests passed on commit `20a9b01`; 76 v3 tests passed |
+| CPU reference operations | Independent hand fixtures, exact-rational comparisons, deterministic randomized cases | Prototype tests passed on commit `20a9b01`; 76 v3 tests passed |
+| Reverse-mode AD | Analytic chain-rule tests, graph lifecycle/accumulation tests, finite differences | Prototype tests passed on commit `20a9b01`; 76 v3 tests passed |
+| Dependency isolation | Static AST checks and subprocess runtime import blocking for prohibited frameworks | Tests added; clean packaging/transitive audit still pending |
+| Threat model | Explicit assets, boundaries, threats, mitigations, residual risks | Initial threat model added; independent security review pending |
+| Storage/performance evidence | Reproducible storage comparison and documented limitations | Storage comparison workflow passed on commit `20a9b01`; broader hardware coverage remains pending |
+| Review and CI | Exact-head mandatory checks green, code/spec review, no unresolved critical defects | Core Python 3.10–3.13, package build, benchmark/tests, storage comparison, and optional GNN smoke passed on commit `20a9b01`; legacy V2 PyTorch backend check was still running at last observation; independent review pending |
+
+**Phase 0 is not yet complete.** The prototype correctness and storage workflows have passed, but the architecture/source audit is still non-exhaustive, the V3-only package and its transitive runtime closure do not yet exist, and independent code/spec/security review is outstanding. Close Phase 0 only after the remaining source/dependency audit, clean-environment checks, and independent review are complete. The V2 PyTorch workflow is a compatibility check for the legacy V2 path, not a V3 dependency. No neural-network or transformer work should start before those gates close.
+
+
+### Package boundary audit update
+
+A preliminary V2 source/manifest inventory is documented in [V3_PACKAGE_BOUNDARY.md](V3_PACKAGE_BOUNDARY.md). It confirms the root manifest is RIDPy 2.0.0 with `rfc8785` as its required dependency and optional NumPy/PyTorch/GNN extras. V3's prototype import guard now also rejects imports from the legacy `rid` namespace, scikit-learn, and PyTorch Geometric. This narrows accidental cross-version coupling but is not an exhaustive dynamic-import or transitive-dependency audit. Phase 0 remains open.
+
+
+### Autodiff contract expansion
+
+Added the first-order mathematical contract in [AUTODIFF_MATHEMATICAL_CONTRACT.md](AUTODIFF_MATHEMATICAL_CONTRACT.md), including the VJP adjoint identity and operation-level derivative formulas. Added directional adjoint-identity checks across all currently implemented primitive families. The gradient registry now commits by replacement-reference swap after all VJPs and replacement allocations complete. Exact-head CI and independent review remain required; Phase 0 remains open.
+
+
+## Implementation status boundary
+
+Phase 0 is currently a research prototype stage. A passing prototype test suite demonstrates only the specified operations and invariants exercised by those tests; it does not establish a complete tensor runtime, general numerical stability, production memory isolation, or scientific validation of RID's broader recursive-development claims. Follow-on work must preserve the ownership, numerical, and resource-budget gates defined in the architecture and roadmap.

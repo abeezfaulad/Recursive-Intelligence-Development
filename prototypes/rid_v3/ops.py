@@ -4,7 +4,7 @@ No broadcasting, views, mutation, fused kernels, or external numerical runtime.
 """
 from __future__ import annotations
 
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterator
 
 from prototypes.rid_v3.autograd import record_operation
 from prototypes.rid_v3.tensor import Tensor, _element_count
@@ -84,7 +84,7 @@ def divide(left: Tensor, right: Tensor) -> Tensor:
         return (
             [up / divisor for up, divisor in zip(g, b, strict=True)],
             [
-                -(up * numerator) / (divisor * divisor)
+                -(up * numerator / divisor) / divisor
                 for up, numerator, divisor in zip(g, a, b, strict=True)
             ],
         )
@@ -170,33 +170,31 @@ def _reduce(tensor: Tensor, axis: int | None, keepdims: bool, mean: bool) -> Ten
         if keepdims
         else tensor.shape[:normalized_axis] + tensor.shape[normalized_axis + 1:]
     )
-    if mean and reduced_size == 0 and _element_count(result_shape) > 0:
+    output_count = _element_count(result_shape)
+    if mean and reduced_size == 0 and output_count > 0:
         raise ValueError("mean of an empty reduction is undefined")
 
-    result_values: list[float] = []
-    output_coordinates = list(_coordinates(result_shape))
-    for output_coordinate in output_coordinates:
-        if keepdims:
-            base = output_coordinate[:normalized_axis] + output_coordinate[normalized_axis + 1:]
-        else:
-            base = output_coordinate
-        total = 0.0
-        for reduced_index in range(reduced_size):
-            source = (
-                base[:normalized_axis] + (reduced_index,) + base[normalized_axis:]
+    def output_values():
+        for output_coordinate in _coordinates(result_shape):
+            base = (
+                output_coordinate[:normalized_axis] + output_coordinate[normalized_axis + 1:]
+                if keepdims else output_coordinate
             )
-            total += values[_flat_index(source, tensor.shape)]
-        result_values.append(total / reduced_size if mean else total)
+            total = 0.0
+            for reduced_index in range(reduced_size):
+                source = base[:normalized_axis] + (reduced_index,) + base[normalized_axis:]
+                total += values[_flat_index(source, tensor.shape)]
+            yield total / reduced_size if mean else total
 
     result = Tensor.from_flat(
-        result_values, result_shape, requires_grad=tensor.requires_grad
+        output_values(), result_shape, requires_grad=tensor.requires_grad
     )
     if result.requires_grad:
         divisor = reduced_size if mean else 1
         def reduction_vjp(upstream):
             gradients = [0.0] * tensor.numel
             for output_coordinate, upstream_value in zip(
-                output_coordinates, upstream, strict=True
+                _coordinates(result_shape), upstream, strict=True
             ):
                 base = (
                     output_coordinate[:normalized_axis]
@@ -263,15 +261,15 @@ def matmul(left: Tensor, right: Tensor) -> Tensor:
             f"got {left.shape} and {right.shape}"
         )
     a, b = left.to_flat_list(), right.to_flat_list()
-    output = []
-    for row in range(rows):
-        for column in range(columns):
-            total = 0.0
-            for inner in range(inner_left):
-                total += a[row * inner_left + inner] * b[inner * columns + column]
-            output.append(total)
+    def output_values():
+        for row in range(rows):
+            for column in range(columns):
+                total = 0.0
+                for inner in range(inner_left):
+                    total += a[row * inner_left + inner] * b[inner * columns + column]
+                yield total
     result = Tensor.from_flat(
-        output, (rows, columns),
+        output_values(), (rows, columns),
         requires_grad=left.requires_grad or right.requires_grad,
     )
     if result.requires_grad:

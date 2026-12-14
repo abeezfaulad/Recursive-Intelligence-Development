@@ -18,6 +18,7 @@ from prototypes.rid_v3.storage_comparison import ArrayStorage
 # Prototype safety ceiling: bound a single owning allocation before consuming
 # caller iterables. This is a documented resource policy, not an OS guarantee.
 MAX_TENSOR_BYTES = 256 * 1024 * 1024
+MAX_TENSOR_RANK = 64
 _FLOAT64_BYTES = 8
 
 
@@ -25,9 +26,12 @@ def _normalize_shape(shape: Iterable[int]) -> tuple[int, ...]:
     if isinstance(shape, (str, bytes)):
         raise TypeError("shape must be an iterable of integer dimensions")
     try:
-        dimensions = tuple(shape)
+        iterator = iter(shape)
+        dimensions = tuple(islice(iterator, MAX_TENSOR_RANK + 1))
     except TypeError as exc:
         raise TypeError("shape must be an iterable of integer dimensions") from exc
+    if len(dimensions) > MAX_TENSOR_RANK:
+        raise ValueError(f"tensor rank exceeds the {MAX_TENSOR_RANK}-dimension prototype limit")
 
     for dimension in dimensions:
         if type(dimension) is not int:
@@ -234,9 +238,14 @@ class Tensor:
 
     def copy(self) -> Tensor:
         """Create an independent owning tensor with identical metadata/values."""
-        return type(self).from_flat(
+        copied = type(self).from_flat(
             self.to_flat_list(), self._shape, requires_grad=self._requires_grad
         )
+        if self._requires_grad:
+            from prototypes.rid_v3.autograd import record_operation
+
+            record_operation(copied, (self,), lambda upstream: (upstream.copy(),))
+        return copied
 
     def __len__(self) -> int:
         if self.rank == 0:

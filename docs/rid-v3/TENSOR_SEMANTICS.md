@@ -1,6 +1,6 @@
 # RID v3 Tensor Semantics — Initial Contract
 
-- **Status:** Proposed Phase 0 contract
+- **Status:** Initial implemented prototype contract; pending review and full Phase 0 gates
 - **Scope:** CPU, dense, contiguous owning tensors
 - **Normative language:** "MUST", "MUST NOT", and "SHOULD" express requirements for a future implementation, not existing RIDPy 2.0.0 behavior.
 
@@ -85,7 +85,7 @@ For this initial scope, storage offset is zero and the owning allocation length 
 - Copy operations produce independent storage; they MUST NOT silently return aliases.
 - All element access validates index rank and per-axis bounds before touching storage.
 
-The future view model must preserve the storage owner by strong reference and validate the reachable storage span before constructing a view. Negative strides and overlapping mutable views remain excluded until separately specified and tested.
+The current owner map uses weak descriptor keys and a strong storage value; the descriptor's lifetime therefore governs the allocation lifetime. This is API encapsulation, not a security boundary against hostile Python introspection. The future view model must preserve the storage owner by strong reference and validate the reachable storage span before constructing a view. Negative strides and overlapping mutable views remain excluded until separately specified and tested.
 
 ## 5. Dtype contract
 
@@ -98,13 +98,13 @@ A dtype is a RID-owned identifier, not a direct alias for a Python type or a hos
 - overflow behavior;
 - serialization byte order and encoding.
 
-The first implementation should support the smallest useful subset that can be implemented consistently across supported Python versions. Do not claim float64 merely because Python's `float` is commonly binary64; verify the storage representation used by the candidate. Do not use host-native byte order for portable serialized data.
+The first implementation supports only RID float64 backed by a verified 8-byte binary64 array. The prototype caps rank at 64 and each allocation at 256 MiB. Conversion and arithmetic rules are specified in [NUMERICAL_SEMANTICS.md](NUMERICAL_SEMANTICS.md). Do not claim float64 merely because Python's `float` is commonly binary64; verify the storage representation used by the candidate. Do not use host-native byte order for portable serialized data.
 
 Implicit narrowing, silent wraparound, and platform-dependent promotion are prohibited unless an explicit dtype rule defines them.
 
 ## 6. Mutation and versioning
 
-The first public tensor API SHOULD be immutable at the value level. If in-place mutation is later introduced, it must:
+The current public tensor API is immutable at the value level. There are no in-place mutation APIs or views. If in-place mutation is later introduced, it must:
 1. be an explicitly named operation;
 2. increment a storage-level mutation version;
 3. make all aliases observe the same version;
@@ -143,3 +143,8 @@ This contract does not define:
 - public NumPy/PyTorch interoperability.
 
 Each extension requires a separate semantics proposal and tests. The storage comparison in ADR-0001 informs the backing representation but cannot relax this tensor contract.
+
+
+## 9. Implemented prototype boundary
+
+The current prototype additionally exposes immutable `requires_grad` metadata and a read-only `grad` property, plus `backward()` and `zero_grad()` entry points backed by the separate RID-owned autograd module. This does not yet make the tensor API stable or complete. See [NUMERICAL_SEMANTICS.md](NUMERICAL_SEMANTICS.md) for the operation and differentiation contracts.
