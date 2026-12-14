@@ -45,7 +45,7 @@ RID v3 is a separate, long-term research and engineering programme. Its goal is 
 
 The intended core runtime will not depend on NumPy, PyTorch, TensorFlow, JAX, or an external automatic-differentiation/neural-network framework. Python is the planned public API; native implementation choices remain subject to prototypes and evidence.
 
-**RID v3 is not released and these capabilities are not yet implemented.** The v3 architecture documents are proposals and specifications, not claims of working functionality. RIDPy 2.0.0 remains an unreleased source candidate and is not silently redefined by the v3 programme.
+**RID v3 is not released.** The repository contains limited research prototypes for dense owning CPU float64 tensors, selected reference operations, and first-order reverse-mode autodiff. The broader framework described above—including neural-network layers, transformer/attention systems, optimization, training, inference, serialization, and integrated recursive-development systems—remains planned or specified, not implemented as a complete framework. The architecture documents are research proposals/specifications, not claims of production readiness or validated intelligence capabilities. RIDPy 2.0.0 remains an unreleased source candidate and is not silently redefined by the v3 programme.
 
 - [RID v3 master architecture](docs/rid-v3/MASTER_ARCHITECTURE.md)
 - [RID v3 Phase 0 foundations specification](docs/rid-v3/PHASE_0_FOUNDATIONS.md)
