@@ -1,5 +1,9 @@
 """Conditional second-order Taylor approximation to finite-set FLIS interactions.
 
+Derivative inputs refer to a declared continuous extension L of the finite
+coalition-loss table. It must satisfy L(1_C) = L(C) at every Boolean coalition
+corner. The extension is not unique and is never inferred by this module.
+
 The deterministic intervals are valid only if the caller-supplied uniform
 third-derivative and derivative-estimation bounds are valid on their stated
 domains. This module checks arithmetic consistency, not the truth of those
@@ -737,7 +741,13 @@ def approximate_flis_from_loss_derivatives(
     """Approximate loss-based FLIS interactions with a conditional Taylor bound.
 
     Derivatives are evaluated at the no-intervention baseline x=0. Each
-    intervention is represented by a binary coordinate x_i in {0, 1}.
+    intervention is represented by a binary coordinate x_i in {0, 1}. The
+    derivative arrays must belong to a declared continuous extension
+    L:[0,1]^d -> R of the finite coalition-loss table. The extension must match
+    every coalition corner: L(1_C) = L(C) for every coalition C. Matching only
+    the baseline or selected corners is insufficient. The library does not
+    construct or infer this extension; its choice is a caller responsibility.
+
     When supplied, third_derivative_bound must be a valid upper bound M3 on
     the operator norm of D^3 L(x), uniformly on the full intervention cube.
     When omitted (None), every requested subset must have an applicable
