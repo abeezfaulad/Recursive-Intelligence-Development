@@ -863,3 +863,34 @@ def test_legacy_tensor_path_without_engine_is_explicitly_unbudgeted():
     assert snapshot["autodiff"] == 0
     assert snapshot["temporary"] == 0
     assert snapshot["pending"] == 0
+
+def test_graph_finalization_failure_does_not_publish_partial_gradients(monkeypatch):
+    from prototypes.rid_v3 import autograd
+
+    engine = TensorEngine(256)
+    variable = engine.tensor([2.0], (), requires_grad=True)
+    squared = multiply(variable, variable)
+    loss = sum(squared)
+    original_nodes = autograd._NODES
+    original_freed = autograd._FREED
+    original_gradients = autograd._GRADIENTS
+
+    def fail_add(_self, _item):
+        raise MemoryError("injected graph finalization allocation failure")
+
+    monkeypatch.setattr(autograd._LockedWeakSet, "add", fail_add)
+    with pytest.raises(MemoryError, match="graph finalization"):
+        loss.backward()
+
+    assert autograd._NODES is original_nodes
+    assert autograd._FREED is original_freed
+    assert autograd._GRADIENTS is original_gradients
+    assert loss in autograd._NODES
+    assert variable.grad is None
+    snapshot = engine.memory_snapshot()
+    assert snapshot["temporary"] == 0
+    assert snapshot["pending"] == 0
+
+    monkeypatch.undo()
+    loss.backward()
+    assert variable.grad.item() == 4.0
