@@ -126,6 +126,7 @@ def test_concurrent_reservations_never_exceed_shared_limit():
     assert sum(outcomes) == 10
     assert snapshot["persistent"] == 100
     assert snapshot["total"] <= snapshot["limit"]
+    assert snapshot["peak_reserved_bytes"] == 100
 
 
 def test_concurrent_commit_and_release_have_one_valid_terminal_state():
@@ -209,3 +210,24 @@ def test_zero_byte_budget_and_reservation_are_well_defined():
     token.commit(AllocationCategory.TEMPORARY)
     assert budget.snapshot()["total"] == 0
     token.release()
+
+
+def test_snapshot_reports_monotonic_peak_reserved_payload_bytes():
+    budget = MemoryBudget(64)
+    assert budget.snapshot()["peak_reserved_bytes"] == 0
+
+    first = budget.reserve(24)
+    first.commit(AllocationCategory.PERSISTENT)
+    assert budget.snapshot()["peak_reserved_bytes"] == 24
+
+    second = budget.reserve(32)
+    assert budget.snapshot()["peak_reserved_bytes"] == 56
+    second.release()
+    first.release()
+
+    snapshot = budget.snapshot()
+    assert snapshot["total"] == 0
+    assert snapshot["available"] == 64
+    assert snapshot["peak_reserved_bytes"] == 56
+
+
