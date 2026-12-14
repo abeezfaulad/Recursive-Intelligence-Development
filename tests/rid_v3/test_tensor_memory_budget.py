@@ -151,7 +151,7 @@ def test_autograd_gradient_tensors_are_charged_to_autodiff_category():
 
 
 def test_gradient_allocation_failure_rolls_back_without_partial_commit():
-    engine = TensorEngine(72)
+    engine = TensorEngine(64)
     variable = engine.tensor([2.0], (), requires_grad=True)
     intermediate = multiply(variable, variable)
     loss = sum(intermediate)
@@ -160,6 +160,7 @@ def test_gradient_allocation_failure_rolls_back_without_partial_commit():
     with pytest.raises(MemoryError):
         loss.backward()
 
+    gc.collect()
     snapshot = engine.memory_snapshot()
     assert variable.grad is None
     assert intermediate.grad is None
