@@ -73,10 +73,10 @@ class ArrayStorage:
     """Native-endian C double array; width is checked at construction."""
 
     def __init__(self, values: Iterable[float]) -> None:
-        self._values = array.array("d", (float(value) for value in values))
+        # Validate the numeric representation before allocating the payload.
         info = sys.float_info
         if (
-            self._values.itemsize != 8
+            array.array("d").itemsize != 8
             or info.radix != 2
             or info.mant_dig != 53
             or info.max_exp != 1024
@@ -86,6 +86,7 @@ class ArrayStorage:
                 "array('d') and Python float do not satisfy the "
                 "required binary64 representation on this platform"
             )
+        self._values = array.array("d", (float(value) for value in values))
 
     def __len__(self) -> int:
         return len(self._values)
