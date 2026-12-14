@@ -5,6 +5,10 @@ from enum import Enum
 from threading import Lock
 
 
+# Construction capability: Reservation instances must be issued by MemoryBudget.
+_RESERVATION_FACTORY_KEY = object()
+
+
 class AllocationCategory(str, Enum):
     """Committed allocation categories under one shared byte limit."""
     PERSISTENT = "persistent"
@@ -42,7 +46,7 @@ class MemoryBudget:
                     f"{available} available"
                 )
             self._used["pending"] += size_bytes
-        return Reservation(self, size_bytes)
+        return Reservation(self, size_bytes, _factory_key=_RESERVATION_FACTORY_KEY)
 
     def snapshot(self) -> dict[str, int]:
         with self._lock:
@@ -61,6 +65,17 @@ class MemoryBudget:
             self._used[category.value] += token._size_bytes
             token._category = category
             token._state = "committed"
+
+    def _rollback_pending(self, token: Reservation) -> None:
+        """Atomically roll back only a still-pending token on context exit."""
+        with self._lock:
+            if token._budget is not self:
+                raise ValueError("reservation belongs to a different budget")
+            if token._state == "pending":
+                self._used["pending"] -= token._size_bytes
+                token._state = "released"
+            elif token._state not in ("committed", "released"):
+                raise RuntimeError("reservation has an invalid lifecycle state")
 
     def _release(self, token: Reservation) -> None:
         with self._lock:
@@ -83,7 +98,15 @@ class Reservation:
 
     __slots__ = ("_budget", "_size_bytes", "_state", "_category")
 
-    def __init__(self, budget: MemoryBudget, size_bytes: int) -> None:
+    def __init__(
+        self,
+        budget: MemoryBudget,
+        size_bytes: int,
+        *,
+        _factory_key: object | None = None,
+    ) -> None:
+        if _factory_key is not _RESERVATION_FACTORY_KEY:
+            raise TypeError("reservations must be created by MemoryBudget.reserve()")
         self._budget = budget
         self._size_bytes = size_bytes
         self._state = "pending"
@@ -119,8 +142,8 @@ class Reservation:
             return self
 
     def __exit__(self, exc_type, exc, traceback) -> bool:
-        with self._budget._lock:
-            pending = self._state == "pending"
-        if pending:
-            self.release()
+        # The pending check and rollback happen under one lock acquisition. A
+        # concurrent commit therefore either wins before exit or is rejected
+        # after the pending reservation has been rolled back.
+        self._budget._rollback_pending(self)
         return False
