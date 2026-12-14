@@ -273,6 +273,7 @@ def test_paired_retention_difference_is_rounded_up_for_one_sided_ucb():
     assert Fraction.from_float(damages[0]) >= exact_difference
     assert damages[0] >= 0.3 - 0.2
 
+
 def test_retention_rejects_integer_values_outside_finite_float_range():
     common = {
         "state": {},
