@@ -8,6 +8,7 @@ or the scientific validity of the shared-support protocol.
 from __future__ import annotations
 
 from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_EVEN, localcontext
+from fractions import Fraction
 from math import isfinite
 from numbers import Real
 from typing import Sequence
@@ -83,6 +84,89 @@ def _upper_vector_norm(values):
         for item in values:
             total = total + item * item
         return +total.sqrt()
+
+
+
+def _fraction_upper(value: Fraction) -> Decimal:
+    """Convert an exact rational to a Decimal upper bound."""
+    with localcontext() as ctx:
+        ctx.prec = _PRECISION
+        ctx.rounding = ROUND_CEILING
+        return +(Decimal(value.numerator) / Decimal(value.denominator))
+
+
+def certify_ridge_solver_residual(
+    features: Sequence[Sequence[float]],
+    centered_targets: Sequence[float],
+    coefficients: Sequence[float],
+    *,
+    alpha: float,
+) -> dict[str, str | bool]:
+    """Bound distance from a computed ridge vector to its exact minimizer.
+
+    The gradient residual is evaluated as an exact rational over the binary
+    floating-point inputs and computed coefficients. Strong convexity then
+    gives ||w_hat-w*|| <= ||grad F(w_hat)|| / lambda.
+    """
+    z = _matrix(features, "features")
+    y = tuple(_decimal(item, "centered_targets") for item in centered_targets)
+    if len(y) != len(z):
+        raise ValueError("centered target count must match feature rows")
+    w = tuple(_decimal(item, "coefficients") for item in coefficients)
+    if len(w) != len(z[0]):
+        raise ValueError("coefficient count must match feature width")
+    alpha_d = _decimal(alpha, "alpha")
+    if alpha_d <= 0:
+        raise ValueError("alpha must be strictly positive")
+
+    zq = tuple(tuple(Fraction(item) for item in row) for row in z)
+    yq = tuple(Fraction(item) for item in y)
+    wq = tuple(Fraction(item) for item in w)
+    n = len(zq)
+    lambda_q = Fraction(alpha_d) / n
+    gradient = []
+    for column in range(len(wq)):
+        residual_dot = Fraction(0)
+        for row_index, row in enumerate(zq):
+            residual = sum(
+                (row[j] * wq[j] for j in range(len(wq))), Fraction(0)
+            ) - yq[row_index]
+            residual_dot += row[column] * residual
+        gradient.append(residual_dot / n + lambda_q * wq[column])
+    squared_norm = sum((item * item for item in gradient), Fraction(0))
+    residual_norm_upper = _sqrt_upper(_fraction_upper(squared_norm))
+
+    with localcontext() as ctx:
+        ctx.prec = _PRECISION
+        ctx.rounding = ROUND_FLOOR
+        lambda_lower = +(alpha_d / Decimal(n))
+    if lambda_lower <= 0:
+        raise ValueError("regularization lower bound underflowed; solver residual unavailable")
+    with localcontext() as ctx:
+        ctx.prec = _PRECISION
+        ctx.rounding = ROUND_CEILING
+        coefficient_error_upper = +(residual_norm_upper / lambda_lower)
+    return {
+        "certified": True,
+        "gradient_residual_norm_upper": str(residual_norm_upper),
+        "solver_coefficient_error_upper": str(coefficient_error_upper),
+        "lambda_lower_bound": str(lambda_lower),
+        "residual_arithmetic": "exact rational over represented binary-float inputs",
+    }
+
+
+def add_decimal_upper_bounds(*values: str) -> str:
+    """Add non-negative decimal upper bounds with upward rounding."""
+    with localcontext() as ctx:
+        ctx.prec = _PRECISION
+        ctx.rounding = ROUND_CEILING
+        total = Decimal(0)
+        for value in values:
+            bound = Decimal(value)
+            if not bound.is_finite() or bound < 0:
+                raise ValueError("upper bounds must be finite and non-negative")
+            total += bound
+        return str(+total)
 
 
 def certify_ridge_minimizer_stability(
