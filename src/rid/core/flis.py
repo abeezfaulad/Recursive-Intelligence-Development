@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from itertools import combinations, permutations
 from math import isfinite
 from statistics import pvariance
-from typing import Hashable, Iterable, Mapping, TypeVar
+from typing import Callable, Hashable, Iterable, Mapping, TypeVar
 
 Item = TypeVar("Item", bound=Hashable)
 Coalition = frozenset[Hashable]
@@ -232,4 +232,180 @@ def compute_flis(
     )
 
 
-__all__ = ["FLISResult", "MAX_INTERVENTIONS", "compute_flis"]
+@dataclass(frozen=True)
+class LowOrderFLISResult:
+    """Exact FLIS dividends through a requested order, using shared coalition corners.
+
+    This result is exact only for interactions whose order is at most
+    max_order. It does not reconstruct the value of larger coalitions without
+    their higher-order interaction terms.
+    """
+
+    interventions: tuple[Hashable, ...]
+    baseline_loss: float
+    max_order: int
+    coalition_losses: Mapping[Coalition, float]
+    improvements: Mapping[Coalition, float]
+    interactions: Mapping[Coalition, float]
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "interventions", tuple(self.interventions))
+        object.__setattr__(self, "coalition_losses", _FrozenDict(self.coalition_losses))
+        object.__setattr__(self, "improvements", _FrozenDict(self.improvements))
+        object.__setattr__(self, "interactions", _FrozenDict(self.interactions))
+
+    @property
+    def coalition_evaluations(self) -> int:
+        """Number of distinct coalition losses required for this result."""
+        return len(self.coalition_losses)
+
+    def reconstructed_improvement(self, coalition: Iterable[Hashable]) -> float:
+        """Reconstruct exactly when the target coalition order is <= max_order."""
+        if isinstance(coalition, (str, bytes)):
+            raise ValueError("coalition keys must be collections, not strings or bytes")
+        try:
+            raw_members = tuple(coalition)
+        except TypeError as exc:
+            raise ValueError("coalition must be an iterable of intervention identifiers") from exc
+        try:
+            target = frozenset(raw_members)
+        except TypeError as exc:
+            raise ValueError("coalition members must be hashable intervention identifiers") from exc
+        if len(target) != len(raw_members):
+            raise ValueError("coalition contains duplicate intervention identifiers")
+        if not target <= set(self.interventions):
+            raise ValueError("coalition contains an unknown intervention")
+        if len(target) > self.max_order:
+            raise ValueError(
+                "low-order result cannot exactly reconstruct a coalition above max_order"
+            )
+        return _finite_number(
+            fsum(
+                dividend
+                for subset, dividend in self.interactions.items()
+                if subset <= target
+            ),
+            "reconstructed low-order improvement",
+        )
+
+
+def compute_low_order_flis(
+    coalition_losses: Mapping[Iterable[Item], float]
+    | Callable[[frozenset[Item]], float],
+    interventions: Iterable[Item],
+    *,
+    max_order: int = 3,
+) -> LowOrderFLISResult:
+    """Compute exact singleton/pair/triple Möbius dividends without all 2**d corners.
+
+    coalition_losses may be either:
+      * a mapping containing every coalition corner of order <= max_order
+        (a complete 2**d mapping is also accepted; higher-order entries are
+        validated but not used); or
+      * a callable that receives one frozenset coalition at a time.
+
+    Each required coalition corner is evaluated or read exactly once and
+    shared by every interaction that uses it. For max_order=3, the number of
+    distinct coalition evaluations is
+
+        1 + d + C(d, 2) + C(d, 3),
+
+    and the total arithmetic work is O(d**3) for fixed order three. The result
+    contains exact Möbius dividends only through max_order; it must not be used
+    as a complete decomposition for larger coalitions.
+    """
+    if isinstance(max_order, bool) or not isinstance(max_order, int):
+        raise ValueError("max_order must be an integer in [1, 3]")
+    if not 1 <= max_order <= 3:
+        raise ValueError("max_order must be an integer in [1, 3]")
+
+    items = tuple(interventions)
+    if len(items) > MAX_INTERVENTIONS:
+        raise ValueError(
+            f"at most {MAX_INTERVENTIONS} interventions are supported by the Python reference"
+        )
+    try:
+        known = set(items)
+    except TypeError as exc:
+        raise ValueError("intervention identifiers must be hashable") from exc
+    if len(known) != len(items):
+        raise ValueError("intervention identifiers must be unique")
+
+    order = min(max_order, len(items))
+    required_order: list[frozenset[Item]] = []
+    for size in range(order + 1):
+        required_order.extend(
+            frozenset(members) for members in combinations(items, size)
+        )
+    required = set(required_order)
+
+    normalized: dict[frozenset[Item], float] = {}
+    if isinstance(coalition_losses, Mapping):
+        for raw_coalition, raw_loss in coalition_losses.items():
+            if isinstance(raw_coalition, (str, bytes)):
+                raise ValueError("coalition keys must be collections, not strings or bytes")
+            try:
+                raw_members = tuple(raw_coalition)
+            except TypeError as exc:
+                raise ValueError("coalition keys must be iterable") from exc
+            try:
+                coalition = frozenset(raw_members)
+            except TypeError as exc:
+                raise ValueError(
+                    "coalition members must be hashable intervention identifiers"
+                ) from exc
+            if len(coalition) != len(raw_members):
+                raise ValueError("coalition contains duplicate intervention identifiers")
+            if not coalition <= known:
+                raise ValueError("loss mapping contains an unknown intervention")
+            if coalition in normalized:
+                raise ValueError("loss mapping contains duplicate coalition keys")
+            normalized[coalition] = _finite_number(raw_loss, "coalition loss")
+        missing = required - set(normalized)
+        if missing:
+            raise ValueError(
+                f"low-order loss mapping is incomplete; {len(missing)} required "
+                "coalition loss(es) are missing"
+            )
+        losses = {coalition: normalized[coalition] for coalition in required_order}
+    elif callable(coalition_losses):
+        for coalition in required_order:
+            losses[coalition] = _finite_number(
+                coalition_losses(coalition), "coalition loss"
+            )
+    else:
+        raise ValueError("coalition_losses must be a mapping or a coalition-loss callable")
+
+    baseline = losses[frozenset()]
+    improvements = {
+        coalition: _finite_number(baseline - loss, "coalition improvement")
+        for coalition, loss in losses.items()
+    }
+
+    interactions: dict[frozenset[Item], float] = {}
+    for size in range(1, order + 1):
+        for members in combinations(items, size):
+            target = frozenset(members)
+            terms: list[float] = []
+            for subset_size in range(size + 1):
+                sign = -1.0 if (size - subset_size) % 2 else 1.0
+                for subset_members in combinations(members, subset_size):
+                    subset = frozenset(subset_members)
+                    terms.append(sign * improvements[subset])
+            try:
+                dividend = fsum(terms)
+            except OverflowError as exc:
+                raise ValueError("FLIS interaction exceeds finite numeric range") from exc
+            interactions[target] = _finite_number(dividend, "FLIS interaction")
+
+    return LowOrderFLISResult(
+        interventions=items,
+        baseline_loss=baseline,
+        max_order=order,
+        coalition_losses=losses,
+        improvements=improvements,
+        interactions=interactions,
+    )
+
+
+__all__ = ["FLISResult", "LowOrderFLISResult", "MAX_INTERVENTIONS", "compute_flis", "compute_low_order_flis"]
