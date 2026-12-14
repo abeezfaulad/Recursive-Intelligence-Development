@@ -1,8 +1,10 @@
 """Tests for TensorEngine-owned persistent and autodiff tensor allocations."""
 
 import gc
+import weakref
 from builtins import sum as builtin_sum
 from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 
 import pytest
 
@@ -363,3 +365,168 @@ def test_explicit_backward_seed_uses_temporary_budget_and_releases_it():
     assert snapshot["temporary"] == 0
     assert snapshot["pending"] == 0
     assert snapshot["autodiff"] == 32
+
+
+def test_concurrent_backward_calls_on_one_engine_accumulate_atomically():
+    engine = TensorEngine(4096)
+    variable = engine.tensor([2.0], (), requires_grad=True)
+    squared = multiply(variable, variable)
+    loss = sum(squared)
+    workers = 8
+    barrier = Barrier(workers)
+
+    def backward_once(_):
+        barrier.wait()
+        loss.backward(retain_graph=True)
+
+    with ThreadPoolExecutor(max_workers=workers) as executor:
+        list(executor.map(backward_once, range(workers)))
+
+    assert variable.grad.item() == 4.0 * workers
+    snapshot = engine.memory_snapshot()
+    assert snapshot["temporary"] == 0
+    assert snapshot["pending"] == 0
+    assert snapshot["autodiff"] > 0
+
+
+def test_autograd_weak_registries_are_safe_across_independent_engines():
+    workers = 12
+    barrier = Barrier(workers)
+
+    def compute(index):
+        engine = TensorEngine(256)
+        value = float(index + 1)
+        variable = engine.tensor([value], (), requires_grad=True)
+        squared = multiply(variable, variable)
+        loss = sum(squared)
+        barrier.wait()
+        loss.backward()
+        gradient = variable.grad.item()
+        variable.zero_grad()
+        assert variable.grad is None
+        snapshot = engine.memory_snapshot()
+        assert snapshot["temporary"] == 0
+        assert snapshot["pending"] == 0
+        return gradient
+
+    with ThreadPoolExecutor(max_workers=workers) as executor:
+        gradients = list(executor.map(compute, range(workers)))
+
+    assert gradients == [2.0 * (index + 1) for index in range(workers)]
+
+
+def test_concurrent_autograd_registry_weakref_cleanup_is_safe():
+    from prototypes.rid_v3 import autograd
+
+    gc.collect()
+    engine = TensorEngine(4096)
+    parent = engine.tensor([2.0], (), requires_grad=True)
+    baseline = len(autograd._NODES)
+    workers = 8
+    outputs_per_worker = 100
+    barrier = Barrier(workers)
+
+    def create_outputs(_):
+        references = []
+        barrier.wait()
+        for _ in range(outputs_per_worker):
+            output = multiply(parent, parent)
+            references.append(weakref.ref(output))
+        return references
+
+    with ThreadPoolExecutor(max_workers=workers) as executor:
+        references = [
+            reference
+            for group in executor.map(create_outputs, range(workers))
+            for reference in group
+        ]
+
+    gc.collect()
+    assert all(reference() is None for reference in references)
+    assert len(autograd._NODES) == baseline
+
+
+
+
+def test_weakref_cleanup_overlaps_registry_access_on_other_engines():
+    engines = [TensorEngine(2048), TensorEngine(2048)]
+    left = engines[0].tensor([2.0], (), requires_grad=True)
+    right = engines[1].tensor([3.0], (), requires_grad=True)
+    barrier = Barrier(2)
+
+    def collect_ephemeral_nodes(_):
+        barrier.wait()
+        for index in range(300):
+            transient = multiply(left, left)
+            if index % 10 == 0:
+                gc.collect()
+            del transient
+
+    def keep_registry_busy(_):
+        barrier.wait()
+        for _ in range(300):
+            transient = multiply(right, right)
+            loss = sum(transient)
+            loss.backward(retain_graph=True)
+            right.zero_grad()
+            _ = right.grad
+            del loss, transient
+            gc.collect()
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        first = executor.submit(collect_ephemeral_nodes, 0)
+        second = executor.submit(keep_registry_busy, 1)
+        first.result()
+        second.result()
+
+    gc.collect()
+    assert right.grad is None
+    assert engines[0].memory_snapshot()["temporary"] == 0
+    assert engines[1].memory_snapshot()["temporary"] == 0
+
+
+def test_locked_weak_registry_clear_is_synchronized_and_reusable():
+    from prototypes.rid_v3.autograd import _LockedWeakKeyDictionary
+    from threading import RLock
+
+    registry = _LockedWeakKeyDictionary(RLock())
+    first = TensorEngine(32).tensor([1.0], ())
+    second = TensorEngine(32).tensor([2.0], ())
+    registry[first] = "first"
+    registry[second] = "second"
+
+    assert len(registry) == 2
+    assert registry.get(first) == "first"
+    assert len(registry.items()) == 2
+
+    registry.clear()
+    assert len(registry) == 0
+    assert registry.get(first) is None
+
+    registry[second] = "reused"
+    assert registry[second] == "reused"
+
+
+def test_independent_engines_publish_gradients_without_lost_updates():
+    workers = 16
+    rounds = 5
+
+    for _ in range(rounds):
+        barrier = Barrier(workers)
+
+        def publish(index):
+            engine = TensorEngine(256)
+            value = float(index + 1)
+            variable = engine.tensor([value], (), requires_grad=True)
+            squared = multiply(variable, variable)
+            loss = sum(squared)
+            loss.backward(retain_graph=True)
+            barrier.wait()
+            gradient = variable.grad
+            assert gradient is not None
+            return gradient.item()
+
+        with ThreadPoolExecutor(max_workers=workers) as executor:
+            gradients = list(executor.map(publish, range(workers)))
+
+        assert gradients == [2.0 * (index + 1) for index in range(workers)]
