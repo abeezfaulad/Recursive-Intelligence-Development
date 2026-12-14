@@ -195,6 +195,55 @@ def test_full_face_certificate_rejects_out_of_range_coordinates_for_model_dimens
 
 
 
+
+def test_local_only_mode_uses_complete_local_certificates_without_global_m3():
+    from rid import audit_flis_approximation
+
+    full_face = FullFaceThirdDerivativeCertificate(
+        derivative_multi_index=(0, 1, 2),
+        face_coordinates=(0, 1, 2, 3),
+        bound=0.01,
+        norm="absolute_coordinate_partial",
+        proof_method="analytic",
+        provenance="full-face local-only test",
+        verification_state="caller_asserted",
+    )
+    result = approximate_flis_from_loss_derivatives(
+        [0.0] * 4,
+        [[0.0] * 4 for _ in range(4)],
+        third_derivative_bound=None,
+        subsets=[(0,), (0, 1), (0, 1, 2, 3)],
+        coordinatewise_third_derivative_bounds={
+            (0, 0, 0): 0.006,
+            (0, 0, 1): 0.01,
+            (0, 1, 1): 0.02,
+        },
+        full_face_third_derivative_certificates=[full_face],
+    )
+    assert result.third_derivative_bound is None
+    assert result.bound_methods[frozenset({0})] == "face_local_third_partial"
+    assert result.bound_methods[frozenset({0, 1})] == "face_local_third_partial"
+    assert result.bound_methods[frozenset({0, 1, 2, 3})] == "full_face_coordinate_partial_direct_ftc"
+    report = audit_flis_approximation(result)
+    assert report["valid_internal_structure"] is True
+    assert report["global_certificates_checked"] == 0
+    assert report["direct_ftc_certificates_checked"] == 0
+    assert report["face_local_certificates_checked"] == 2
+    assert report["full_face_certificates_checked"] == 1
+    assert report["third_derivative_bound"] is None
+
+
+def test_local_only_mode_fails_closed_when_one_requested_interaction_lacks_a_certificate():
+    with pytest.raises(ValueError, match=r"third_derivative_bound=None.*missing \[1\]"):
+        approximate_flis_from_loss_derivatives(
+            [0.0, 0.0],
+            [[0.0, 0.0], [0.0, 0.0]],
+            third_derivative_bound=None,
+            subsets=[(0,), (1,)],
+            coordinatewise_third_derivative_bounds={(0, 0, 0): 0.1},
+        )
+
+
 def test_default_computes_only_singletons_and_pairs():
     result = approximate_flis_from_loss_derivatives(
         [0.0, 0.0, 0.0],
