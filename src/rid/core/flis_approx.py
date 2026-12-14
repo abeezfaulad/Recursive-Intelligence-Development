@@ -99,9 +99,12 @@ class FLISRegularityCertificate:
             "activation_region_partition",
             "nonsmooth_theorem",
         }
-        if self.route not in valid_routes:
+        if not isinstance(self.route, str) or self.route not in valid_routes:
             raise ValueError("unsupported FLIS regularity route")
-        face = tuple(self.face_coordinates)
+        try:
+            face = tuple(self.face_coordinates)
+        except TypeError as exc:
+            raise ValueError("face_coordinates must be an iterable of indices") from exc
         if not face or len(set(face)) != len(face):
             raise ValueError("face_coordinates must be non-empty and unique")
         if any(isinstance(i, bool) or not isinstance(i, int) or i < 0 for i in face):
@@ -111,9 +114,14 @@ class FLISRegularityCertificate:
                 raise ValueError(f"{name} must be a non-empty string")
         if not isinstance(self.verification_state, str) or self.verification_state not in {"caller_asserted", "independently_reviewed"}:
             raise ValueError("verification_state must be caller_asserted or independently_reviewed")
+        if not isinstance(self.interaction_error_bounds, Mapping):
+            raise ValueError("interaction_error_bounds must be a mapping")
         normalized_bounds: dict[frozenset[int], float] = {}
         for raw_subset, raw_bound in self.interaction_error_bounds.items():
-            members = tuple(raw_subset)
+            try:
+                members = tuple(raw_subset)
+            except TypeError as exc:
+                raise ValueError("interaction_error_bounds keys must be subsets") from exc
             if not members or any(
                 isinstance(i, bool) or not isinstance(i, int) or i < 0 for i in members
             ):
@@ -124,6 +132,8 @@ class FLISRegularityCertificate:
             bound = _finite_float(raw_bound, "nonsmooth interaction remainder")
             if bound < 0:
                 raise ValueError("nonsmooth interaction remainder must be non-negative")
+            if subset in normalized_bounds:
+                raise ValueError("interaction_error_bounds contains duplicate normalized subsets")
             normalized_bounds[subset] = bound
         if self.route == "certified_smoothing":
             if self.objective_sup_error_bound is None:
@@ -921,7 +931,7 @@ def approximate_flis_from_loss_derivatives(
             )
         if direct_nonsmooth_route:
             truncation_bound = 0.0
-            selected_method = f"nonsmooth_{regularity.route}"
+            selected_method = f"regularity_{regularity.route}"
             selected_certificate = None
             regularity_error = regularity.interaction_error_bounds[subset]
         else:
