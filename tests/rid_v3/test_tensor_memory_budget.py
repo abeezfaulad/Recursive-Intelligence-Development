@@ -601,3 +601,27 @@ def test_vjp_rejects_aliased_parent_workspaces_and_releases_them():
     with pytest.raises(RuntimeError, match="released"):
         shared[0]
 
+
+
+def test_vjp_rejects_aliasing_an_existing_live_upstream_workspace():
+    from prototypes.rid_v3 import autograd
+
+    engine = TensorEngine(128)
+    variable = engine.tensor([2.0], (), requires_grad=True)
+    output = negate(variable)
+    original = autograd._NODES[output]
+    autograd._NODES[output] = autograd._Node(
+        original.parents,
+        lambda upstream: (upstream,),
+    )
+
+    with pytest.raises(RuntimeError, match="alias live gradients") as failure:
+        output.backward()
+
+    autograd._NODES[output] = original
+    assert failure.value.__traceback__ is not None
+    snapshot = engine.memory_snapshot()
+    assert snapshot["temporary"] == 0
+    assert snapshot["autodiff"] == 0
+    assert snapshot["pending"] == 0
+    assert variable.grad is None
