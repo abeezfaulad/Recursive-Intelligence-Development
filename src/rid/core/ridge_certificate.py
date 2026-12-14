@@ -16,6 +16,30 @@ from typing import Sequence
 _PRECISION = 80
 
 
+def _sqrt_upper(value: Decimal) -> Decimal:
+    """Return a certified upper bound for sqrt(value).
+
+    Decimal.sqrt() is correctly rounded using ROUND_HALF_EVEN, regardless of
+    the active context's rounding mode. Therefore a CEILING context alone is
+    insufficient. Compare the rounded root's square exactly at twice the
+    working precision and step to the next representable Decimal when it
+    rounded below the true root.
+    """
+    if value < 0:
+        raise ValueError("square-root input must be non-negative")
+    with localcontext() as ctx:
+        ctx.prec = _PRECISION
+        ctx.rounding = ROUND_CEILING
+        root = value.sqrt()
+        with localcontext() as exact:
+            exact.prec = 2 * _PRECISION + 8
+            exact.rounding = ROUND_HALF_EVEN
+            square = root * root
+        if square < value:
+            root = root.next_plus(context=ctx)
+        return +root
+
+
 def _decimal(value: object, name: str) -> Decimal:
     if isinstance(value, bool) or not isinstance(value, Real):
         raise ValueError(f"{name} must contain finite real values")
@@ -48,7 +72,7 @@ def _upper_norm(values):
         for row in values:
             for item in row:
                 total = total + item * item
-        return +total.sqrt()
+        return _sqrt_upper(total)
 
 
 def _upper_vector_norm(values):
