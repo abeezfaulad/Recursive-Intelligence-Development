@@ -314,18 +314,17 @@ Branch policy:
 
 ## 7. Immediate implementation sequence
 
-The next work is deliberately narrow:
+The next work is deliberately gated. The initial tensor, operation, and first-order reverse-mode prototypes now exist on the implementation branch; the next work is to establish that their contracts and evidence are strong enough to build on.
 
-1. **Audit the current tensor prototype.** Verify storage encapsulation, immutability claims, input conversion, allocation overflow, and behavior under malformed iterables.
-2. **Harden the descriptor.** Ensure callers cannot mutate the backing storage through private attributes or retained input references; make ownership guarantees testable.
-3. **Expand tensor tests.** Add randomized shape/index round trips, large empty dimensions, scalar edge cases, non-finite values, and adversarial input iterables.
-4. **Specify dtype conversion.** Decide whether float64 input conversion accepts integers, booleans, strings, Decimal-like values, NaN, and infinities; reject ambiguous cases explicitly.
-5. **Expand reference ops.** Add subtraction, division, negation, sum, mean, and vector dot only after writing their shape, empty, and numerical semantics.
-6. **Build independent numerical oracles.** Use hand-derived fixtures and optional development-only reference libraries; core must remain framework-free.
-7. **Re-run CI and clean-install audits.** Record exact commit, workflow results, Python version, and environment.
-8. **Only after Phase 0 gates pass:** design and implement the first reverse-mode autodiff prototype.
+1. **Reconcile the integration branch.** Resolve the failing exact-head checks on the architecture-only PR #212 branch before treating that branch as an acceptable integration base. Preserve the successful fix and full implementation evidence currently present on PR #213; do not merge either PR while review and gates remain open.
+2. **Obtain independent review.** Review tensor ownership/lifetime, numeric conversion and exceptional values, operation shape/empty semantics, VJP derivations, graph lifecycle, failure atomicity, and the package boundary. Record and resolve findings against exact commit SHAs.
+3. **Close Phase 0 evidence gaps.** Complete the V2 source/import and direct/transitive dependency audit; define the future V3-only manifest and clean-environment checks; review the threat model and architecture/package dependency graph.
+4. **Complete Phase 1/2/3 conformance.** Add remaining adversarial/property coverage for descriptors, allocation limits, arithmetic edge cases, reductions, dot, and matrix multiplication. Keep independent scalar/rational oracles and distinguish exact results from tolerance-based checks.
+5. **Strengthen reverse-mode verification.** Expand independent derivative checks and failure/lifecycle coverage; explicitly document unsupported gradients, non-finite behavior, and graph memory limits. Do not add forward-mode or higher-order AD until first-order behavior is reviewed and stable.
+6. **Close the Phase 0/1/2/3/4 gates explicitly.** Update the gate register with evidence links, exact SHAs, reviewer disposition, known limitations, and unresolved risks. A green CI run alone does not close a phase.
+7. **Then begin Phase 5 — native neural-network core.** Start with Module/Parameter registration, deterministic state, initialization, Linear, and a small activation/loss set. Require forward/gradient references and tiny deterministic overfit tests before optimizers or transformer work.
 
-Do not begin neural-network layers, transformers, GPU, distributed training, or language ports before their prerequisite gates pass.
+Do not begin transformers, GPU, distributed training, or language ports before their prerequisite gates pass.
 
 ## 8. Current baseline and status snapshot
 
@@ -365,7 +364,15 @@ These are release targets, not current capabilities.
 
 The implementation branch now includes a bounded owning float64 tensor descriptor, explicit allocation/rank limits, weak-key storage lifetime, functional arithmetic, one-axis/all-element reductions, vector dot, rank-two matrix multiplication, and an initial reverse-mode autodiff engine. Numerical behavior and initial security boundaries are documented in [NUMERICAL_SEMANTICS.md](NUMERICAL_SEMANTICS.md) and [THREAT_MODEL.md](THREAT_MODEL.md).
 
-**Implemented but awaiting exact-head CI/review:**
+**Exact-head CI verified on implementation commit `7417edfac4f9e1bd9a86cb4885a7256f4e52f2c0a7688a76176ec17ed4326542` (2026-12-14 audit):**
+- RID Python compatibility: passed.
+- RID v3 Storage Prototype: passed.
+- RID Optional GCN-GAT Lab: passed (legacy/V2 check; not evidence of V3 runtime dependency).
+- RID Package Build: passed (builds the current V2 package manifest, not a V3 distribution).
+- RID Benchmark and Tests: passed.
+- These results apply to this exact PR #213 head only. The architecture-only PR #212 head had an earlier failing run; see the current audit snapshot below.
+
+Implemented on the PR #213 branch:
 - Tensor ownership, copy independence, weak storage cleanup, rank and allocation guards.
 - Subtraction, division, negation, sum, mean, and vector dot.
 - Explicit left-to-right binary64 accumulation, signed-zero division errors, and empty reduction behavior.
@@ -396,7 +403,7 @@ The latest implementation follow-up extends the autograd test suite with:
 - 12 deterministic randomized smooth computation graphs compared against central finite differences;
 - injected gradient-allocation failure proving that gradient registry updates are prepared before commit.
 
-These are newly added tests, not yet validated until the exact current head's CI completes. The autograd engine remains a first-order research prototype. Further work is required on randomized graph generation, broader finite-difference coverage across every primitive, graph-memory lifecycle, and independent code review.
+The exact PR #213 head listed in the audit snapshot below passed all five reported workflows. This is software-test evidence, not independent mathematical review or a proof of derivative correctness. The autograd engine remains a first-order research prototype. Further work is required on broader randomized graph generation, graph-memory lifecycle, and independent code review.
 
 
 ## 12. V2/V3 package boundary audit
@@ -420,3 +427,18 @@ The first CI run for the directional adjoint tests exposed a test-harness defect
 The same run exposed a weak-storage lifetime test that measured a baseline before collecting stale weak entries left by earlier tests. The test now performs garbage collection before recording its baseline, then verifies the newly created descriptor's entry is removed after its own collection.
 
 These were test defects, not evidence of incorrect primitive VJP formulas or a storage-engine regression. The corrected tests require a fresh exact-head CI run; no pass is claimed yet.
+
+
+## 14. Repository audit snapshot — 2026-12-14
+
+This section records the observed GitHub state and supersedes earlier pending-CI statements where they conflict. Refresh it whenever either PR head changes.
+
+- **PR #212** is open and draft, based on `main`, head branch `research/rid-v3-native-ai-architecture`, head `d71dd6fd446cf4815ab6d17cc9bb3ca4bfcfffff32fc8a7e8c2d2351337c3039`. Its observed package, Python compatibility, benchmark/test, and V3 storage workflow runs failed. The failing test was `tests/rid_v3/test_ops.py::test_empty_axis_reductions_and_invalid_axes`, caused by `NameError: _element_count is not defined`; package and compatibility suites reported 892 passed, 1 failed, 11 skipped (with the V3 storage workflow reporting 56 passed, 1 failed). This is a concrete integration-base defect, not a generic flaky-CI explanation.
+- **PR #213** is open and draft, based on PR #212's architecture branch, head branch `research/rid-v3-phase1-implementation`, exact head `7417edfac4f9e1bd9a86cb4885a7256f4e52f2c0a7688a76176ec17ed4326542`. Its five reported workflows all completed successfully: Python compatibility, V3 storage prototype, optional GCN-GAT lab, package build, and benchmark/tests.
+- Neither PR had an independent review submission at audit time. PR #213 had no inline review threads.
+- The repository README on `main` still describes RIDPy 2.0.0 as a release candidate, while PR #212 corrects it to the published stable 2.0.0 status. Do not treat the main-branch README as current v2 release truth; update it only through the existing v3 integration review path.
+- Phase 0 remains **OPEN**: the V3 source guard and subprocess smoke test are useful but are not a complete dynamic/transitive dependency audit, V3-only manifest, SBOM, or independent package-boundary review.
+- Phases 1–4 are **partially implemented / not gate-closed**. The current prototype is owning contiguous CPU float64 only; no views, broadcasting, mutation, additional dtypes, forward-mode AD, higher-order AD, NN, optimizer, transformer, GPU, or production API is claimed.
+- **Repository policy:** keep the work on the existing v3 branches/PRs; do not push to `main`, merge, tag, release, package, modify the Rule Book, or touch protected PRs #128, #131, #133, or #134. Dataset-rights-blocked research remains out of scope for this engineering sequence.
+
+**Next execution gate:** fix/reconcile the PR #212 architecture branch's exact-head failure, preserve PR #213's successful test state, request independent review, and close Phase 0–4 gates with evidence before opening Phase 5 NN work.
