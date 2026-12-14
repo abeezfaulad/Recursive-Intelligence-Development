@@ -6,7 +6,7 @@ RID is a research programme for studying structural knowledge, adaptation, trans
 
 ## Current published PyPI release: RIDPy 1.0.0
 
-PyPI currently publishes `ridpy==1.0.0`. The repository's root package metadata targets `2.0.0`, but that version is **not yet published**. The 2.0.0 source candidate remains subject to its software/release gates.
+PyPI currently publishes `ridpy==1.0.0`. The repository's root package metadata targets `2.0.0`, but that version is **not yet published**. The 2.0.0 source candidate remains subject to its software/release gates. A repository branch, tag, or pull request is not evidence of a PyPI publication; use the published release record when reporting installable versions.
 
 Install the current published release:
 
