@@ -130,6 +130,8 @@ class _Float64Workspace:
         values: Iterable[float] | None = None,
         fill: float = 0.0,
     ) -> None:
+        if engine is not None and not isinstance(engine, TensorEngine):
+            raise TypeError("workspace engine must be a TensorEngine or None")
         if type(size) is not int:
             raise TypeError("workspace size must be an integer")
         if size < 0:
