@@ -3,6 +3,7 @@
 import gc
 from builtins import sum as builtin_sum
 from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 
 import pytest
 
@@ -363,3 +364,51 @@ def test_explicit_backward_seed_uses_temporary_budget_and_releases_it():
     assert snapshot["temporary"] == 0
     assert snapshot["pending"] == 0
     assert snapshot["autodiff"] == 32
+
+
+def test_concurrent_backward_calls_on_one_engine_accumulate_atomically():
+    engine = TensorEngine(4096)
+    variable = engine.tensor([2.0], (), requires_grad=True)
+    squared = multiply(variable, variable)
+    loss = sum(squared)
+    workers = 8
+    barrier = Barrier(workers)
+
+    def backward_once(_):
+        barrier.wait()
+        loss.backward(retain_graph=True)
+
+    with ThreadPoolExecutor(max_workers=workers) as executor:
+        list(executor.map(backward_once, range(workers)))
+
+    assert variable.grad.item() == 4.0 * workers
+    snapshot = engine.memory_snapshot()
+    assert snapshot["temporary"] == 0
+    assert snapshot["pending"] == 0
+    assert snapshot["autodiff"] > 0
+
+
+def test_autograd_weak_registries_are_safe_across_independent_engines():
+    workers = 12
+    barrier = Barrier(workers)
+
+    def compute(index):
+        engine = TensorEngine(256)
+        value = float(index + 1)
+        variable = engine.tensor([value], (), requires_grad=True)
+        squared = multiply(variable, variable)
+        loss = sum(squared)
+        barrier.wait()
+        loss.backward()
+        gradient = variable.grad.item()
+        variable.zero_grad()
+        assert variable.grad is None
+        snapshot = engine.memory_snapshot()
+        assert snapshot["temporary"] == 0
+        assert snapshot["pending"] == 0
+        return gradient
+
+    with ThreadPoolExecutor(max_workers=workers) as executor:
+        gradients = list(executor.map(compute, range(workers)))
+
+    assert gradients == [2.0 * (index + 1) for index in range(workers)]
