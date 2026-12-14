@@ -71,6 +71,60 @@ def test_state_flis_guards_exponential_evaluation_budget():
         )
 
 
+
+
+def _affine_first_weight(state, *, scale, offset):
+    layer = state.layers[0]
+    target = layer.weight
+    values = np.frombuffer(target.data, dtype=target.dtype).reshape(target.shape).copy()
+    values.flat[0] = values.flat[0] * scale + offset
+    changed = ParameterTensor(target.shape, target.dtype, values.tobytes())
+    updated = LayerState(weight=changed, bias=layer.bias)
+    layers = list(state.layers)
+    layers[0] = updated
+    return replace(state, layers=tuple(layers))
+
+
+def test_state_flis_records_mapping_order_for_noncommuting_interventions():
+    model = RIDModel(1, 1, hidden_dims=(), task="regression", seed=7)
+    base = model.export_state()
+    base_weight = float(
+        np.frombuffer(base.layers[0].weight.data, dtype=base.layers[0].weight.dtype)[0]
+    )
+
+    scale = lambda state: _affine_first_weight(state, scale=2.0, offset=0.0)
+    shift = lambda state: _affine_first_weight(state, scale=1.0, offset=1.0)
+
+    def weight_loss(state):
+        return float(
+            np.frombuffer(
+                state.layers[0].weight.data,
+                dtype=state.layers[0].weight.dtype,
+            )[0]
+        )
+
+    scale_then_shift = {"scale": scale, "shift": shift}
+    shift_then_scale = {"shift": shift, "scale": scale}
+    first = compute_state_flis(base, scale_then_shift, weight_loss)
+    repeated = compute_state_flis(base, scale_then_shift, weight_loss)
+    reversed_order = compute_state_flis(base, shift_then_scale, weight_loss)
+    full = frozenset({"scale", "shift"})
+
+    assert first.interventions == ("scale", "shift")
+    assert reversed_order.interventions == ("shift", "scale")
+    assert first.interactions == repeated.interactions
+    # The coalition is evaluated by applying every included operation in the
+    # mapping's order: scale then shift gives 2*w+1, while shift then scale
+    # gives 2*w+2. These interventions therefore do not commute.
+    assert first.baseline_loss - first.improvements[full] == pytest.approx(
+        2.0 * base_weight + 1.0
+    )
+    assert reversed_order.baseline_loss - reversed_order.improvements[full] == pytest.approx(
+        2.0 * base_weight + 2.0
+    )
+    # The immutable base snapshot is not modified by either evaluation.
+    assert model.export_state().fingerprint == base.fingerprint
+
 def test_state_flis_requires_finite_scalar_loss():
     model = RIDModel(1, 1, hidden_dims=(), task="regression")
     with pytest.raises(ValueError, match="finite scalar"):
