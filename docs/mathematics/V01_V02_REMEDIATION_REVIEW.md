@@ -116,14 +116,14 @@ The following code changes supersede the earlier "open" implementation findings 
 
 ### V-02 — predecessor-linked ledger and sequential-only cumulative claims
 
-- Upgraded `src/rid/core/retention.py` to ledger schema v2.
+- Upgraded `src/rid/core/retention.py` to ledger schema v3.
 - Each entry now records the fixed estimand digest, predecessor and committed versions, predecessor and committed operational-state digests, and sample-manifest digest.
 - The state digest excludes the ledger itself to avoid a self-referential hash. Consecutive entries must form a contiguous version and state-digest chain.
 - `RIDFramework._commit` now rejects one-shot commits whenever a cumulative retention budget is configured. Cumulative claims must use `evaluate_and_apply_sequential`.
 - The sequential API requires a frozen SHA-256 estimand digest. The validation callback must attest the immediately preceding version, the same estimand digest, and the `candidate_minus_immediate_predecessor` increment basis.
 - The sequential alpha-spending bound remains conditional on independent, fresh, bounded sampling units and a frozen evaluation protocol.
 
-**Scope limit:** digests and callback attestations are tamper-evident protocol metadata, not proof that observations truly measure the claimed contrast. They cannot prove statistical independence, holdout freshness, or the truth of the declared estimand. Clustered/dependent sampling remains a separate V-04 issue. Legacy schema-v1 ledgers are rejected rather than silently interpreted as schema v2.
+**Scope limit:** digests and callback attestations are tamper-evident protocol metadata, not proof that observations truly measure the claimed contrast. They cannot prove statistical independence, holdout freshness, or the truth of the declared estimand. Clustered/dependent sampling remains a separate V-04 issue. Legacy schema-v1 ledgers are rejected rather than silently interpreted as schema v3.
 
 ### Current disposition
 
@@ -163,3 +163,8 @@ The engine computes each observed increment as
 `candidate_loss - predecessor_loss`; it no longer relies on a caller-supplied increment vector. If a legacy `old_task_damages` vector is also supplied, it must exactly match the computed differences. Missing pairs, misaligned IDs, or conflicting values cause abstention before commit.
 
 This closes the implementation ambiguity between candidate-minus-immediate-predecessor and candidate-minus-original-baseline at the API boundary. It still cannot prove that the callback actually evaluated both declared states, used the same underlying episode/support/query data, or supplied fresh independent units. Those remain evaluator/provenance obligations and require independent data-pipeline audit.
+
+
+### V-02 ledger arithmetic hardening
+
+Retention ledger schema v3 now recomputes cumulative increments with exact float-to-Decimal inputs and upward-directed Decimal addition, then converts the total to a float that is never below the Decimal sum. The remaining-budget field is converted downward so it cannot overstate the available budget. Validation requires the recorded cumulative upper bound to equal the deterministic recomputation. This prevents ordinary floating-point summation from rounding the cumulative upper bound downward.
