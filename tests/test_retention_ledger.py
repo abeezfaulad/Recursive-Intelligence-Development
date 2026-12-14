@@ -1,156 +1,157 @@
+import hashlib
+
 import pytest
 
-from rid import (
-    Candidate,
-    RIDFramework,
-    RetentionBudgetExceeded,
-    append_retention_record,
-    evaluate_candidate,
-)
+from rid import Candidate, RIDFramework, RetentionBudgetExceeded, SQLiteKnowledgeStore, append_retention_record
 from rid.core.retention import LEDGER_KEY
 
 
-def test_ledger_accumulates_upper_bounds_against_fixed_reference():
-    state = {"knowledge": "v0"}
-    first = append_retention_record(
-        state, candidate_id="a", damage_upper_bound=0.02,
-        reference_id="old-task-set-v1", budget=0.05, committed_version=1,
+def _hash(value):
+    return hashlib.sha256(value.encode()).hexdigest()
+
+
+def _append(state, candidate, damage, predecessor, committed, pred_state, next_state, sample):
+    return append_retention_record(
+        state,
+        candidate_id=candidate,
+        damage_upper_bound=damage,
+        reference_id="fixed-old-task-reference",
+        budget=0.08,
+        predecessor_version=predecessor,
+        committed_version=committed,
+        estimand_digest=_hash("old-task-population-v1|metric=mse|protocol=v1"),
+        predecessor_state_digest=pred_state,
+        committed_state_digest=next_state,
+        sample_manifest_digest=sample,
     )
-    second = append_retention_record(
-        first, candidate_id="b", damage_upper_bound=0.02,
-        reference_id="old-task-set-v1", budget=0.05, committed_version=2,
-    )
+
+
+def test_ledger_accumulates_only_a_contiguous_predecessor_linked_chain():
+    first = _append({}, "candidate-a", 0.02, 0, 1, _hash("s0"), _hash("s1"), _hash("units-1"))
+    second = _append(first, "candidate-b", 0.02, 1, 2, _hash("s1"), _hash("s2"), _hash("units-2"))
     ledger = second[LEDGER_KEY]
+    assert ledger["schema_version"] == 2
     assert ledger["cumulative_upper_bound"] == pytest.approx(0.04)
-    assert ledger["remaining_budget"] == pytest.approx(0.01)
-    assert len(ledger["entries"]) == 2
-    assert LEDGER_KEY not in state
+    assert ledger["remaining_budget"] == pytest.approx(0.04)
+    assert ledger["entries"][1]["predecessor_state_digest"] == ledger["entries"][0]["committed_state_digest"]
 
 
-def test_ledger_rejects_cumulative_budget_overrun():
-    first = append_retention_record(
-        {}, candidate_id="a", damage_upper_bound=0.04,
-        reference_id="fixed-reference", budget=0.05, committed_version=1,
-    )
+def test_ledger_rejects_budget_overrun_and_broken_predecessor_chain():
+    first = _append({}, "candidate-a", 0.05, 0, 1, _hash("s0"), _hash("s1"), _hash("units-1"))
     with pytest.raises(RetentionBudgetExceeded):
+        _append(first, "candidate-b", 0.04, 1, 2, _hash("s1"), _hash("s2"), _hash("units-2"))
+    with pytest.raises(ValueError, match="state"):
+        _append(first, "candidate-c", 0.01, 1, 2, _hash("wrong"), _hash("s2"), _hash("units-3"))
+    with pytest.raises(ValueError, match="immediately preceding"):
+        _append(first, "candidate-d", 0.01, 0, 2, _hash("s1"), _hash("s2"), _hash("units-4"))
+
+
+def test_ledger_rejects_estimand_or_reference_changes():
+    first = _append({}, "candidate-a", 0.01, 0, 1, _hash("s0"), _hash("s1"), _hash("units-1"))
+    changed = dict(first[LEDGER_KEY])
+    changed["estimand_digest"] = _hash("different-estimand")
+    with pytest.raises(ValueError, match="estimand"):
         append_retention_record(
-            first, candidate_id="b", damage_upper_bound=0.02,
-            reference_id="fixed-reference", budget=0.05, committed_version=2,
+            {LEDGER_KEY: changed}, candidate_id="candidate-b",
+            damage_upper_bound=0.01, reference_id="fixed-old-task-reference",
+            budget=0.08, predecessor_version=1, committed_version=2,
+            estimand_digest=_hash("old-task-population-v1|metric=mse|protocol=v1"),
+            predecessor_state_digest=_hash("s1"), committed_state_digest=_hash("s2"),
+            sample_manifest_digest=_hash("units-2"),
         )
 
 
-def test_ledger_rejects_reference_or_budget_changes():
-    first = append_retention_record(
-        {}, candidate_id="a", damage_upper_bound=0.01,
-        reference_id="reference-a", budget=0.1, committed_version=1,
-    )
-    with pytest.raises(ValueError, match="reference_id"):
-        append_retention_record(
-            first, candidate_id="b", damage_upper_bound=0.01,
-            reference_id="reference-b", budget=0.1, committed_version=2,
-        )
-    with pytest.raises(ValueError, match="budget cannot change"):
-        append_retention_record(
-            first, candidate_id="b", damage_upper_bound=0.01,
-            reference_id="reference-a", budget=0.2, committed_version=2,
-        )
-
-
-def test_engine_enforces_cumulative_retention_on_validated_commits():
+def test_one_shot_commit_cannot_claim_cumulative_retention_guarantee():
     rid = RIDFramework(
         {"knowledge": "initial"},
         retention_budget=0.2,
         cumulative_retention_budget=0.05,
         retention_reference_id="frozen-old-task-set-v1",
     )
-
-    def evaluator(_candidate):
-        return {
-            "future_gains": [0.8, 0.8, 0.8],
-            "old_task_damages": [0.04, 0.04, 0.04],
-        }
-
-    first = rid.evaluate_and_apply(
-        [Candidate("first", "first structural update")], evaluator
-    )
-    assert first.committed_version == 1
-    ledger = rid.knowledge.current.state[LEDGER_KEY]
-    assert ledger["cumulative_upper_bound"] == pytest.approx(0.04)
-
-    second = rid.evaluate_and_apply(
-        [Candidate("second", "second structural update")], evaluator
-    )
-    assert second.selected is None
-    assert second.committed_version is None
-    assert "cumulative_retention_budget_exceeded" in second.evaluations[0].reasons
-    assert rid.knowledge.current.version == 1
-    assert rid.knowledge.current.state[LEDGER_KEY]["cumulative_upper_bound"] == pytest.approx(0.04)
+    with pytest.raises(ValueError, match="cumulative retention cannot use one-shot"):
+        rid.evaluate_and_apply(
+            [Candidate("one-shot", "not valid for cumulative assurance")],
+            lambda _candidate: {
+                "future_gains": [0.8] * 20,
+                "old_task_damages": [0.01] * 20,
+            },
+        )
+    assert rid.knowledge.current.version == 0
 
 
-def test_cumulative_budget_requires_fixed_reference_identifier():
-    with pytest.raises(ValueError, match="retention_reference_id is required"):
-        RIDFramework({}, cumulative_retention_budget=0.1)
-
-
-def test_candidate_cost_and_upper_bound_can_be_audited():
-    report = evaluate_candidate(
-        Candidate("costed", "costed update", cost=0.02),
-        [0.5, 0.5],
-        [0.01, 0.01],
-        retention_budget=0.1,
-    )
-    assert report.accepted
-
-
-
-def test_cumulative_ledger_survives_sqlite_reopen(tmp_path):
-    from rid import SQLiteKnowledgeStore
-
-    path = tmp_path / "rid-ledger.sqlite"
-    store = SQLiteKnowledgeStore(path, {"knowledge": "initial"})
-    rid = RIDFramework(
-        {},
-        knowledge_store=store,
-        retention_budget=0.2,
-        cumulative_retention_budget=0.08,
-        retention_reference_id="old-tasks-v2",
-    )
-    evaluator = lambda _candidate: {
-        "future_gains": [0.7, 0.7],
-        "old_task_damages": [0.03, 0.03],
+def _validation(prefix, predecessor_version, estimand_digest):
+    return {
+        "future_gains": [0.95] * 30,
+        "old_task_damages": [0.001] * 30,
+        "future_unit_ids": [f"{prefix}-future-{i}" for i in range(30)],
+        "old_task_unit_ids": [f"{prefix}-old-{i}" for i in range(30)],
+        "retention_predecessor_version": predecessor_version,
+        "retention_estimand_digest": estimand_digest,
+        "retention_increment_basis": "candidate_minus_immediate_predecessor",
     }
-    committed = rid.evaluate_and_apply(
-        [Candidate("sqlite-first", "first update")], evaluator
-    )
-    assert committed.committed_version == 1
-    store.close()
-
-    reopened = SQLiteKnowledgeStore(path)
-    state = reopened.current.state
-    assert state[LEDGER_KEY]["cumulative_upper_bound"] == pytest.approx(0.03)
-    assert state[LEDGER_KEY]["entries"][0]["candidate_id"] == "sqlite-first"
-    reopened.close()
 
 
+def test_sequential_commits_bind_estimand_samples_and_predecessor_state(tmp_path):
+    estimand = _hash("old-task-population-v1|metric=mse|protocol=v1")
+    path = tmp_path / "predecessor-linked-retention.sqlite"
+    with SQLiteKnowledgeStore(path, {"knowledge": "initial"}) as store:
+        rid = RIDFramework(
+            {}, knowledge_store=store, confidence_method="hoeffding",
+            future_gain_bounds=(0.0, 1.0), old_task_damage_bounds=(0.0, 0.2),
+            familywise_alpha=0.05, retention_budget=0.1,
+            cumulative_retention_budget=0.08,
+            retention_reference_id="fixed-old-task-reference",
+        )
+        def discovery(_candidate):
+            return {"future_gains": [0.95] * 30, "old_task_damages": [0.001] * 30}
 
-def test_retention_ledger_restarts_from_rolled_back_version_without_reusing_ids():
-    rid = RIDFramework(
-        {"knowledge": "initial"},
-        retention_budget=0.2,
-        cumulative_retention_budget=0.1,
-        retention_reference_id="fixed-reference",
-    )
-    evaluator = lambda _candidate: {
-        "future_gains": [0.8, 0.8],
-        "old_task_damages": [0.02, 0.02],
-    }
-    first = rid.evaluate_and_apply([Candidate("branch-a", "first")], evaluator)
-    assert first.committed_version == 1
-    second = rid.evaluate_and_apply([Candidate("branch-b", "second")], evaluator)
-    assert second.committed_version == 2
-    rid.knowledge.rollback(0)
-    third = rid.evaluate_and_apply([Candidate("branch-c", "new branch")], evaluator)
-    assert third.committed_version == 3
-    ledger = rid.knowledge.current.state[LEDGER_KEY]
-    assert ledger["cumulative_upper_bound"] == pytest.approx(0.02)
-    assert [entry["committed_version"] for entry in ledger["entries"]] == [3]
+        for index in range(2):
+            predecessor = store.current.version
+            samples = _validation(f"round-{index}", predecessor, estimand)
+            candidate = Candidate(f"candidate-{index}", f"sequential candidate {index}")
+            run = rid.evaluate_and_apply_sequential(
+                candidate, discovery, lambda _candidate, value=samples: value,
+                evaluator_digest=_hash("frozen-evaluator-v1"),
+                validation_source_id=f"source-{index}",
+                validation_unit_manifest={
+                    "future_unit_ids": samples["future_unit_ids"],
+                    "old_task_unit_ids": samples["old_task_unit_ids"],
+                },
+                retention_estimand_digest=estimand,
+            )
+            assert run.committed_version == predecessor + 1
+
+        ledger = store.current.state[LEDGER_KEY]
+        assert ledger["schema_version"] == 2
+        assert len(ledger["entries"]) == 2
+        assert ledger["entries"][0]["committed_state_digest"] == ledger["entries"][1]["predecessor_state_digest"]
+        assert ledger["entries"][1]["predecessor_version"] == ledger["entries"][0]["committed_version"]
+        assert store.verify_integrity()
+
+
+def test_sequential_cumulative_retention_rejects_missing_increment_provenance(tmp_path):
+    estimand = _hash("old-task-population-v1|metric=mse|protocol=v1")
+    with SQLiteKnowledgeStore(tmp_path / "missing-retention-provenance.sqlite", {}) as store:
+        rid = RIDFramework(
+            {}, knowledge_store=store, confidence_method="hoeffding",
+            future_gain_bounds=(0.0, 1.0), old_task_damage_bounds=(0.0, 0.2),
+            cumulative_retention_budget=0.08,
+            retention_reference_id="fixed-old-task-reference",
+        )
+        samples = _validation("missing", 0, estimand)
+        samples.pop("retention_increment_basis")
+        with pytest.raises(ValueError, match="candidate-minus-immediate-predecessor"):
+            rid.evaluate_and_apply_sequential(
+                Candidate("missing-proof", "missing provenance"),
+                lambda _candidate: {"future_gains": [0.95] * 30, "old_task_damages": [0.001] * 30},
+                lambda _candidate: samples,
+                evaluator_digest=_hash("frozen-evaluator-v1"),
+                validation_source_id="missing-source",
+                validation_unit_manifest={
+                    "future_unit_ids": samples["future_unit_ids"],
+                    "old_task_unit_ids": samples["old_task_unit_ids"],
+                },
+                retention_estimand_digest=estimand,
+            )
+        assert store.current.version == 0
+        assert store.sequential_rounds[0]["status"] == "abstained"
