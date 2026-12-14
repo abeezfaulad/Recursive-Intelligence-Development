@@ -505,3 +505,28 @@ def test_locked_weak_registry_clear_is_synchronized_and_reusable():
 
     registry[second] = "reused"
     assert registry[second] == "reused"
+
+
+def test_independent_engines_publish_gradients_without_lost_updates():
+    workers = 16
+    rounds = 5
+
+    for _ in range(rounds):
+        barrier = Barrier(workers)
+
+        def publish(index):
+            engine = TensorEngine(256)
+            value = float(index + 1)
+            variable = engine.tensor([value], (), requires_grad=True)
+            squared = multiply(variable, variable)
+            loss = sum(squared)
+            loss.backward(retain_graph=True)
+            barrier.wait()
+            gradient = variable.grad
+            assert gradient is not None
+            return gradient.item()
+
+        with ThreadPoolExecutor(max_workers=workers) as executor:
+            gradients = list(executor.map(publish, range(workers)))
+
+        assert gradients == [2.0 * (index + 1) for index in range(workers)]
