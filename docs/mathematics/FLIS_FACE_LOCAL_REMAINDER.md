@@ -300,3 +300,21 @@ For this objective, the baseline derivatives have the analytic forms
 \quad W=\operatorname{diag}(p_r(0)(1-p_r(0))).
 \]
 The current approximation API does not yet derive or numerically certify those arrays from the raw dataset; callers must provide them and justify any omitted derivative-estimation error bounds. Consequently, this section closes the third-derivative-bound subproblem for affine-logit binary logistic loss only. It does not close general F-13, and the derivation and implementation still require independent mathematical review.
+
+
+## 12. Explicit separation of error components
+
+For every requested interaction, the result object exposes:
+
+- truncation_error_bounds: the selected FLIS Taylor remainder certificate;
+- derivative_estimation_error_bounds: propagation of the supplied gradient/Hessian error radii;
+- measurement_error_bounds: caller-supplied deterministic measurement radii;
+- distribution_shift_allowances: caller-supplied deterministic allowances, conditional on the shift bound being justified;
+- floating_point_enclosure_bounds: an upper bound on the additional enclosure caused by computing the interaction estimate and composing the deterministic components in binary64;
+- sampling_uncertainty_bounds: a separate statistical radius with an explicit confidence level, method, and provenance.
+
+The compatibility field absolute_error_bounds and the ordinary interval() are deterministic. They aggregate truncation, derivative-estimation, measurement, distribution-shift, and floating-point components. They intentionally exclude statistical sampling uncertainty. The separately named sampling_interval() adds the declared sampling radius to that deterministic interval and exposes the declared confidence level and method on the result object. Its coverage is conditional on the external sampling procedure and evidence being valid; the library does not create or certify that coverage.
+
+The floating-point enclosure is computed from exact rational representations of the binary64 inputs and the exact discrepancy between the stored second-order interaction estimate and its real-valued expression over those inputs. The deterministic component sum is then rounded upward. Internal truncation and derivative-component calculations already use outward-rounded component values; their conservative slack remains inside their respective component. The interval endpoints are also rounded outward. Error in how gradient/Hessian estimates were obtained belongs in the supplied derivative-estimation bounds, not in the floating-point enclosure.
+
+Measurement and distribution-shift maps default to zero only when the caller supplies no additional allowance. Non-zero values are assumptions that must be justified. Sampling radii cannot be supplied without a confidence level, method, and provenance. No output field should be described as a confidence interval unless the sampling procedure actually supports the stated coverage.

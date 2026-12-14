@@ -244,6 +244,96 @@ def test_local_only_mode_fails_closed_when_one_requested_interaction_lacks_a_cer
         )
 
 
+
+def test_error_components_remain_separate_and_sampling_interval_is_labeled():
+    from rid import audit_flis_approximation
+
+    certificate = FullFaceThirdDerivativeCertificate(
+        derivative_multi_index=(0, 1, 2),
+        face_coordinates=(0, 1, 2, 3),
+        bound=0.01,
+        norm="absolute_coordinate_partial",
+        proof_method="analytic",
+        provenance="error decomposition fixture",
+        verification_state="caller_asserted",
+    )
+    key_tuple = (0, 1, 2, 3)
+    result = approximate_flis_from_loss_derivatives(
+        [0.0] * 4,
+        [[0.0] * 4 for _ in range(4)],
+        third_derivative_bound=0.5,
+        subsets=[key_tuple],
+        full_face_third_derivative_certificates=[certificate],
+        measurement_error_bounds={key_tuple: 0.002},
+        sampling_uncertainty_bounds={key_tuple: 0.004},
+        sampling_confidence_level=0.95,
+        sampling_method="pre-registered independent-task bootstrap",
+        sampling_provenance="sampling protocol hash: 2c7e",
+        distribution_shift_allowances={key_tuple: 0.003},
+    )
+    key = frozenset(key_tuple)
+    assert result.truncation_error_bounds[key] == pytest.approx(0.02)
+    assert result.derivative_estimation_error_bounds[key] == 0.0
+    assert result.measurement_error_bounds[key] == 0.002
+    assert result.sampling_uncertainty_bounds[key] == 0.004
+    assert result.sampling_confidence_level == 0.95
+    assert result.sampling_method.startswith("pre-registered")
+    assert result.distribution_shift_allowances[key] == 0.003
+    assert result.floating_point_enclosure_bounds[key] >= 0.0
+    deterministic_lower, deterministic_upper = result.interval(key_tuple)
+    sampling_lower, sampling_upper = result.sampling_interval(key_tuple)
+    assert sampling_lower < deterministic_lower
+    assert sampling_upper > deterministic_upper
+    deterministic_components = (
+        result.truncation_error_bounds[key]
+        + result.derivative_estimation_error_bounds[key]
+        + result.measurement_error_bounds[key]
+        + result.distribution_shift_allowances[key]
+    )
+    assert result.absolute_error_bounds[key] >= deterministic_components
+    assert result.absolute_error_bounds[key] < (
+        deterministic_components + result.sampling_uncertainty_bounds[key]
+    )
+    report = audit_flis_approximation(result)
+    assert report["sampling_components_checked"] == 1
+    assert report["measurement_components_checked"] == 1
+    assert report["distribution_shift_components_checked"] == 1
+    assert report["floating_point_components_checked"] == 1
+
+
+def test_sampling_uncertainty_requires_confidence_method_and_provenance():
+    with pytest.raises(ValueError, match="sampling_confidence_level"):
+        approximate_flis_from_loss_derivatives(
+            [0.0],
+            [[0.0]],
+            third_derivative_bound=0.0,
+            subsets=[(0,)],
+            sampling_uncertainty_bounds={(0,): 0.1},
+        )
+
+
+def test_sampling_interval_is_unavailable_without_sampling_uncertainty():
+    result = approximate_flis_from_loss_derivatives(
+        [0.0],
+        [[0.0]],
+        third_derivative_bound=0.0,
+        subsets=[(0,)],
+    )
+    with pytest.raises(ValueError, match="no sampling uncertainty"):
+        result.sampling_interval((0,))
+
+
+def test_error_component_maps_reject_unrequested_interactions():
+    with pytest.raises(ValueError, match="not requested"):
+        approximate_flis_from_loss_derivatives(
+            [0.0, 0.0],
+            [[0.0, 0.0], [0.0, 0.0]],
+            third_derivative_bound=0.0,
+            subsets=[(0,)],
+            measurement_error_bounds={(1,): 0.1},
+        )
+
+
 def test_default_computes_only_singletons_and_pairs():
     result = approximate_flis_from_loss_derivatives(
         [0.0, 0.0, 0.0],

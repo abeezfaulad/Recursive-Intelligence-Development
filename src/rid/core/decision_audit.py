@@ -6,6 +6,7 @@ derivative bound, or the truth of external evidence.
 """
 from __future__ import annotations
 
+from fractions import Fraction
 from math import comb, isclose, isfinite
 from typing import Any
 
@@ -15,6 +16,8 @@ from rid.core.flis_approx import (
     FullFaceThirdDerivativeCertificate,
     _add_up,
     _best_full_face_certificate,
+    _compose_error_components,
+    _mul_up,
     _global_interaction_error_certificate,
     _up,
 )
@@ -138,6 +141,22 @@ def audit_flis_approximation(approximation: FLISApproximation, *,
         for j in range(i + 1, approximation.dimension):
             if not isclose(float(hessian_errors[i][j]), float(hessian_errors[j][i]), rel_tol=0.0, abs_tol=tol):
                 raise ValueError("Hessian error bounds must be symmetric")
+    baseline_gradient = tuple(float(value) for value in approximation.baseline_loss_gradient)
+    baseline_hessian = tuple(tuple(float(value) for value in row) for row in approximation.baseline_loss_hessian)
+    if len(baseline_gradient) != approximation.dimension:
+        raise ValueError("baseline loss-gradient dimension mismatch")
+    if len(baseline_hessian) != approximation.dimension or any(
+        len(row) != approximation.dimension for row in baseline_hessian
+    ):
+        raise ValueError("baseline loss-Hessian dimension mismatch")
+    if any(not isfinite(value) for value in baseline_gradient) or any(
+        not isfinite(value) for row in baseline_hessian for value in row
+    ):
+        raise ValueError("baseline loss derivatives must be finite")
+    for i in range(approximation.dimension):
+        for j in range(approximation.dimension):
+            if baseline_hessian[i][j] != baseline_hessian[j][i]:
+                raise ValueError("baseline loss-Hessian must be symmetric")
     interaction_keys = set(approximation.interactions)
     if interaction_keys != set(approximation.absolute_error_bounds):
         raise ValueError("interaction and error-bound keys differ")
@@ -150,6 +169,47 @@ def audit_flis_approximation(approximation: FLISApproximation, *,
     full_face_records = dict(approximation.full_face_certificates)
     if not set(full_face_records) <= interaction_keys:
         raise ValueError("full-face certificate keys contain an unknown interaction")
+    truncation_bounds = dict(approximation.truncation_error_bounds)
+    derivative_component_bounds = dict(approximation.derivative_estimation_error_bounds)
+    measurement_bounds = dict(approximation.measurement_error_bounds)
+    distribution_bounds = dict(approximation.distribution_shift_allowances)
+    floating_bounds = dict(approximation.floating_point_enclosure_bounds)
+    required_component_maps = {
+        "truncation": truncation_bounds,
+        "derivative-estimation": derivative_component_bounds,
+        "measurement": measurement_bounds,
+        "distribution-shift": distribution_bounds,
+        "floating-point": floating_bounds,
+    }
+    for label, component_map in required_component_maps.items():
+        if set(component_map) != interaction_keys:
+            raise ValueError(f"{label} component keys must match the requested interactions")
+        if any(not isfinite(float(value)) or float(value) < 0 for value in component_map.values()):
+            raise ValueError(f"{label} components must be finite and non-negative")
+    sampling_bounds = dict(approximation.sampling_uncertainty_bounds)
+    if not set(sampling_bounds) <= interaction_keys:
+        raise ValueError("sampling uncertainty keys contain an unrequested interaction")
+    if any(not isfinite(float(value)) or float(value) < 0 for value in sampling_bounds.values()):
+        raise ValueError("sampling uncertainty bounds must be finite and non-negative")
+    if sampling_bounds:
+        if approximation.sampling_confidence_level is None:
+            raise ValueError("sampling confidence level is required when sampling bounds are supplied")
+        try:
+            confidence_level = float(approximation.sampling_confidence_level)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError("sampling confidence level must be finite") from exc
+        if not isfinite(confidence_level) or not 0.0 < confidence_level < 1.0:
+            raise ValueError("sampling confidence level must lie strictly between zero and one")
+        if not isinstance(approximation.sampling_method, str) or not approximation.sampling_method.strip():
+            raise ValueError("sampling method provenance is required")
+        if not isinstance(approximation.sampling_provenance, str) or not approximation.sampling_provenance.strip():
+            raise ValueError("sampling evidence provenance is required")
+    elif any(value is not None for value in (
+        approximation.sampling_confidence_level,
+        approximation.sampling_method,
+        approximation.sampling_provenance,
+    )):
+        raise ValueError("sampling metadata requires sampling uncertainty bounds")
     checked = 0
     local_checked = 0
     global_checked = 0
@@ -165,6 +225,17 @@ def audit_flis_approximation(approximation: FLISApproximation, *,
         bound_value = float(approximation.absolute_error_bounds[subset])
         if not isfinite(estimate_value) or not isfinite(bound_value) or bound_value < 0:
             raise ValueError("interaction estimates and bounds must be finite; bounds non-negative")
+        members = tuple(sorted(subset))
+        if len(members) == 1:
+            index = members[0]
+            expected_estimate = -baseline_gradient[index] - 0.5 * baseline_hessian[index][index]
+        elif len(members) == 2:
+            left, right = members
+            expected_estimate = -baseline_hessian[left][right]
+        else:
+            expected_estimate = 0.0
+        if estimate_value != expected_estimate:
+            raise ValueError("FLIS estimate does not match the recorded baseline derivatives")
         order = len(subset)
         if m3 is None:
             expected_global = None
@@ -238,18 +309,46 @@ def audit_flis_approximation(approximation: FLISApproximation, *,
         members = tuple(sorted(subset))
         if len(members) == 1:
             i = members[0]
-            derivative_uncertainty = _add_up(float(gradient_errors[i]), _up(0.5 * float(hessian_errors[i][i])))
+            derivative_uncertainty = _add_up(float(gradient_errors[i]), _mul_up(0.5, float(hessian_errors[i][i])))
         elif len(members) == 2:
             i, j = members
             derivative_uncertainty = float(hessian_errors[i][j])
         else:
             derivative_uncertainty = 0.0
-        expected = _add_up(expected, derivative_uncertainty)
-        # A certificate is a one-sided claim: tolerance must never permit
-        # under-reporting the required deterministic error bound. Conservative
-        # overestimates are valid; underestimates are rejected exactly.
-        if bound_value < expected:
+        expected_truncation = expected
+        truncation_value = float(truncation_bounds[subset])
+        derivative_component_value = float(derivative_component_bounds[subset])
+        if truncation_value < expected_truncation:
+            raise ValueError(f"understated truncation error component for interaction {sorted(subset)}")
+        if derivative_component_value < derivative_uncertainty:
+            raise ValueError(f"understated derivative-estimation component for interaction {sorted(subset)}")
+        measurement_value = float(measurement_bounds[subset])
+        distribution_value = float(distribution_bounds[subset])
+        expected_aggregate, expected_floating = _compose_error_components(
+            members,
+            estimate_value,
+            truncation_value,
+            derivative_component_value,
+            measurement_value,
+            distribution_value,
+            baseline_gradient,
+            baseline_hessian,
+        )
+        floating_value = float(floating_bounds[subset])
+        minimum_taylor_radius = (
+            Fraction.from_float(expected_truncation)
+            + Fraction.from_float(derivative_uncertainty)
+        )
+        if Fraction.from_float(bound_value) < minimum_taylor_radius:
             raise ValueError(f"understated Taylor error bound for interaction {sorted(subset)}")
+        if floating_value != expected_floating:
+            raise ValueError(
+                f"floating-point enclosure does not match its components for interaction {sorted(subset)}"
+            )
+        if bound_value != expected_aggregate:
+            raise ValueError(
+                f"aggregate error bound does not match its components for interaction {sorted(subset)}"
+            )
         checked += 1
     return {
         "valid_internal_structure": True,
@@ -259,11 +358,19 @@ def audit_flis_approximation(approximation: FLISApproximation, *,
         "direct_ftc_certificates_checked": direct_ftc_checked,
         "face_local_certificates_checked": local_checked,
         "full_face_certificates_checked": full_face_checked,
+        "truncation_components_checked": checked,
+        "derivative_estimation_components_checked": checked,
+        "measurement_components_checked": checked,
+        "distribution_shift_components_checked": checked,
+        "floating_point_components_checked": checked,
+        "sampling_components_checked": len(sampling_bounds),
+        "sampling_confidence_level": approximation.sampling_confidence_level,
         "third_derivative_bound": m3,
         "taylor_order": approximation.taylor_order,
         "certified_bound_warning": (
-            "The audit recomputes the formula but cannot certify the truth of caller-supplied "
-            "global or face-local derivative bounds, or authenticate their review provenance."
+            "The audit recomputes the component formulas and numeric enclosure. It cannot certify "
+            "the truth of caller-supplied derivative/measurement/distribution bounds, authenticate "
+            "review or sampling provenance, or establish statistical coverage."
         ),
     }
 

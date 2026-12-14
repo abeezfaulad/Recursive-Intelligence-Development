@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from decimal import Decimal, ROUND_CEILING, localcontext
+from fractions import Fraction
 from itertools import combinations
 from math import comb, fsum, isfinite, ldexp, nextafter, inf
 from numbers import Real
@@ -85,11 +86,22 @@ class FLISApproximation:
     bound_methods: Mapping[frozenset[int], str] = field(default_factory=dict)
     face_local_error_bounds: Mapping[frozenset[int], float] = field(default_factory=dict)
     full_face_certificates: Mapping[frozenset[int], FullFaceThirdDerivativeCertificate] = field(default_factory=dict)
+    truncation_error_bounds: Mapping[frozenset[int], float] = field(default_factory=dict)
+    derivative_estimation_error_bounds: Mapping[frozenset[int], float] = field(default_factory=dict)
+    measurement_error_bounds: Mapping[frozenset[int], float] = field(default_factory=dict)
+    sampling_uncertainty_bounds: Mapping[frozenset[int], float] = field(default_factory=dict)
+    sampling_confidence_level: float | None = None
+    sampling_method: str | None = None
+    sampling_provenance: str | None = None
+    distribution_shift_allowances: Mapping[frozenset[int], float] = field(default_factory=dict)
+    floating_point_enclosure_bounds: Mapping[frozenset[int], float] = field(default_factory=dict)
+    baseline_loss_gradient: tuple[float, ...] = ()
+    baseline_loss_hessian: tuple[tuple[float, ...], ...] = ()
     gradient_error_bounds: tuple[float, ...] = ()
     hessian_error_bounds: tuple[tuple[float, ...], ...] = ()
 
     def interval(self, subset: Iterable[int]) -> tuple[float, float]:
-        """Return the conditional estimate ± remainder-bound interval."""
+        """Return the deterministic interval, excluding statistical sampling uncertainty."""
         key = frozenset(subset)
         if key not in self.interactions:
             raise KeyError(f"interaction {sorted(key)!r} was not requested")
@@ -102,6 +114,172 @@ class FLISApproximation:
             raise ValueError("FLIS interval exceeds finite numeric range")
         # Enclose the rounded endpoint arithmetic outwards by one representable step.
         return nextafter(lower_raw, -inf), nextafter(upper_raw, inf)
+
+
+    def sampling_interval(self, subset: Iterable[int]) -> tuple[float, float]:
+        """Return an interval with the declared sampling radius added.
+
+        The result's sampling_confidence_level, sampling_method, and
+        sampling_provenance describe the caller-supplied statistical radius.
+        Coverage is conditional on that external procedure being valid.
+        """
+        key = frozenset(subset)
+        if self.sampling_confidence_level is None:
+            raise ValueError("no sampling uncertainty procedure was supplied")
+        try:
+            confidence = _finite_float(
+                self.sampling_confidence_level, "sampling_confidence_level"
+            )
+        except ValueError as exc:
+            raise ValueError(
+                "sampling confidence, method, and provenance must be valid"
+            ) from exc
+        if (
+            not 0.0 < confidence < 1.0
+            or not isinstance(self.sampling_method, str)
+            or not self.sampling_method.strip()
+            or not isinstance(self.sampling_provenance, str)
+            or not self.sampling_provenance.strip()
+        ):
+            raise ValueError("sampling confidence, method, and provenance must be valid")
+        if key not in self.interactions:
+            raise KeyError(f"interaction {sorted(key)!r} was not requested")
+        if key not in self.sampling_uncertainty_bounds:
+            raise KeyError(f"no sampling uncertainty bound was supplied for {sorted(key)!r}")
+        estimate = _finite_float(self.interactions[key], "FLIS interaction estimate")
+        deterministic = _finite_float(self.absolute_error_bounds[key], "FLIS deterministic error bound")
+        sampling = _finite_float(self.sampling_uncertainty_bounds[key], "sampling uncertainty bound")
+        if deterministic < 0 or sampling < 0:
+            raise ValueError("interval radii must be non-negative")
+        radius = _fraction_to_float_up(
+            Fraction.from_float(deterministic) + Fraction.from_float(sampling),
+            "sampling interval radius",
+        )
+        lower_raw, upper_raw = estimate - radius, estimate + radius
+        if not isfinite(lower_raw) or not isfinite(upper_raw):
+            raise ValueError("sampling interval exceeds finite numeric range")
+        return nextafter(lower_raw, -inf), nextafter(upper_raw, inf)
+
+
+def _fraction_to_float_up(value: Fraction, name: str) -> float:
+    """Convert an exact non-negative fraction to the least safe binary64 upper bound."""
+    if value < 0:
+        raise ValueError(f"{name} must be non-negative")
+    try:
+        result = float(value)
+    except (OverflowError, ValueError) as exc:
+        raise ValueError(f"{name} exceeds finite binary64 range") from exc
+    if not isfinite(result):
+        raise ValueError(f"{name} exceeds finite binary64 range")
+    if Fraction.from_float(result) < value:
+        result = nextafter(result, inf)
+    if not isfinite(result):
+        raise ValueError(f"{name} exceeds finite binary64 range")
+    return result
+
+
+def _estimate_rounding_error(
+    members: tuple[int, ...],
+    estimate: float,
+    gradient: Sequence[float],
+    hessian: Sequence[Sequence[float]],
+) -> Fraction:
+    """Exact absolute rounding error of the second-order binary64 estimate."""
+    if len(members) == 1:
+        index = members[0]
+        exact = (
+            -Fraction.from_float(gradient[index])
+            - Fraction.from_float(hessian[index][index]) / 2
+        )
+    elif len(members) == 2:
+        left, right = members
+        exact = -Fraction.from_float(hessian[left][right])
+    else:
+        exact = Fraction(0)
+    return abs(Fraction.from_float(estimate) - exact)
+
+
+def _compose_error_components(
+    members: tuple[int, ...],
+    estimate: float,
+    truncation: float,
+    derivative_estimation: float,
+    measurement: float,
+    distribution_shift: float,
+    gradient: Sequence[float],
+    hessian: Sequence[Sequence[float]],
+) -> tuple[float, float]:
+    """Compose deterministic components and report numerical enclosure slack.
+
+    Component bounds are treated as exact binary64 upper bounds. The aggregate
+    is rounded upward from their exact rational sum plus the exact rounding
+    error in the interaction estimate. The second result bounds the aggregate's
+    excess over the four displayed deterministic components.
+    """
+    component_sum = sum(
+        (
+            Fraction.from_float(truncation),
+            Fraction.from_float(derivative_estimation),
+            Fraction.from_float(measurement),
+            Fraction.from_float(distribution_shift),
+        ),
+        Fraction(0),
+    )
+    estimate_error = _estimate_rounding_error(members, estimate, gradient, hessian)
+    unrounded_total = component_sum + estimate_error
+    first_total = _fraction_to_float_up(
+        unrounded_total,
+        "aggregate deterministic error bound",
+    )
+    aggregation_rounding = Fraction.from_float(first_total) - unrounded_total
+    floating_point = _fraction_to_float_up(
+        estimate_error + aggregation_rounding,
+        "floating-point enclosure bound",
+    )
+    total = _fraction_to_float_up(
+        component_sum + Fraction.from_float(floating_point),
+        "aggregate deterministic error bound",
+    )
+    return total, floating_point
+
+
+def _normalize_requested_component_bounds(
+    bounds: Mapping[Iterable[int], float] | None,
+    requested: Sequence[frozenset[int]],
+    dimension: int,
+    name: str,
+    *,
+    default_zero: bool,
+) -> Mapping[frozenset[int], float]:
+    normalized = {subset: 0.0 for subset in requested} if default_zero else {}
+    if bounds is None:
+        return MappingProxyType(normalized)
+    seen: set[frozenset[int]] = set()
+    requested_set = set(requested)
+    for raw_subset, raw_value in bounds.items():
+        try:
+            members = tuple(raw_subset)
+        except TypeError as exc:
+            raise ValueError(f"{name} keys must be intervention subsets") from exc
+        if not members:
+            raise ValueError(f"{name} keys must be non-empty intervention subsets")
+        if any(isinstance(i, bool) or not isinstance(i, int) for i in members):
+            raise ValueError(f"{name} subset indices must be integers")
+        subset = frozenset(members)
+        if len(subset) != len(members):
+            raise ValueError(f"{name} subset contains duplicate indices")
+        if any(i < 0 or i >= dimension for i in subset):
+            raise ValueError(f"{name} subset contains an out-of-range index")
+        if subset not in requested_set:
+            raise ValueError(f"{name} contains an interaction that was not requested")
+        if subset in seen:
+            raise ValueError(f"{name} contains duplicate interaction keys")
+        seen.add(subset)
+        value = _finite_float(raw_value, f"{name} value")
+        if value < 0:
+            raise ValueError(f"{name} values must be non-negative")
+        normalized[subset] = value
+    return MappingProxyType(normalized)
 
 
 def _up(value: float) -> float:
@@ -406,6 +584,12 @@ def approximate_flis_from_loss_derivatives(
     symmetry_tolerance: float = 1e-8,
     coordinatewise_third_derivative_bounds: Mapping[tuple[int, int, int], float] | None = None,
     full_face_third_derivative_certificates: Iterable[FullFaceThirdDerivativeCertificate] | None = None,
+    measurement_error_bounds: Mapping[Iterable[int], float] | None = None,
+    sampling_uncertainty_bounds: Mapping[Iterable[int], float] | None = None,
+    sampling_confidence_level: float | None = None,
+    sampling_method: str | None = None,
+    sampling_provenance: str | None = None,
+    distribution_shift_allowances: Mapping[Iterable[int], float] | None = None,
     gradient_error_bounds: Sequence[float] | None = None,
     hessian_error_bounds: Sequence[Sequence[float]] | None = None,
 ) -> FLISApproximation:
@@ -461,11 +645,24 @@ def approximate_flis_from_loss_derivatives(
     Optional gradient_error_bounds and hessian_error_bounds are deterministic
     absolute error bounds for the supplied derivative estimates. They are
     propagated into singleton and pair interaction bounds. If omitted, the
-    caller is asserting exact derivatives. Bounds must themselves be justified.
+    caller is asserting exact derivative inputs.
 
-    Floating-point bounds are rounded outward conservatively; this is not a
-    proof that caller-supplied derivative or third-derivative bounds are true.
-    The caller must justify all such bounds over their full domains.
+    measurement_error_bounds and distribution_shift_allowances are optional
+    deterministic absolute radii keyed by requested interaction. They are
+    included in the deterministic interval only under the caller's stated
+    assumptions. sampling_uncertainty_bounds are statistical radii kept
+    separate from that deterministic interval. They require a confidence
+    level, method, and provenance; sampling_interval() adds the radius to the
+    deterministic interval, with coverage conditional on the external method.
+
+    Result objects expose truncation, derivative-estimation, measurement,
+    distribution-shift, sampling, and floating-point components separately.
+    absolute_error_bounds aggregates the deterministic components only;
+    it does not include statistical sampling uncertainty. Floating-point
+    enclosure covers rounding of the interaction estimate and aggregate
+    composition; derivative-computation error must be included in the
+    derivative-estimation bounds. Bound truth and sampling coverage remain
+    caller obligations.
     """
     gradient, hessian = _normalize_derivatives(
         loss_gradient, loss_hessian, symmetry_tolerance
@@ -500,6 +697,30 @@ def approximate_flis_from_loss_derivatives(
         raise ValueError("third_derivative_bound must be non-negative")
 
     requested = _normalize_subsets(subsets, dimension)
+    measurement_bounds = _normalize_requested_component_bounds(
+        measurement_error_bounds, requested, dimension, "measurement_error_bounds",
+        default_zero=True,
+    )
+    distribution_bounds = _normalize_requested_component_bounds(
+        distribution_shift_allowances, requested, dimension, "distribution_shift_allowances",
+        default_zero=True,
+    )
+    sampling_bounds = _normalize_requested_component_bounds(
+        sampling_uncertainty_bounds, requested, dimension, "sampling_uncertainty_bounds",
+        default_zero=False,
+    )
+    if sampling_bounds:
+        sampling_level = _finite_float(sampling_confidence_level, "sampling_confidence_level")
+        if not 0.0 < sampling_level < 1.0:
+            raise ValueError("sampling_confidence_level must lie strictly between zero and one")
+        if not isinstance(sampling_method, str) or not sampling_method.strip():
+            raise ValueError("sampling_method must be a non-empty string when sampling bounds are supplied")
+        if not isinstance(sampling_provenance, str) or not sampling_provenance.strip():
+            raise ValueError("sampling_provenance must be a non-empty string when sampling bounds are supplied")
+    else:
+        if sampling_confidence_level is not None or sampling_method is not None or sampling_provenance is not None:
+            raise ValueError("sampling metadata requires at least one sampling_uncertainty_bound")
+        sampling_level = None
     local_bounds = _normalize_coordinatewise_third_derivative_bounds(
         coordinatewise_third_derivative_bounds, dimension
     )
@@ -511,6 +732,9 @@ def approximate_flis_from_loss_derivatives(
     bound_methods: dict[frozenset[int], str] = {}
     face_local_error_bounds: dict[frozenset[int], float] = {}
     selected_full_face_certificates: dict[frozenset[int], FullFaceThirdDerivativeCertificate] = {}
+    truncation_errors: dict[frozenset[int], float] = {}
+    derivative_estimation_errors: dict[frozenset[int], float] = {}
+    floating_point_enclosures: dict[frozenset[int], float] = {}
 
     for subset in requested:
         members = tuple(sorted(subset))
@@ -566,7 +790,20 @@ def approximate_flis_from_loss_derivatives(
             derivative_uncertainty = hessian_errors[i][j]
         else:
             derivative_uncertainty = 0.0
-        bounds[subset] = _add_up(truncation_bound, derivative_uncertainty)
+        truncation_errors[subset] = truncation_bound
+        derivative_estimation_errors[subset] = derivative_uncertainty
+        total_bound, floating_point_bound = _compose_error_components(
+            members,
+            estimate,
+            truncation_bound,
+            derivative_uncertainty,
+            measurement_bounds[subset],
+            distribution_bounds[subset],
+            gradient,
+            hessian,
+        )
+        bounds[subset] = total_bound
+        floating_point_enclosures[subset] = floating_point_bound
 
     return FLISApproximation(
         dimension=dimension,
@@ -576,6 +813,17 @@ def approximate_flis_from_loss_derivatives(
         bound_methods=MappingProxyType(bound_methods),
         face_local_error_bounds=MappingProxyType(face_local_error_bounds),
         full_face_certificates=MappingProxyType(selected_full_face_certificates),
+        truncation_error_bounds=MappingProxyType(truncation_errors),
+        derivative_estimation_error_bounds=MappingProxyType(derivative_estimation_errors),
+        measurement_error_bounds=measurement_bounds,
+        sampling_uncertainty_bounds=sampling_bounds,
+        sampling_confidence_level=sampling_level,
+        sampling_method=sampling_method,
+        sampling_provenance=sampling_provenance,
+        distribution_shift_allowances=distribution_bounds,
+        floating_point_enclosure_bounds=MappingProxyType(floating_point_enclosures),
+        baseline_loss_gradient=gradient,
+        baseline_loss_hessian=hessian,
         gradient_error_bounds=gradient_errors,
         hessian_error_bounds=hessian_errors,
     )
