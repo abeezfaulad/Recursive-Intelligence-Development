@@ -10,7 +10,12 @@ from math import comb, isclose, isfinite
 from typing import Any
 
 from rid.core.evaluation import CandidateEvaluation
-from rid.core.flis_approx import FLISApproximation, _add_up, _interaction_error_bound, _up
+from rid.core.flis_approx import (
+    FLISApproximation,
+    _add_up,
+    _global_interaction_error_certificate,
+    _up,
+)
 
 
 def explain_candidate_evaluation(evaluation: CandidateEvaluation, *,
@@ -142,6 +147,7 @@ def audit_flis_approximation(approximation: FLISApproximation, *,
     checked = 0
     local_checked = 0
     global_checked = 0
+    direct_ftc_checked = 0
     for subset, estimate in approximation.interactions.items():
         if not isinstance(subset, frozenset) or not subset or any(
             isinstance(index, bool) or not isinstance(index, int)
@@ -153,9 +159,11 @@ def audit_flis_approximation(approximation: FLISApproximation, *,
         if not isfinite(estimate_value) or not isfinite(bound_value) or bound_value < 0:
             raise ValueError("interaction estimates and bounds must be finite; bounds non-negative")
         order = len(subset)
-        expected_global = _interaction_error_bound(order, m3)
-        method = methods.get(subset, "global_operator_norm_taylor")
+        expected_global, expected_global_method = _global_interaction_error_certificate(order, m3)
+        method = methods.get(subset, expected_global_method)
         if method == "global_operator_norm_taylor":
+            if expected_global_method != method:
+                raise ValueError("certificate provenance selects a looser global bound")
             if subset in local_bounds:
                 local_value = float(local_bounds[subset])
                 if not isfinite(local_value) or local_value < 0:
@@ -164,6 +172,16 @@ def audit_flis_approximation(approximation: FLISApproximation, *,
                     raise ValueError("certificate provenance selects a looser global bound")
             expected = expected_global
             global_checked += 1
+        elif method == "global_operator_norm_direct_ftc":
+            if expected_global_method != method:
+                raise ValueError("certificate provenance selects a looser global bound")
+            if subset in local_bounds:
+                local_value = float(local_bounds[subset])
+                if not isfinite(local_value) or local_value < 0:
+                    raise ValueError("face-local error bounds must be finite and non-negative")
+                if local_value <= expected_global:
+                    raise ValueError("certificate provenance selects a looser global bound")
+            direct_ftc_checked += 1
         elif method == "face_local_third_partial":
             if subset not in local_bounds or order > 3:
                 raise ValueError("face-local certificate provenance is incomplete")
@@ -197,6 +215,7 @@ def audit_flis_approximation(approximation: FLISApproximation, *,
         "dimension": approximation.dimension,
         "interactions_checked": checked,
         "global_certificates_checked": global_checked,
+        "direct_ftc_certificates_checked": direct_ftc_checked,
         "face_local_certificates_checked": local_checked,
         "third_derivative_bound": m3,
         "taylor_order": approximation.taylor_order,
