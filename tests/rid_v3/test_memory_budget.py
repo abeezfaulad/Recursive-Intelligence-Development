@@ -13,6 +13,12 @@ def test_reservation_is_pending_until_committed():
     assert budget.snapshot()["pending"] == 24
     with pytest.raises(AttributeError):
         token.size_bytes = 1000
+    with pytest.raises(AttributeError, match="managed internally"):
+        token._size_bytes = 1000
+    with pytest.raises(AttributeError, match="managed internally"):
+        token._state = "released"
+    with pytest.raises(AttributeError, match="managed internally"):
+        token._budget = MemoryBudget(1000)
     token.commit(AllocationCategory.PERSISTENT)
     snapshot = budget.snapshot()
     assert token.state == "committed"
