@@ -355,8 +355,10 @@ def _accumulate_backward(
             else:
                 next_nodes = _NODES
                 next_freed = _FREED
-            # Registry readers and writers take _REGISTRY_LOCK, so these
-            # reference swaps become visible as one logical publication.
+            # Registry readers and writers take _REGISTRY_LOCK, so they cannot observe
+            # intermediate stores. The three global stores are not indivisible
+            # against asynchronous interruption; that case is excluded by the
+            # documented exception-safety contract.
             _GRADIENTS, _NODES, _FREED = next_gradients, next_nodes, next_freed
             next_gradients = None
             next_nodes = None
