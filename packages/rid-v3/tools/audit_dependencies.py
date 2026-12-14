@@ -47,33 +47,42 @@ class _RuntimeImportVisitor(ast.NodeVisitor):
             return names
         return set()
 
+    def _import_module_kind(self, expression: ast.expr) -> str | None:
+        if isinstance(expression, ast.Name):
+            if expression.id in self.importlib_modules:
+                return "importlib"
+            if expression.id in self.builtins_modules:
+                return "builtins"
+        if isinstance(expression, ast.Call) and self._is_dynamic_callable(expression.func):
+            argument = self._dynamic_import_argument(expression)
+            if isinstance(argument, ast.Constant) and isinstance(argument.value, str):
+                root = argument.value.split(".", 1)[0]
+                if root in {"importlib", "builtins"}:
+                    return root
+        return None
+
     def _is_dynamic_callable(self, expression: ast.expr) -> bool:
         if isinstance(expression, ast.Name):
             return expression.id in self.dynamic_functions
-        if isinstance(expression, ast.Attribute) and isinstance(expression.value, ast.Name):
+        if isinstance(expression, ast.Attribute):
+            kind = self._import_module_kind(expression.value)
             return (
-                expression.attr == "import_module"
-                and expression.value.id in self.importlib_modules
+                expression.attr == "import_module" and kind == "importlib"
             ) or (
-                expression.attr == "__import__"
-                and expression.value.id in self.builtins_modules
+                expression.attr == "__import__" and kind == "builtins"
             )
         if isinstance(expression, ast.Call) and isinstance(expression.func, ast.Name):
-            # getattr(importlib_alias, "import_module") and
-            # getattr(builtins_alias, "__import__") are common reflective aliases.
+            # getattr(importlib_alias, "import_module") and aliases obtained
+            # through __import__("importlib") are recognized as import functions.
             if expression.func.id == "getattr" and len(expression.args) >= 2:
                 owner, attribute = expression.args[:2]
-                if isinstance(owner, ast.Name) and isinstance(attribute, ast.Constant):
-                    if (
-                        attribute.value == "import_module"
-                        and owner.id in self.importlib_modules
-                    ):
-                        return True
-                    if (
-                        attribute.value == "__import__"
-                        and owner.id in self.builtins_modules
-                    ):
-                        return True
+                kind = self._import_module_kind(owner)
+                if isinstance(attribute, ast.Constant):
+                    return (
+                        attribute.value == "import_module" and kind == "importlib"
+                    ) or (
+                        attribute.value == "__import__" and kind == "builtins"
+                    )
         return False
 
     @staticmethod
@@ -177,19 +186,19 @@ def _prime_aliases(visitor: _RuntimeImportVisitor, tree: ast.AST) -> None:
                 names = visitor._assigned_names(target)
                 if not names:
                     continue
-                if visitor._is_dynamic_callable(value):
+                module_kind = visitor._import_module_kind(value)
+                if module_kind == "importlib":
+                    before = len(visitor.importlib_modules)
+                    visitor.importlib_modules.update(names)
+                    changed |= len(visitor.importlib_modules) != before
+                elif module_kind == "builtins":
+                    before = len(visitor.builtins_modules)
+                    visitor.builtins_modules.update(names)
+                    changed |= len(visitor.builtins_modules) != before
+                elif visitor._is_dynamic_callable(value):
                     before = len(visitor.dynamic_functions)
                     visitor.dynamic_functions.update(names)
                     changed |= len(visitor.dynamic_functions) != before
-                elif isinstance(value, ast.Name):
-                    if value.id in visitor.importlib_modules:
-                        before = len(visitor.importlib_modules)
-                        visitor.importlib_modules.update(names)
-                        changed |= len(visitor.importlib_modules) != before
-                    if value.id in visitor.builtins_modules:
-                        before = len(visitor.builtins_modules)
-                        visitor.builtins_modules.update(names)
-                        changed |= len(visitor.builtins_modules) != before
 
 
 def _scan_source(source: str, filename: str = "<source>") -> tuple[set[str], list[str]]:
