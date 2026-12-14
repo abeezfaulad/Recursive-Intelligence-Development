@@ -8,6 +8,7 @@ from threading import Barrier
 
 import pytest
 
+from prototypes.rid_v3.memory import MemoryBudget
 from prototypes.rid_v3.ops import add, divide, dot, matmul, mean, multiply, negate, subtract, sum
 from prototypes.rid_v3.tensor import Tensor, TensorEngine, _Float64Workspace
 
@@ -786,3 +787,110 @@ def test_matmul_vjp_skips_buffer_for_frozen_left_parent():
     snapshot = engine.memory_snapshot()
     assert snapshot["temporary"] == 0
     assert snapshot["pending"] == 0
+
+
+def test_tensor_engine_and_storage_owner_cannot_be_replaced():
+    engine = TensorEngine(64)
+    original_budget = engine.memory_budget
+    original_lock = engine._autograd_lock
+
+    with pytest.raises(AttributeError, match="ownership fields are immutable"):
+        engine._memory_budget = MemoryBudget(128)
+    with pytest.raises(AttributeError, match="ownership fields are immutable"):
+        engine._autograd_lock = object()
+    with pytest.raises(AttributeError):
+        engine.extra_state = object()
+
+    tensor = engine.tensor([1.0], ())
+    allocation = tensor._allocation
+    original_storage = allocation.storage
+    original_reservation = allocation.reservation
+
+    with pytest.raises(AttributeError, match="ownership fields are immutable"):
+        allocation.storage = object()
+    with pytest.raises(AttributeError, match="ownership fields are immutable"):
+        allocation.engine = TensorEngine(128)
+    with pytest.raises(AttributeError, match="ownership fields are immutable"):
+        allocation.reservation = None
+
+    assert engine.memory_budget is original_budget
+    assert engine._autograd_lock is original_lock
+    assert allocation.storage is original_storage
+    assert allocation.reservation is original_reservation
+    assert tensor.engine is engine
+    assert engine.memory_snapshot()["persistent"] == 8
+
+
+def test_float64_workspace_ownership_fields_cannot_be_replaced():
+    engine = TensorEngine(32)
+    workspace = _Float64Workspace.from_values(engine, 2, [1.0, 2.0])
+    original_engine = workspace._engine
+    original_values = workspace._values
+    original_reservation = workspace._reservation
+
+    with pytest.raises(AttributeError, match="workspace ownership fields are immutable"):
+        workspace._engine = TensorEngine(64)
+    with pytest.raises(AttributeError, match="workspace ownership fields are immutable"):
+        workspace._values = object()
+    with pytest.raises(AttributeError, match="workspace ownership fields are immutable"):
+        workspace._reservation = None
+    with pytest.raises(AttributeError, match="workspace ownership fields are immutable"):
+        workspace._released = True
+
+    assert workspace._engine is original_engine
+    assert workspace._values is original_values
+    assert workspace._reservation is original_reservation
+    assert workspace[1] == 2.0
+    assert engine.memory_snapshot()["temporary"] == 16
+
+    workspace.release()
+    assert engine.memory_snapshot()["temporary"] == 0
+
+def test_legacy_tensor_path_without_engine_is_explicitly_unbudgeted():
+    engine = TensorEngine(8)
+    managed = engine.tensor([10.0], ())
+    legacy = Tensor.from_flat([2.0, 3.0], (2,), requires_grad=True)
+
+    loss = sum(multiply(legacy, legacy))
+    loss.backward()
+
+    assert managed.engine is engine
+    assert legacy.engine is None
+    assert loss.engine is None
+    assert legacy.grad.to_flat_list() == [4.0, 6.0]
+    snapshot = engine.memory_snapshot()
+    assert snapshot["persistent"] == 8
+    assert snapshot["autodiff"] == 0
+    assert snapshot["temporary"] == 0
+    assert snapshot["pending"] == 0
+
+def test_graph_finalization_failure_does_not_publish_partial_gradients(monkeypatch):
+    from prototypes.rid_v3 import autograd
+
+    engine = TensorEngine(256)
+    variable = engine.tensor([2.0], (), requires_grad=True)
+    squared = multiply(variable, variable)
+    loss = sum(squared)
+    original_nodes = autograd._NODES
+    original_freed = autograd._FREED
+    original_gradients = autograd._GRADIENTS
+
+    def fail_add(_self, _item):
+        raise MemoryError("injected graph finalization allocation failure")
+
+    monkeypatch.setattr(autograd._LockedWeakSet, "add", fail_add)
+    with pytest.raises(MemoryError, match="graph finalization"):
+        loss.backward()
+
+    assert autograd._NODES is original_nodes
+    assert autograd._FREED is original_freed
+    assert autograd._GRADIENTS is original_gradients
+    assert loss in autograd._NODES
+    assert variable.grad is None
+    snapshot = engine.memory_snapshot()
+    assert snapshot["temporary"] == 0
+    assert snapshot["pending"] == 0
+
+    monkeypatch.undo()
+    loss.backward()
+    assert variable.grad.item() == 4.0

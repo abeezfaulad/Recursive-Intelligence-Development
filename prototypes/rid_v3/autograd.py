@@ -115,6 +115,14 @@ class _LockedWeakSet:
     def __len__(self) -> int:
         return len(self._items)
 
+    def copy(self):
+        clone = type(self)(self._items._lock)
+        clone._items = self._items.copy()
+        return clone
+
+    def clear(self) -> None:
+        self._items.clear()
+
 
 @dataclass(frozen=True)
 class _Node:
@@ -224,7 +232,7 @@ def _accumulate_backward(
     retain_graph: bool,
 ) -> None:
     """Execute graph traversal and gradient publication, releasing all scratch buffers."""
-    global _GRADIENTS
+    global _GRADIENTS, _NODES, _FREED
     order: list[Tensor] = []
     visited: set[Tensor] = set()
     stack: list[tuple[Tensor, bool]] = [(output, False)]
@@ -232,6 +240,8 @@ def _accumulate_backward(
     contributions: tuple[_Float64Workspace, ...] = ()
     pending_gradients: dict[Tensor, Tensor] = {}
     next_gradients: _LockedWeakKeyDictionary[Tensor, Tensor] | None = None
+    next_nodes: _LockedWeakKeyDictionary[Tensor, _Node] | None = None
+    next_freed: _LockedWeakSet | None = None
 
     try:
         while stack:
@@ -321,26 +331,38 @@ def _accumulate_backward(
                         _allocation_category=AllocationCategory.AUTODIFF,
                     )
 
-        # Copy, update, and publication are one registry transaction so
-        # different engines cannot overwrite each other's gradient updates.
+        # Prepare gradient publication and graph finalization together.
+        # A failure while copying registries or marking graph nodes freed must
+        # not leave newly published gradients paired with a half-freed graph.
         with _REGISTRY_LOCK:
             next_gradients = _GRADIENTS.copy()
             next_gradients.update(pending_gradients)
-            _GRADIENTS = next_gradients
-            next_gradients = None
-
-        if not retain_graph:
-            with _REGISTRY_LOCK:
+            if not retain_graph:
+                next_nodes = _NODES.copy()
+                next_freed = _FREED.copy()
                 for tensor in order:
-                    if tensor in _NODES:
-                        _NODES.pop(tensor, None)
-                        _FREED.add(tensor)
+                    if tensor in next_nodes:
+                        next_nodes.pop(tensor, None)
+                        next_freed.add(tensor)
+            else:
+                next_nodes = _NODES
+                next_freed = _FREED
+            # Registry readers and writers take _REGISTRY_LOCK, so these
+            # reference swaps become visible as one logical publication.
+            _GRADIENTS, _NODES, _FREED = next_gradients, next_nodes, next_freed
+            next_gradients = None
+            next_nodes = None
+            next_freed = None
     except BaseException:
         # Drop every unpublished gradient immediately, including when callers
         # retain this exception's traceback.
         pending_gradients.clear()
         if next_gradients is not None:
             next_gradients.clear()
+        if next_nodes is not None and next_nodes is not _NODES:
+            next_nodes.clear()
+        if next_freed is not None and next_freed is not _FREED:
+            next_freed.clear()
         raise
     finally:
         # Explicit release is independent of Python finalizer timing and clears

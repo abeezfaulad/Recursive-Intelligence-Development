@@ -19,6 +19,13 @@ class AllocationCategory(str, Enum):
 class MemoryBudget:
     """Explicit budget for RID-managed payloads; not a process RSS limit."""
 
+    __slots__ = ("_limit", "_lock", "_used", "_peak_reserved_bytes")
+
+    def __setattr__(self, name: str, value: object) -> None:
+        if hasattr(self, name):
+            raise AttributeError("memory budget configuration fields are immutable")
+        object.__setattr__(self, name, value)
+
     def __init__(self, limit_bytes: int) -> None:
         if type(limit_bytes) is not int:
             raise TypeError("limit_bytes must be an integer")
@@ -50,8 +57,10 @@ class MemoryBudget:
                     f"{available} available"
                 )
             self._used["pending"] += size_bytes
-            self._peak_reserved_bytes = max(
-                self._peak_reserved_bytes, sum(self._used.values())
+            object.__setattr__(
+                self,
+                "_peak_reserved_bytes",
+                max(self._peak_reserved_bytes, sum(self._used.values())),
             )
         return token
 
