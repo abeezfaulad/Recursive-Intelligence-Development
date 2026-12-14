@@ -334,15 +334,16 @@ def audit_flis_approximation(approximation: FLISApproximation, *,
             baseline_hessian,
         )
         floating_value = float(floating_bounds[subset])
-        if floating_value < expected_floating:
-            raise ValueError(f"understated floating-point enclosure for interaction {sorted(subset)}")
-        if bound_value < expected_aggregate:
-            raise ValueError(f"understated aggregate error bound for interaction {sorted(subset)}")
-        # A certificate is a one-sided claim: tolerance must never permit
-        # under-reporting the required deterministic error bound. Conservative
-        # overestimates are valid; underestimates are rejected exactly.
-        if bound_value < expected:
+        if bound_value < _add_up(expected_truncation, derivative_uncertainty):
             raise ValueError(f"understated Taylor error bound for interaction {sorted(subset)}")
+        if floating_value != expected_floating:
+            raise ValueError(
+                f"floating-point enclosure does not match its components for interaction {sorted(subset)}"
+            )
+        if bound_value != expected_aggregate:
+            raise ValueError(
+                f"aggregate error bound does not match its components for interaction {sorted(subset)}"
+            )
         checked += 1
     return {
         "valid_internal_structure": True,
