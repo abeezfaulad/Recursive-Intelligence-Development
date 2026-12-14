@@ -149,6 +149,43 @@ def test_flis_audit_rejects_global_method_when_no_global_m3_was_supplied():
         audit_flis_approximation(forged)
 
 
+
+def test_flis_audit_rejects_understated_component_even_when_aggregate_is_large():
+    from types import MappingProxyType
+
+    result = approximate_flis_from_loss_derivatives(
+        [0.0],
+        [[0.0]],
+        third_derivative_bound=0.0,
+        subsets=[(0,)],
+        measurement_error_bounds={(0,): 0.1},
+    )
+    forged = replace(
+        result,
+        measurement_error_bounds=MappingProxyType({frozenset({0}): 0.0}),
+    )
+    with pytest.raises(ValueError, match="measurement component"):
+        audit_flis_approximation(forged)
+
+
+def test_flis_audit_rejects_understated_floating_point_component():
+    from types import MappingProxyType
+
+    result = approximate_flis_from_loss_derivatives(
+        [1.0e16],
+        [[1.0]],
+        third_derivative_bound=0.0,
+        subsets=[(0,)],
+    )
+    key = frozenset({0})
+    forged = replace(
+        result,
+        floating_point_enclosure_bounds=MappingProxyType({key: 0.0}),
+    )
+    with pytest.raises(ValueError, match="floating-point enclosure"):
+        audit_flis_approximation(forged)
+
+
 def test_flis_audit_rejects_forged_error_bound():
     from rid.core.flis_approx import FLISApproximation
     from types import MappingProxyType
