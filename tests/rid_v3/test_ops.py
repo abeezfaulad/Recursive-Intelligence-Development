@@ -321,3 +321,45 @@ def test_division_denominator_vjp_matches_exact_fraction_across_binary64_range(
         assert math.isfinite(actual)
         tolerance = 2.0 * max(math.ulp(expected), math.ulp(actual))
         assert abs(actual - expected) <= tolerance
+
+
+def test_division_denominator_vjp_matches_exact_reference_on_exponent_grid():
+    from fractions import Fraction
+    from prototypes.rid_v3.ops import _division_denominator_gradient
+
+    exponents = (-1074, -1022, -500, -1, 0, 500, 1023)
+    mantissas = (0.5, -0.75)
+    values = []
+    for exponent in exponents:
+        for mantissa in mantissas:
+            try:
+                value = math.ldexp(mantissa, exponent)
+            except OverflowError:
+                continue
+            if math.isfinite(value) and value != 0.0:
+                values.append(value)
+
+    assert any(abs(value) == math.ulp(0.0) for value in values)
+    for upstream in values:
+        for numerator in values:
+            for denominator in values:
+                exact = -(
+                    Fraction.from_float(upstream)
+                    * Fraction.from_float(numerator)
+                    / (Fraction.from_float(denominator) ** 2)
+                )
+                try:
+                    expected = float(exact)
+                except OverflowError:
+                    expected = -math.inf if exact < 0 else math.inf
+                actual = _division_denominator_gradient(
+                    upstream, numerator, denominator
+                )
+                if math.isinf(expected):
+                    assert math.isinf(actual)
+                    assert math.copysign(1.0, actual) == math.copysign(1.0, expected)
+                elif expected == 0.0:
+                    assert abs(actual) <= math.ulp(0.0)
+                else:
+                    assert math.isfinite(actual)
+                    assert abs(actual - expected) <= math.ulp(expected)
