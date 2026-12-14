@@ -195,10 +195,13 @@ class SQLiteKnowledgeStore:
         # but the incomplete constructor must still release its SQLite handle.
         try:
             # Two constructors can both commit their serialized migrations and
-            # then race while changing the persistent journal mode. SQLite may
-            # return SQLITE_BUSY/SQLITE_LOCKED immediately for this PRAGMA even
-            # though the connection has a busy timeout. Retry only that lock
-            # class; never hide unrelated setup failures.
+            # then race while changing the persistent journal mode. Retry only
+            # SQLITE_BUSY/SQLITE_LOCKED; numeric result codes are authoritative
+            # when available, and message matching is a compatibility fallback.
+            # The Python retry deadline bounds retries/sleeps, not an in-flight
+            # SQLite call: the connection's 30-second busy timeout can let the
+            # final call overrun that deadline. This is a bounded best-effort
+            # retry window, not a strict 30-second total constructor SLA.
             deadline = time.monotonic() + _WAL_MODE_RETRY_TIMEOUT_SECONDS
             while True:
                 try:
