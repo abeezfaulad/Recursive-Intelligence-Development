@@ -251,3 +251,24 @@ def test_retention_cumulative_sum_rounds_up_and_remaining_budget_rounds_down():
     assert __import__("decimal").Decimal.from_float(ledger["cumulative_upper_bound"]) >= exact_sum
     exact_remaining = __import__("decimal").Decimal.from_float(1.0) - __import__("decimal").Decimal.from_float(ledger["cumulative_upper_bound"])
     assert __import__("decimal").Decimal.from_float(ledger["remaining_budget"]) <= exact_remaining
+
+
+def test_paired_retention_difference_is_rounded_up_for_one_sided_ucb():
+    from fractions import Fraction
+
+    samples = {
+        "future_gains": [0.5],
+        "future_unit_ids": ["future-1"],
+        "old_task_unit_ids": ["old-1"],
+        "retention_pair_unit_ids": ["old-1"],
+        "retention_candidate_losses": [0.3],
+        "retention_predecessor_losses": [0.2],
+        "retention_predecessor_version": 0,
+    }
+    gains, damages, _units = RIDFramework._sequential_sample_units(
+        samples, require_retention_pairs=True
+    )
+    exact_difference = Fraction.from_float(0.3) - Fraction.from_float(0.2)
+    assert gains == (0.5,)
+    assert Fraction.from_float(damages[0]) >= exact_difference
+    assert damages[0] > 0.3 - 0.2
