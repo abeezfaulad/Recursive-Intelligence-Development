@@ -137,13 +137,13 @@ def test_looser_full_target_face_certificate_does_not_replace_global_direct_boun
 
 
 def test_rejects_invalid_full_target_face_third_derivative_certificates():
-    base = ([0.0] * 4, [[0.0] * 4 for _ in range(4)])
+    base = ([0.0] * 5, [[0.0] * 5 for _ in range(5)])
     invalid = [
         ({((0, 1, 2), (0, 1, 2)): 0.1}, "at least four"),
-        ({((0, 1, 2, 4), (0, 1, 2)): 0.1}, "out of range"),
+        ({((0, 1, 2, 5), (0, 1, 2)): 0.1}, "out of range"),
         ({((0, 1, 2, 3), (0, 1, 1)): 0.1}, "three distinct"),
-        ({((0, 1, 2, 3), (0, 1, 4)): 0.1}, "out of range"),
-        ({((0, 1, 2, 3), (0, 1, 4)): 0.1}, "out of range"),
+        ({((0, 1, 2, 3), (0, 1, 5)): 0.1}, "out of range"),
+        ({((0, 1, 2, 3), (0, 1, 4)): 0.1}, "contained"),
         ({((0, 1, 2, 3), (0, 1, 2)): -0.1}, "non-negative"),
         ({
             ((0, 1, 2, 3), (0, 1, 2)): 0.1,
