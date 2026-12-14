@@ -57,6 +57,20 @@ def test_flis_audit_recomputes_conditional_taylor_bound():
     assert "cannot certify" in report["certified_bound_warning"]
 
 
+
+def test_flis_audit_recomputes_direct_ftc_certificate():
+    approximation = approximate_flis_from_loss_derivatives(
+        [0.0] * 4,
+        [[0.0] * 4 for _ in range(4)],
+        third_derivative_bound=0.05,
+        subsets=[(0, 1, 2, 3)],
+    )
+    report = audit_flis_approximation(approximation)
+    assert report["valid_internal_structure"] is True
+    assert report["direct_ftc_certificates_checked"] == 1
+    assert report["global_certificates_checked"] == 0
+
+
 def test_flis_audit_rejects_forged_error_bound():
     from rid.core.flis_approx import FLISApproximation
     from types import MappingProxyType
