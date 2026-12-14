@@ -819,3 +819,29 @@ def test_tensor_engine_and_storage_owner_cannot_be_replaced():
     assert allocation.reservation is original_reservation
     assert tensor.engine is engine
     assert engine.memory_snapshot()["persistent"] == 8
+
+
+def test_float64_workspace_ownership_fields_cannot_be_replaced():
+    engine = TensorEngine(32)
+    workspace = _Float64Workspace.from_values(engine, 2, [1.0, 2.0])
+    original_engine = workspace._engine
+    original_values = workspace._values
+    original_reservation = workspace._reservation
+
+    with pytest.raises(AttributeError, match="workspace ownership fields are immutable"):
+        workspace._engine = TensorEngine(64)
+    with pytest.raises(AttributeError, match="workspace ownership fields are immutable"):
+        workspace._values = object()
+    with pytest.raises(AttributeError, match="workspace ownership fields are immutable"):
+        workspace._reservation = None
+    with pytest.raises(AttributeError, match="workspace ownership fields are immutable"):
+        workspace._released = True
+
+    assert workspace._engine is original_engine
+    assert workspace._values is original_values
+    assert workspace._reservation is original_reservation
+    assert workspace[1] == 2.0
+    assert engine.memory_snapshot()["temporary"] == 16
+
+    workspace.release()
+    assert engine.memory_snapshot()["temporary"] == 0
