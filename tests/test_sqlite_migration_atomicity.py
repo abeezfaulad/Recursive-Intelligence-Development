@@ -1002,10 +1002,11 @@ def test_wal_lock_classifier_prefers_numeric_sqlite_error_codes():
 
 
 def test_wal_lock_classifier_uses_message_only_without_numeric_code():
-    unavailable_code = sqlite3.OperationalError("database is locked")
-    assert not hasattr(unavailable_code, "sqlite_errorcode") or (
-        sqlite_store_module._is_sqlite_lock_error(unavailable_code)
-    )
+    class LegacyOperationalError:
+        def __str__(self):
+            return "database is locked"
+
+    assert sqlite_store_module._is_sqlite_lock_error(LegacyOperationalError())
 
 
 def test_wal_retry_deadline_exhaustion_closes_connection(
