@@ -86,7 +86,7 @@ jobs:
           distribution = metadata.distribution("rid-v3-core")
           assert distribution.requires is None
           root = pathlib.Path(rid_v3.__file__).resolve().parent
-          expected = {"__init__.py", "tensor.py", "ops.py", "autograd.py", "storage.py", "__pycache__"}
+          expected = {"__init__.py", "tensor.py", "ops.py", "autograd.py", "storage.py", "memory.py", "__pycache__"}
           actual = {p.name for p in root.iterdir()}
           assert actual <= expected, actual - expected
           engine = TensorEngine(256)
