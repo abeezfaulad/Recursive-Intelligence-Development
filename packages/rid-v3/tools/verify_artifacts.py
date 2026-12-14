@@ -8,12 +8,12 @@ import zipfile
 
 PACKAGE_FILES = {
     "rid_v3/__init__.py", "rid_v3/tensor.py", "rid_v3/ops.py",
-    "rid_v3/autograd.py", "rid_v3/storage.py",
+    "rid_v3/autograd.py", "rid_v3/storage.py", "rid_v3/memory.py",
 }
 SDIST_FILES = {
     "LICENSE", "PKG-INFO", "README.md", "pyproject.toml", "setup.cfg",
     "src/rid_v3/__init__.py", "src/rid_v3/tensor.py", "src/rid_v3/ops.py",
-    "src/rid_v3/autograd.py", "src/rid_v3/storage.py",
+    "src/rid_v3/autograd.py", "src/rid_v3/storage.py", "src/rid_v3/memory.py",
     "src/rid_v3_core.egg-info/PKG-INFO",
     "src/rid_v3_core.egg-info/SOURCES.txt",
     "src/rid_v3_core.egg-info/dependency_links.txt",

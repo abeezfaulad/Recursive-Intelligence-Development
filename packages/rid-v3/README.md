@@ -4,12 +4,21 @@ This directory builds a **separate, experimental Python distribution** named
 `rid-v3-core`, importing as `rid_v3`. It does not modify the root RIDPy V2
 manifest, package namespace, extras, or release configuration.
 
-## Scope
+## Scope and public API
 
-The package currently contains a dense owning CPU float64 tensor prototype,
-selected arithmetic/reduction/dot/matmul operations, and first-order reverse-mode
-autodiff. It is not a complete RID V3 runtime, production library, validated
-scientific result, or stable public API.
+The distribution packages the current V3 CPU prototype layers:
+
+- `Tensor`, `TensorEngine`, and float64 storage.
+- `MemoryBudget`, `Reservation`, and allocation categories for persistent,
+  autodiff, and temporary payload reservations.
+- Elementwise arithmetic, reductions, dot, and rank-two matrix multiplication.
+- First-order reverse-mode autodiff with engine-scoped synchronization and
+  explicit workspace release.
+
+The public import surface is exported from `rid_v3`. The package is not a
+complete RID V3 runtime, production library, validated scientific result, or
+stable public API. Higher-order autodiff, forward-mode autodiff, accelerator
+backends, and broad tensor semantics are not included.
 
 The runtime dependency set is intentionally empty and uses only the Python
 standard library. No optional or development dependencies are declared by the
@@ -48,11 +57,17 @@ arbitrary Python code execution or deliberate reflective bypasses.
 
 ## Memory and numerical limitations
 
-The tensor allocation ceiling bounds one tensor's packed payload; it is not
-an aggregate process memory limit. Intermediate Python lists, autograd graph
-objects, allocator overhead, and interpreter memory are outside that ceiling.
+Engine-owned tensors reserve their packed float64 payload and engine-managed
+autodiff/workspace payloads against one shared logical budget. The legacy
+`Tensor.from_flat(..., engine=None)` path remains deliberately unbudgeted.
+The budget does not measure process RSS, Python object/graph overhead,
+allocator capacity/header overhead, or interpreter memory. The single-tensor
+ceiling is also retained as a local allocation guard.
+
 Float64 operations follow Python's binary64 behavior; this prototype does not
-provide arbitrary-precision arithmetic or a formal error bound.
+provide arbitrary-precision arithmetic or a formal error bound. Ordinary
+ownership-reference reassignment is guarded, but that is an integrity
+safeguard rather than a security boundary.
 
 The package is a distribution experiment for Phase 0. Do not publish it or
 describe it as a complete RID V3 runtime without the remaining review gates.

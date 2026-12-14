@@ -82,24 +82,33 @@ jobs:
           sys.meta_path.insert(0, ForbiddenFinder())
 
           import rid_v3
-          from rid_v3 import Tensor, add, sum
+          from rid_v3 import Tensor, TensorEngine, add, sum
           distribution = metadata.distribution("rid-v3-core")
           assert distribution.requires is None
           root = pathlib.Path(rid_v3.__file__).resolve().parent
           expected = {"__init__.py", "tensor.py", "ops.py", "autograd.py", "storage.py", "__pycache__"}
           actual = {p.name for p in root.iterdir()}
           assert actual <= expected, actual - expected
-          x = Tensor.from_flat([2.0, 3.0], (2,), requires_grad=True)
+          engine = TensorEngine(256)
+          x = engine.tensor([2.0, 3.0], (2,), requires_grad=True)
           loss = sum(add(x, x))
           loss.backward()
           assert x.grad.to_flat_list() == [2.0, 2.0]
+          snapshot = engine.memory_snapshot()
+          assert snapshot["persistent"] == 40
+          assert snapshot["temporary"] == 0
+          assert snapshot["pending"] == 0
+          legacy = Tensor.from_flat([3.0], (), requires_grad=True)
+          sum(legacy).backward()
+          assert legacy.engine is None
+          assert engine.memory_snapshot()["persistent"] == 40
           try:
               original_import_module("numpy")
           except AssertionError:
               pass
           else:
               raise AssertionError("runtime import guard did not reject numpy")
-          print("isolated import, exact package boundary, runtime dependency metadata, dynamic import guards, and autodiff smoke test passed")
+          print("isolated import, engine budget, legacy unbudgeted path, exact package boundary, dynamic import guards, and autodiff smoke test passed")
           PY
       - name: Upload distribution, SBOM, and audit evidence
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

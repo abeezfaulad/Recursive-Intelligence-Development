@@ -6,12 +6,14 @@ The first contract supports dense, contiguous, owning float64 tensors only.
 
 from __future__ import annotations
 
+import array
 import sys
 from collections.abc import Iterable
 from enum import Enum
 from itertools import islice
-from weakref import WeakKeyDictionary
+from threading import RLock
 
+from .memory import AllocationCategory, MemoryBudget, Reservation
 from .storage import ArrayStorage
 
 
@@ -91,17 +93,217 @@ class DType(str, Enum):
     FLOAT64 = "float64"
 
 
-# Storage is deliberately kept out of each Tensor instance. The weak-key map
-# ties the allocation lifetime to its descriptor without exposing a mutable
-# buffer through tensor attributes. This is encapsulation, not a security
-# boundary against hostile Python introspection.
-_STORAGE: WeakKeyDictionary[Tensor, ArrayStorage]
+class TensorEngine:
+    """Explicit owner for tensors and their aggregate engine-managed payload budget."""
+
+    __slots__ = ("_memory_budget", "_autograd_lock")
+
+    def __setattr__(self, name: str, value: object) -> None:
+        if hasattr(self, name):
+            raise AttributeError("TensorEngine ownership fields are immutable")
+        object.__setattr__(self, name, value)
+
+    def __init__(self, memory_limit_bytes: int) -> None:
+        self._memory_budget = MemoryBudget(memory_limit_bytes)
+        # Serializes graph/gradient mutations for this engine while allowing
+        # unrelated engines to run backward concurrently.
+        self._autograd_lock = RLock()
+
+    @property
+    def memory_budget(self) -> MemoryBudget:
+        return self._memory_budget
+
+    def memory_snapshot(self) -> dict[str, int]:
+        """Return a synchronized snapshot of this engine's managed payload budget."""
+        return self._memory_budget.snapshot()
+
+    def tensor(
+        self,
+        values: Iterable[float],
+        shape: Iterable[int],
+        *,
+        requires_grad: bool = False,
+    ) -> Tensor:
+        """Construct an owning tensor under this engine's shared memory budget."""
+        return Tensor.from_flat(values, shape, requires_grad=requires_grad, engine=self)
+
+
+class _Float64Workspace:
+    """Internal packed float64 scratch buffer with temporary-budget ownership."""
+
+    __slots__ = ("_values", "_engine", "_reservation", "_released")
+
+    def __setattr__(self, name: str, value: object) -> None:
+        if hasattr(self, name):
+            raise AttributeError("workspace ownership fields are immutable")
+        object.__setattr__(self, name, value)
+
+    def __init__(
+        self,
+        engine: TensorEngine | None,
+        size: int,
+        *,
+        values: Iterable[float] | None = None,
+        fill: float = 0.0,
+    ) -> None:
+        if engine is not None and not isinstance(engine, TensorEngine):
+            raise TypeError("workspace engine must be a TensorEngine or None")
+        info = sys.float_info
+        if (
+            array.array("d").itemsize != _FLOAT64_BYTES
+            or info.radix != 2
+            or info.mant_dig != 53
+            or info.max_exp != 1024
+            or info.min_exp != -1021
+        ):
+            raise RuntimeError(
+                "workspace array('d') and Python float must satisfy IEEE-754 binary64"
+            )
+        if type(size) is not int:
+            raise TypeError("workspace size must be an integer")
+        if size < 0:
+            raise ValueError("workspace size must be non-negative")
+        if values is not None and fill != 0.0:
+            raise ValueError("workspace values and a non-zero fill are mutually exclusive")
+
+        self._engine = engine
+        self._values = array.array("d")
+        self._reservation = None
+        self._released = False
+        reservation = engine.memory_budget.reserve(size * _FLOAT64_BYTES) if engine else None
+        object.__setattr__(self, "_reservation", reservation)
+        try:
+            if values is None:
+                if type(fill) not in (int, float):
+                    raise TypeError("workspace fill must be a Python int or float")
+                packed = array.array("d", [float(fill)]) * size if size else array.array("d")
+            else:
+                try:
+                    iterator = iter(values)
+                except TypeError as exc:
+                    raise TypeError("workspace values must be iterable") from exc
+
+                def checked_values():
+                    for index, value in enumerate(islice(iterator, size)):
+                        if type(value) not in (int, float):
+                            raise TypeError(
+                                f"workspace value at index {index} must be a Python int or float"
+                            )
+                        yield float(value)
+
+                packed = array.array("d", checked_values())
+                if len(packed) != size:
+                    raise ValueError(
+                        f"workspace requires {size} values; received {len(packed)}"
+                    )
+                sentinel = object()
+                if next(iterator, sentinel) is not sentinel:
+                    raise ValueError(
+                        f"workspace requires {size} values; received at least one extra value"
+                    )
+
+            if reservation is not None:
+                reservation.commit(AllocationCategory.TEMPORARY)
+            object.__setattr__(self, "_values", packed)
+        except BaseException:
+            if reservation is not None:
+                reservation.release()
+            object.__setattr__(self, "_reservation", None)
+            raise
+
+    @classmethod
+    def zeros(cls, engine: TensorEngine | None, size: int) -> _Float64Workspace:
+        return cls(engine, size, fill=0.0)
+
+    @classmethod
+    def from_values(
+        cls,
+        engine: TensorEngine | None,
+        size: int,
+        values: Iterable[float],
+    ) -> _Float64Workspace:
+        return cls(engine, size, values=values)
+
+    def _ensure_open(self) -> None:
+        if getattr(self, "_released", True):
+            raise RuntimeError("workspace has been released")
+
+    def copy(self) -> _Float64Workspace:
+        self._ensure_open()
+        return type(self).from_values(self._engine, len(self), self._values)
+
+    def release(self) -> None:
+        """Release payload and accounting immediately; repeated calls are safe."""
+        if getattr(self, "_released", True):
+            return
+        reservation = self._reservation
+        # Drop the packed payload before releasing its logical-byte reservation.
+        object.__setattr__(self, "_values", None)
+        if reservation is not None:
+            reservation.release()
+        object.__setattr__(self, "_reservation", None)
+        object.__setattr__(self, "_released", True)
+
+    def __len__(self) -> int:
+        self._ensure_open()
+        return len(self._values)
+
+    def __iter__(self):
+        self._ensure_open()
+        for index in range(len(self._values)):
+            # Resolve each element through __getitem__ so an iterator created
+            # before release cannot keep reading the old packed payload.
+            yield self[index]
+
+    def __getitem__(self, index):
+        self._ensure_open()
+        return self._values[index]
+
+    def __setitem__(self, index, value) -> None:
+        self._ensure_open()
+        self._values[index] = value
+
+    def __del__(self) -> None:
+        self.release()
+
+
+class _TensorAllocation:
+    """Storage owner that releases its reservation when the storage becomes unreachable."""
+
+    __slots__ = ("storage", "engine", "reservation")
+
+    def __init__(
+        self,
+        storage: ArrayStorage,
+        engine: TensorEngine | None,
+        reservation: Reservation | None,
+    ) -> None:
+        self.storage = storage
+        self.engine = engine
+        self.reservation = reservation
+
+    def __setattr__(self, name: str, value: object) -> None:
+        if hasattr(self, name):
+            raise AttributeError("tensor allocation ownership fields are immutable")
+        object.__setattr__(self, name, value)
+
+    def __del__(self) -> None:
+        reservation = getattr(self, "reservation", None)
+        if reservation is not None:
+            reservation.release()
 
 
 class Tensor:
-    """Immutable metadata and privately associated contiguous float64 storage."""
+    """Immutable metadata and privately owned contiguous float64 storage."""
 
-    __slots__ = ("_shape", "_strides", "_numel", "_requires_grad", "__weakref__")
+    __slots__ = (
+        "_shape",
+        "_strides",
+        "_numel",
+        "_requires_grad",
+        "_allocation",
+        "__weakref__",
+    )
 
     def __init__(self, *_args: object, **_kwargs: object) -> None:
         raise TypeError("use Tensor.from_flat() to construct an owning tensor")
@@ -111,7 +313,13 @@ class Tensor:
 
     @classmethod
     def from_flat(
-        cls, values: Iterable[float], shape: Iterable[int], *, requires_grad: bool = False
+        cls,
+        values: Iterable[float],
+        shape: Iterable[int],
+        *,
+        requires_grad: bool = False,
+        engine: TensorEngine | None = None,
+        _allocation_category: AllocationCategory = AllocationCategory.PERSISTENT,
     ) -> Tensor:
         """Copy exactly the required values into a new owning tensor.
 
@@ -124,35 +332,54 @@ class Tensor:
         expected = _element_count(normalized_shape)
         if type(requires_grad) is not bool:
             raise TypeError("requires_grad must be a boolean")
+        if engine is not None and not isinstance(engine, TensorEngine):
+            raise TypeError("engine must be a TensorEngine or None")
+        if not isinstance(_allocation_category, AllocationCategory):
+            raise TypeError("_allocation_category must be an AllocationCategory")
+        if engine is None and _allocation_category is not AllocationCategory.PERSISTENT:
+            raise ValueError("non-persistent allocation categories require a TensorEngine")
 
-        try:
-            iterator = iter(values)
-        except TypeError as exc:
-            raise TypeError("values must be an iterable of Python numbers") from exc
-
-        storage = ArrayStorage(
-            _coerce_float64(value, index)
-            for index, value in enumerate(islice(iterator, expected))
+        reservation = (
+            engine.memory_budget.reserve(expected * _FLOAT64_BYTES)
+            if engine is not None
+            else None
         )
-        if len(storage) != expected:
-            raise ValueError(
-                f"shape {normalized_shape} requires {expected} values; "
-                f"received {len(storage)}"
-            )
-        sentinel = object()
-        if next(iterator, sentinel) is not sentinel:
-            raise ValueError(
-                f"shape {normalized_shape} requires {expected} values; "
-                "received at least one extra value"
-            )
+        try:
+            try:
+                iterator = iter(values)
+            except TypeError as exc:
+                raise TypeError("values must be an iterable of Python numbers") from exc
 
-        tensor = object.__new__(cls)
-        object.__setattr__(tensor, "_shape", normalized_shape)
-        object.__setattr__(tensor, "_strides", _contiguous_strides(normalized_shape))
-        object.__setattr__(tensor, "_numel", expected)
-        object.__setattr__(tensor, "_requires_grad", requires_grad)
-        _STORAGE[tensor] = storage
-        return tensor
+            storage = ArrayStorage(
+                _coerce_float64(value, index)
+                for index, value in enumerate(islice(iterator, expected))
+            )
+            if len(storage) != expected:
+                raise ValueError(
+                    f"shape {normalized_shape} requires {expected} values; "
+                    f"received {len(storage)}"
+                )
+            sentinel = object()
+            if next(iterator, sentinel) is not sentinel:
+                raise ValueError(
+                    f"shape {normalized_shape} requires {expected} values; "
+                    "received at least one extra value"
+                )
+
+            tensor = object.__new__(cls)
+            object.__setattr__(tensor, "_shape", normalized_shape)
+            object.__setattr__(tensor, "_strides", _contiguous_strides(normalized_shape))
+            object.__setattr__(tensor, "_numel", expected)
+            object.__setattr__(tensor, "_requires_grad", requires_grad)
+            allocation = _TensorAllocation(storage, engine, reservation)
+            if reservation is not None:
+                reservation.commit(_allocation_category)
+            object.__setattr__(tensor, "_allocation", allocation)
+            return tensor
+        except BaseException:
+            if reservation is not None:
+                reservation.release()
+            raise
 
     @property
     def shape(self) -> tuple[int, ...]:
@@ -173,6 +400,11 @@ class Tensor:
     @property
     def requires_grad(self) -> bool:
         return self._requires_grad
+
+    @property
+    def engine(self) -> TensorEngine | None:
+        """Return the explicit owner, or None for unbudgeted compatibility tensors."""
+        return self._allocation.engine
 
     @property
     def grad(self) -> Tensor | None:
@@ -204,6 +436,14 @@ class Tensor:
     def storage_offset(self) -> int:
         return 0
 
+    def _read_flat(self, index: int) -> float:
+        """Read one checked contiguous payload element for RID internal kernels."""
+        if type(index) is not int:
+            raise TypeError("flat storage index must be an integer")
+        if index < 0 or index >= self._numel:
+            raise IndexError("flat storage index out of range")
+        return self._allocation.storage.read(index)
+
     def at(self, *indices: int) -> float:
         """Read one element using a checked row-major multi-index."""
         if len(indices) != self.rank:
@@ -224,22 +464,25 @@ class Tensor:
                     f"with size {dimension}"
                 )
             offset += index * stride
-        return _STORAGE[self].read(offset)
+        return self._allocation.storage.read(offset)
 
     def item(self) -> float:
         """Return the value of a rank-zero scalar tensor."""
         if self.rank != 0:
             raise ValueError("item() is only valid for a scalar tensor")
-        return _STORAGE[self].read(0)
+        return self._allocation.storage.read(0)
 
     def to_flat_list(self) -> list[float]:
         """Return a detached Python list in logical row-major order."""
-        return _STORAGE[self].to_list()
+        return self._allocation.storage.to_list()
 
     def copy(self) -> Tensor:
         """Create an independent owning tensor with identical metadata/values."""
         copied = type(self).from_flat(
-            self.to_flat_list(), self._shape, requires_grad=self._requires_grad
+            (self._read_flat(index) for index in range(self._numel)),
+            self._shape,
+            requires_grad=self._requires_grad,
+            engine=self.engine,
         )
         if self._requires_grad:
             from .autograd import record_operation
@@ -258,5 +501,3 @@ class Tensor:
             f"device='cpu', numel={self._numel})"
         )
 
-
-_STORAGE = WeakKeyDictionary()
