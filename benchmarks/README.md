@@ -134,3 +134,25 @@ Cora, CiteSeer, PubMed, MUTAG, PROTEINS, NCI1, ogbn-arxiv, or any other real
 dataset. See docs/research/gnn-gat-lab-protocol.md for the staged real-data
 protocol and evidence requirements. The optional GitHub Actions workflow can
 be started manually from the Actions tab.
+
+
+## RID v3 engine-managed memory benchmark
+
+A standard-library benchmark reports the high-water mark of logical payload
+bytes reserved by a TensorEngine across three workloads: persistent tensor
+storage, forward operations, and forward plus reverse-mode backward. Each
+iteration uses a fresh engine, and the report includes the minimum, median, and
+maximum peak reservation across iterations.
+
+Run from the repository root:
+
+~~~bash
+python -m benchmarks.rid_v3_memory_budget --elements 100000 --iterations 5
+~~~
+
+The reported `peak_reserved_bytes` is the `MemoryBudget` high-water mark across
+pending and committed logical payload reservations. It is not process RSS and
+excludes Python object overhead, allocator metadata/capacity, graph traversal
+containers, and caller-owned detached lists. Results are environment-specific;
+retain the JSON output and compare workloads only under documented, matched
+conditions. No performance or process-memory claim follows from this measurement.
