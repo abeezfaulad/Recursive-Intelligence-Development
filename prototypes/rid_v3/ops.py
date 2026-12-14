@@ -23,6 +23,32 @@ def _same_engine(*tensors: Tensor) -> TensorEngine | None:
     return engine
 
 
+def _workspace_pair(
+    left: Tensor,
+    right: Tensor,
+    size: int,
+    first_values,
+    second_values,
+) -> tuple[_Float64Workspace | None, _Float64Workspace | None]:
+    """Allocate only required parent gradients, rolling back partial creation."""
+    first = (
+        _Float64Workspace.from_values(left.engine, size, first_values)
+        if left.requires_grad
+        else None
+    )
+    try:
+        second = (
+            _Float64Workspace.from_values(right.engine, size, second_values)
+            if right.requires_grad
+            else None
+        )
+    except BaseException:
+        if first is not None:
+            first.release()
+        raise
+    return first, second
+
+
 def _same_shape(left: Tensor, right: Tensor, operation: str) -> None:
     if left.shape != right.shape:
         raise ValueError(
@@ -59,7 +85,7 @@ def add(left: Tensor, right: Tensor) -> Tensor:
     """Elementwise addition; operands must have identical shapes."""
     return _binary(
         left, right, "add", lambda a, b: a + b,
-        lambda g, a, b: (g.copy(), g.copy()),
+        lambda g, a, b: _workspace_pair(a, b, len(g), g, g),
     )
 
 
@@ -67,9 +93,8 @@ def subtract(left: Tensor, right: Tensor) -> Tensor:
     """Elementwise subtraction; operands must have identical shapes."""
     return _binary(
         left, right, "subtract", lambda a, b: a - b,
-        lambda g, a, b: (
-            g.copy(),
-            _Float64Workspace.from_values(a.engine, len(g), (-value for value in g)),
+        lambda g, a, b: _workspace_pair(
+            a, b, len(g), g, (-value for value in g)
         ),
     )
 
@@ -78,17 +103,12 @@ def multiply(left: Tensor, right: Tensor) -> Tensor:
     """Elementwise multiplication; operands must have identical shapes."""
     return _binary(
         left, right, "multiply", lambda a, b: a * b,
-        lambda g, a, b: (
-            _Float64Workspace.from_values(
-                a.engine,
-                len(g),
-                (up * b._read_flat(index) for index, up in enumerate(g)),
-            ),
-            _Float64Workspace.from_values(
-                a.engine,
-                len(g),
-                (up * a._read_flat(index) for index, up in enumerate(g)),
-            ),
+        lambda g, a, b: _workspace_pair(
+            a,
+            b,
+            len(g),
+            (up * b._read_flat(index) for index, up in enumerate(g)),
+            (up * a._read_flat(index) for index, up in enumerate(g)),
         ),
     )
 
@@ -103,20 +123,15 @@ def divide(left: Tensor, right: Tensor) -> Tensor:
     def quotient_vjp(g, a, b):
         if any(b._read_flat(index) == 0.0 for index in range(b.numel)):
             raise ZeroDivisionError("division backward encountered a zero divisor")
-        return (
-            _Float64Workspace.from_values(
-                a.engine,
-                len(g),
-                (up / b._read_flat(index) for index, up in enumerate(g)),
-            ),
-            _Float64Workspace.from_values(
-                a.engine,
-                len(g),
-                (
-                    -(up * a._read_flat(index) / b._read_flat(index))
-                    / b._read_flat(index)
-                    for index, up in enumerate(g)
-                ),
+        return _workspace_pair(
+            a,
+            b,
+            len(g),
+            (up / b._read_flat(index) for index, up in enumerate(g)),
+            (
+                -(up * a._read_flat(index) / b._read_flat(index))
+                / b._read_flat(index)
+                for index, up in enumerate(g)
             ),
         )
 
@@ -245,19 +260,29 @@ def _reduce(tensor: Tensor, axis: int | None, keepdims: bool, mean: bool) -> Ten
         divisor = reduced_size if mean else 1
         def reduction_vjp(upstream):
             gradients = _Float64Workspace.zeros(engine, tensor.numel)
-            for output_coordinate, upstream_value in zip(
-                _coordinates(result_shape), upstream, strict=True
-            ):
-                base = (
-                    output_coordinate[:normalized_axis]
-                    + output_coordinate[normalized_axis + 1:]
-                    if keepdims else output_coordinate
-                )
-                contribution = upstream_value / divisor if mean and divisor else upstream_value
-                for reduced_index in range(reduced_size):
-                    source = base[:normalized_axis] + (reduced_index,) + base[normalized_axis:]
-                    gradients[_flat_index(source, tensor.shape)] += contribution
-            return (gradients,)
+            try:
+                for output_coordinate, upstream_value in zip(
+                    _coordinates(result_shape), upstream, strict=True
+                ):
+                    base = (
+                        output_coordinate[:normalized_axis]
+                        + output_coordinate[normalized_axis + 1:]
+                        if keepdims else output_coordinate
+                    )
+                    contribution = (
+                        upstream_value / divisor if mean and divisor else upstream_value
+                    )
+                    for reduced_index in range(reduced_size):
+                        source = (
+                            base[:normalized_axis]
+                            + (reduced_index,)
+                            + base[normalized_axis:]
+                        )
+                        gradients[_flat_index(source, tensor.shape)] += contribution
+                return (gradients,)
+            except BaseException:
+                gradients.release()
+                raise
         record_operation(result, (tensor,), reduction_vjp)
     return result
 
@@ -293,17 +318,12 @@ def dot(left: Tensor, right: Tensor) -> Tensor:
     if result.requires_grad:
         record_operation(
             result, (left, right),
-            lambda g: (
-                _Float64Workspace.from_values(
-                    engine,
-                    right.numel,
-                    (g[0] * right._read_flat(index) for index in range(right.numel)),
-                ),
-                _Float64Workspace.from_values(
-                    engine,
-                    left.numel,
-                    (g[0] * left._read_flat(index) for index in range(left.numel)),
-                ),
+            lambda g: _workspace_pair(
+                left,
+                right,
+                right.numel,
+                (g[0] * right._read_flat(index) for index in range(right.numel)),
+                (g[0] * left._read_flat(index) for index in range(left.numel)),
             ),
         )
     return result
@@ -341,18 +361,38 @@ def matmul(left: Tensor, right: Tensor) -> Tensor:
     )
     if result.requires_grad:
         def matmul_vjp(upstream):
-            grad_a = _Float64Workspace.zeros(engine, left.numel)
-            grad_b = _Float64Workspace.zeros(engine, right.numel)
-            for row in range(rows):
-                for column in range(columns):
-                    g = upstream[row * columns + column]
-                    for inner in range(inner_left):
-                        grad_a[row * inner_left + inner] += (
-                            g * right._read_flat(inner * columns + column)
-                        )
-                        grad_b[inner * columns + column] += (
-                            g * left._read_flat(row * inner_left + inner)
-                        )
-            return grad_a, grad_b
+            grad_a = (
+                _Float64Workspace.zeros(engine, left.numel)
+                if left.requires_grad else None
+            )
+            try:
+                grad_b = (
+                    _Float64Workspace.zeros(engine, right.numel)
+                    if right.requires_grad else None
+                )
+            except BaseException:
+                if grad_a is not None:
+                    grad_a.release()
+                raise
+            try:
+                for row in range(rows):
+                    for column in range(columns):
+                        g = upstream[row * columns + column]
+                        for inner in range(inner_left):
+                            if grad_a is not None:
+                                grad_a[row * inner_left + inner] += (
+                                    g * right._read_flat(inner * columns + column)
+                                )
+                            if grad_b is not None:
+                                grad_b[inner * columns + column] += (
+                                    g * left._read_flat(row * inner_left + inner)
+                                )
+                return grad_a, grad_b
+            except BaseException:
+                if grad_a is not None:
+                    grad_a.release()
+                if grad_b is not None:
+                    grad_b.release()
+                raise
         record_operation(result, (left, right), matmul_vjp)
     return result
