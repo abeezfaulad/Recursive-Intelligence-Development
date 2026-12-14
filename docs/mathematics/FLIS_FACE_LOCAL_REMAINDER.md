@@ -119,7 +119,7 @@ then
 
 The bound is over the complete three-dimensional intervention face.
 
-## 5. Global fallback for arbitrary order
+## 5. Generic Taylor-sum global bound (valid, but superseded for order three and above)
 
 Suppose the third Fréchet derivative has a uniform operator-norm bound
 
@@ -142,7 +142,7 @@ For an interaction indexed by (B), with (k=|B|), the Möbius alternating sum con
 \sum_{m=1}^{k}\binom{k}{m}m^{3/2}.
 \]
 
-This bound is valid for every (k), but can be loose. The implementation uses face-local certificates for orders one through three only when all required bounds are supplied and the resulting local bound is no larger than the global fallback; otherwise it retains the global bound.
+This bound is valid for every (k), but can be loose. It remains the global fallback for singleton and pair interactions. For every interaction of order (k\ge3), the implementation instead uses the direct-FTC bound in Section 9, which is strictly tighter under the same (C^3) and (M_3) assumptions.
 
 ## 6. Assumptions and failure modes
 
@@ -211,3 +211,90 @@ For this objective, the baseline derivatives have the analytic forms
 \quad W=\operatorname{diag}(p_r(0)(1-p_r(0))).
 \]
 The current approximation API does not yet derive or numerically certify those arrays from the raw dataset; callers must provide them and justify any omitted derivative-estimation error bounds. Consequently, this section closes the third-derivative-bound subproblem for affine-logit binary logistic loss only. It does not close general F-13, and the derivation and implementation still require independent mathematical review.
+
+
+## 9. Direct FTC bound for every interaction of order three or higher
+
+Let (B) be a requested interaction with (k=|B|\ge3), and choose any three distinct coordinates (T={i,j,\ell}\subseteq B). For a fixed (R\subseteq B\setminus T), the three-coordinate fundamental theorem of calculus gives
+
+\[
+\Delta_T L(1_R)
+=
+\int_{[0,1]^3}
+\partial_{ij\ell}L(1_R+u_i e_i+u_j e_j+u_\ell e_\ell)
+\,du_i\,du_j\,du_\ell.
+\]
+
+The full mixed finite difference can be written as the alternating sum of these translated third differences:
+
+\[
+\Delta_B L(0)
+=
+\sum_{R\subseteq B\setminus T}
+(-1)^{k-3-|R|}\Delta_T L(1_R).
+\]
+
+Every integration point lies on the complete (B)-face. If (L\in C^3) on a neighbourhood of the relevant cube and
+
+\[
+\sup_{x\in[0,1]^d}\|D^3L(x)\|_{\mathrm{op}}\le M_3,
+\]
+
+then (|\partial_{ij\ell}L(x)|\le M_3), because the three coordinate vectors have Euclidean norm one. There are exactly (2^{k-3}) translated faces and each integral has unit volume, so
+
+\[
+\boxed{
+|I_B-\widehat I_B|=|I_B|\le 2^{k-3}M_3,
+\qquad k\ge3.
+}
+\]
+
+This uses the same global (C^3)/(M_3) assumption as the Taylor-sum bound; it does not require a fourth derivative. It is strictly tighter: with
+
+\[
+C_k=\frac16\sum_{m=1}^{k}\binom{k}{m}m^{3/2},
+\]
+
+we have (m^{3/2}\ge m) for integer (m\ge1), hence
+
+\[
+\frac{C_k}{2^{k-3}}
+\ge \frac{k2^{k-1}}{6\cdot2^{k-3}}
+=\frac{2k}{3}>1.
+\]
+
+Thus (C_k M_3) is larger than (2^{k-3}M_3) for every (k\ge3).
+
+### 9.1 Full-target-face coordinatewise certificates
+
+For an interaction face (B) and any three distinct coordinates (T\subseteq B), define
+
+\[
+M_{T;B}=\sup_{x\in[0,1]^B}|\partial_T L(x)|.
+\]
+
+The same translated-face proof yields
+
+\[
+|I_B|\le 2^{k-3}M_{T;B}.
+\]
+
+The implementation accepts these bounds through `full_face_third_derivative_bounds`. Each mapping key is a pair:
+
+```python
+(target_face_coordinates, derivative_coordinates)
+```
+
+For example:
+
+```python
+full_face_third_derivative_bounds = {
+    ((0, 1, 2, 3), (0, 1, 2)): 1.0,
+}
+```
+
+The first tuple names the complete target coalition face (here, coordinates 0 through 3); the second names three distinct derivative coordinates contained in that face. The value must be a valid supremum over the *entire* target face. For a requested coalition (B), the implementation considers every supplied triple certificate keyed to exactly that target face and uses the smallest valid bound, compared against the global direct-FTC fallback.
+
+This is intentionally separate from `coordinatewise_third_derivative_bounds`, whose existing keys describe only the face spanned by their three indices and continue to support the singleton/pair/triple formulas above. A triple-face supremum cannot be reused on a larger face. For (L(x)=x_0x_1x_2x_3), (\partial_{012}L=x_3) is zero on the smaller face (x_3=0), but its supremum on the complete four-face is one; the four-way dividend has magnitude one. A full-face input of zero would be invalid, while the domain-labelled value one gives the valid direct bound (2).
+
+All supplied suprema remain caller obligations. This implementation validates coordinate keys and arithmetic, not the proof that a supplied value is a true supremum. A sampled maximum or autodiff probe is not a certificate.
