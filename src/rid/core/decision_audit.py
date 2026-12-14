@@ -172,6 +172,8 @@ def audit_flis_approximation(approximation: FLISApproximation, *,
             _best_full_face_certificate(tuple(sorted(subset)), (full_face_record,))
             if full_face_record is not None else None
         )
+        if full_face_record is not None and full_face_candidate is None:
+            raise ValueError("full-face certificate does not cover its recorded interaction")
         method = methods.get(subset, expected_global_method)
         if method == "global_operator_norm_taylor":
             if expected_global_method != method:
