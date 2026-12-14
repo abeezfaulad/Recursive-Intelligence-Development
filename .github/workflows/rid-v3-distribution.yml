@@ -22,8 +22,11 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-      - name: Install pinned build tooling
-        run: python -m pip install --disable-pip-version-check build==1.2.2.post1 setuptools==75.8.0
+      - name: Install pinned build frontend, backend, and tooling
+        working-directory: packages/rid-v3
+        run: |
+          python -m pip install --disable-pip-version-check -r tools/build-requirements.txt
+          python -m pip freeze --all > build-dependencies.txt
       - name: Audit runtime imports and dependency declarations
         working-directory: packages/rid-v3
         run: python tools/audit_dependencies.py > dependency-audit.json
@@ -33,10 +36,12 @@ jobs:
       - name: Verify exact distribution contents
         working-directory: packages/rid-v3
         run: python tools/verify_artifacts.py dist
-      - name: Generate artifact-bound CycloneDX SBOM
+      - name: Generate and verify artifact-bound CycloneDX SBOM
         working-directory: packages/rid-v3
-        run: python tools/build_sbom.py dist
-      - name: Install wheel in a clean isolated environment
+        run: |
+          python tools/build_sbom.py dist
+          python tools/verify_sbom.py dist
+      - name: Install wheel in a clean isolated environment with import guards
         working-directory: packages/rid-v3
         shell: bash
         run: |
@@ -44,14 +49,37 @@ jobs:
           .venv/bin/python -m pip install --no-deps dist/*.whl
           .venv/bin/python -m pip check
           .venv/bin/python -I - <<'PY'
+          import builtins
+          import importlib
+          import importlib.abc
           import importlib.metadata as metadata
           import pathlib
           import sys
+
+          forbidden = {"rid", "numpy", "torch", "tensorflow", "jax", "scipy", "sklearn", "keras", "autograd", "torch_geometric"}
+          def root_name(name):
+              return name.split(".", 1)[0]
+          original_import = builtins.__import__
+          def guarded_import(name, *args, **kwargs):
+              if root_name(name) in forbidden:
+                  raise AssertionError("forbidden import attempted: " + name)
+              return original_import(name, *args, **kwargs)
+          class ForbiddenFinder(importlib.abc.MetaPathFinder):
+              def find_spec(self, fullname, path=None, target=None):
+                  if root_name(fullname) in forbidden:
+                      raise AssertionError("forbidden importlib load attempted: " + fullname)
+                  return None
+          original_import_module = importlib.import_module
+          def guarded_import_module(name, package=None):
+              if root_name(name) in forbidden:
+                  raise AssertionError("forbidden importlib.import_module attempted: " + name)
+              return original_import_module(name, package)
+          builtins.__import__ = guarded_import
+          importlib.import_module = guarded_import_module
+          sys.meta_path.insert(0, ForbiddenFinder())
+
           import rid_v3
           from rid_v3 import Tensor, add, sum
-
-          forbidden = {"rid", "numpy", "torch", "tensorflow", "jax", "scipy", "sklearn", "keras", "autograd"}
-          assert not (forbidden & set(sys.modules)), forbidden & set(sys.modules)
           distribution = metadata.distribution("rid-v3-core")
           assert distribution.requires is None
           root = pathlib.Path(rid_v3.__file__).resolve().parent
@@ -62,7 +90,13 @@ jobs:
           loss = sum(add(x, x))
           loss.backward()
           assert x.grad.to_flat_list() == [2.0, 2.0]
-          print("isolated wheel import, file boundary, dependency metadata, and autograd smoke test passed")
+          try:
+              original_import_module("numpy")
+          except AssertionError:
+              pass
+          else:
+              raise AssertionError("runtime import guard did not reject numpy")
+          print("isolated import, exact package boundary, runtime dependency metadata, dynamic import guards, and autodiff smoke test passed")
           PY
       - name: Upload distribution, SBOM, and audit evidence
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -71,5 +105,6 @@ jobs:
           path: |
             packages/rid-v3/dist/*
             packages/rid-v3/dependency-audit.json
+            packages/rid-v3/build-dependencies.txt
           if-no-files-found: error
           retention-days: 30

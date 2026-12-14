@@ -1,9 +1,10 @@
-"""Static runtime import and metadata audit for the isolated RID V3 package."""
+"""Static runtime import and dependency-manifest audit for RID V3."""
 from __future__ import annotations
 
 import ast
 import json
 import pathlib
+import re
 import sys
 import tomllib
 
@@ -13,6 +14,17 @@ FORBIDDEN = {
     "numpy", "torch", "tensorflow", "jax", "scipy", "sklearn",
     "keras", "autograd", "torch_geometric", "rid",
 }
+
+
+def _pinned_requirements(path: pathlib.Path) -> list[str]:
+    rows = [
+        line.strip() for line in path.read_text(encoding="utf-8").splitlines()
+        if line.strip() and not line.lstrip().startswith("#")
+    ]
+    invalid = [row for row in rows if not re.fullmatch(r"[A-Za-z0-9_.-]+==[A-Za-z0-9_.+!-]+", row)]
+    if invalid:
+        raise ValueError(f"build requirements must be exactly pinned with ==: {invalid}")
+    return rows
 
 
 def main() -> None:
@@ -52,15 +64,19 @@ def main() -> None:
     optional = project.get("optional-dependencies", {})
     if runtime or optional:
         violations.append(f"runtime dependencies/extras must be reviewed explicitly: {runtime!r}, {optional!r}")
-    build = config["build-system"]["requires"]
+    backend = config["build-system"]["requires"]
+    frontend = _pinned_requirements(ROOT / "tools" / "build-requirements.txt")
+    if any("==" not in requirement for requirement in backend):
+        violations.append("build-system backend requirements must be exactly pinned")
     report = {
         "runtime_dependencies": runtime,
         "optional_dependencies": optional,
-        "build_dependencies": build,
+        "build_backend_requirements": backend,
+        "build_frontend_and_tool_requirements": frontend,
         "imports": sorted(imports),
         "forbidden_imports": sorted(FORBIDDEN),
         "violations": violations,
-        "scope": "static source audit; not a proof against arbitrary code execution",
+        "scope": "static AST/manifest audit plus separate runtime import-hook CI; not a proof against arbitrary code execution",
     }
     print(json.dumps(report, indent=2, sort_keys=True))
     if violations:

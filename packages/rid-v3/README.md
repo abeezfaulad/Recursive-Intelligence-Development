@@ -12,28 +12,39 @@ autodiff. It is not a complete RID V3 runtime, production library, validated
 scientific result, or stable public API.
 
 The runtime dependency set is intentionally empty and uses only the Python
-standard library. The build backend is setuptools; its pinned build requirement
-is separate from runtime dependencies. No optional runtime extras are declared.
+standard library. No optional or development dependencies are declared by the
+distribution. The build backend is setuptools; the CI build frontend and its
+supporting tooling are separately pinned in `tools/build-requirements.txt`.
+The CI records its complete build environment with `pip freeze --all`, and
+includes those versions as build-scope-only SBOM components. They are not
+runtime dependencies.
 
 ## Build locally
 
-From this directory:
+From this directory, use Python 3.11 or later for the audit tooling:
 
 ```bash
-python -m pip install build==1.2.2.post1
-python -m build --wheel --sdist
+python -m pip install -r tools/build-requirements.txt
+python -m pip freeze --all > build-dependencies.txt
+python -m build --no-isolation
 python tools/audit_dependencies.py
 python tools/verify_artifacts.py dist
 python tools/build_sbom.py dist
+python tools/verify_sbom.py dist
 ```
 
-## Isolation
+## Isolation and supply-chain checks
 
-Install the wheel into a new virtual environment with `--no-deps`. Verify
-that `rid_v3` imports and that the installed distribution contains only the
-intended package modules and distribution metadata. It must not import or
-install the V2 `rid` namespace or NumPy, PyTorch, TensorFlow, JAX, SciPy,
-scikit-learn, Keras, or external autodiff frameworks.
+CI installs the wheel with `--no-deps` in a fresh virtual environment,
+checks exact wheel and sdist file allowlists, verifies empty runtime metadata,
+and installs import guards for direct and `importlib`-based loads of V2 and
+external numerical/ML runtimes. The CycloneDX SBOM contains hashes for the
+actual wheel, sdist, and every wheel package member; a separate verifier
+recomputes those hashes and checks the frozen build-environment inventory.
+
+Static AST and metadata analysis plus runtime import guards provide
+reproducible evidence for this distribution. They are not a proof against
+arbitrary Python code execution or deliberate reflective bypasses.
 
 ## Memory and numerical limitations
 
