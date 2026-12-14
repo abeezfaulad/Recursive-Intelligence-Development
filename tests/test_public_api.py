@@ -48,3 +48,14 @@ def test_rid_submodule_imports_share_public_implementations():
 
     assert RootFramework is ApiFramework
     assert ApiFramework is EngineFramework
+
+
+def test_public_flis_approximation_documents_all_corner_matching_contract():
+    from rid import approximate_flis_from_loss_derivatives
+
+    doc = approximate_flis_from_loss_derivatives.__doc__ or ""
+    assert "continuous extension" in doc
+    assert "L(1_C) = L(C)" in doc
+    assert "every coalition C" in doc
+    assert "Matching only" in doc
+    assert "construct or infer this extension" in doc

@@ -4,6 +4,25 @@
 
 ## 1. Setup and sign convention
 
+**Finite-table matching requirement.** Let L_measured(C) denote the measured
+loss for every coalition C in the finite FLIS table. Any continuous extension
+L used for derivatives and Taylor remainders must satisfy
+
+\[
+L(1_C)=L_{\mathrm{measured}}(C)
+\qquad\text{for every coalition }C\subseteq[d].
+\]
+
+The extension is not uniquely determined by these Boolean corner values.
+Derivative estimates and uniform derivative certificates apply to the
+particular extension selected by the caller, not automatically to every
+extension consistent with the table. Matching only the baseline or a subset
+of coalition corners is insufficient: in that case the derivative-based
+approximation is not tied to the complete finite FLIS loss table. The API
+does not infer the extension or verify all measured corner values; this
+matching condition remains a caller obligation.
+
+
 Let (L:[0,1]^d\to\mathbb R) be three times continuously differentiable. For a subset (S\subseteq[d]), let (1_S\in\{0,1\}^d) be its indicator vector and define the loss-improvement game
 
 \[
