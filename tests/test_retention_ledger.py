@@ -220,7 +220,14 @@ def test_sequential_cumulative_retention_rejects_conflicting_unpaired_damage_val
 
 
 def test_retention_cumulative_sum_rounds_up_and_remaining_budget_rounds_down():
-    first = _append({}, "round-a", 0.1, 0, 1, _hash("r0"), _hash("r1"), _hash("u1"))
+    first = append_retention_record(
+        {}, candidate_id="round-a", damage_upper_bound=0.1,
+        reference_id="fixed-old-task-reference", budget=1.0,
+        predecessor_version=0, committed_version=1,
+        estimand_digest=_hash("old-task-population-v1|metric=mse|protocol=v1"),
+        predecessor_state_digest=_hash("r0"), committed_state_digest=_hash("r1"),
+        sample_manifest_digest=_hash("u1"),
+    )
     second = append_retention_record(
         first,
         candidate_id="round-b",
