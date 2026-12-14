@@ -43,3 +43,15 @@ def test_certificate_zero_difference_gives_zero_stability_bound():
 def test_certificate_fails_closed_on_invalid_inputs(zc, zd, y, alpha):
     with pytest.raises(ValueError):
         certify_ridge_minimizer_stability(zc, zd, y, alpha=alpha)
+
+
+def test_certificate_handles_large_finite_values_without_float_square_overflow():
+    result = certify_ridge_minimizer_stability(
+        ((1e150, 0.0), (0.0, 1e150)),
+        ((1e150, 1.0), (0.0, 1e150)),
+        (1e150, -1e150),
+        alpha=1e100,
+    )
+    assert result["certified"] is True
+    assert Decimal(result["continuous_feature_frobenius_upper"]) > 0
+    assert Decimal(result["coefficient_distance_upper"]) >= 0
