@@ -168,7 +168,7 @@ def test_sequential_cumulative_retention_rejects_misaligned_pair_ids(tmp_path):
     with SQLiteKnowledgeStore(tmp_path / "misaligned-retention-pairs.sqlite", {}) as store:
         rid = RIDFramework(
             {}, knowledge_store=store, confidence_method="hoeffding",
-            future_gain_bounds=(0.0, 1.0), old_task_damage_bounds=(-0.2, 0.2),
+            future_gain_bounds=(0.0, 1.0), old_task_damage_bounds=(0.0, 0.2),
             retention_weight=0.0, retention_budget=0.2,
             cumulative_retention_budget=0.08,
             retention_reference_id="fixed-old-task-reference",
@@ -199,7 +199,7 @@ def test_sequential_cumulative_retention_rejects_conflicting_unpaired_damage_val
     with SQLiteKnowledgeStore(tmp_path / "conflicting-retention-pairs.sqlite", {}) as store:
         rid = RIDFramework(
             {}, knowledge_store=store, confidence_method="hoeffding",
-            future_gain_bounds=(0.0, 1.0), old_task_damage_bounds=(-0.2, 0.2),
+            future_gain_bounds=(0.0, 1.0), old_task_damage_bounds=(0.0, 0.2),
             cumulative_retention_budget=0.08,
             retention_reference_id="fixed-old-task-reference",
         )
