@@ -6,6 +6,7 @@ def test_rid_public_api_exports_core_framework_and_modules():
         Candidate,
         FLISApproximation,
         FullFaceThirdDerivativeCertificate,
+        FLISRegularityCertificate,
         FLISResult,
         approximate_flis_from_loss_derivatives,
         audit_flis_approximation,
@@ -24,6 +25,7 @@ def test_rid_public_api_exports_core_framework_and_modules():
     assert Candidate is not None
     assert FLISApproximation is not None
     assert FullFaceThirdDerivativeCertificate is not None
+    assert FLISRegularityCertificate is not None
     assert FLISResult is not None
     assert callable(approximate_flis_from_loss_derivatives)
     assert callable(audit_flis_approximation)
