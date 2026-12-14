@@ -236,7 +236,7 @@ Correctness, performance, scientific validity, and security are separate claims 
 
 ## 9. Migration from RIDPy 2.0.0
 
-RIDPy 2.0.0 remains stable and unchanged by this planning work. V3 is developed on separate branches and documented as experimental until it meets release criteria.
+RIDPy 2.0.0 remains an unpublished V2 source candidate and is unchanged by this planning work. V3 is developed on separate branches and documented as experimental until it meets release criteria.
 
 Each v2 subsystem is individually audited. Reuse only validated algorithms and components; redesign incompatible interfaces. Do not preserve a v2 interface merely for compatibility if it undermines the v3 architecture. Provide migration documentation when implementation begins.
 
