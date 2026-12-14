@@ -1217,3 +1217,17 @@ def test_sequential_per_task_retention_is_rejected_before_reservation_or_validat
         assert store.sequential_units == ()
         assert store.current.version == 0
         assert store.verify_integrity()
+
+
+@pytest.mark.parametrize(
+    "field, value",
+    [
+        ("confidence_z", 10**10000),
+        ("retention_budget", 10**10000),
+        ("future_gain_bounds", (10**10000, 1.0)),
+    ],
+)
+def test_sequential_decision_config_normalizes_oversized_integer_inputs(field, value):
+    configuration = _decision_config(**{field: value})
+    with pytest.raises(ValueError, match="representable as a finite real number"):
+        SQLiteKnowledgeStore._sequential_decision_config_payload(configuration)
