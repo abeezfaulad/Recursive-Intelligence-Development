@@ -1,8 +1,8 @@
 """Crash-conscious SQLite persistence adapter for LKR."""
 from __future__ import annotations
 import hashlib, json, math, sqlite3, unicodedata
-from pathlib import Path
 from fractions import Fraction
+from pathlib import Path
 from typing import Any, Mapping
 from rid.core.evaluation import (
     CandidateEvaluation,
