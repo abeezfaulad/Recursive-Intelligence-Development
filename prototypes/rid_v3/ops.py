@@ -248,19 +248,29 @@ def _reduce(tensor: Tensor, axis: int | None, keepdims: bool, mean: bool) -> Ten
         divisor = reduced_size if mean else 1
         def reduction_vjp(upstream):
             gradients = _Float64Workspace.zeros(engine, tensor.numel)
-            for output_coordinate, upstream_value in zip(
-                _coordinates(result_shape), upstream, strict=True
-            ):
-                base = (
-                    output_coordinate[:normalized_axis]
-                    + output_coordinate[normalized_axis + 1:]
-                    if keepdims else output_coordinate
-                )
-                contribution = upstream_value / divisor if mean and divisor else upstream_value
-                for reduced_index in range(reduced_size):
-                    source = base[:normalized_axis] + (reduced_index,) + base[normalized_axis:]
-                    gradients[_flat_index(source, tensor.shape)] += contribution
-            return (gradients,)
+            try:
+                for output_coordinate, upstream_value in zip(
+                    _coordinates(result_shape), upstream, strict=True
+                ):
+                    base = (
+                        output_coordinate[:normalized_axis]
+                        + output_coordinate[normalized_axis + 1:]
+                        if keepdims else output_coordinate
+                    )
+                    contribution = (
+                        upstream_value / divisor if mean and divisor else upstream_value
+                    )
+                    for reduced_index in range(reduced_size):
+                        source = (
+                            base[:normalized_axis]
+                            + (reduced_index,)
+                            + base[normalized_axis:]
+                        )
+                        gradients[_flat_index(source, tensor.shape)] += contribution
+                return (gradients,)
+            except BaseException:
+                gradients.release()
+                raise
         record_operation(result, (tensor,), reduction_vjp)
     return result
 
@@ -339,17 +349,26 @@ def matmul(left: Tensor, right: Tensor) -> Tensor:
     if result.requires_grad:
         def matmul_vjp(upstream):
             grad_a = _Float64Workspace.zeros(engine, left.numel)
-            grad_b = _Float64Workspace.zeros(engine, right.numel)
-            for row in range(rows):
-                for column in range(columns):
-                    g = upstream[row * columns + column]
-                    for inner in range(inner_left):
-                        grad_a[row * inner_left + inner] += (
-                            g * right._read_flat(inner * columns + column)
-                        )
-                        grad_b[inner * columns + column] += (
-                            g * left._read_flat(row * inner_left + inner)
-                        )
-            return grad_a, grad_b
+            try:
+                grad_b = _Float64Workspace.zeros(engine, right.numel)
+            except BaseException:
+                grad_a.release()
+                raise
+            try:
+                for row in range(rows):
+                    for column in range(columns):
+                        g = upstream[row * columns + column]
+                        for inner in range(inner_left):
+                            grad_a[row * inner_left + inner] += (
+                                g * right._read_flat(inner * columns + column)
+                            )
+                            grad_b[inner * columns + column] += (
+                                g * left._read_flat(row * inner_left + inner)
+                            )
+                return grad_a, grad_b
+            except BaseException:
+                grad_a.release()
+                grad_b.release()
+                raise
         record_operation(result, (left, right), matmul_vjp)
     return result
