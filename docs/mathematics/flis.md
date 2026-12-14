@@ -206,3 +206,16 @@ One missing certificate raises an error for the whole request; no global
 fallback is inferred or sampled. The audit records a null global bound and
 checks that all selected methods are local. As with other certificates, the
 caller remains responsible for proving the derivative supremum claims.
+
+
+### Error-component separation
+
+Results expose separate truncation, derivative-estimation, deterministic measurement,
+sampling, distribution-shift, and floating-point enclosure fields. The legacy
+absolute_error_bounds and interval() are deterministic and include truncation,
+derivative-estimation, measurement, shift, and floating-point components, but
+exclude statistical sampling uncertainty. sampling_interval() adds the supplied
+sampling radius and records its caller-declared confidence level, method, and
+provenance; coverage remains conditional on the external procedure. Measurement
+and shift allowances are explicit caller assumptions, not automatically
+validated by RID.
