@@ -2,6 +2,7 @@
 
 import gc
 from builtins import sum as builtin_sum
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
@@ -206,3 +207,27 @@ def test_native_ops_copy_and_first_order_vjps_avoid_full_input_lists(monkeypatch
     assert snapshot["persistent"] > 0
     assert snapshot["autodiff"] > 0
     assert snapshot["pending"] == 0
+
+
+def test_concurrent_engine_tensor_allocations_never_exceed_shared_budget():
+    engine = TensorEngine(80)
+
+    def allocate(_):
+        try:
+            return engine.tensor([1.0], (1,))
+        except MemoryError:
+            return None
+
+    with ThreadPoolExecutor(max_workers=16) as executor:
+        tensors = list(executor.map(allocate, range(40)))
+
+    live = [tensor for tensor in tensors if tensor is not None]
+    assert len(live) == 10
+    snapshot = engine.memory_snapshot()
+    assert snapshot["persistent"] == 80
+    assert snapshot["total"] <= snapshot["limit"]
+
+    del live
+    del tensors
+    gc.collect()
+    assert engine.memory_snapshot()["total"] == 0
