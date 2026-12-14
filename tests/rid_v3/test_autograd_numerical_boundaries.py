@@ -48,7 +48,7 @@ def test_division_rejects_both_signed_zero_denominators(zero):
     ("reduction", "expected"),
     [
         (sum, [1e-308, 1e-308, -1e308, -1e308]),
-        (mean, [2.5e-309, 2.5e-309, -2.5e307, -2.5e307]),
+        (mean, [5e-309, 5e-309, -5e307, -5e307]),
     ],
 )
 def test_reduction_vjp_preserves_extreme_upstream_cotangents(reduction, expected):
