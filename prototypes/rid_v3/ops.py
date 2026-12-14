@@ -24,17 +24,27 @@ def _same_engine(*tensors: Tensor) -> TensorEngine | None:
 
 
 def _workspace_pair(
-    engine: TensorEngine | None,
+    left: Tensor,
+    right: Tensor,
     size: int,
     first_values,
     second_values,
-) -> tuple[_Float64Workspace, _Float64Workspace]:
-    """Allocate two VJP workspaces transactionally."""
-    first = _Float64Workspace.from_values(engine, size, first_values)
+) -> tuple[_Float64Workspace | None, _Float64Workspace | None]:
+    """Allocate only required parent gradients, rolling back partial creation."""
+    first = (
+        _Float64Workspace.from_values(left.engine, size, first_values)
+        if left.requires_grad
+        else None
+    )
     try:
-        second = _Float64Workspace.from_values(engine, size, second_values)
+        second = (
+            _Float64Workspace.from_values(right.engine, size, second_values)
+            if right.requires_grad
+            else None
+        )
     except BaseException:
-        first.release()
+        if first is not None:
+            first.release()
         raise
     return first, second
 
@@ -75,7 +85,7 @@ def add(left: Tensor, right: Tensor) -> Tensor:
     """Elementwise addition; operands must have identical shapes."""
     return _binary(
         left, right, "add", lambda a, b: a + b,
-        lambda g, a, b: _workspace_pair(a.engine, len(g), g, g),
+        lambda g, a, b: _workspace_pair(a, b, len(g), g, g),
     )
 
 
@@ -84,7 +94,7 @@ def subtract(left: Tensor, right: Tensor) -> Tensor:
     return _binary(
         left, right, "subtract", lambda a, b: a - b,
         lambda g, a, b: _workspace_pair(
-            a.engine, len(g), g, (-value for value in g)
+            a, b, len(g), g, (-value for value in g)
         ),
     )
 
@@ -94,7 +104,8 @@ def multiply(left: Tensor, right: Tensor) -> Tensor:
     return _binary(
         left, right, "multiply", lambda a, b: a * b,
         lambda g, a, b: _workspace_pair(
-            a.engine,
+            a,
+            b,
             len(g),
             (up * b._read_flat(index) for index, up in enumerate(g)),
             (up * a._read_flat(index) for index, up in enumerate(g)),
@@ -307,7 +318,8 @@ def dot(left: Tensor, right: Tensor) -> Tensor:
         record_operation(
             result, (left, right),
             lambda g: _workspace_pair(
-                engine,
+                left,
+                right,
                 right.numel,
                 (g[0] * right._read_flat(index) for index in range(right.numel)),
                 (g[0] * left._read_flat(index) for index in range(left.numel)),
@@ -348,27 +360,38 @@ def matmul(left: Tensor, right: Tensor) -> Tensor:
     )
     if result.requires_grad:
         def matmul_vjp(upstream):
-            grad_a = _Float64Workspace.zeros(engine, left.numel)
+            grad_a = (
+                _Float64Workspace.zeros(engine, left.numel)
+                if left.requires_grad else None
+            )
             try:
-                grad_b = _Float64Workspace.zeros(engine, right.numel)
+                grad_b = (
+                    _Float64Workspace.zeros(engine, right.numel)
+                    if right.requires_grad else None
+                )
             except BaseException:
-                grad_a.release()
+                if grad_a is not None:
+                    grad_a.release()
                 raise
             try:
                 for row in range(rows):
                     for column in range(columns):
                         g = upstream[row * columns + column]
                         for inner in range(inner_left):
-                            grad_a[row * inner_left + inner] += (
-                                g * right._read_flat(inner * columns + column)
-                            )
-                            grad_b[inner * columns + column] += (
-                                g * left._read_flat(row * inner_left + inner)
-                            )
+                            if grad_a is not None:
+                                grad_a[row * inner_left + inner] += (
+                                    g * right._read_flat(inner * columns + column)
+                                )
+                            if grad_b is not None:
+                                grad_b[inner * columns + column] += (
+                                    g * left._read_flat(row * inner_left + inner)
+                                )
                 return grad_a, grad_b
             except BaseException:
-                grad_a.release()
-                grad_b.release()
+                if grad_a is not None:
+                    grad_a.release()
+                if grad_b is not None:
+                    grad_b.release()
                 raise
         record_operation(result, (left, right), matmul_vjp)
     return result
