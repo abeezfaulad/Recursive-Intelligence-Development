@@ -2,6 +2,7 @@
 from __future__ import annotations
 import hashlib, json, math, sqlite3, unicodedata
 from pathlib import Path
+from fractions import Fraction
 from typing import Any, Mapping
 from rid.core.evaluation import (
     CandidateEvaluation,
@@ -805,7 +806,7 @@ class SQLiteKnowledgeStore:
                 """INSERT INTO sequential_rounds
                    (candidate_digest,evaluator_digest,validation_source_id,
                     validation_source_key,expected_version,protocol_version,status)
-                   VALUES(?,?,?,?,?,1,'reserved')""",
+                   VALUES(?,?,?,?,?,2,'reserved')""",
                 (
                     candidate_digest,
                     evaluator_digest,
@@ -852,8 +853,19 @@ class SQLiteKnowledgeStore:
             raise ValueError("familywise_alpha must be between zero and one") from exc
         if not math.isfinite(alpha) or not 0.0 < alpha < 1.0:
             raise ValueError("familywise_alpha must be between zero and one")
-        round_alpha = 6.0 * alpha / (math.pi ** 2 * round_index ** 2)
-        per_claim_alpha = round_alpha / 2.0
+        round_fraction = Fraction.from_float(alpha) / (round_index * (round_index + 1))
+        claim_fraction = round_fraction / 2
+        round_alpha = float(round_fraction)
+        per_claim_alpha = float(claim_fraction)
+        if Fraction.from_float(per_claim_alpha) > claim_fraction:
+            per_claim_alpha = math.nextafter(per_claim_alpha, 0.0)
+        if (
+            not math.isfinite(round_alpha)
+            or not math.isfinite(per_claim_alpha)
+            or round_alpha <= 0.0
+            or per_claim_alpha <= 0.0
+        ):
+            raise ValueError("sequential alpha allocation underflowed; refusing an uncertifiable round")
         self._db.execute("BEGIN IMMEDIATE")
         try:
             family_row = self._db.execute(
@@ -1264,7 +1276,7 @@ class SQLiteKnowledgeStore:
                     raise RuntimeError(
                         f"legacy sequential round {round_index} has unexpected decision metadata"
                     )
-            elif protocol_version == 1:
+            elif protocol_version in {1, 2}:
                 if digest_row is None or payload_row is None:
                     raise RuntimeError(
                         f"sequential round {round_index} is missing decision configuration metadata"
@@ -1288,8 +1300,22 @@ class SQLiteKnowledgeStore:
                     )
                 if not math.isfinite(float(family_alpha)) or not 0.0 < float(family_alpha) < 1.0:
                     raise RuntimeError(f"invalid familywise alpha for round {round_index}")
-                expected_claim_alpha = 3.0 * float(family_alpha) / (math.pi ** 2 * round_index ** 2)
-                if not math.isclose(float(claim_alpha), expected_claim_alpha, rel_tol=1e-12, abs_tol=0.0):
+                if protocol_version in {0, 1}:
+                    # Preserve validation of historical protocol rows.
+                    expected_claim_alpha = 3.0 * float(family_alpha) / (math.pi ** 2 * round_index ** 2)
+                    valid_alpha = math.isclose(
+                        float(claim_alpha), expected_claim_alpha, rel_tol=1e-12, abs_tol=0.0
+                    )
+                else:
+                    exact_claim_alpha = (
+                        Fraction.from_float(float(family_alpha))
+                        / (2 * round_index * (round_index + 1))
+                    )
+                    expected_claim_alpha = float(exact_claim_alpha)
+                    if Fraction.from_float(expected_claim_alpha) > exact_claim_alpha:
+                        expected_claim_alpha = math.nextafter(expected_claim_alpha, 0.0)
+                    valid_alpha = float(claim_alpha) == expected_claim_alpha
+                if not valid_alpha:
                     raise RuntimeError(f"invalid alpha allocation for round {round_index}")
             if status == "committed":
                 if family_alpha is None or committed_version not in known:
