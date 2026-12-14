@@ -3,6 +3,7 @@ import math
 import pytest
 
 from rid.core import (
+    audit_flis_approximation,
     FLISRegularityCertificate,
     FullFaceThirdDerivativeCertificate,
     approximate_flis_from_loss_derivatives,
