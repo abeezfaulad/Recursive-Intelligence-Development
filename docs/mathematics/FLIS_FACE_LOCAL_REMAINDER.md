@@ -190,7 +190,39 @@ This derivative is zero on the smaller three-coordinate face (x_4=0) but has sup
 The code's existing coordinatewise_third_derivative_bounds input remains a face-local input for singleton, pair, and triple interactions only. Orders four and above do not consume those entries.
 
 
-## 7. Assumptions and failure modes
+
+## 7. Typed full-target-face coordinate-partial certificates
+
+A third-derivative coordinate-partial certificate can be useful for a higher-order target coalition without claiming a global operator-norm bound, but its domain must cover the **complete target face**.
+
+For a target set (B) with (k=|B|\ge3), let (i,j,\ell) be three distinct members of (B). Suppose a record establishes
+
+\[
+\sup_{x\in[0,1]^D,\;x_{D^c}=0}
+|\partial_{ij\ell}L(x)|\le M_{ij\ell,D},
+\qquad B\subseteq D.
+\]
+
+Here the face coordinates (D) are free in ([0,1]); all coordinates outside (D) are fixed at zero. Since every point used by the FTC integral and the remaining Boolean finite differences for (B) lies on the declared (D)-face, the same operator argument gives
+
+\[
+|I_B-\widehat I_B|\le 2^{k-3}M_{ij\ell,D}.
+\]
+
+The library record therefore includes:
+- the three distinct derivative coordinates;
+- the complete face coordinates over which the supremum is claimed;
+- the norm contract ("absolute_coordinate_partial");
+- the non-negative bound;
+- proof method and provenance;
+- a caller-provided verification state ("caller_asserted" or "independently_reviewed").
+
+A record can be used for target (B) only if its face contains all of (B) and its derivative coordinates are contained in (B). A record on a strict subface is not applicable. A record on a larger face is applicable because the target face is a subset obtained by fixing the additional coordinates to zero.
+
+The verification-state field is provenance metadata, not an authenticated review. The runtime validates the record's structure, domain inclusion, and resulting arithmetic; it cannot validate the truth of the supremum or whether an external review was actually independent. A sampled maximum must not be submitted as a certified supremum.
+
+
+## 8. Assumptions and failure modes
 
 1. (L\in C^3) on a neighborhood of the full intervention cube/faces used by the certificate. Differentiability only at (0) is insufficient.
 2. Every supplied (M_{iii},M_{iij},M_{ijj},M_{ijk}) is a valid supremum over its entire specified face. A sampled maximum or pointwise derivative is not a certificate.
@@ -198,7 +230,7 @@ The code's existing coordinatewise_third_derivative_bounds input remains a face-
 4. The local and global certificates are deterministic approximation bounds. They are not statistical uncertainty intervals, do not cover data sampling error, and do not establish that the FLIS-selected action improves future-task performance.
 5. For nonsmooth models (including ReLU networks at activation boundaries), classical (C^3) assumptions may fail. A smoothed objective or a different nonsmooth analysis is required; a pointwise Hessian does not automatically satisfy these hypotheses.
 
-## 8. Implementation correspondence
+## 9. Implementation correspondence
 
 - `M_iii/6`: singleton local certificate.
 - `(M_iij + M_ijj)/2`: pair local certificate.
@@ -210,7 +242,7 @@ The code's existing coordinatewise_third_derivative_bounds input remains a face-
 The constructed-cubic scaling benchmark checks containment when the derivative suprema are analytically known for that synthetic objective. It is not a validation of caller-supplied bounds for arbitrary real or learned losses.
 
 
-## 9. Model-specific uniform bound for affine-logit binary logistic loss
+## 10. Model-specific uniform bound for affine-logit binary logistic loss
 
 A general global third-derivative bound is still a caller responsibility, but one useful loss family now has an explicit global certificate. Let
 \[
