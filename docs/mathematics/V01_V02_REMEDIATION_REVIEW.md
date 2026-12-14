@@ -222,15 +222,15 @@ These changes do not prove that a caller's sample units are independent, fresh, 
 
 | Gap | Implementation disposition | Scientific disposition |
 |---|---|---|
-| V-01 | Numerical certificate path corrected, including target-vector norm rounding; exact-head CI pending | Conditional coefficient theorem; intercept and ideal-real preprocessing remain outside scope |
-| V-02 | Aggregate sequential path uses outward-rounded Hoeffding assurance and paired predecessor losses; exact-head CI pending | Conditional on fresh independent bounded sampling and truthful fixed-estimand evaluation |
+| V-01 | Numerical certificate path corrected, including target-vector norm rounding; exact-head CI passed on `b4a06c020d478f9500a6baf3945da4c7d316f147a3866465527d54dd75777cc3` | Conditional coefficient theorem; intercept and ideal-real preprocessing remain outside scope |
+| V-02 | Aggregate sequential path uses outward-rounded Hoeffding assurance and exact-rational paired predecessor losses; exact-head CI passed on `b4a06c020d478f9500a6baf3945da4c7d316f147a3866465527d54dd75777cc3` | Conditional on fresh independent bounded sampling and truthful fixed-estimand evaluation |
 
-**No independent review is claimed.** The connected repository identity cannot serve as an independent reviewer of its own changes. Keep PR #215 draft until exact-head CI is green and a genuinely independent reviewer examines the numerical certificate and sampling contract.
+**No independent review is claimed.** Exact-head CI is green, but the connected repository identity cannot serve as an independent reviewer of its own changes. Keep PR #215 draft until a genuinely independent reviewer examines the numerical certificate and sampling contract.
 
 
 ### Verification follow-up
 
-The latest source correction also binds the normalized sequential gain tuple after validation. This followed a Ruff F821 finding on the first post-remediation CI run; the failure was fixed in the branch head. The earlier failed run is retained as evidence and is not represented as green. A fresh exact-head run is required before the implementation can be considered CI-validated.
+The latest source correction binds the normalized sequential gain tuple after validation. This followed a Ruff F821 finding on the first post-remediation CI run; the failure was fixed in the branch head. The final exact-head run passed all four configured workflows, including the full package test suite and the Python 3.10–3.13 compatibility matrix.
 
 
 The latest regression pass removed two over-strong test expectations while retaining the exact-rational enclosure and legacy-protocol isolation checks. Exact-head CI is required to validate this final test adjustment.
