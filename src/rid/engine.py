@@ -190,16 +190,6 @@ class RIDFramework:
             )
         def build_patch(current_state, next_version):
             patch = self._patch_for(evaluation, current_state)
-            if self.cumulative_retention_budget is not None:
-                updated_state = append_retention_record(
-                    current_state,
-                    candidate_id=evaluation.candidate.candidate_id,
-                    damage_upper_bound=evaluation.old_task_damage_ucb,
-                    reference_id=self.retention_reference_id,
-                    budget=self.cumulative_retention_budget,
-                    committed_version=next_version,
-                )
-                patch[LEDGER_KEY] = updated_state[LEDGER_KEY]
             return patch
 
         try:
