@@ -728,3 +728,30 @@ def test_binary_vjp_allocates_only_right_trainable_parent_workspace(
     # The scalar loss retains its own one-element gradient (8 bytes) in
     # addition to the trainable parent gradient (16 bytes).
     assert snapshot["autodiff"] == 24
+
+
+def test_vjp_rejects_workspace_for_non_differentiable_parent_and_releases_it():
+    from prototypes.rid_v3 import autograd
+
+    engine = TensorEngine(128)
+    trainable = engine.tensor([2.0], (), requires_grad=True)
+    frozen = engine.tensor([3.0], ())
+    output = add(trainable, frozen)
+    original = autograd._NODES[output]
+    unwanted = _Float64Workspace.zeros(engine, 1)
+    autograd._NODES[output] = autograd._Node(
+        original.parents,
+        lambda _upstream: (_Float64Workspace.zeros(engine, 1), unwanted),
+    )
+
+    with pytest.raises(RuntimeError, match="must return None") as failure:
+        output.backward()
+
+    autograd._NODES[output] = original
+    assert failure.value.__traceback__ is not None
+    snapshot = engine.memory_snapshot()
+    assert snapshot["temporary"] == 0
+    assert snapshot["autodiff"] == 0
+    assert snapshot["pending"] == 0
+    with pytest.raises(RuntimeError, match="released"):
+        unwanted[0]
