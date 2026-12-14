@@ -126,6 +126,15 @@ class FLISApproximation:
         key = frozenset(subset)
         if self.sampling_confidence_level is None:
             raise ValueError("no sampling uncertainty procedure was supplied")
+        if (
+            not isfinite(self.sampling_confidence_level)
+            or not 0.0 < self.sampling_confidence_level < 1.0
+            or not isinstance(self.sampling_method, str)
+            or not self.sampling_method.strip()
+            or not isinstance(self.sampling_provenance, str)
+            or not self.sampling_provenance.strip()
+        ):
+            raise ValueError("sampling confidence, method, and provenance must be valid")
         if key not in self.interactions:
             raise KeyError(f"interaction {sorted(key)!r} was not requested")
         if key not in self.sampling_uncertainty_bounds:
