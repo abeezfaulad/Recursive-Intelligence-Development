@@ -5,7 +5,11 @@ from math import sqrt
 
 from rid.adapt import RidgeFewShotRegressor
 
-from rid.core.ridge_certificate import certify_ridge_minimizer_stability, _sqrt_upper
+from rid.core.ridge_certificate import (
+    _sqrt_upper,
+    certify_ridge_minimizer_stability,
+    certify_ridge_solver_residual,
+)
 
 
 def test_certificate_covers_small_exact_ridge_pair():
@@ -68,3 +72,16 @@ def test_decimal_square_root_norm_rounds_up_even_when_sqrt_uses_half_even():
         with localcontext() as check:
             check.prec = 180
             assert upper * upper >= exact_squared_norm
+
+
+def test_exact_rational_gradient_residual_bounds_ridge_solver_error():
+    z = ((1.0, 0.0), (0.0, 1.0), (1.0, 1.0))
+    y = (1.0, -1.0, 0.5)
+    alpha = 0.6
+    fitted = RidgeFewShotRegressor(alpha, fit_intercept=False).fit(z, y)
+    result = certify_ridge_solver_residual(
+        z, y, fitted.coef_, alpha=alpha
+    )
+    assert result["certified"] is True
+    assert Decimal(result["gradient_residual_norm_upper"]) >= 0
+    assert Decimal(result["solver_coefficient_error_upper"]) >= 0
