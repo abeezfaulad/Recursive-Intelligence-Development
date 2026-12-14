@@ -121,7 +121,7 @@ Detached lists returned through an explicit public conversion remain caller-owne
 
 ## 8. Current prototype implementation boundary
 
-`prototypes/rid_v3/memory.py` now provides an explicit `MemoryBudget`, shared-limit accounting across persistent/autodiff/temporary/pending categories, atomic reservation, commit, rollback, idempotent release, and synchronized snapshots. `tests/rid_v3/test_memory_budget.py` covers limit boundaries, category accounting, exception rollback, token single-use behavior, and concurrent reservations.
+`prototypes/rid_v3/memory.py` provides an explicit `MemoryBudget`, shared-limit accounting across persistent/autodiff/temporary/pending categories, atomic reservation, commit, rollback, idempotent release, and synchronized snapshots. Reservation construction is factory-controlled; token accounting fields cannot be reassigned through ordinary attribute writes; context rollback is atomic relative to commit. `tests/rid_v3/test_memory_budget.py` covers limit boundaries, category accounting, exception rollback, factory-only construction, field immutability, token lifecycle, cross-budget misuse, concurrent reservations, and commit/release/context-exit races.
 
 This is only the accounting primitive. It is **not yet wired into `Tensor.from_flat`, `ArrayStorage`, operation output allocation, autodiff saved values, or gradient ownership**. Therefore the running tensor/autodiff prototype still has no aggregate memory protection. The primitive does not account for Python object overhead and does not measure process RSS. Do not claim the aggregate memory gate is closed.
 
