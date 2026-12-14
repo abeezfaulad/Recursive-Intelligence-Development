@@ -115,7 +115,7 @@ def certify_ridge_minimizer_stability(
         if lambda_lower <= 0:
             raise ValueError("regularization lower bound underflowed; certificate unavailable")
 
-        w_bound = +(b_d * y_norm / (Decimal(s) * lambda_lower))
+        w_bound = +(b_d * y_norm / Decimal(s) / lambda_lower)
         epsilon = +(delta / Decimal(s) * (Decimal(2) * b * w_bound + y_norm))
         stability = +(epsilon / lambda_lower)
 
