@@ -587,40 +587,6 @@ class SQLiteKnowledgeStore:
                 raise TypeError("patch_factory must return a mapping")
             if any(not isinstance(key, str) for key in patch):
                 raise ValueError("commit patch keys must be strings")
-            if stored_cumulative_budget is not None:
-                from rid.core.retention import (
-                    LEDGER_KEY,
-                    retention_state_digest,
-                    validate_retention_ledger,
-                )
-                next_state = dict(state)
-                next_state.update(dict(patch))
-                ledger = next_state.get(LEDGER_KEY)
-                validated_ledger = validate_retention_ledger(
-                    ledger,
-                    reference_id=stored_decision_config["retention_reference_id"],
-                    budget=stored_cumulative_budget,
-                    estimand_digest=stored_decision_config["retention_estimand_digest"],
-                )
-                if ledger != validated_ledger or not validated_ledger["entries"]:
-                    raise ValueError("cumulative retention patch must contain a canonical appended ledger")
-                latest_entry = validated_ledger["entries"][-1]
-                manifest_payload = json.dumps(
-                    list(sample_units), separators=(",", ":"), ensure_ascii=False
-                )
-                expected_manifest_digest = _checksum(manifest_payload)
-                if (
-                    latest_entry["candidate_id"] != candidate_id
-                    or latest_entry["damage_upper_bound"] != recomputed.old_task_damage_ucb
-                    or latest_entry["predecessor_version"] != expected_version
-                    or latest_entry["committed_version"] != next_version
-                    or latest_entry["sample_manifest_digest"] != expected_manifest_digest
-                    or latest_entry["predecessor_state_digest"] != retention_state_digest(state)
-                    or latest_entry["committed_state_digest"] != retention_state_digest(next_state)
-                ):
-                    raise ValueError(
-                        "cumulative retention ledger entry does not bind this candidate, state, and paired sample manifest"
-                    )
             state.update(dict(patch))
             payload = _canonical(state)
             self._check_payload_size(payload)
@@ -1368,6 +1334,40 @@ class SQLiteKnowledgeStore:
                 raise TypeError("patch_factory must return a mapping")
             if any(not isinstance(key, str) for key in patch):
                 raise ValueError("commit patch keys must be strings")
+            if stored_cumulative_budget is not None:
+                from rid.core.retention import (
+                    LEDGER_KEY,
+                    retention_state_digest,
+                    validate_retention_ledger,
+                )
+                next_state = dict(state)
+                next_state.update(dict(patch))
+                ledger = next_state.get(LEDGER_KEY)
+                validated_ledger = validate_retention_ledger(
+                    ledger,
+                    reference_id=stored_decision_config["retention_reference_id"],
+                    budget=stored_cumulative_budget,
+                    estimand_digest=stored_decision_config["retention_estimand_digest"],
+                )
+                if ledger != validated_ledger or not validated_ledger["entries"]:
+                    raise ValueError("cumulative retention patch must contain a canonical appended ledger")
+                latest_entry = validated_ledger["entries"][-1]
+                manifest_payload = json.dumps(
+                    list(sample_units), separators=(",", ":"), ensure_ascii=False
+                )
+                expected_manifest_digest = _checksum(manifest_payload)
+                if (
+                    latest_entry["candidate_id"] != candidate_id
+                    or latest_entry["damage_upper_bound"] != recomputed.old_task_damage_ucb
+                    or latest_entry["predecessor_version"] != expected_version
+                    or latest_entry["committed_version"] != next_version
+                    or latest_entry["sample_manifest_digest"] != expected_manifest_digest
+                    or latest_entry["predecessor_state_digest"] != retention_state_digest(state)
+                    or latest_entry["committed_state_digest"] != retention_state_digest(next_state)
+                ):
+                    raise ValueError(
+                        "cumulative retention ledger entry does not bind this candidate, state, and paired sample manifest"
+                    )
             state.update(dict(patch))
             payload = _canonical(state)
             self._check_payload_size(payload)
