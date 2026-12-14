@@ -568,6 +568,7 @@ class RIDFramework:
                     "retention_budget": retention_budget,
                     "cumulative_retention_budget": cumulative_retention_budget,
                     "retention_reference_id": retention_reference_id,
+                    "retention_estimand_digest": retention_estimand_digest,
                     "candidate_commit_transform": commit_transform,
                     "discovery_evaluator": discovery_evaluator,
                     "validation_evaluator": validation_evaluator,
