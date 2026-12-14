@@ -38,6 +38,7 @@ The test suite includes:
 9. Deep iterative traversal, diamond graphs, retained/released graphs, repeated backward, gradient accumulation/reset, and non-scalar seed validation.
 10. Failure-injection tests for VJP errors, malformed VJP results, and gradient-allocation failure, checking that gradients are not partially published.
 11. Division-VJP tests for avoidable intermediate overflow/underflow and selected non-finite IEEE-754 cases.
+12. Reduction-VJP tests for subnormal and large upstream cotangents, plus an explicit regression documenting that the current sequential forward mean can overflow for `[1e308, 1e308]` before division.
 12. Engine ownership, budget reservation, workspace release, concurrency stress, and isolated-package import checks on their respective stacked branches.
 
 The randomized dual-number test independently propagates a value and a vector of first derivatives through a generated scalar DAG. It does not call RID's backward implementation to compute its expected derivatives.
@@ -60,6 +61,7 @@ Passing automated tests does not prove all derivatives correct for every represe
 
 - Broader generated graph topologies and tensor shapes beyond the bounded deterministic suite.
 - Systematic subnormal, overflow, cancellation, NaN, and infinity testing for every primitive's VJP.
+- Improved forward reduction stability: the current sequential float64 mean has a documented intermediate-overflow case (`mean([1e308, 1e308])` returns infinity despite a finite exact mean).
 - Independent property-based references across every reduction and matrix shape combination.
 - Formal proof of graph traversal and registry concurrency behavior across all supported Python implementations.
 - Independent mathematical, code, memory-accounting, and package-boundary review.
