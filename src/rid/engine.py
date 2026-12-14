@@ -499,8 +499,14 @@ class RIDFramework:
         is opened. The manifest's unit IDs are durably consumed at reservation;
         the callback must return exactly those IDs with its observations. These
         identifiers and caller-declared independence remain protocol assertions;
-        software
-        cannot infer scientific independence from strings.
+        software cannot infer scientific independence from strings.
+
+        When cumulative_retention_budget is configured, the caller must also
+        supply retention_estimand_digest. The validation callback must return
+        retention_predecessor_version, the same retention_estimand_digest, and
+        retention_increment_basis="candidate_minus_immediate_predecessor".
+        These are auditable declarations, not proof of measurement semantics.
+        One-shot commit APIs deliberately reject cumulative-retention claims.
         """
         unit_manifest = self._sequential_unit_manifest(validation_unit_manifest)
         store = self.knowledge
