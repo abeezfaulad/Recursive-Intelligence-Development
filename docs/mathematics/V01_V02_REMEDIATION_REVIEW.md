@@ -182,3 +182,47 @@ The certificate now also:
 - adds both solver-error bounds to the exact-minimizer perturbation bound with upward Decimal rounding.
 
 The adapter's reported `coefficient_distance_upper` now bounds the distance between its two computed coefficient vectors, not merely the exact minimizers. The certificate still does not bound the fitted intercept or certify the ideal-real feature-generation/centering pipeline; those remain outside the M4 coefficient theorem's scope.
+
+
+---
+
+## Second remediation pass — numerical adversarial findings
+
+**Review date:** 14 December 2026  
+**Review type:** internal adversarial source review and implementation correction. This is not an independent third-party review.
+
+### V-01 — target-vector norm rounding defect corrected
+
+The second pass found that `_upper_vector_norm` still called `Decimal.sqrt()` directly. Python Decimal square root is correctly rounded using half-even rounding, regardless of the active context rounding mode. The result could therefore be below the true norm even though the surrounding context requested upward rounding.
+
+The helper now uses the same verified `_sqrt_upper` routine as the matrix Frobenius norm. A regression test checks that the returned vector-norm square is never below the exact squared norm for a non-square-root rational case.
+
+The residual certificate's strong-convexity bridge remains:
+`||w_hat-w*|| <= ||grad F(w_hat)|| / lambda`,
+with the gradient evaluated exactly over rational representations of the supplied binary64 values. The scope remains coefficient-only, for the exact materialized and centered matrices. Intercept error and ideal-real feature-generation/centering error are not certified.
+
+### V-02 — sequential numerical and pairing defects corrected
+
+The previous sequential Hoeffding implementation used ordinary binary64 arithmetic for alpha spending, sample means, logarithms, square roots, and final bounds. That was not a conservative numerical implementation of a mathematical confidence bound.
+
+Protocol v2 now:
+- uses the exactly summable rational schedule `alpha_t = alpha / (t * (t + 1))`;
+- splits each round allocation equally across the two one-sided claims;
+- computes represented-float sample means through exact rational arithmetic;
+- uses directed Decimal arithmetic and outward float conversion for confidence bounds;
+- persists a new SQLite sequential protocol version and refuses to mix legacy and v2 spending schedules;
+- rounds paired candidate-minus-predecessor loss differences upward before the damage UCB;
+- labels empirical-Bernstein estimates exploratory and excludes them from commit authorization.
+
+Regression tests cover the revised alpha allocation, outward confidence-bound direction, protocol version, and paired-loss difference enclosure.
+
+### Remaining assumptions and review gate
+
+These changes do not prove that a caller's sample units are independent, fresh, representative, or cluster-correct; nor do they prove that the evaluator callback honestly evaluates the declared states and estimand. Those remain explicit scientific assumptions requiring data-pipeline evidence or a trusted evaluation boundary.
+
+| Gap | Implementation disposition | Scientific disposition |
+|---|---|---|
+| V-01 | Numerical certificate path corrected, including target-vector norm rounding; exact-head CI pending | Conditional coefficient theorem; intercept and ideal-real preprocessing remain outside scope |
+| V-02 | Aggregate sequential path uses outward-rounded Hoeffding assurance and paired predecessor losses; exact-head CI pending | Conditional on fresh independent bounded sampling and truthful fixed-estimand evaluation |
+
+**No independent review is claimed.** The connected repository identity cannot serve as an independent reviewer of its own changes. Keep PR #215 draft until exact-head CI is green and a genuinely independent reviewer examines the numerical certificate and sampling contract.
