@@ -8,7 +8,7 @@ from __future__ import annotations
 from copy import deepcopy
 from dataclasses import dataclass
 from itertools import combinations, permutations
-from math import isfinite
+from math import fsum, isfinite
 from statistics import pvariance
 from typing import Callable, Hashable, Iterable, Mapping, TypeVar
 
