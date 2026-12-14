@@ -4,7 +4,7 @@ import hashlib
 import json
 from copy import deepcopy
 from dataclasses import dataclass, replace
-from math import isfinite
+from math import isfinite, nextafter
 
 from rid.asse.selection import rank_candidates
 from rid.sfs import CandidateEvaluation, evaluate_candidate
@@ -458,10 +458,13 @@ class RIDFramework:
                 "sequential validation must return future_gains, future_unit_ids, "
                 "and old_task_unit_ids"
             )
-        gains = tuple(samples["future_gains"])
+        try:
+            raw_gains = tuple(float(value) for value in samples["future_gains"])
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError("future gains must be finite numeric values") from exc
         future_ids = tuple(samples["future_unit_ids"])
         old_ids = tuple(samples["old_task_unit_ids"])
-        if len(gains) != len(future_ids):
+        if len(raw_gains) != len(future_ids):
             raise ValueError("each future-gain observation must have one sampling-unit identifier")
         if not future_ids or not old_ids:
             raise ValueError("sequential validation requires non-empty unit identifiers for both claims")
@@ -471,6 +474,16 @@ class RIDFramework:
             raise ValueError("sampling-unit identifiers must be non-empty strings")
         if len(set((*normalized_future, *normalized_old))) != len(normalized_future) + len(normalized_old):
             raise ValueError("sampling-unit identifiers must be unique after normalization")
+        if any(not isfinite(value) for value in raw_gains):
+            raise ValueError("future gains must be finite numeric values")
+
+        # The sequential claims are one-sided: round each computed gain down
+        # before forming its LCB, and each computed damage up before its UCB.
+        # This protects the final binary64 subtraction/conversion step; it
+        # does not bound errors inside the evaluator's model/loss computation.
+        gains = tuple(nextafter(value, float("-inf")) for value in raw_gains)
+        if any(not isfinite(value) for value in gains):
+            raise ValueError("outward-rounded future gain is outside finite float range")
 
         if require_retention_pairs:
             pair_fields = {
@@ -493,25 +506,47 @@ class RIDFramework:
             predecessor_losses = tuple(samples["retention_predecessor_losses"])
             if len(candidate_losses) != len(normalized_old) or len(predecessor_losses) != len(normalized_old):
                 raise ValueError("paired retention loss vectors must match the old-task unit count")
+            if any(isinstance(value, bool) for value in (*candidate_losses, *predecessor_losses)):
+                raise ValueError("paired retention losses must be finite numeric values")
             try:
-                damages = tuple(
+                raw_damages = tuple(
                     float(candidate) - float(predecessor)
                     for candidate, predecessor in zip(candidate_losses, predecessor_losses)
                 )
             except (TypeError, ValueError, OverflowError) as exc:
                 raise ValueError("paired retention losses must be finite numeric values") from exc
-            if any(not isfinite(value) for value in damages):
+            if any(not isfinite(value) for value in raw_damages):
                 raise ValueError("paired retention differences must be finite")
+            damages = tuple(nextafter(value, float("inf")) for value in raw_damages)
+            if any(not isfinite(value) for value in damages):
+                raise ValueError("outward-rounded retention difference is outside finite float range")
             if "old_task_damages" in samples:
-                supplied = tuple(float(value) for value in samples["old_task_damages"])
-                if supplied != damages:
+                supplied_values = tuple(samples["old_task_damages"])
+                if any(isinstance(value, bool) for value in supplied_values):
+                    raise ValueError("old_task_damages must be finite numeric values")
+                try:
+                    supplied = tuple(float(value) for value in supplied_values)
+                except (TypeError, ValueError, OverflowError) as exc:
+                    raise ValueError("old_task_damages must be finite numeric values") from exc
+                if supplied not in (raw_damages, damages):
                     raise ValueError("old_task_damages must equal candidate-minus-predecessor paired losses")
         else:
             if "old_task_damages" not in samples:
                 raise ValueError("sequential validation must return old_task_damages")
-            damages = tuple(samples["old_task_damages"])
-            if len(damages) != len(normalized_old):
+            supplied_values = tuple(samples["old_task_damages"])
+            if any(isinstance(value, bool) for value in supplied_values):
+                raise ValueError("old_task_damages must be finite numeric values")
+            try:
+                raw_damages = tuple(float(value) for value in supplied_values)
+            except (TypeError, ValueError, OverflowError) as exc:
+                raise ValueError("old_task_damages must be finite numeric values") from exc
+            if len(raw_damages) != len(normalized_old):
                 raise ValueError("each retention observation must have one sampling-unit identifier")
+            if any(not isfinite(value) for value in raw_damages):
+                raise ValueError("old-task damages must be finite numeric values")
+            damages = tuple(nextafter(value, float("inf")) for value in raw_damages)
+            if any(not isfinite(value) for value in damages):
+                raise ValueError("outward-rounded retention damage is outside finite float range")
 
         units = tuple((value, "future_gain") for value in normalized_future) + tuple(
             (value, "old_task_damage") for value in normalized_old
