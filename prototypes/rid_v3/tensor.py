@@ -132,6 +132,17 @@ class _Float64Workspace:
     ) -> None:
         if engine is not None and not isinstance(engine, TensorEngine):
             raise TypeError("workspace engine must be a TensorEngine or None")
+        info = sys.float_info
+        if (
+            array.array("d").itemsize != _FLOAT64_BYTES
+            or info.radix != 2
+            or info.mant_dig != 53
+            or info.max_exp != 1024
+            or info.min_exp != -1021
+        ):
+            raise RuntimeError(
+                "workspace array('d') and Python float must satisfy IEEE-754 binary64"
+            )
         if type(size) is not int:
             raise TypeError("workspace size must be an integer")
         if size < 0:
