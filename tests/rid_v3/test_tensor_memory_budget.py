@@ -200,6 +200,17 @@ def test_native_ops_copy_and_first_order_vjps_avoid_full_input_lists(monkeypatch
     difference = subtract(copied, right)
     product = multiply(combined, difference)
     loss = sum(product)
+
+    # Exercise every native operation family while public list conversion is
+    # disabled; these results are independent of the differentiated loss.
+    divide(copied, right)
+    negate(copied)
+    mean(copied)
+    dot(copied, right)
+    matrix_left = engine.tensor([1.0, 2.0, 3.0, 4.0], (2, 2))
+    matrix_right = engine.tensor([5.0, 6.0, 7.0, 8.0], (2, 2))
+    matmul(matrix_left, matrix_right)
+
     loss.backward(retain_graph=True)
     loss.backward()
 
