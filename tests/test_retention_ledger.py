@@ -361,3 +361,21 @@ def test_retention_ledger_validation_rejects_boolean_and_oversized_budgets():
         validate_retention_ledger(
             ledger, reference_id="", budget=1.0, estimand_digest=digest,
         )
+
+
+def test_retention_ledger_validation_rejects_tampered_remaining_budget():
+    from rid.core.retention import validate_retention_ledger
+
+    state = _append(
+        {}, "candidate-remaining", 0.02, 0, 1,
+        _hash("pred-state"), _hash("next-state"), _hash("sample-units"),
+    )
+    ledger = dict(state[LEDGER_KEY])
+    ledger["remaining_budget"] = 0.07
+    with pytest.raises(ValueError, match="remaining budget"):
+        validate_retention_ledger(
+            ledger,
+            reference_id="fixed-old-task-reference",
+            budget=0.08,
+            estimand_digest=_hash("old-task-population-v1|metric=mse|protocol=v1"),
+        )
