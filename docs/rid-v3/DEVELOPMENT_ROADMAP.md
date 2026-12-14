@@ -445,32 +445,148 @@ This section records the observed GitHub state and supersedes earlier pending-CI
 
 ---
 
-## 10. Phase 0 gate decision — 14 December 2026
+## 10. Phase 0 gate decision — 15 December 2026
 
-**Decision: NOT PASSED.** The current evidence supports continued first-order CPU prototype work, but it does not satisfy every Phase 0 exit requirement.
+**Decision: CONDITIONAL PASS — the technical closeout and exact-head CI are accepted within the declared scope; Phase 0 remains open pending a separate independent package/supply-chain review and final governance acceptance.**
 
-### Evidence now available
+The final independent AI technical review inspected PR #244 at exact head
+`55030a7de1e715c2b1887a639b88317948c9e4a5696e628d5b45f26d73820320` and
+returned **CONDITIONAL PASS**. It found no incorrect VJP formula in the
+supported first-order primitive set and accepted the graph lifecycle evidence,
+engine-managed logical-payload accounting, and V3 package boundary within
+their documented limits. The reviewer also verified all six configured
+workflows on that exact head.
 
-- A RID-owned first-order reverse-mode implementation with documented VJP formulas for every currently supported differentiable operation.
-- Analytic fixtures, directional adjoint checks, exact-rational references for selected reductions/dot/matrix cases, rectangular matrix VJP references, finite-difference composition checks, and deterministic randomized graph checks against an independent dual-number oracle.
-- Explicit first-order-only behavior: gradient seeds requiring gradients are rejected; VJP results are not recorded as a differentiable graph; forward-mode and higher-order AD are unsupported.
-- Graph lifecycle, failure-atomicity, workspace-release, engine synchronization, and memory reservation regression tests.
-- A separate V3 distribution candidate with no declared runtime dependencies, exact artifact allowlists, source-parity checks, import guards, and artifact-bound SBOM verification.
+This is an independent AI technical assessment, not a submitted GitHub review,
+GitHub approval, or human specialist sign-off. PR #244 remains open, draft, and
+unmerged. No release or tag is authorized by this decision.
 
-### Remaining blockers
+### Exact-head evidence reviewed
 
-1. **Independent review:** no independent review submissions or inline review threads are recorded for the current V3 stack. Mathematical, implementation, memory-accounting, and package-boundary review remain outstanding.
-2. **Memory boundary:** the budget covers engine-managed logical payload reservations, not Python graph/object overhead, allocator capacity, interpreter memory, or process RSS. The public no-engine tensor construction path remains unbudgeted. This scope is documented but is not a total-memory guarantee.
-3. **V2 source/dependency audit:** the V3 distribution boundary has strong automated evidence, but the V2 source import inventory and complete transitive dependency closure remain preliminary.
-4. **Exact-head validation:** all mandatory checks must be green on the final head after the randomized graph and shared-subgraph lifecycle changes. Earlier green runs do not substitute for the final exact head.
-5. **Review of mathematical scope:** the formulas and automated tests cover the current first-order primitive set; they do not prove correctness for every representable float64 input or every possible graph.
+All six workflow runs below reported success for exact head
+`55030a7de1e715c2b1887a639b88317948c9e4a5696e628d5b45f26d73820320`:
 
-### Required before reconsidering the gate
+| Workflow | Run ID | Reviewed result |
+|---|---:|---|
+| RID Python compatibility | 49357475692 | Python 3.10–3.13 passed |
+| RID Package Build | 49357475855 | Passed |
+| RID Benchmark and Tests | 49357475801 | 1,164 passed, 11 skipped |
+| RID Optional GCN-GAT Lab | 49357475671 | 2 passed |
+| RID v3 Storage Prototype | 49357475645 | 326 passed; Ruff checks passed |
+| RID V3 Distribution Isolation | 49357475898 | Python 3.10–3.13 passed |
 
-- Complete final exact-head CI and resolve every failure.
-- Obtain independent mathematical/autodiff review and independent memory/package review.
-- Close or explicitly narrow the V2 source/dependency audit requirement with evidence.
-- Confirm the engine-managed memory scope and its exclusions are accepted in review.
-- Update this decision only after all required evidence is recorded.
+The PyTorch backend sub-suite reported 37 passed and 1 skipped. The aggregate
+core and PyTorch skip reasons were not individually established by the review;
+do not attribute every skip to CUDA or optional dependencies without inspecting
+the relevant test report.
 
-No neural-network layers, transformer engine, or stable V3 release should be promoted on the basis of this incomplete gate.
+### Accepted technical boundaries
+
+- The first-order VJP formulas were reviewed and no incorrect formula was
+  identified in the supported primitive set. This does not prove correctness
+  for every float64 input, tensor shape, or graph.
+- Randomized dual-number DAG checks are deterministic and scalar-only. Each
+  generated graph now includes trainable/trainable multiplication and division.
+- Sequential float64 mean accumulation can overflow for
+  `mean([1e308, 1e308])` before division. This is tested and documented as a
+  forward numerical-stability limitation, not a mean-VJP defect.
+- Registry publication updates three module-level references under a lock.
+  Cooperating readers are protected; asynchronous interruption during the
+  publication statement and process termination are excluded from the guarantee.
+- The memory budget covers engine-managed logical payload reservations, not
+  Python object/graph overhead, allocator capacity, interpreter memory, or
+  process RSS. The no-engine compatibility path is explicitly unbudgeted.
+- The V3 distribution has no declared runtime dependencies and passed its
+  automated artifact/import checks. Static import checks and runtime guards are
+  not a security sandbox.
+- The V2 dependency closure is pinned for Linux x86_64 / CPython 3.11.18;
+  cross-platform and all-supported-Python hash-lock coverage remains partial.
+
+### SQLite WAL review findings and closeout work
+
+The independent review accepted the integrated SQLite repair conditionally and
+identified two defensive qualifications:
+
+1. **Timeout semantics:** the 30-second Python retry deadline bounds retries
+   and sleeps, but does not impose a strict 30-second total constructor limit.
+   An in-flight SQLite call can consume the connection's own 30-second busy
+   timeout after the retry deadline has nearly elapsed. The intended contract
+   is now explicitly documented as a bounded best-effort retry window, not a
+   strict 30-second total startup SLA. A retry-exhaustion test verifies that
+   the constructor closes its connection when the retry window expires.
+2. **Error classification:** when a numeric SQLite error code is present, it
+   is now authoritative. Message matching is used only when the code is
+   unavailable. Regression tests cover extended lock codes, misleading text
+   paired with a non-lock code, and the compatibility fallback.
+
+Additional deterministic test coverage synchronizes two constructors at the
+post-commit WAL setup boundary and injects a transient BUSY condition so the
+retry path is exercised under concurrent initialization.
+
+### Closeout commit validation
+
+The closeout changes are integrated on PR #244 at exact head
+`8e72dc848ab71d7f6da10a2a2d0b6382692703f34191181f174e42e4a3a5e71b`.
+All six configured workflows passed on that exact commit:
+
+| Workflow | Run ID | Result |
+|---|---:|---|
+| RID Python compatibility | 49369794536 | Passed, Python 3.10–3.13 |
+| RID V3 Distribution Isolation | 49369794520 | Passed, Python 3.10–3.13 |
+| RID Benchmark and Tests | 49369794429 | Passed; 1,168 passed, 11 skipped |
+| RID Optional GCN-GAT Lab | 49369794417 | Passed; 2 passed |
+| RID v3 Storage Prototype | 49369794544 | Passed; 326 passed and Ruff checks passed |
+| RID Package Build | 49369794482 | Passed |
+ 
+The PyTorch backend sub-suite reported 37 passed and 1 skipped. The aggregate
+skip reasons are not individually attributed by the workflow logs. The earlier
+`55030a7…` workflow runs remain the evidence for that independently reviewed
+candidate; the run IDs above are the fresh exact-head evidence for the SQLite
+closeout candidate.
+
+The focused read-only closeout re-review was completed on 15 December 2026.
+It inspected the SQLite source/test candidate
+`8e72dc848ab71d7f6da10a2a2d0b6382692703f34191181f174e42e4a3a5e71b`
+and verified that it is an ancestor of the current documentation-only PR head
+`bff8a0574f9fe6d759b38c1fc28c384add2ef09c109cb9ff48f56d9594669957`.
+The review returned **CONDITIONAL PASS**: SQLite classification, best-effort
+timeout semantics, retry exhaustion/cleanup, synchronized WAL-boundary
+coverage, migration transaction behavior, and Python 3.10 compatibility
+passed within the documented contract. The review also reconfirmed the
+first-order autodiff, graph lifecycle, engine-managed memory, V3 package
+boundary, V2 audit, numerical caveats, and registry exception-safety limits.
+
+The current PR head `bff8a057…` is a documentation-only follow-up. All six
+configured workflows were independently verified on that exact head:
+
+| Workflow | Run ID | Result |
+|---|---:|---|
+| RID Python compatibility | 49370275241 | Python 3.10–3.13 passed |
+| RID V3 Distribution Isolation | 49370275186 | Python 3.10–3.13 passed |
+| RID Optional GCN-GAT Lab | 49370275069 | 2 passed |
+| RID Package Build | 49370275076 | Passed |
+| RID v3 Storage Prototype | 49370275229 | 326 passed; Ruff checks passed |
+| RID Benchmark and Tests | 49370275257 | 1,168 passed, 11 skipped |
+
+The PyTorch backend sub-suite reported 37 passed and 1 skipped. Aggregate
+skip reasons are not individually attributed by the workflow logs. These
+current-head runs are distinct from the six successful runs recorded above
+for the source/test candidate `8e72dc8…`. The focused re-review verified
+the exact current PR head, its ancestry, and the current-head CI evidence.
+
+### Remaining before Phase 0 can be formally closed
+
+- Complete a separate independent package/supply-chain review, or obtain an
+  explicit project-governance decision that defines the existing automated
+  artifact/import/SBOM evidence plus the completed AI review as sufficient.
+  The current AI review is not a human specialist sign-off or security
+  certification.
+- Preserve the exact-head CI run IDs and the unresolved aggregate skip-reason
+  limitation; do not invent attributions for skips.
+- Preserve all accepted technical limitations above; do not convert
+  conditional findings into broader correctness, security, or memory
+  guarantees.
+- Keep PR #244 unmerged until the user explicitly authorizes a merge.
+
+No neural-network layers, transformer engine, stable V3 release, tag, or
+publication should be promoted on the basis of this Phase 0 conditional pass.

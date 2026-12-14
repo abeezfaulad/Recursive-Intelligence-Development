@@ -1,6 +1,6 @@
 """Crash-conscious SQLite persistence adapter for LKR."""
 from __future__ import annotations
-import hashlib, json, math, sqlite3, unicodedata
+import hashlib, json, math, sqlite3, time, unicodedata
 from pathlib import Path
 from typing import Any, Mapping
 from rid.core.evaluation import (
@@ -27,6 +27,26 @@ def _canonical(value):
 
 def _checksum(payload:str)->str:
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+def _is_sqlite_lock_error(exc: sqlite3.OperationalError) -> bool:
+    """Classify only BUSY/LOCKED SQLite errors as retryable.
+
+    Numeric SQLite result codes are authoritative when available. Message
+    matching is retained only for Python/SQLite builds that expose no code.
+    """
+    code = getattr(exc, "sqlite_errorcode", None)
+    if isinstance(code, int) and not isinstance(code, bool):
+        primary_code = code & 0xFF
+        return primary_code in (
+            getattr(sqlite3, "SQLITE_BUSY", 5),
+            getattr(sqlite3, "SQLITE_LOCKED", 6),
+        )
+    message = str(exc).lower()
+    return "locked" in message or "busy" in message
+
+
+_WAL_MODE_RETRY_TIMEOUT_SECONDS = 30.0
+_WAL_MODE_RETRY_SLEEP_SECONDS = 0.01
 
 
 def _canonical_sequential_identifier(value, name):
@@ -174,7 +194,24 @@ class SQLiteKnowledgeStore:
         # If post-commit connection setup fails, the migration remains committed,
         # but the incomplete constructor must still release its SQLite handle.
         try:
-            self._db.execute("PRAGMA journal_mode=WAL")
+            # Two constructors can both commit their serialized migrations and
+            # then race while changing the persistent journal mode. Retry only
+            # SQLITE_BUSY/SQLITE_LOCKED; numeric result codes are authoritative
+            # when available, and message matching is a compatibility fallback.
+            # The Python retry deadline bounds retries/sleeps, not an in-flight
+            # SQLite call: the connection's 30-second busy timeout can let the
+            # final call overrun that deadline. This is a bounded best-effort
+            # retry window, not a strict 30-second total constructor SLA.
+            deadline = time.monotonic() + _WAL_MODE_RETRY_TIMEOUT_SECONDS
+            while True:
+                try:
+                    self._db.execute("PRAGMA journal_mode=WAL")
+                    break
+                except sqlite3.OperationalError as exc:
+                    remaining = deadline - time.monotonic()
+                    if not _is_sqlite_lock_error(exc) or remaining <= 0.0:
+                        raise
+                    time.sleep(min(_WAL_MODE_RETRY_SLEEP_SECONDS, remaining))
             self._db.execute("PRAGMA synchronous=FULL")
         except BaseException:
             try:

@@ -74,3 +74,61 @@ safeguard rather than a security boundary.
 
 The package is a distribution experiment for Phase 0. Do not publish it or
 describe it as a complete RID V3 runtime without the remaining review gates.
+
+
+## Phase 0 verification status
+
+The repository-level verification stack includes exact-rational rectangular
+matrix multiplication forward/VJP references, division VJP boundary cases,
+subnormal and large reduction cotangents, and deterministic randomized scalar
+DAG comparisons against an independent dual-number oracle. Each generated DAG
+includes trainable/trainable multiplication and division edges. These are
+repository tests, not additional runtime dependencies or packaged features.
+
+The final independent AI technical review inspected PR #244 at exact head
+`55030a7de1e715c2b1887a639b88317948c9e4a5696e628d5b45f26d73820320` and
+returned **CONDITIONAL PASS**. It accepted the supported first-order VJP
+formulas, graph lifecycle evidence, engine-managed logical-payload budget, and
+V3 distribution boundary within their documented limits. It also verified all
+six configured workflows on that exact head:
+
+- Python compatibility: run 49357475692, Python 3.10–3.13 passed.
+- Package build: run 49357475855, passed.
+- Benchmark and tests: run 49357475801, 1,164 passed / 11 skipped.
+- Optional GCN-GAT: run 49357475671, 2 passed.
+- V3 storage prototype: run 49357475645, 326 passed and Ruff checks passed.
+- V3 distribution isolation: run 49357475898, Python 3.10–3.13 passed.
+- PyTorch backend sub-suite: 37 passed / 1 skipped.
+
+The review identified SQLite timeout semantics and error-code precedence
+qualifications. The follow-up closeout work documents that the 30-second Python
+retry deadline is not a strict total constructor SLA, makes numeric SQLite
+error codes authoritative when present, and adds retry-exhaustion cleanup,
+error-classification, and synchronized WAL-boundary regression tests. The
+closeout candidate at exact head
+`8e72dc848ab71d7f6da10a2a2d0b6382692703f34191181f174e42e4a3a5e71b` passed
+all six configured workflows: Python compatibility run 49369794536,
+distribution isolation run 49369794520, benchmark/tests run 49369794429
+(1,168 passed / 11 skipped), optional GCN-GAT run 49369794417 (2 passed),
+storage prototype run 49369794544 (326 passed; Ruff checks passed), and
+package build run 49369794482. The PyTorch backend sub-suite reported
+37 passed / 1 skipped. Aggregate skip reasons are not individually attributed
+by the workflow logs. A focused read-only independent re-review was completed on 15 December
+2026. It returned **CONDITIONAL PASS** for the SQLite closeout and reconfirmed
+the bounded Phase 0 foundations. The review verified the current PR head
+`bff8a0574f9fe6d759b38c1fc28c384add2ef09c109cb9ff48f56d9594669957` and
+all six exact-head workflow runs: Python compatibility 49370275241,
+distribution isolation 49370275186, optional GCN-GAT 49370275069, package
+build 49370275076, storage prototype 49370275229, and benchmark/tests
+49370275257 (1,168 passed / 11 skipped; PyTorch backend 37 passed / 1 skipped).
+The current head is a documentation-only follow-up on source/test candidate
+`8e72dc848ab71d7f6da10a2a2d0b6382692703f34191181f174e42e4a3a5e71b`.
+
+A separate independent package/supply-chain review remains outstanding before
+formal Phase 0 acceptance, unless project governance explicitly accepts the
+existing automated artifact/import/SBOM evidence and AI review as sufficient.
+This review is an AI technical assessment, not a GitHub approval, human
+specialist sign-off, or security certification. The package remains a
+research distribution candidate, not a complete RID V3 runtime or stable
+public API. PR #244 remains open, draft, and unmerged. No merge, release, or
+tag is authorized.

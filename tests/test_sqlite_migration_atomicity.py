@@ -11,6 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
+from rid.lkr import sqlite_store as sqlite_store_module
 from rid.lkr.sqlite_store import SQLiteKnowledgeStore
 
 
@@ -934,3 +935,162 @@ def test_reservation_opening_during_migration_waits_for_migration_commit(
     with SQLiteKnowledgeStore(database) as store:
         assert len(store.sequential_rounds) == 1
         assert store.verify_integrity()
+
+
+
+def test_wal_mode_setup_retries_transient_database_lock(tmp_path, monkeypatch):
+    database = tmp_path / "wal-pragma-transient-lock.sqlite"
+    original_connect = sqlite3.connect
+    state = {"injected": False}
+
+    class OneTransientWalLock(sqlite3.Connection):
+        def execute(self, sql, parameters=()):
+            if (
+                sql.strip().upper() == "PRAGMA JOURNAL_MODE=WAL"
+                and not state["injected"]
+            ):
+                state["injected"] = True
+                raise sqlite3.OperationalError("database is locked")
+            return super().execute(sql, parameters)
+
+    def connect_with_transient_lock(*args, **kwargs):
+        kwargs["factory"] = OneTransientWalLock
+        return original_connect(*args, **kwargs)
+
+    monkeypatch.setattr(sqlite3, "connect", connect_with_transient_lock)
+    with SQLiteKnowledgeStore(database, {}) as store:
+        assert store.verify_integrity()
+
+    assert state["injected"] is True
+    with SQLiteKnowledgeStore(database) as reopened:
+        assert reopened.verify_integrity()
+
+
+def test_wal_mode_setup_does_not_retry_unrelated_operational_errors(
+    tmp_path, monkeypatch
+):
+    database = tmp_path / "wal-pragma-unrelated-error.sqlite"
+    original_connect = sqlite3.connect
+
+    class UnrelatedWalFailure(sqlite3.Connection):
+        def execute(self, sql, parameters=()):
+            if sql.strip().upper() == "PRAGMA JOURNAL_MODE=WAL":
+                raise sqlite3.OperationalError("injected invalid pragma")
+            return super().execute(sql, parameters)
+
+    def connect_with_failure(*args, **kwargs):
+        kwargs["factory"] = UnrelatedWalFailure
+        return original_connect(*args, **kwargs)
+
+    monkeypatch.setattr(sqlite3, "connect", connect_with_failure)
+    with pytest.raises(sqlite3.OperationalError, match="invalid pragma"):
+        SQLiteKnowledgeStore(database, {})
+
+
+def test_wal_lock_classifier_prefers_numeric_sqlite_error_codes():
+    busy = sqlite3.OperationalError("database is busy")
+    busy.sqlite_errorcode = getattr(sqlite3, "SQLITE_BUSY", 5) | (1 << 8)
+    assert sqlite_store_module._is_sqlite_lock_error(busy)
+
+    unrelated_with_misleading_text = sqlite3.OperationalError(
+        "database is locked by an unrelated application error"
+    )
+    unrelated_with_misleading_text.sqlite_errorcode = getattr(sqlite3, "SQLITE_CONSTRAINT", 19)
+    assert not sqlite_store_module._is_sqlite_lock_error(
+        unrelated_with_misleading_text
+    )
+
+
+def test_wal_lock_classifier_uses_message_only_without_numeric_code():
+    class LegacyOperationalError:
+        def __str__(self):
+            return "database is locked"
+
+    assert sqlite_store_module._is_sqlite_lock_error(LegacyOperationalError())
+
+
+def test_wal_retry_deadline_exhaustion_closes_connection(
+    tmp_path, monkeypatch
+):
+    database = tmp_path / "wal-retry-exhaustion.sqlite"
+    original_connect = sqlite3.connect
+
+    class AlwaysLockedWalConnection(sqlite3.Connection):
+        was_closed = False
+
+        def execute(self, sql, parameters=()):
+            if sql.strip().upper() == "PRAGMA JOURNAL_MODE=WAL":
+                error = sqlite3.OperationalError("database is locked")
+                error.sqlite_errorcode = getattr(sqlite3, "SQLITE_BUSY", 5)
+                raise error
+            return super().execute(sql, parameters)
+
+        def close(self):
+            type(self).was_closed = True
+            return super().close()
+
+    def connect_tracking(*args, **kwargs):
+        kwargs["factory"] = AlwaysLockedWalConnection
+        return original_connect(*args, **kwargs)
+
+    AlwaysLockedWalConnection.was_closed = False
+    monkeypatch.setattr(sqlite3, "connect", connect_tracking)
+    monkeypatch.setattr(
+        sqlite_store_module, "_WAL_MODE_RETRY_TIMEOUT_SECONDS", 0.025
+    )
+    monkeypatch.setattr(
+        sqlite_store_module, "_WAL_MODE_RETRY_SLEEP_SECONDS", 0.005
+    )
+
+    with pytest.raises(sqlite3.OperationalError, match="database is locked"):
+        SQLiteKnowledgeStore(database, {})
+
+    assert AlwaysLockedWalConnection.was_closed
+
+
+def test_concurrent_initializers_synchronize_at_wal_setup_boundary(
+    tmp_path, monkeypatch
+):
+    database = tmp_path / "synchronized-wal-boundary.sqlite"
+    original_connect = sqlite3.connect
+    wal_boundary = threading.Barrier(2)
+    injection_lock = threading.Lock()
+    state = {"injected": False, "participants": 0}
+
+    class SynchronizedWalConnection(sqlite3.Connection):
+        first_wal_attempt = True
+
+        def execute(self, sql, parameters=()):
+            if sql.strip().upper() == "PRAGMA JOURNAL_MODE=WAL":
+                if self.first_wal_attempt:
+                    self.first_wal_attempt = False
+                    with injection_lock:
+                        synchronize = state["participants"] < 2
+                        if synchronize:
+                            state["participants"] += 1
+                    if synchronize:
+                        wal_boundary.wait(timeout=5)
+                        with injection_lock:
+                            if not state["injected"]:
+                                state["injected"] = True
+                                error = sqlite3.OperationalError("database is locked")
+                                error.sqlite_errorcode = getattr(sqlite3, "SQLITE_BUSY", 5)
+                                raise error
+            return super().execute(sql, parameters)
+
+    def connect_synchronized(*args, **kwargs):
+        kwargs["factory"] = SynchronizedWalConnection
+        return original_connect(*args, **kwargs)
+
+    monkeypatch.setattr(sqlite3, "connect", connect_synchronized)
+
+    def initialize():
+        with SQLiteKnowledgeStore(database, {}) as store:
+            return store.verify_integrity()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        assert list(pool.map(lambda _: initialize(), range(2))) == [True, True]
+
+    assert state["injected"] is True
+    with SQLiteKnowledgeStore(database) as reopened:
+        assert reopened.verify_integrity()
