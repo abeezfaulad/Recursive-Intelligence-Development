@@ -1,6 +1,6 @@
 # RID v3 Resource Budget Policy — Design Proposal
 
-**Status:** Partially integrated research prototype; operation workspace and saved VJP accounting remain open  
+**Status:** Partially integrated research prototype; backward workspace accounting remains open  
 **Applies to:** Research CPU tensor/autodiff runtime  
 **Does not change:** RIDPy V2, the current per-tensor 256 MiB prototype ceiling, or any public package contract
 
