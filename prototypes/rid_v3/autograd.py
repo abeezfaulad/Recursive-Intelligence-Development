@@ -313,6 +313,7 @@ def _accumulate_backward(
             next_gradients = _GRADIENTS.copy()
             next_gradients.update(pending_gradients)
             _GRADIENTS = next_gradients
+            next_gradients = None
 
         if not retain_graph:
             with _REGISTRY_LOCK:
@@ -332,6 +333,7 @@ def _accumulate_backward(
         # the packed payload even if a traceback still retains local variables.
         for workspace in accumulated.values():
             workspace.release()
-        for contribution in contributions:
-            if isinstance(contribution, _Float64Workspace):
-                contribution.release()
+        if isinstance(contributions, (tuple, list)):
+            for contribution in contributions:
+                if isinstance(contribution, _Float64Workspace):
+                    contribution.release()
