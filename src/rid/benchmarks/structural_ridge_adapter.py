@@ -21,7 +21,11 @@ from rid.benchmarks.structural_intervention import (
     intervention_from_candidate,
 )
 from rid.core.evaluation import Candidate
-from rid.core.ridge_certificate import certify_ridge_minimizer_stability
+from rid.core.ridge_certificate import (
+    add_decimal_upper_bounds,
+    certify_ridge_minimizer_stability,
+    certify_ridge_solver_residual,
+)
 
 
 def _finite(value: object, name: str) -> float:
@@ -209,8 +213,36 @@ class StructuralRidgeAdapter:
         result = certify_ridge_minimizer_stability(
             centered_c, centered_r, centered_y, alpha=self.alpha
         )
+        # Fit the same centered systems used by RidgeFewShotRegressor.fit.
+        # fit_intercept=False avoids a second centering pass; the matrices and
+        # labels above are already centered using the adapter's fit convention.
+        continuous_fit = RidgeFewShotRegressor(
+            self.alpha, fit_intercept=False
+        ).fit(centered_c, centered_y)
+        reference_fit = RidgeFewShotRegressor(
+            self.alpha, fit_intercept=False
+        ).fit(centered_r, centered_y)
+        continuous_residual = certify_ridge_solver_residual(
+            centered_c, centered_y, continuous_fit.coef_, alpha=self.alpha
+        )
+        reference_residual = certify_ridge_solver_residual(
+            centered_r, centered_y, reference_fit.coef_, alpha=self.alpha
+        )
+        minimizer_distance = result["coefficient_distance_upper"]
+        computed_distance = add_decimal_upper_bounds(
+            minimizer_distance,
+            continuous_residual["solver_coefficient_error_upper"],
+            reference_residual["solver_coefficient_error_upper"],
+        )
         return {
             **result,
+            "exact_minimizer_distance_upper": minimizer_distance,
+            "continuous_solver_gradient_residual_upper": continuous_residual["gradient_residual_norm_upper"],
+            "continuous_solver_error_upper": continuous_residual["solver_coefficient_error_upper"],
+            "reference_solver_gradient_residual_upper": reference_residual["gradient_residual_norm_upper"],
+            "reference_solver_error_upper": reference_residual["solver_coefficient_error_upper"],
+            "coefficient_distance_upper": computed_distance,
+            "solver_error_basis": "exact rational gradient residual plus strong-convexity error bound",
             "continuous_candidate_id": continuous_candidate.candidate_id,
             "reference_candidate_id": reference_candidate.candidate_id,
             "support_ids_sha256": _digest(support.example_ids),
