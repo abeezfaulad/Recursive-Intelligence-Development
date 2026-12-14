@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 
 from prototypes.rid_v3.ops import add, divide, dot, matmul, mean, multiply, negate, subtract, sum
-from prototypes.rid_v3.tensor import Tensor, TensorEngine
+from prototypes.rid_v3.tensor import Tensor, TensorEngine, _Float64Workspace
 
 
 def test_engine_tracks_live_tensor_storage_and_releases_on_collection():
@@ -140,6 +140,7 @@ def test_autograd_gradient_tensors_are_charged_to_autodiff_category():
     after = engine.memory_snapshot()
     assert after["persistent"] == 40
     assert after["autodiff"] == 40
+    assert after["temporary"] == 0
     assert variable.grad.engine is engine
 
     variable.zero_grad()
@@ -150,7 +151,7 @@ def test_autograd_gradient_tensors_are_charged_to_autodiff_category():
 
 
 def test_gradient_allocation_failure_rolls_back_without_partial_commit():
-    engine = TensorEngine(32)
+    engine = TensorEngine(72)
     variable = engine.tensor([2.0], (), requires_grad=True)
     intermediate = multiply(variable, variable)
     loss = sum(intermediate)
@@ -165,6 +166,27 @@ def test_gradient_allocation_failure_rolls_back_without_partial_commit():
     assert loss.grad is None
     assert snapshot["persistent"] == 24
     assert snapshot["autodiff"] == 0
+    assert snapshot["pending"] == 0
+    assert snapshot["temporary"] == 0
+
+
+def test_backward_temporary_workspace_exhaustion_rolls_back_without_gradients():
+    engine = TensorEngine(40)
+    variable = engine.tensor([2.0], (), requires_grad=True)
+    intermediate = multiply(variable, variable)
+    loss = sum(intermediate)
+
+    with pytest.raises(MemoryError):
+        loss.backward()
+
+    gc.collect()
+    snapshot = engine.memory_snapshot()
+    assert variable.grad is None
+    assert intermediate.grad is None
+    assert loss.grad is None
+    assert snapshot["persistent"] == 24
+    assert snapshot["autodiff"] == 0
+    assert snapshot["temporary"] == 0
     assert snapshot["pending"] == 0
 
 
@@ -217,6 +239,7 @@ def test_native_ops_copy_and_first_order_vjps_avoid_full_input_lists(monkeypatch
     snapshot = engine.memory_snapshot()
     assert snapshot["persistent"] > 0
     assert snapshot["autodiff"] > 0
+    assert snapshot["temporary"] == 0
     assert snapshot["pending"] == 0
 
 
@@ -242,3 +265,48 @@ def test_concurrent_engine_tensor_allocations_never_exceed_shared_budget():
     del tensors
     gc.collect()
     assert engine.memory_snapshot()["total"] == 0
+
+
+def test_packed_workspace_is_charged_to_temporary_category_and_released():
+    engine = TensorEngine(16)
+    workspace = _Float64Workspace.zeros(engine, 2)
+    workspace[0] = 1.25
+    workspace[1] = -2.5
+
+    snapshot = engine.memory_snapshot()
+    assert snapshot["temporary"] == 16
+    assert snapshot["persistent"] == 0
+
+    del workspace
+    gc.collect()
+    assert engine.memory_snapshot()["temporary"] == 0
+
+
+def test_workspace_budget_failure_precedes_iterable_consumption():
+    engine = TensorEngine(8)
+    consumed = 0
+
+    def values():
+        nonlocal consumed
+        consumed += 1
+        yield 1.0
+        consumed += 1
+        yield 2.0
+
+    with pytest.raises(MemoryError):
+        _Float64Workspace.from_values(engine, 2, values())
+
+    assert consumed == 0
+    assert engine.memory_snapshot()["total"] == 0
+
+
+def test_workspace_population_failure_rolls_back_temporary_reservation():
+    engine = TensorEngine(16)
+
+    with pytest.raises(TypeError, match="workspace value"):
+        _Float64Workspace.from_values(engine, 2, [1.0, "bad"])
+
+    snapshot = engine.memory_snapshot()
+    assert snapshot["temporary"] == 0
+    assert snapshot["pending"] == 0
+    assert snapshot["total"] == 0
