@@ -1,6 +1,6 @@
 # RID v3 Resource Budget Policy — Design Proposal
 
-**Status:** Proposed design; not implemented or independently reviewed  
+**Status:** Partially implemented research primitive; storage/autodiff integration and independent review remain open  
 **Applies to:** Research CPU tensor/autodiff runtime  
 **Does not change:** RIDPy V2, the current per-tensor 256 MiB prototype ceiling, or any public package contract
 
@@ -119,7 +119,13 @@ Detached lists returned through an explicit public conversion remain caller-owne
 - shape/byte arithmetic overflow is rejected before reservation;
 - budget exhaustion is deterministic and does not partially publish tensors or gradients.
 
-## 8. Phase exit evidence
+## 8. Current prototype implementation boundary
+
+`prototypes/rid_v3/memory.py` provides an explicit `MemoryBudget`, shared-limit accounting across persistent/autodiff/temporary/pending categories, atomic reservation, commit, rollback, idempotent release, and synchronized snapshots. Reservation construction is factory-controlled; token accounting fields cannot be reassigned through ordinary attribute writes; context rollback is atomic relative to commit. `tests/rid_v3/test_memory_budget.py` covers limit boundaries, category accounting, exception rollback, factory-only construction, field immutability, token lifecycle, cross-budget misuse, concurrent reservations, and commit/release/context-exit races.
+
+This is only the accounting primitive. It is **not yet wired into `Tensor.from_flat`, `ArrayStorage`, operation output allocation, autodiff saved values, or gradient ownership**. Therefore the running tensor/autodiff prototype still has no aggregate memory protection. The primitive does not account for Python object overhead and does not measure process RSS. Do not claim the aggregate memory gate is closed.
+
+## 9. Phase exit evidence
 
 The memory gate is not closed by this document. Closure requires:
 
