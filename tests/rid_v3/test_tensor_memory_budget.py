@@ -701,3 +701,28 @@ def test_matmul_vjp_skips_buffer_for_frozen_parent():
     snapshot = engine.memory_snapshot()
     assert snapshot["temporary"] == 0
     assert snapshot["pending"] == 0
+
+
+@pytest.mark.parametrize(
+    ("operation", "expected_gradient"),
+    [
+        (subtract, [-1.0, -1.0]),
+        (divide, [-1.25, -0.5]),
+    ],
+)
+def test_binary_vjp_allocates_only_right_trainable_parent_workspace(
+    operation, expected_gradient
+):
+    engine = TensorEngine(256)
+    frozen_left = engine.tensor([5.0, 8.0], (2,))
+    trainable_right = engine.tensor([2.0, 4.0], (2,), requires_grad=True)
+    loss = sum(operation(frozen_left, trainable_right))
+
+    loss.backward()
+
+    assert frozen_left.grad is None
+    assert trainable_right.grad.to_flat_list() == expected_gradient
+    snapshot = engine.memory_snapshot()
+    assert snapshot["temporary"] == 0
+    assert snapshot["pending"] == 0
+    assert snapshot["autodiff"] == 16
