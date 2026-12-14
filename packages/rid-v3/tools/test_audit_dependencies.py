@@ -92,3 +92,14 @@ class RuntimeImportAliasTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_reflective_alias_from_builtin_import_is_detected():
+    imports, violations = _scan_source(
+        'module = __import__("importlib")\n'
+        'loader = getattr(module, "import_module")\n'
+        'loaded = loader("torch")\n',
+        "fixture.py",
+    )
+    assert imports == {"importlib", "torch"}
+    assert violations == []
