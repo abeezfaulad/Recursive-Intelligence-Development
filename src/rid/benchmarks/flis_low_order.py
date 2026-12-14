@@ -15,6 +15,7 @@ import time
 from pathlib import Path
 
 from rid.core.flis import compute_flis, compute_low_order_flis
+from rid.benchmarks.flis_decision_quality import audit_flis_decision_quality
 
 
 def _objective_coefficients(dimension: int):
@@ -78,6 +79,16 @@ def run_low_order_case(dimension: int, *, max_order: int = 3) -> dict:
     maximum_difference = max(differences, default=0.0)
     full_corners = 1 << dimension
     ratio = full_corners / low.coalition_evaluations
+    exact_low_order_scores = {
+        coalition: full.interactions[coalition]
+        for coalition in low.interactions
+    }
+    decision_quality = audit_flis_decision_quality(
+        exact_low_order_scores,
+        low.interactions,
+        exact_evaluations=full_corners,
+        estimated_evaluations=low.coalition_evaluations,
+    )
 
     return {
         "interventions": dimension,
@@ -93,6 +104,13 @@ def run_low_order_case(dimension: int, *, max_order: int = 3) -> dict:
         ),
         "max_abs_interaction_difference": maximum_difference,
         "low_order_interactions_checked": len(differences),
+        "low_order_candidate_count": decision_quality.candidate_count,
+        "low_order_rank_correlation": decision_quality.spearman_rank_correlation,
+        "low_order_top_candidate_agreement": decision_quality.top_candidate_agreement,
+        "low_order_selection_regret": decision_quality.selection_regret,
+        "low_order_estimated_to_exact_call_ratio": (
+            decision_quality.estimated_to_exact_call_ratio
+        ),
     }
 
 
