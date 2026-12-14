@@ -105,7 +105,11 @@ Rust or TypeScript conformance is implied.
 \`python -m rid.benchmarks.flis_low_order\` compares this reference with
 \`compute_flis\` on the same deterministic synthetic objective. It reports
 exact coalition counts, wall-clock timings, and the maximum discrepancy in
-the shared low-order dividends.
+the shared low-order dividends. It also checks rank correlation, top-candidate
+agreement, selection regret, and the estimated-to-exact coalition call ratio
+for the shared low-order candidate set. These decision metrics are a
+correctness comparison because both paths are exact through the requested
+order; they do not validate an approximation's model-level decision quality.
 
 The coalition counts are algorithmic facts. Wall-clock timings depend on the
 machine and objective evaluator. The synthetic benchmark does not establish a
