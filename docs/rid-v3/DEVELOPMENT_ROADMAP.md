@@ -525,22 +525,33 @@ retry path is exercised under concurrent initialization.
 
 ### Closeout commit validation
 
-The closeout changes above are being added to the existing PR #244 branch. The
-new exact head must pass all six configured workflows before the evidence
-record can be reconsidered. Do not reuse the earlier `55030a7…` green runs as
-proof that a later closeout commit passed.
+The closeout changes are integrated on PR #244 at exact head
+`8e72dc848ab71d7f6da10a2a2d0b6382692703f34191181f174e42e4a3a5e71b`.
+All six configured workflows passed on that exact commit:
 
-The independent reviewer also identified documentation traceability gaps in
-the roadmap, package README, and package-independence audit. This section and
-those records now distinguish the reviewed `55030a7…` candidate from the
-subsequent closeout candidate.
+| Workflow | Run ID | Result |
+|---|---:|---|
+| RID Python compatibility | 49369794536 | Passed, Python 3.10–3.13 |
+| RID V3 Distribution Isolation | 49369794520 | Passed, Python 3.10–3.13 |
+| RID Benchmark and Tests | 49369794429 | Passed; 1,168 passed, 11 skipped |
+| RID Optional GCN-GAT Lab | 49369794417 | Passed; 2 passed |
+| RID v3 Storage Prototype | 49369794544 | Passed; 326 passed and Ruff checks passed |
+| RID Package Build | 49369794482 | Passed |
+ 
+The PyTorch backend sub-suite reported 37 passed and 1 skipped. The aggregate
+skip reasons are not individually attributed by the workflow logs. The earlier
+`55030a7…` workflow runs remain the evidence for that independently reviewed
+candidate; the run IDs above are the fresh exact-head evidence for the SQLite
+closeout candidate.
+
+The documentation traceability corrections now distinguish the reviewed
+`55030a7…` candidate from the closeout candidate. A focused read-only
+independent re-review of the closeout candidate remains pending.
 
 ### Required before Phase 0 can be closed
 
-- Confirm the closeout code and regression tests pass on the exact new PR #244
-  head, including all six configured workflows.
-- Record the new exact-head run identifiers and inspect skip reasons where
-  recoverable.
+- Obtain a focused read-only re-review of exact head `8e72dc848ab71d7f6da10a2a2d0b6382692703f34191181f174e42e4a3a5e71b`, including the SQLite classifier, timeout contract, exhaustion cleanup, and synchronized WAL-boundary test.
+- Preserve the recorded exact-head CI run IDs above; inspect individual skip reasons where recoverable, without inventing attributions for aggregate skip counts.
 - Obtain a focused read-only re-review of the new exact head, especially the
   SQLite classifier, timeout contract, exhaustion cleanup, and synchronized
   WAL-boundary test.
