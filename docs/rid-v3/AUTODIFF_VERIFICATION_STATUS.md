@@ -41,7 +41,7 @@ The test suite includes:
 12. Reduction-VJP tests for subnormal and large upstream cotangents, plus an explicit regression documenting that the current sequential forward mean can overflow for `[1e308, 1e308]` before division.
 12. Engine ownership, budget reservation, workspace release, concurrency stress, and isolated-package import checks on their respective stacked branches.
 
-The randomized dual-number test independently propagates a value and a vector of first derivatives through a generated scalar DAG. It does not call RID's backward implementation to compute its expected derivatives.
+The randomized dual-number test independently propagates a value and a vector of first derivatives through a generated scalar DAG. Each generated graph now includes trainable/trainable multiplication and division edges, alongside mixed trainable/constant operations, shared subgraphs, repeated parent references, and fan-in. It does not call RID's backward implementation to compute its expected derivatives.
 
 ## 4. First-order boundary
 
