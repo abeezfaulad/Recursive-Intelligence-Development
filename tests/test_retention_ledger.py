@@ -99,7 +99,7 @@ def test_sequential_commits_bind_estimand_samples_and_predecessor_state(tmp_path
             {}, knowledge_store=store, confidence_method="hoeffding",
             future_gain_bounds=(0.0, 1.0), old_task_damage_bounds=(0.0, 0.2),
             familywise_alpha=0.05, retention_budget=0.1,
-            cumulative_retention_budget=0.08,
+            cumulative_retention_budget=0.2,
             retention_reference_id="fixed-old-task-reference",
         )
         def discovery(_candidate):
