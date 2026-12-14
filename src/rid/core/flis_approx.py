@@ -13,7 +13,57 @@ from itertools import combinations
 from math import comb, fsum, isfinite, ldexp, nextafter, inf
 from numbers import Real
 from types import MappingProxyType
-from typing import Iterable, Mapping, Sequence
+from typing import Any, Iterable, Mapping, Sequence
+
+
+@dataclass(frozen=True)
+class FullFaceThirdDerivativeCertificate:
+    """Caller-supplied bound on one distinct-coordinate third partial.
+
+    The bound applies to the complete face with free coordinates listed in
+    face_coordinates: each ranges over [0, 1], and all other coordinates are
+    fixed at zero. The derivative multi-index contains three distinct
+    coordinates within that face.
+
+    verification_state is caller-provided provenance metadata. The library
+    validates structure and arithmetic, not the truth of the supremum or
+    the independence of any review.
+    """
+
+    derivative_multi_index: tuple[int, int, int]
+    face_coordinates: tuple[int, ...]
+    bound: float
+    norm: str
+    proof_method: str
+    provenance: str
+    verification_state: str
+
+    def __post_init__(self) -> None:
+        derivative = tuple(self.derivative_multi_index)
+        face = tuple(self.face_coordinates)
+        if len(derivative) != 3 or len(set(derivative)) != 3:
+            raise ValueError("derivative_multi_index must contain three distinct coordinates")
+        if any(isinstance(i, bool) or not isinstance(i, int) or i < 0 for i in derivative):
+            raise ValueError("derivative_multi_index must contain non-negative integer coordinates")
+        if not face or len(set(face)) != len(face):
+            raise ValueError("face_coordinates must be a non-empty sequence of unique coordinates")
+        if any(isinstance(i, bool) or not isinstance(i, int) or i < 0 for i in face):
+            raise ValueError("face_coordinates must contain non-negative integer coordinates")
+        if not set(derivative).issubset(face):
+            raise ValueError("derivative_multi_index must be contained in face_coordinates")
+        if self.norm != "absolute_coordinate_partial":
+            raise ValueError("norm must be 'absolute_coordinate_partial'")
+        for name, value in (("proof_method", self.proof_method), ("provenance", self.provenance)):
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"{name} must be a non-empty string")
+        if not isinstance(self.verification_state, str) or self.verification_state not in {"caller_asserted", "independently_reviewed"}:
+            raise ValueError("verification_state must be caller_asserted or independently_reviewed")
+        numeric_bound = _finite_float(self.bound, "full-face third-derivative bound")
+        if numeric_bound < 0:
+            raise ValueError("full-face third-derivative bound must be non-negative")
+        object.__setattr__(self, "derivative_multi_index", tuple(sorted(derivative)))
+        object.__setattr__(self, "face_coordinates", tuple(sorted(face)))
+        object.__setattr__(self, "bound", numeric_bound)
 
 
 @dataclass(frozen=True)
@@ -34,6 +84,7 @@ class FLISApproximation:
     taylor_order: int = 2
     bound_methods: Mapping[frozenset[int], str] = field(default_factory=dict)
     face_local_error_bounds: Mapping[frozenset[int], float] = field(default_factory=dict)
+    full_face_certificates: Mapping[frozenset[int], FullFaceThirdDerivativeCertificate] = field(default_factory=dict)
     gradient_error_bounds: tuple[float, ...] = ()
     hessian_error_bounds: tuple[tuple[float, ...], ...] = ()
 
@@ -282,6 +333,49 @@ def _normalize_coordinatewise_third_derivative_bounds(
     return MappingProxyType(normalized)
 
 
+def _normalize_full_face_third_derivative_certificates(
+    certificates: Iterable[FullFaceThirdDerivativeCertificate] | None,
+    dimension: int,
+) -> tuple[FullFaceThirdDerivativeCertificate, ...]:
+    if certificates is None:
+        return ()
+    normalized: list[FullFaceThirdDerivativeCertificate] = []
+    for certificate in certificates:
+        if not isinstance(certificate, FullFaceThirdDerivativeCertificate):
+            raise ValueError("full-face certificates must be FullFaceThirdDerivativeCertificate records")
+        if any(index >= dimension for index in certificate.face_coordinates):
+            raise ValueError("full-face certificate contains an out-of-range coordinate")
+        normalized.append(certificate)
+    return tuple(normalized)
+
+
+def _best_full_face_certificate(
+    members: tuple[int, ...],
+    certificates: Sequence[FullFaceThirdDerivativeCertificate],
+) -> tuple[float, FullFaceThirdDerivativeCertificate] | None:
+    target = frozenset(members)
+    candidates: list[tuple[float, tuple[Any, ...], FullFaceThirdDerivativeCertificate]] = []
+    for certificate in certificates:
+        derivative = frozenset(certificate.derivative_multi_index)
+        face = frozenset(certificate.face_coordinates)
+        if not target.issubset(face) or not derivative.issubset(target):
+            continue
+        error_bound = _direct_ftc_interaction_error_bound(len(members), certificate.bound)
+        stable_order = (
+            len(certificate.face_coordinates),
+            certificate.face_coordinates,
+            certificate.derivative_multi_index,
+            certificate.proof_method,
+            certificate.provenance,
+            certificate.verification_state,
+        )
+        candidates.append((error_bound, stable_order, certificate))
+    if not candidates:
+        return None
+    selected = min(candidates, key=lambda candidate: (candidate[0], candidate[1]))
+    return selected[0], selected[2]
+
+
 def _local_interaction_error_bound(
     members: tuple[int, ...],
     bounds: Mapping[tuple[int, int, int], float],
@@ -311,6 +405,7 @@ def approximate_flis_from_loss_derivatives(
     subsets: Iterable[Iterable[int]] | None = None,
     symmetry_tolerance: float = 1e-8,
     coordinatewise_third_derivative_bounds: Mapping[tuple[int, int, int], float] | None = None,
+    full_face_third_derivative_certificates: Iterable[FullFaceThirdDerivativeCertificate] | None = None,
     gradient_error_bounds: Sequence[float] | None = None,
     hessian_error_bounds: Sequence[Sequence[float]] | None = None,
 ) -> FLISApproximation:
@@ -350,8 +445,13 @@ def approximate_flis_from_loss_derivatives(
       pair {i,j}: (M_iij + M_ijj) / 2
       triple {i,j,k}: M_ijk
     Missing or looser local bounds fall back to the global Taylor certificate.
-    Orders four and above use only a global certificate; the triple-face
-    coordinatewise input is never extrapolated to a larger target face.
+    For order three and above, callers may instead provide typed
+    full_face_third_derivative_certificates. Each record bounds one distinct
+    third mixed partial over its declared complete face. A record applies to
+    target B only when its face contains every coordinate in B and its
+    derivative multi-index is a subset of B. The corresponding direct-FTC
+    bound is 2^(|B|-3) times the partial bound. Smaller-face records are never
+    extrapolated to larger target coalitions.
 
     Optional gradient_error_bounds and hessian_error_bounds are deterministic
     absolute error bounds for the supplied derivative estimates. They are
@@ -394,10 +494,14 @@ def approximate_flis_from_loss_derivatives(
     local_bounds = _normalize_coordinatewise_third_derivative_bounds(
         coordinatewise_third_derivative_bounds, dimension
     )
+    full_face_certificates = _normalize_full_face_third_derivative_certificates(
+        full_face_third_derivative_certificates, dimension
+    )
     estimates: dict[frozenset[int], float] = {}
     bounds: dict[frozenset[int], float] = {}
     bound_methods: dict[frozenset[int], str] = {}
     face_local_error_bounds: dict[frozenset[int], float] = {}
+    selected_full_face_certificates: dict[frozenset[int], FullFaceThirdDerivativeCertificate] = {}
 
     for subset in requested:
         members = tuple(sorted(subset))
@@ -418,12 +522,26 @@ def approximate_flis_from_loss_derivatives(
         local_bound = _local_interaction_error_bound(members, local_bounds)
         if local_bound is not None:
             face_local_error_bounds[subset] = local_bound
-        if local_bound is not None and local_bound <= global_bound:
-            truncation_bound = local_bound
-            bound_methods[subset] = "face_local_third_partial"
-        else:
-            truncation_bound = global_bound
-            bound_methods[subset] = global_method
+        full_face_candidate = (
+            _best_full_face_certificate(members, full_face_certificates)
+            if len(members) >= 3 else None
+        )
+        candidates: list[tuple[float, str, FullFaceThirdDerivativeCertificate | None]] = []
+        if local_bound is not None:
+            candidates.append((local_bound, "face_local_third_partial", None))
+        if full_face_candidate is not None:
+            candidates.append((
+                full_face_candidate[0],
+                "full_face_coordinate_partial_direct_ftc",
+                full_face_candidate[1],
+            ))
+        candidates.append((global_bound, global_method, None))
+        truncation_bound, selected_method, selected_certificate = min(
+            candidates, key=lambda candidate: candidate[0]
+        )
+        bound_methods[subset] = selected_method
+        if selected_certificate is not None:
+            selected_full_face_certificates[subset] = selected_certificate
         if len(members) == 1:
             i = members[0]
             derivative_uncertainty = _add_up(gradient_errors[i], _mul_up(0.5, hessian_errors[i][i]))
@@ -441,6 +559,7 @@ def approximate_flis_from_loss_derivatives(
         third_derivative_bound=m3,
         bound_methods=MappingProxyType(bound_methods),
         face_local_error_bounds=MappingProxyType(face_local_error_bounds),
+        full_face_certificates=MappingProxyType(selected_full_face_certificates),
         gradient_error_bounds=gradient_errors,
         hessian_error_bounds=hessian_errors,
     )
@@ -541,6 +660,7 @@ def binary_logistic_affine_third_derivative_bound(
 
 __all__ = [
     "FLISApproximation",
+    "FullFaceThirdDerivativeCertificate",
     "approximate_flis_from_loss_derivatives",
     "binary_logistic_affine_third_derivative_bound",
 ]

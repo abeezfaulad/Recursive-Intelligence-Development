@@ -189,3 +189,8 @@ sets and for checking approximation error on fully evaluated coalitions.
 ### Higher-order interaction remainder
 
 For requested interactions of order (k\ge3), a full-target-face bound (M_3) on the third-derivative operator norm also gives the direct-FTC remainder (2^{k-3}M_3). RID compares this with the earlier global Taylor-sum certificate and uses the tighter valid global bound. The face-local coordinatewise map is not extrapolated beyond the complete face identified by its key. See [the derivation and four-coordinate counterexample](FLIS_FACE_LOCAL_REMAINDER.md#6-direct-ftc-bound-for-every-higher-order-interaction).
+
+
+### Full-target-face coordinate-partial certificates
+
+For interactions of order at least three, callers may supply FullFaceThirdDerivativeCertificate records. Each record states a bound on one distinct third mixed partial over an explicitly listed complete face, along with its norm contract, proof method, provenance, and caller-provided verification state. It is applicable to a target coalition only when the declared face contains the full target coalition and the derivative multi-index is contained in that coalition. The resulting direct-FTC bound is (2^{k-3}M_{ijk,D}). The old coordinatewise triple-face mapping is never reinterpreted as a certificate for a larger coalition. This metadata is structurally audited but the library cannot prove the truth of a claimed supremum or authenticate an independent review.

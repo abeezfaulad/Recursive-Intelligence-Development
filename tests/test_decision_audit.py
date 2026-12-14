@@ -4,6 +4,7 @@ import pytest
 
 from rid import (
     Candidate,
+    FullFaceThirdDerivativeCertificate,
     approximate_flis_from_loss_derivatives,
     audit_flis_approximation,
     evaluate_candidate,
@@ -69,6 +70,66 @@ def test_flis_audit_recomputes_direct_ftc_certificate():
     assert report["valid_internal_structure"] is True
     assert report["direct_ftc_certificates_checked"] == 1
     assert report["global_certificates_checked"] == 0
+
+
+
+def test_flis_audit_recomputes_full_face_certificate_and_domain():
+    certificate = FullFaceThirdDerivativeCertificate(
+        derivative_multi_index=(0, 1, 2),
+        face_coordinates=(0, 1, 2, 3),
+        bound=0.01,
+        norm="absolute_coordinate_partial",
+        proof_method="analytic",
+        provenance="four-variable polynomial",
+        verification_state="caller_asserted",
+    )
+    approximation = approximate_flis_from_loss_derivatives(
+        [0.0] * 4,
+        [[0.0] * 4 for _ in range(4)],
+        third_derivative_bound=0.5,
+        subsets=[(0, 1, 2, 3)],
+        full_face_third_derivative_certificates=[certificate],
+    )
+    report = audit_flis_approximation(approximation)
+    assert report["valid_internal_structure"] is True
+    assert report["full_face_certificates_checked"] == 1
+
+
+def test_flis_audit_rejects_full_face_certificate_outside_target_domain():
+    from types import MappingProxyType
+
+    certificate = FullFaceThirdDerivativeCertificate(
+        derivative_multi_index=(0, 1, 2),
+        face_coordinates=(0, 1, 2, 3),
+        bound=0.01,
+        norm="absolute_coordinate_partial",
+        proof_method="analytic",
+        provenance="four-variable polynomial",
+        verification_state="caller_asserted",
+    )
+    approximation = approximate_flis_from_loss_derivatives(
+        [0.0] * 4,
+        [[0.0] * 4 for _ in range(4)],
+        third_derivative_bound=0.5,
+        subsets=[(0, 1, 2, 3)],
+        full_face_third_derivative_certificates=[certificate],
+    )
+    forged = replace(
+        approximation,
+        full_face_certificates=MappingProxyType({
+            frozenset({0, 1, 2, 3}): FullFaceThirdDerivativeCertificate(
+                derivative_multi_index=(0, 1, 2),
+                face_coordinates=(0, 1, 2),
+                bound=0.01,
+                norm="absolute_coordinate_partial",
+                proof_method="analytic",
+                provenance="incorrectly narrowed domain",
+                verification_state="caller_asserted",
+            )
+        }),
+    )
+    with pytest.raises(ValueError, match="full-face certificate"):
+        audit_flis_approximation(forged)
 
 
 def test_flis_audit_rejects_forged_error_bound():
