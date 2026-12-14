@@ -15,6 +15,8 @@ def test_reservation_is_pending_until_committed():
         token.size_bytes = 1000
     token.commit(AllocationCategory.PERSISTENT)
     snapshot = budget.snapshot()
+    assert token.state == "committed"
+    assert token.category is AllocationCategory.PERSISTENT
     assert snapshot["pending"] == 0
     assert snapshot["persistent"] == 24
     assert snapshot["total"] == 24
@@ -41,6 +43,16 @@ def test_failed_context_rolls_back_pending_reservation():
     assert snapshot["total"] == 0
 
 
+def test_commit_inside_context_preserves_committed_allocation():
+    budget = MemoryBudget(16)
+    with budget.reserve(12) as token:
+        token.commit(AllocationCategory.PERSISTENT)
+    assert token.state == "committed"
+    assert budget.snapshot()["persistent"] == 12
+    token.release()
+    assert budget.snapshot()["total"] == 0
+
+
 def test_commit_is_single_use_and_release_is_idempotent():
     budget = MemoryBudget(20)
     token = budget.reserve(8)
@@ -49,6 +61,7 @@ def test_commit_is_single_use_and_release_is_idempotent():
         token.commit(AllocationCategory.PERSISTENT)
     token.release()
     token.release()
+    assert token.state == "released"
     assert budget.snapshot()["autodiff"] == 0
     assert budget.snapshot()["total"] == 0
 
@@ -100,6 +113,42 @@ def test_concurrent_reservations_never_exceed_shared_limit():
     assert sum(outcomes) == 10
     assert snapshot["persistent"] == 100
     assert snapshot["total"] <= snapshot["limit"]
+
+
+def test_concurrent_commit_and_release_have_one_valid_terminal_state():
+    for _ in range(50):
+        budget = MemoryBudget(10)
+        token = budget.reserve(10)
+
+        def commit():
+            try:
+                token.commit(AllocationCategory.AUTODIFF)
+                return "committed"
+            except RuntimeError:
+                return "released"
+
+        def release():
+            token.release()
+            return "released"
+
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            outcomes = list(executor.map(lambda fn: fn(), (commit, release)))
+
+        snapshot = budget.snapshot()
+        assert token.state == "released"
+        assert snapshot["total"] == 0
+        assert outcomes.count("committed") + outcomes.count("released") == 2
+
+
+def test_reservation_cannot_be_committed_through_another_budget():
+    first = MemoryBudget(10)
+    second = MemoryBudget(10)
+    token = first.reserve(5)
+    with pytest.raises(ValueError):
+        second._commit(token, AllocationCategory.PERSISTENT)
+    assert first.snapshot()["pending"] == 5
+    assert second.snapshot()["total"] == 0
+    token.release()
 
 
 def test_zero_byte_budget_and_reservation_are_well_defined():
