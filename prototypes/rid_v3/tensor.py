@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import array
 import sys
+from threading import RLock
 from collections.abc import Iterable
 from enum import Enum
 from itertools import islice
@@ -97,6 +98,9 @@ class TensorEngine:
 
     def __init__(self, memory_limit_bytes: int) -> None:
         self._memory_budget = MemoryBudget(memory_limit_bytes)
+        # Serializes graph/gradient mutations for this engine while allowing
+        # unrelated engines to run backward concurrently.
+        self._autograd_lock = RLock()
 
     @property
     def memory_budget(self) -> MemoryBudget:
