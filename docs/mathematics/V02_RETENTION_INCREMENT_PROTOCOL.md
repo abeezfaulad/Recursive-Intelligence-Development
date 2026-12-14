@@ -36,7 +36,7 @@ For cumulative retention, the validation callback must return:
 - the immediately preceding committed version;
 - the frozen retention-estimand digest.
 
-The engine computes candidate-minus-predecessor loss differences. It does not accept an unpaired scalar damage vector as the authoritative increment. The computed binary64 subtraction is moved one representable value upward before the damage UCB, so the represented value is an upper enclosure of the exact difference between the two represented loss values. This does **not** bound numerical error inside the model, prediction, or loss calculations.
+The engine computes candidate-minus-predecessor loss differences. It does not accept an unpaired scalar damage vector as the authoritative increment. The engine converts each represented binary64 loss to an exact rational, subtracts the pair exactly, then converts the rational difference to a binary64 upper bound (advancing one ULP only when nearest conversion rounded downward). This does **not** bound numerical error inside the model, prediction, or loss calculations.
 
 The ledger uses schema v3 and records:
 - fixed reference and estimand digests;
