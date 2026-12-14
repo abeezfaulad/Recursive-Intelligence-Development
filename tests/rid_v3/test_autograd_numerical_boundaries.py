@@ -91,3 +91,12 @@ def test_sum_vjp_is_identity_on_cotangent_for_global_and_axis_reductions():
     axis_sum = sum(axis_input, axis=-1, keepdims=False)
     axis_sum.backward(Tensor.from_flat([0.25, -0.5], (2,)))
     assert axis_input.grad.to_flat_list() == [0.25, 0.25, -0.5, -0.5]
+
+
+def test_forward_mean_documents_intermediate_float64_overflow():
+    # The current reduction kernel accumulates the sum before dividing.
+    # Therefore this mathematically finite mean overflows in the intermediate
+    # sum. This is a known float64 stability limitation, not a VJP defect.
+    values = Tensor.from_flat([1e308, 1e308], (2,))
+    result = mean(values)
+    assert math.isinf(result.to_flat_list()[0])
