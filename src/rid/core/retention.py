@@ -162,6 +162,11 @@ def validate_retention_ledger(
     remaining = _float_lower(
         Decimal.from_float(budget_value) - Decimal.from_float(total)
     )
+    recorded_remaining = _finite(ledger.get("remaining_budget"), "remaining_budget")
+    if recorded_remaining != remaining:
+        raise ValueError(
+            "retention ledger remaining budget does not match its budget and cumulative bound"
+        )
     return {
         "schema_version": 3, "reference_id": reference_id,
         "estimand_digest": estimand_digest, "budget": budget_value,
