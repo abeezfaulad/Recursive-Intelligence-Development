@@ -115,3 +115,8 @@ The engine computes each observed increment as
 `candidate_loss - predecessor_loss`; it no longer relies on a caller-supplied increment vector. If a legacy `old_task_damages` vector is also supplied, it must exactly match the computed differences. Missing pairs, misaligned IDs, or conflicting values cause abstention before commit.
 
 This closes the implementation ambiguity between candidate-minus-immediate-predecessor and candidate-minus-original-baseline at the API boundary. It still cannot prove that the callback actually evaluated both declared states, used the same underlying episode/support/query data, or supplied fresh independent units. Those remain evaluator/provenance obligations and require independent data-pipeline audit.
+
+
+### V-02 ledger arithmetic hardening
+
+Retention ledger schema v3 now recomputes cumulative increments with exact float-to-Decimal inputs and upward-directed Decimal addition, then converts the total to a float that is never below the Decimal sum. The remaining-budget field is converted downward so it cannot overstate the available budget. Validation requires the recorded cumulative upper bound to equal the deterministic recomputation. This prevents ordinary floating-point summation from rounding the cumulative upper bound downward.
