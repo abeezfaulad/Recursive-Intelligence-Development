@@ -169,16 +169,18 @@ def test_sequential_cumulative_retention_rejects_misaligned_pair_ids(tmp_path):
         rid = RIDFramework(
             {}, knowledge_store=store, confidence_method="hoeffding",
             future_gain_bounds=(0.0, 1.0), old_task_damage_bounds=(-0.2, 0.2),
+            retention_weight=0.0, retention_budget=0.2,
             cumulative_retention_budget=0.08,
             retention_reference_id="fixed-old-task-reference",
         )
         samples = _validation("misaligned", 0, estimand)
         samples["retention_pair_unit_ids"][0] = "unreserved-old-task-unit"
+        called = []
         with pytest.raises(ValueError, match="exactly match the reserved old-task units"):
             rid.evaluate_and_apply_sequential(
                 Candidate("misaligned-pairs", "misaligned retention pairs"),
                 lambda _candidate: {"future_gains": [0.95] * 30, "old_task_damages": [0.001] * 30},
-                lambda _candidate: samples,
+                lambda _candidate: (called.append(True), samples)[1],
                 evaluator_digest=_hash("frozen-evaluator-v1"),
                 validation_source_id="misaligned-source",
                 validation_unit_manifest={
@@ -187,6 +189,7 @@ def test_sequential_cumulative_retention_rejects_misaligned_pair_ids(tmp_path):
                 },
                 retention_estimand_digest=estimand,
             )
+        assert called
         assert store.current.version == 0
         assert store.sequential_rounds[0]["status"] == "abstained"
 
@@ -202,11 +205,12 @@ def test_sequential_cumulative_retention_rejects_conflicting_unpaired_damage_val
         )
         samples = _validation("conflict", 0, estimand)
         samples["old_task_damages"] = [0.0] * 30
+        called = []
         with pytest.raises(ValueError, match="must equal candidate-minus-predecessor"):
             rid.evaluate_and_apply_sequential(
                 Candidate("conflicting-pairs", "conflicting retention values"),
                 lambda _candidate: {"future_gains": [0.95] * 30, "old_task_damages": [0.001] * 30},
-                lambda _candidate: samples,
+                lambda _candidate: (called.append(True), samples)[1],
                 evaluator_digest=_hash("frozen-evaluator-v1"),
                 validation_source_id="conflict-source",
                 validation_unit_manifest={
@@ -215,6 +219,7 @@ def test_sequential_cumulative_retention_rejects_conflicting_unpaired_damage_val
                 },
                 retention_estimand_digest=estimand,
             )
+        assert called
         assert store.current.version == 0
         assert store.sequential_rounds[0]["status"] == "abstained"
 
