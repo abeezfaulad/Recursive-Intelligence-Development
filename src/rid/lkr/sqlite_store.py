@@ -2,6 +2,7 @@
 from __future__ import annotations
 import hashlib, json, math, sqlite3, unicodedata
 from fractions import Fraction
+from numbers import Real
 from pathlib import Path
 from typing import Any, Mapping
 from rid.core.evaluation import (
@@ -56,7 +57,7 @@ def _paired_loss_damage_upper_bounds(
             raise ValueError(f"{name} must be an explicit numeric sequence") from exc
         result = []
         for item in items:
-            if isinstance(item, bool):
+            if isinstance(item, bool) or not isinstance(item, Real):
                 raise ValueError(f"{name} must contain finite numeric values")
             try:
                 number = float(item)
