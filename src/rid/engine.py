@@ -12,7 +12,6 @@ from rid.sfs import CandidateEvaluation, evaluate_candidate
 from rid.core.evaluation import upper_normal_quantile
 from rid.lkr.protocol import KnowledgeStoreProtocol
 from rid.lkr.store import ConcurrentKnowledgeUpdate, VersionedKnowledgeStore
-from rid.core.sequential import sequential_hoeffding_bounds
 from rid.core.retention import (
     LEDGER_KEY,
     RetentionBudgetExceeded,
@@ -745,18 +744,8 @@ class RIDFramework:
                     raise ValueError("retention evidence estimand digest does not match the frozen estimand")
                 if "retention_pair_unit_ids" not in validation_samples:
                     raise ValueError("retention evidence must include paired predecessor/candidate loss observations")
-            bounds = sequential_hoeffding_bounds(
-                gains,
-                damages,
-                round_index=round_index,
-                familywise_alpha=familywise_alpha,
-                future_gain_bounds=future_gain_bounds,
-                old_task_damage_bounds=old_task_damage_bounds,
-            )
             if not configuration_unchanged():
                 raise RuntimeError("sequential evaluation configuration changed after reservation")
-            if bounds["per_claim_alpha"] != alpha_allocation["per_claim_alpha"]:
-                raise RuntimeError("computed alpha does not match the durable round allocation")
             validation = evaluate_candidate(
                 proposed.candidate,
                 gains,
@@ -765,9 +754,11 @@ class RIDFramework:
                 retention_budget=retention_budget,
                 confidence_z=confidence_z,
                 confidence_method=confidence_method,
-                confidence_alpha=bounds["per_claim_alpha"],
+                confidence_alpha=alpha_allocation["per_claim_alpha"],
                 future_gain_bounds=future_gain_bounds,
                 old_task_damage_bounds=old_task_damage_bounds,
+                sequential_round_index=round_index,
+                familywise_alpha=familywise_alpha,
             )
         except BaseException:
             abstain_round(sample_units)
