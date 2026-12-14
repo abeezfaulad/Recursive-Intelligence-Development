@@ -67,12 +67,25 @@ arbitrary-layer, or graph-structure interchange format.
 `compute_state_flis(base_state, interventions, loss_evaluator)` evaluates every
 coalition from the same immutable starting snapshot, applies transformations
 in mapping insertion order, and returns the existing exact Möbius FLIS result.
+The insertion order is part of the operational definition of a coalition:
+non-commuting interventions can produce different final states and different
+coalition losses when the mapping order is reversed. Callers must therefore
+keep and record the order used; the set-valued Möbius calculation does not make
+state transformations commutative or order-independent.
+
 The default limit is eight interventions (256 coalition evaluations); callers
 must deliberately raise the cap to request a larger exponential run. The loss
 callback must use the same fixed evaluation set and metric for every coalition.
 This utility measures interactions for the supplied model-state changes; it
 does not establish future-task transfer or guarantee that the chosen changes
 are beneficial.
+
+Order sensitivity is a separate measurement. The exact `compute_flis` API
+accepts `ordered_losses` only when a loss is supplied for every permutation
+of all interventions (`n!` measurements); an incomplete mapping is rejected.
+That population variance describes the supplied complete permutation set. It
+is not inferred from mapping insertion order, sampled from a subset of
+permutations, or evidence of a causal mechanism.
 
 ## Deliberate boundaries
 

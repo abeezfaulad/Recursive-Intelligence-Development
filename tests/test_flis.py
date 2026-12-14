@@ -55,6 +55,34 @@ def test_order_variance_is_population_variance():
     assert result.order_variance == pytest.approx(1.0)
 
 
+
+
+def test_order_variance_requires_every_intervention_permutation():
+    items = ("A", "B", "C")
+    losses = {
+        frozenset(): 10.0,
+        frozenset({"A"}): 9.0,
+        frozenset({"B"}): 8.0,
+        frozenset({"C"}): 7.0,
+        frozenset({"A", "B"}): 6.0,
+        frozenset({"A", "C"}): 5.0,
+        frozenset({"B", "C"}): 4.0,
+        frozenset(items): 3.0,
+    }
+    incomplete_orders = {("A", "B", "C"): 1.0}
+
+    with pytest.raises(ValueError, match="incomplete"):
+        compute_flis(losses, items, ordered_losses=incomplete_orders)
+
+    complete_orders = {
+        order: float(index)
+        for index, order in enumerate(permutations(items))
+    }
+    result = compute_flis(losses, items, ordered_losses=complete_orders)
+    assert result.order_variance == pytest.approx(
+        sum((index - 2.5) ** 2 for index in range(6)) / 6
+    )
+
 def test_missing_coalition_is_rejected():
     with pytest.raises(ValueError, match="incomplete"):
         compute_flis({frozenset(): 1, frozenset({"A"}): 0}, ["A", "B"])
