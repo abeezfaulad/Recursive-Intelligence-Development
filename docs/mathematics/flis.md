@@ -205,8 +205,8 @@ takes the minimum with any valid local certificate available for the exact
 target face.
 
 For order four and higher, a caller can provide a domain-labelled
-third-partial certificate using \`full_face_third_derivative_bounds\`. Each
-key has the form \`(target_face_coordinates, derivative_coordinates)\`, where
+third-partial certificate using **full_face_third_derivative_bounds**. Each
+key has the form **(target_face_coordinates, derivative_coordinates)**, where
 the target tuple names the complete requested coalition face and the second
 tuple names three distinct coordinates contained in that face. Its value must
 bound the absolute derivative uniformly over the entire target face:
@@ -225,7 +225,7 @@ higher_order = approximate_flis_from_loss_derivatives(
 
 The resulting coordinatewise bound is 2^(k-3) times that face supremum.
 It is compared with the global direct-FTC fallback. The pre-existing
-\`coordinatewise_third_derivative_bounds\` input retains its original meaning:
+**coordinatewise_third_derivative_bounds** input retains its original meaning:
 its three-index key describes only the face spanned by those coordinates and
 is used for the singleton, pair, and triple formulas. It is never reused as a
 certificate over a larger target face. For example, for
