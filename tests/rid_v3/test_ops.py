@@ -278,3 +278,46 @@ def test_division_vjp_preserves_non_finite_ieee_propagation(
         assert math.copysign(1.0, denominator_gradient) == -1.0
     else:
         assert math.isnan(denominator_gradient)
+
+@pytest.mark.parametrize(
+    ("upstream_value", "numerator_value", "denominator_value"),
+    [
+        (math.ulp(0.0), math.ulp(0.0), math.ulp(0.0)),
+        (math.ulp(0.0), 2.0 * math.ulp(0.0), math.ulp(0.0)),
+        (math.ulp(0.0), 1.0, 1.0),
+        (1.0, 1.0, math.ulp(0.0)),
+        (1e-308, 1e308, 1e308),
+        (1e308, 1e-308, 1e-308),
+        (1e308, 1e308, 1e308),
+        (1e-308, 1e-308, 1e-308),
+        (math.ulp(0.0), 1e308, 1e308),
+    ],
+)
+def test_division_denominator_vjp_matches_exact_fraction_across_binary64_range(
+    upstream_value, numerator_value, denominator_value
+):
+    exact = -(
+        Fraction.from_float(upstream_value)
+        * Fraction.from_float(numerator_value)
+        / (Fraction.from_float(denominator_value) ** 2)
+    )
+    try:
+        expected = float(exact)
+    except OverflowError:
+        expected = -math.inf if exact < 0 else math.inf
+
+    numerator = Tensor.from_flat([numerator_value], (1,), requires_grad=True)
+    denominator = Tensor.from_flat([denominator_value], (1,), requires_grad=True)
+    upstream = Tensor.from_flat([upstream_value], (1,))
+    divide(numerator, denominator).backward(upstream)
+    actual = denominator.grad.at(0)
+
+    if math.isinf(expected):
+        assert actual == expected
+    elif expected == 0.0:
+        assert actual == 0.0
+        assert math.copysign(1.0, actual) == math.copysign(1.0, expected)
+    else:
+        assert math.isfinite(actual)
+        tolerance = 2.0 * max(math.ulp(expected), math.ulp(actual))
+        assert abs(actual - expected) <= tolerance
