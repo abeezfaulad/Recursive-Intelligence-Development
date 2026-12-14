@@ -1,6 +1,7 @@
 """Tests for TensorEngine-owned persistent and autodiff tensor allocations."""
 
 import gc
+import weakref
 from builtins import sum as builtin_sum
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
@@ -412,3 +413,35 @@ def test_autograd_weak_registries_are_safe_across_independent_engines():
         gradients = list(executor.map(compute, range(workers)))
 
     assert gradients == [2.0 * (index + 1) for index in range(workers)]
+
+
+def test_concurrent_autograd_registry_weakref_cleanup_is_safe():
+    from prototypes.rid_v3 import autograd
+
+    engine = TensorEngine(4096)
+    parent = engine.tensor([2.0], (), requires_grad=True)
+    baseline = len(autograd._NODES)
+    workers = 8
+    outputs_per_worker = 100
+    barrier = Barrier(workers)
+
+    def create_outputs(_):
+        references = []
+        barrier.wait()
+        for _ in range(outputs_per_worker):
+            output = multiply(parent, parent)
+            references.append(weakref.ref(output))
+        return references
+
+    with ThreadPoolExecutor(max_workers=workers) as executor:
+        references = [
+            reference
+            for group in executor.map(create_outputs, range(workers))
+            for reference in group
+        ]
+
+    gc.collect()
+    assert all(reference() is None for reference in references)
+    assert len(autograd._NODES) == baseline
+
+
