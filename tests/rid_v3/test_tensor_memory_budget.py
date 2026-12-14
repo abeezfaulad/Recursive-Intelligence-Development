@@ -845,3 +845,21 @@ def test_float64_workspace_ownership_fields_cannot_be_replaced():
 
     workspace.release()
     assert engine.memory_snapshot()["temporary"] == 0
+
+def test_legacy_tensor_path_without_engine_is_explicitly_unbudgeted():
+    engine = TensorEngine(8)
+    managed = engine.tensor([10.0], ())
+    legacy = Tensor.from_flat([2.0, 3.0], (2,), requires_grad=True)
+
+    loss = sum(multiply(legacy, legacy))
+    loss.backward()
+
+    assert managed.engine is engine
+    assert legacy.engine is None
+    assert loss.engine is None
+    assert legacy.grad.to_flat_list() == [4.0, 6.0]
+    snapshot = engine.memory_snapshot()
+    assert snapshot["persistent"] == 8
+    assert snapshot["autodiff"] == 0
+    assert snapshot["temporary"] == 0
+    assert snapshot["pending"] == 0
