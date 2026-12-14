@@ -67,6 +67,89 @@ class FullFaceThirdDerivativeCertificate:
         object.__setattr__(self, "bound", numeric_bound)
 
 
+
+@dataclass(frozen=True)
+class FLISRegularityCertificate:
+    """Explicit treatment of a non-C3 objective on a complete intervention face.
+
+    certified_smoothing means derivative inputs and C3 certificates refer to
+    a smoothed objective, while objective_sup_error_bound bounds its uniform
+    absolute difference from the original objective on the declared face.
+    activation_region_partition and nonsmooth_theorem instead provide direct
+    per-interaction remainder bounds for the original objective. The
+    activation-partition route must state how all boundaries are handled.
+
+    Proof, provenance, and review fields are caller-supplied metadata. RID
+    validates structure and arithmetic but cannot authenticate any proof
+    or review.
+    """
+
+    route: str
+    face_coordinates: tuple[int, ...]
+    proof_method: str
+    provenance: str
+    verification_state: str
+    objective_sup_error_bound: float | None = None
+    interaction_error_bounds: Mapping[frozenset[int], float] = field(default_factory=dict)
+    boundary_handling: str | None = None
+
+    def __post_init__(self) -> None:
+        valid_routes = {
+            "certified_smoothing",
+            "activation_region_partition",
+            "nonsmooth_theorem",
+        }
+        if self.route not in valid_routes:
+            raise ValueError("unsupported FLIS regularity route")
+        face = tuple(self.face_coordinates)
+        if not face or len(set(face)) != len(face):
+            raise ValueError("face_coordinates must be non-empty and unique")
+        if any(isinstance(i, bool) or not isinstance(i, int) or i < 0 for i in face):
+            raise ValueError("face_coordinates must contain non-negative integer indices")
+        for name, value in (("proof_method", self.proof_method), ("provenance", self.provenance)):
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"{name} must be a non-empty string")
+        if not isinstance(self.verification_state, str) or self.verification_state not in {"caller_asserted", "independently_reviewed"}:
+            raise ValueError("verification_state must be caller_asserted or independently_reviewed")
+        normalized_bounds: dict[frozenset[int], float] = {}
+        for raw_subset, raw_bound in self.interaction_error_bounds.items():
+            members = tuple(raw_subset)
+            if not members or any(
+                isinstance(i, bool) or not isinstance(i, int) or i < 0 for i in members
+            ):
+                raise ValueError("interaction_error_bounds keys must be non-empty integer subsets")
+            subset = frozenset(members)
+            if len(subset) != len(members) or not subset.issubset(face):
+                raise ValueError("interaction_error_bounds subsets must be unique and inside the declared face")
+            bound = _finite_float(raw_bound, "nonsmooth interaction remainder")
+            if bound < 0:
+                raise ValueError("nonsmooth interaction remainder must be non-negative")
+            normalized_bounds[subset] = bound
+        if self.route == "certified_smoothing":
+            if self.objective_sup_error_bound is None:
+                raise ValueError("certified_smoothing requires objective_sup_error_bound")
+            epsilon = _finite_float(self.objective_sup_error_bound, "objective_sup_error_bound")
+            if epsilon < 0:
+                raise ValueError("objective_sup_error_bound must be non-negative")
+            if normalized_bounds:
+                raise ValueError("certified_smoothing cannot also supply direct interaction_error_bounds")
+            if self.boundary_handling is not None:
+                raise ValueError("boundary_handling applies only to activation-region partitioning")
+            object.__setattr__(self, "objective_sup_error_bound", epsilon)
+        else:
+            if self.objective_sup_error_bound is not None:
+                raise ValueError("direct nonsmooth routes cannot set objective_sup_error_bound")
+            if not normalized_bounds:
+                raise ValueError("direct nonsmooth routes require interaction_error_bounds")
+            if self.route == "activation_region_partition":
+                if not isinstance(self.boundary_handling, str) or not self.boundary_handling.strip():
+                    raise ValueError("activation-region partitioning requires explicit boundary_handling")
+            elif self.boundary_handling is not None:
+                raise ValueError("boundary_handling is reserved for activation-region partitioning")
+        object.__setattr__(self, "face_coordinates", tuple(sorted(face)))
+        object.__setattr__(self, "interaction_error_bounds", MappingProxyType(normalized_bounds))
+
+
 @dataclass(frozen=True)
 class FLISApproximation:
     """Second-order FLIS estimates and conditional deterministic error bounds.
@@ -86,6 +169,8 @@ class FLISApproximation:
     bound_methods: Mapping[frozenset[int], str] = field(default_factory=dict)
     face_local_error_bounds: Mapping[frozenset[int], float] = field(default_factory=dict)
     full_face_certificates: Mapping[frozenset[int], FullFaceThirdDerivativeCertificate] = field(default_factory=dict)
+    regularity_certificate: FLISRegularityCertificate | None = None
+    regularity_approximation_error_bounds: Mapping[frozenset[int], float] = field(default_factory=dict)
     truncation_error_bounds: Mapping[frozenset[int], float] = field(default_factory=dict)
     derivative_estimation_error_bounds: Mapping[frozenset[int], float] = field(default_factory=dict)
     measurement_error_bounds: Mapping[frozenset[int], float] = field(default_factory=dict)
@@ -554,6 +639,49 @@ def _best_full_face_certificate(
     return selected[0], selected[2]
 
 
+
+def _normalize_regularity_certificate(
+    certificate: FLISRegularityCertificate | None,
+    requested: Sequence[frozenset[int]],
+    dimension: int,
+) -> FLISRegularityCertificate | None:
+    if certificate is None:
+        return None
+    if not isinstance(certificate, FLISRegularityCertificate):
+        raise ValueError("regularity_certificate must be an FLISRegularityCertificate")
+    if any(index >= dimension for index in certificate.face_coordinates):
+        raise ValueError("regularity certificate contains an out-of-range coordinate")
+    face = frozenset(certificate.face_coordinates)
+    if any(not subset.issubset(face) for subset in requested):
+        raise ValueError("regularity certificate face must contain every requested interaction")
+    if certificate.route != "certified_smoothing":
+        supplied = set(certificate.interaction_error_bounds)
+        required = set(requested)
+        if supplied != required:
+            missing = sorted(tuple(sorted(item)) for item in required - supplied)
+            extra = sorted(tuple(sorted(item)) for item in supplied - required)
+            raise ValueError(
+                f"nonsmooth interaction remainder coverage mismatch; missing={missing}, extra={extra}"
+            )
+    return certificate
+
+
+def _regularity_smoothing_error_bound(
+    order: int,
+    objective_sup_error_bound: float,
+) -> float:
+    """Use |Delta_B(L-L_smooth)| <= 2**|B| * sup_face |L-L_smooth|."""
+    if objective_sup_error_bound == 0.0:
+        return 0.0
+    try:
+        scaled = ldexp(objective_sup_error_bound, order)
+    except OverflowError as exc:
+        raise ValueError("smoothing mismatch bound exceeds finite numeric range") from exc
+    if not isfinite(scaled):
+        raise ValueError("smoothing mismatch bound exceeds finite numeric range")
+    return _up(scaled)
+
+
 def _local_interaction_error_bound(
     members: tuple[int, ...],
     bounds: Mapping[tuple[int, int, int], float],
@@ -584,6 +712,7 @@ def approximate_flis_from_loss_derivatives(
     symmetry_tolerance: float = 1e-8,
     coordinatewise_third_derivative_bounds: Mapping[tuple[int, int, int], float] | None = None,
     full_face_third_derivative_certificates: Iterable[FullFaceThirdDerivativeCertificate] | None = None,
+    regularity_certificate: FLISRegularityCertificate | None = None,
     measurement_error_bounds: Mapping[Iterable[int], float] | None = None,
     sampling_uncertainty_bounds: Mapping[Iterable[int], float] | None = None,
     sampling_confidence_level: float | None = None,
