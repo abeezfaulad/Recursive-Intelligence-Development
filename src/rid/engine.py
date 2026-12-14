@@ -477,13 +477,9 @@ class RIDFramework:
         if any(not isfinite(value) for value in raw_gains):
             raise ValueError("future gains must be finite numeric values")
 
-        # The sequential claims are one-sided: round each computed gain down
-        # before forming its LCB, and each computed damage up before its UCB.
-        # This protects the final binary64 subtraction/conversion step; it
-        # does not bound errors inside the evaluator's model/loss computation.
-        gains = tuple(nextafter(value, float("-inf")) for value in raw_gains)
-        if any(not isfinite(value) for value in gains):
-            raise ValueError("outward-rounded future gain is outside finite float range")
+        # Future gains are treated as the callback's declared observations;
+        # the confidence routine computes their mean with exact rational
+        # arithmetic over these represented binary64 values.
 
         if require_retention_pairs:
             pair_fields = {
@@ -517,6 +513,9 @@ class RIDFramework:
                 raise ValueError("paired retention losses must be finite numeric values") from exc
             if any(not isfinite(value) for value in raw_damages):
                 raise ValueError("paired retention differences must be finite")
+            # Each binary64 subtraction is correctly rounded to nearest.
+            # Moving one representable value upward encloses its exact
+            # real-valued difference for the one-sided damage UCB.
             damages = tuple(nextafter(value, float("inf")) for value in raw_damages)
             if any(not isfinite(value) for value in damages):
                 raise ValueError("outward-rounded retention difference is outside finite float range")
@@ -544,9 +543,7 @@ class RIDFramework:
                 raise ValueError("each retention observation must have one sampling-unit identifier")
             if any(not isfinite(value) for value in raw_damages):
                 raise ValueError("old-task damages must be finite numeric values")
-            damages = tuple(nextafter(value, float("inf")) for value in raw_damages)
-            if any(not isfinite(value) for value in damages):
-                raise ValueError("outward-rounded retention damage is outside finite float range")
+            damages = raw_damages
 
         units = tuple((value, "future_gain") for value in normalized_future) + tuple(
             (value, "old_task_damage") for value in normalized_old
