@@ -182,3 +182,26 @@ def test_engine_owned_gradient_seed_must_share_output_engine():
 
     assert variable.grad is None
     assert engine.memory_snapshot()["autodiff"] == 0
+
+
+def test_native_ops_copy_and_first_order_vjps_avoid_full_input_lists(monkeypatch):
+    engine = TensorEngine(2048)
+    left = engine.tensor([1.0, 2.0], (2,), requires_grad=True)
+    right = engine.tensor([3.0, 4.0], (2,), requires_grad=True)
+
+    def reject_list_materialization(self):
+        raise AssertionError("native engine path must not materialize a full input list")
+
+    monkeypatch.setattr(Tensor, "to_flat_list", reject_list_materialization)
+
+    copied = left.copy()
+    combined = add(copied, right)
+    difference = subtract(copied, right)
+    product = multiply(combined, difference)
+    loss = sum(product)
+    loss.backward()
+
+    snapshot = engine.memory_snapshot()
+    assert snapshot["persistent"] > 0
+    assert snapshot["autodiff"] > 0
+    assert snapshot["pending"] == 0
