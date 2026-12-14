@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from decimal import Decimal, ROUND_CEILING, localcontext
 from itertools import combinations
-from math import comb, fsum, isfinite, nextafter, inf
+from math import comb, fsum, isfinite, ldexp, nextafter, inf
 from numbers import Real
 from types import MappingProxyType
 from typing import Iterable, Mapping, Sequence
@@ -204,6 +204,46 @@ def _interaction_error_bound(order: int, third_derivative_bound: float) -> float
     return bound
 
 
+def _direct_ftc_interaction_error_bound(order: int, third_derivative_bound: float) -> float:
+    """Bound an order-k interaction by 2**(k-3) * M3 for k >= 3.
+
+    M3 must bound the trilinear operator norm of D^3 L on the complete
+    target intervention face (the full cube is a valid, stronger domain).
+    The power-of-two scaling is exact in binary arithmetic when representable;
+    one upward step makes the computed product a conservative binary64 bound.
+    """
+    if order < 3:
+        raise ValueError("the direct FTC interaction bound requires order >= 3")
+    if third_derivative_bound == 0.0 or order == 3:
+        return third_derivative_bound
+    try:
+        scaled = ldexp(third_derivative_bound, order - 3)
+    except OverflowError as exc:
+        raise ValueError("requested direct FTC bound exceeds finite numeric range") from exc
+    if not isfinite(scaled):
+        raise ValueError("requested direct FTC bound exceeds finite numeric range")
+    return _up(scaled)
+
+
+def _global_interaction_error_certificate(
+    order: int,
+    third_derivative_bound: float,
+) -> tuple[float, str]:
+    """Choose the tighter valid global certificate available for an order."""
+    if order < 3:
+        return _interaction_error_bound(order, third_derivative_bound), "global_operator_norm_taylor"
+    direct = _direct_ftc_interaction_error_bound(order, third_derivative_bound)
+    try:
+        taylor = _interaction_error_bound(order, third_derivative_bound)
+    except ValueError:
+        # A non-representable, looser Taylor fallback cannot improve the
+        # finite direct-FTC certificate.
+        return direct, "global_operator_norm_direct_ftc"
+    if direct <= taylor:
+        return direct, "global_operator_norm_direct_ftc"
+    return taylor, "global_operator_norm_taylor"
+
+
 def _normalize_coordinatewise_third_derivative_bounds(
     bounds: Mapping[tuple[int, int, int], float] | None,
     dimension: int,
@@ -288,11 +328,16 @@ def approximate_flis_from_loss_derivatives(
     * pair {i,j}: -hessian[i][j]
     * order three or higher: 0
 
-    For a requested subset B of size k, the absolute truncation error is at
-    most (M3/6) * sum_{m=1}^k binom(k,m) * m^(3/2). This follows by applying
-    the multivariate Taylor remainder bound at every Boolean corner 1_S,
-    S subseteq B, and summing the absolute Mobius coefficients. The bound is
-    deterministic and can be conservative.
+    For singleton and pair interactions, the global operator-norm Taylor
+    remainder is (M3/6) * sum_{m=1}^k binom(k,m) * m^(3/2).
+
+    For every requested interaction of order k >= 3, the implementation also
+    applies a direct fundamental-theorem-of-calculus (FTC) bound
+    2^(k-3) * M3. It integrates a third mixed partial over three coordinates
+    and applies the remaining k-3 Boolean finite-difference operators, each
+    of sup-norm at most 2. M3 must bound the third-derivative operator norm
+    over the complete target face; a full-cube bound satisfies this condition.
+    The tighter representable global certificate is used.
 
     For singleton, pair, and third-order interactions, callers may additionally
     supply coordinatewise_third_derivative_bounds. Each key is a sorted
@@ -305,7 +350,8 @@ def approximate_flis_from_loss_derivatives(
       pair {i,j}: (M_iij + M_ijj) / 2
       triple {i,j,k}: M_ijk
     Missing or looser local bounds fall back to the global Taylor certificate.
-    Orders four and above always use the global certificate.
+    Orders four and above use only a global certificate; the triple-face
+    coordinatewise input is never extrapolated to a larger target face.
 
     Optional gradient_error_bounds and hessian_error_bounds are deterministic
     absolute error bounds for the supplied derivative estimates. They are
@@ -366,7 +412,9 @@ def approximate_flis_from_loss_derivatives(
 
         estimate = _finite_float(estimate, "FLIS interaction estimate")
         estimates[subset] = estimate
-        global_bound = _interaction_error_bound(len(subset), m3)
+        global_bound, global_method = _global_interaction_error_certificate(
+            len(subset), m3
+        )
         local_bound = _local_interaction_error_bound(members, local_bounds)
         if local_bound is not None:
             face_local_error_bounds[subset] = local_bound
@@ -375,7 +423,7 @@ def approximate_flis_from_loss_derivatives(
             bound_methods[subset] = "face_local_third_partial"
         else:
             truncation_bound = global_bound
-            bound_methods[subset] = "global_operator_norm_taylor"
+            bound_methods[subset] = global_method
         if len(members) == 1:
             i = members[0]
             derivative_uncertainty = _add_up(gradient_errors[i], _mul_up(0.5, hessian_errors[i][i]))
