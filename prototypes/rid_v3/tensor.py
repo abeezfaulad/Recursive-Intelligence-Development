@@ -226,7 +226,7 @@ class _Float64Workspace:
             return
         reservation = self._reservation
         # Drop the packed payload before releasing its logical-byte reservation.
-        self._values = array.array("d")
+        self._values = None
         if reservation is not None:
             reservation.release()
         self._reservation = None
@@ -238,7 +238,10 @@ class _Float64Workspace:
 
     def __iter__(self):
         self._ensure_open()
-        return iter(self._values)
+        for index in range(len(self._values)):
+            # Resolve each element through __getitem__ so an iterator created
+            # before release cannot keep reading the old packed payload.
+            yield self[index]
 
     def __getitem__(self, index):
         self._ensure_open()
