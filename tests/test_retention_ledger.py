@@ -82,12 +82,13 @@ def test_one_shot_commit_cannot_claim_cumulative_retention_guarantee():
 def _validation(prefix, predecessor_version, estimand_digest):
     return {
         "future_gains": [0.95] * 30,
-        "old_task_damages": [0.001] * 30,
         "future_unit_ids": [f"{prefix}-future-{i}" for i in range(30)],
         "old_task_unit_ids": [f"{prefix}-old-{i}" for i in range(30)],
+        "retention_pair_unit_ids": [f"{prefix}-old-{i}" for i in range(30)],
+        "retention_predecessor_losses": [0.20] * 30,
+        "retention_candidate_losses": [0.201] * 30,
         "retention_predecessor_version": predecessor_version,
         "retention_estimand_digest": estimand_digest,
-        "retention_increment_basis": "candidate_minus_immediate_predecessor",
     }
 
 
@@ -144,14 +145,70 @@ def test_sequential_cumulative_retention_rejects_missing_increment_provenance(tm
             retention_reference_id="fixed-old-task-reference",
         )
         samples = _validation("missing", 0, estimand)
-        samples.pop("retention_increment_basis")
-        with pytest.raises(ValueError, match="candidate-minus-immediate-predecessor"):
+        samples.pop("retention_pair_unit_ids")
+        with pytest.raises(ValueError, match="paired candidate/predecessor losses"):
             rid.evaluate_and_apply_sequential(
                 Candidate("missing-proof", "missing provenance"),
                 lambda _candidate: {"future_gains": [0.95] * 30, "old_task_damages": [0.001] * 30},
                 lambda _candidate: samples,
                 evaluator_digest=_hash("frozen-evaluator-v1"),
                 validation_source_id="missing-source",
+                validation_unit_manifest={
+                    "future_unit_ids": samples["future_unit_ids"],
+                    "old_task_unit_ids": samples["old_task_unit_ids"],
+                },
+                retention_estimand_digest=estimand,
+            )
+        assert store.current.version == 0
+        assert store.sequential_rounds[0]["status"] == "abstained"
+
+
+def test_sequential_cumulative_retention_rejects_misaligned_pair_ids(tmp_path):
+    estimand = _hash("old-task-population-v1|metric=mse|protocol=v1")
+    with SQLiteKnowledgeStore(tmp_path / "misaligned-retention-pairs.sqlite", {}) as store:
+        rid = RIDFramework(
+            {}, knowledge_store=store, confidence_method="hoeffding",
+            future_gain_bounds=(0.0, 1.0), old_task_damage_bounds=(-0.2, 0.2),
+            cumulative_retention_budget=0.08,
+            retention_reference_id="fixed-old-task-reference",
+        )
+        samples = _validation("misaligned", 0, estimand)
+        samples["retention_pair_unit_ids"][0] = "unreserved-old-task-unit"
+        with pytest.raises(ValueError, match="exactly match the reserved old-task units"):
+            rid.evaluate_and_apply_sequential(
+                Candidate("misaligned-pairs", "misaligned retention pairs"),
+                lambda _candidate: {"future_gains": [0.95] * 30, "old_task_damages": [0.001] * 30},
+                lambda _candidate: samples,
+                evaluator_digest=_hash("frozen-evaluator-v1"),
+                validation_source_id="misaligned-source",
+                validation_unit_manifest={
+                    "future_unit_ids": samples["future_unit_ids"],
+                    "old_task_unit_ids": samples["old_task_unit_ids"],
+                },
+                retention_estimand_digest=estimand,
+            )
+        assert store.current.version == 0
+        assert store.sequential_rounds[0]["status"] == "abstained"
+
+
+def test_sequential_cumulative_retention_rejects_conflicting_unpaired_damage_values(tmp_path):
+    estimand = _hash("old-task-population-v1|metric=mse|protocol=v1")
+    with SQLiteKnowledgeStore(tmp_path / "conflicting-retention-pairs.sqlite", {}) as store:
+        rid = RIDFramework(
+            {}, knowledge_store=store, confidence_method="hoeffding",
+            future_gain_bounds=(0.0, 1.0), old_task_damage_bounds=(-0.2, 0.2),
+            cumulative_retention_budget=0.08,
+            retention_reference_id="fixed-old-task-reference",
+        )
+        samples = _validation("conflict", 0, estimand)
+        samples["old_task_damages"] = [0.0] * 30
+        with pytest.raises(ValueError, match="must equal candidate-minus-predecessor"):
+            rid.evaluate_and_apply_sequential(
+                Candidate("conflicting-pairs", "conflicting retention values"),
+                lambda _candidate: {"future_gains": [0.95] * 30, "old_task_damages": [0.001] * 30},
+                lambda _candidate: samples,
+                evaluator_digest=_hash("frozen-evaluator-v1"),
+                validation_source_id="conflict-source",
                 validation_unit_manifest={
                     "future_unit_ids": samples["future_unit_ids"],
                     "old_task_unit_ids": samples["old_task_unit_ids"],
