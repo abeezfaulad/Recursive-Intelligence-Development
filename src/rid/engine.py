@@ -541,10 +541,11 @@ class RIDFramework:
 
         When cumulative_retention_budget is configured, the caller must also
         supply retention_estimand_digest. The validation callback must return
-        retention_predecessor_version, the same retention_estimand_digest, and
-        retention_increment_basis="candidate_minus_immediate_predecessor".
-        These are auditable declarations, not proof of measurement semantics.
-        One-shot commit APIs deliberately reject cumulative-retention claims.
+        predecessor and candidate losses paired by the reserved old-task unit
+        IDs, plus retention_predecessor_version and the same estimand digest.
+        The engine computes each increment as candidate loss minus predecessor
+        loss. The IDs/digest bind declarations, not scientific truth or
+        independence. One-shot commit APIs reject cumulative-retention claims.
         """
         unit_manifest = self._sequential_unit_manifest(validation_unit_manifest)
         store = self.knowledge
