@@ -175,6 +175,8 @@ def audit_flis_approximation(approximation: FLISApproximation, *,
         if full_face_record is not None and full_face_candidate is None:
             raise ValueError("full-face certificate does not cover its recorded interaction")
         method = methods.get(subset, expected_global_method)
+        if (method == "full_face_coordinate_partial_direct_ftc") != (full_face_record is not None):
+            raise ValueError("full-face certificate provenance does not match the selected bound method")
         if method == "global_operator_norm_taylor":
             if expected_global_method != method:
                 raise ValueError("certificate provenance selects a looser global bound")
