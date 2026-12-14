@@ -296,6 +296,10 @@ def _backward_locked(
         with _REGISTRY_LOCK:
             next_gradients = _GRADIENTS.copy()
             next_gradients.update(pending_gradients)
+            # Copy, update, and publication are one registry transaction.
+            # Engines have distinct per-engine locks, so splitting this swap
+            # would allow concurrent engines to overwrite each other's updates.
+            _GRADIENTS = next_gradients
     except BaseException:
         # Drop every not-yet-published gradient immediately. This releases
         # engine-managed reservations even when the caller retains the
@@ -304,9 +308,6 @@ def _backward_locked(
         if next_gradients is not None:
             next_gradients.clear()
         raise
-
-    with _REGISTRY_LOCK:
-        _GRADIENTS = next_gradients
 
     if not retain_graph:
         with _REGISTRY_LOCK:
