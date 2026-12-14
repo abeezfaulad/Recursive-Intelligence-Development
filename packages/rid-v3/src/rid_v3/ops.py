@@ -319,7 +319,7 @@ def sum(tensor: Tensor, axis: int | None = None, *, keepdims: bool = False) -> T
 
 
 def mean(tensor: Tensor, axis: int | None = None, *, keepdims: bool = False) -> Tensor:
-    """Sequential float64 mean; a non-empty reduction group is required."""
+    """Sequential float64 mean; may overflow before division for large finite inputs."""
     return _reduce(tensor, axis, keepdims, True)
 
 
