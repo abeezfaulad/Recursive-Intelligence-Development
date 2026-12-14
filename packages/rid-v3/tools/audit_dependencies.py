@@ -140,9 +140,62 @@ class _RuntimeImportVisitor(ast.NodeVisitor):
         self.generic_visit(node)
 
 
+
+def _prime_aliases(visitor: _RuntimeImportVisitor, tree: ast.AST) -> None:
+    """Resolve aliases independent of source order, including later imports."""
+    nodes = list(ast.walk(tree))
+    for node in nodes:
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.name == "importlib":
+                    visitor.importlib_modules.add(alias.asname or "importlib")
+                elif alias.name == "builtins":
+                    visitor.builtins_modules.add(alias.asname or "builtins")
+        elif isinstance(node, ast.ImportFrom) and node.level == 0:
+            for alias in node.names:
+                bound = alias.asname or alias.name
+                if node.module == "importlib" and alias.name == "import_module":
+                    visitor.dynamic_functions.add(bound)
+                elif node.module == "builtins" and alias.name == "__import__":
+                    visitor.dynamic_functions.add(bound)
+
+    changed = True
+    while changed:
+        changed = False
+        for node in nodes:
+            if isinstance(node, ast.Assign):
+                value = node.value
+                targets = node.targets
+            elif isinstance(node, (ast.AnnAssign, ast.NamedExpr)):
+                value = node.value
+                targets = [node.target]
+            else:
+                continue
+            if value is None:
+                continue
+            for target in targets:
+                names = visitor._assigned_names(target)
+                if not names:
+                    continue
+                if visitor._is_dynamic_callable(value):
+                    before = len(visitor.dynamic_functions)
+                    visitor.dynamic_functions.update(names)
+                    changed |= len(visitor.dynamic_functions) != before
+                elif isinstance(value, ast.Name):
+                    if value.id in visitor.importlib_modules:
+                        before = len(visitor.importlib_modules)
+                        visitor.importlib_modules.update(names)
+                        changed |= len(visitor.importlib_modules) != before
+                    if value.id in visitor.builtins_modules:
+                        before = len(visitor.builtins_modules)
+                        visitor.builtins_modules.update(names)
+                        changed |= len(visitor.builtins_modules) != before
+
+
 def _scan_source(source: str, filename: str = "<source>") -> tuple[set[str], list[str]]:
     tree = ast.parse(source, filename=filename)
     visitor = _RuntimeImportVisitor(filename)
+    _prime_aliases(visitor, tree)
     visitor.visit(tree)
     return visitor.imports, visitor.violations
 
