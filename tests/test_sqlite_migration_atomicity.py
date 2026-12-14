@@ -934,3 +934,53 @@ def test_reservation_opening_during_migration_waits_for_migration_commit(
     with SQLiteKnowledgeStore(database) as store:
         assert len(store.sequential_rounds) == 1
         assert store.verify_integrity()
+
+
+
+def test_wal_mode_setup_retries_transient_database_lock(tmp_path, monkeypatch):
+    database = tmp_path / "wal-pragma-transient-lock.sqlite"
+    original_connect = sqlite3.connect
+    state = {"injected": False}
+
+    class OneTransientWalLock(sqlite3.Connection):
+        def execute(self, sql, parameters=()):
+            if (
+                sql.strip().upper() == "PRAGMA JOURNAL_MODE=WAL"
+                and not state["injected"]
+            ):
+                state["injected"] = True
+                raise sqlite3.OperationalError("database is locked")
+            return super().execute(sql, parameters)
+
+    def connect_with_transient_lock(*args, **kwargs):
+        kwargs["factory"] = OneTransientWalLock
+        return original_connect(*args, **kwargs)
+
+    monkeypatch.setattr(sqlite3, "connect", connect_with_transient_lock)
+    with SQLiteKnowledgeStore(database, {}) as store:
+        assert store.verify_integrity()
+
+    assert state["injected"] is True
+    with SQLiteKnowledgeStore(database) as reopened:
+        assert reopened.verify_integrity()
+
+
+def test_wal_mode_setup_does_not_retry_unrelated_operational_errors(
+    tmp_path, monkeypatch
+):
+    database = tmp_path / "wal-pragma-unrelated-error.sqlite"
+    original_connect = sqlite3.connect
+
+    class UnrelatedWalFailure(sqlite3.Connection):
+        def execute(self, sql, parameters=()):
+            if sql.strip().upper() == "PRAGMA JOURNAL_MODE=WAL":
+                raise sqlite3.OperationalError("injected invalid pragma")
+            return super().execute(sql, parameters)
+
+    def connect_with_failure(*args, **kwargs):
+        kwargs["factory"] = UnrelatedWalFailure
+        return original_connect(*args, **kwargs)
+
+    monkeypatch.setattr(sqlite3, "connect", connect_with_failure)
+    with pytest.raises(sqlite3.OperationalError, match="invalid pragma"):
+        SQLiteKnowledgeStore(database, {})
