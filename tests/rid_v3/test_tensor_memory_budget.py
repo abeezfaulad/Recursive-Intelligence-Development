@@ -445,3 +445,42 @@ def test_concurrent_autograd_registry_weakref_cleanup_is_safe():
     assert len(autograd._NODES) == baseline
 
 
+
+
+def test_weakref_cleanup_overlaps_registry_access_on_other_engines():
+    engines = [TensorEngine(2048), TensorEngine(2048)]
+    left = engines[0].tensor([2.0], (), requires_grad=True)
+    right = engines[1].tensor([3.0], (), requires_grad=True)
+    barrier = Barrier(2)
+
+    def collect_ephemeral_nodes(_):
+        barrier.wait()
+        for index in range(300):
+            transient = multiply(left, left)
+            if index % 10 == 0:
+                gc.collect()
+            del transient
+
+    def keep_registry_busy(_):
+        barrier.wait()
+        for _ in range(300):
+            transient = multiply(right, right)
+            loss = sum(transient)
+            loss.backward(retain_graph=True)
+            right.zero_grad()
+            _ = right.grad
+            del loss, transient
+            gc.collect()
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        first = executor.submit(collect_ephemeral_nodes, 0)
+        second = executor.submit(keep_registry_busy, 1)
+        first.result()
+        second.result()
+
+    gc.collect()
+    from prototypes.rid_v3 import autograd
+
+    assert right.grad is None
+    assert engines[0].memory_snapshot()["temporary"] == 0
+    assert engines[1].memory_snapshot()["temporary"] == 0
