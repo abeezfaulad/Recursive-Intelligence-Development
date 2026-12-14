@@ -92,6 +92,7 @@ CONDITIONAL PASS for the first-order VJPs, graph behavior, engine-managed
 payload budget, and V3 distribution boundary within their documented limits.
 The review also identified audit-traceability and numerical-documentation
 corrections that are being integrated. This is not a GitHub approval or human
-specialist sign-off. Phase 0 remains open until the corrected integrated head
-passes its exact-head checks and all findings are resolved or explicitly
-accepted.
+specialist sign-off. All six configured workflows passed on integrated head
+`c3b2fa3007463c9d435667a09709e9a90b7b9bb4ac9c8efae1f914aea0c84d93`.
+The independent review covered its parent candidate, so a read-only follow-up
+review of this exact integrated head remains pending before Phase 0 can close.
