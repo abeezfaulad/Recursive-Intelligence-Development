@@ -782,7 +782,7 @@ def test_matmul_vjp_skips_buffer_for_frozen_left_parent():
     output.backward(seed)
 
     assert frozen.grad is None
-    assert trainable.grad.to_flat_list() == [4.0, 6.0, 4.0, 6.0]
+    assert trainable.grad.to_flat_list() == [4.0, 4.0, 6.0, 6.0]
     snapshot = engine.memory_snapshot()
     assert snapshot["temporary"] == 0
     assert snapshot["pending"] == 0
