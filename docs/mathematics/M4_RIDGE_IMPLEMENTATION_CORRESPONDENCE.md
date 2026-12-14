@@ -3,7 +3,7 @@
 **Date:** 14 December 2026  
 **Mathematical source:** `docs/mathematics/M1_M6_FORMAL_SPECIFICATION.md`, M4 §§4.1–4.7  
 **Implementation baseline:** `main` at `a74984f3a1b16809673859466a2969855b3eda36fcabbf6e59bf3617c0d079a8`  
-**Status:** conditional theorem retained; implementation correspondence clarified; V-01 remains open pending a numerical-bound certificate and adversarial validation.
+**Status:** conditional theorem retained; implementation certificate and exact-head CI are present; V-01 remains open pending independent numerical review and confirmation of the certificate's stated scope.
 
 ## 1. Findings
 
@@ -75,7 +75,11 @@ The relevant implementation path is:
 - `tests/test_structural_ridge_adapter.py`: same support IDs, unchanged base graph, candidate-dependent inputs/model state, disjoint support/evaluation IDs, query callback ordering.
 - `tests/test_adapt.py`: solver branches, invalid inputs, failed-refit safety, support-only task fitting.
 
-## 4. What is and is not currently checked
+## 4. Initial audit snapshot (historical; superseded by the implementation addenda below)
+
+The table and initial disposition in §§4–6 record the pre-certificate audit state. They are retained for audit history and must not be read as the current implementation state.
+
+## 4A. What was and was not checked in the initial audit
 
 | Premise | Current status |
 |---|---|
@@ -132,7 +136,7 @@ Tests added:
 - `tests/test_ridge_certificate.py`
 - `tests/test_structural_ridge_adapter.py::test_adapter_emits_stability_certificate_for_one_shared_support_batch`
 
-**Status:** implementation present; do not mark V-01 closed until CI passes and independent numerical review confirms the outward-rounding argument and the adapter correspondence.
+**Status:** implementation present and exact-head CI passed on 14 December 2026. V-01 remains open pending independent numerical review of the outward-rounding argument, exact-rational residual bridge, and adapter correspondence.
 
 
 ## 8. Floating-point solver residual certificate
