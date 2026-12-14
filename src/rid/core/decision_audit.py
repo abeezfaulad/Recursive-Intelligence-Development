@@ -6,6 +6,7 @@ derivative bound, or the truth of external evidence.
 """
 from __future__ import annotations
 
+from fractions import Fraction
 from math import comb, isclose, isfinite
 from typing import Any
 
@@ -334,7 +335,11 @@ def audit_flis_approximation(approximation: FLISApproximation, *,
             baseline_hessian,
         )
         floating_value = float(floating_bounds[subset])
-        if bound_value < _add_up(expected_truncation, derivative_uncertainty):
+        minimum_taylor_radius = (
+            Fraction.from_float(expected_truncation)
+            + Fraction.from_float(derivative_uncertainty)
+        )
+        if Fraction.from_float(bound_value) < minimum_taylor_radius:
             raise ValueError(f"understated Taylor error bound for interaction {sorted(subset)}")
         if floating_value != expected_floating:
             raise ValueError(
