@@ -128,25 +128,32 @@ def backward(
     # Allocation or validation failure therefore cannot partially commit a
     # backward pass's gradient accumulation.
     pending_gradients: dict[Tensor, Tensor] = {}
-    for tensor, values in accumulated.items():
-        if tensor.requires_grad:
-            previous = _GRADIENTS.get(tensor)
-            if previous is not None:
-                values = [
-                    old + new
-                    for old, new in zip(
-                        previous.to_flat_list(), values, strict=True
+    try:
+        for tensor, values in accumulated.items():
+            if tensor.requires_grad:
+                previous = _GRADIENTS.get(tensor)
+                if previous is not None:
+                    values = [
+                        old + new
+                        for old, new in zip(
+                            previous.to_flat_list(), values, strict=True
+                        )
+                    ]
+                if tensor.engine is None:
+                    pending_gradients[tensor] = Tensor.from_flat(values, tensor.shape)
+                else:
+                    pending_gradients[tensor] = Tensor.from_flat(
+                        values,
+                        tensor.shape,
+                        engine=tensor.engine,
+                        _allocation_category=AllocationCategory.AUTODIFF,
                     )
-                ]
-            if tensor.engine is None:
-                pending_gradients[tensor] = Tensor.from_flat(values, tensor.shape)
-            else:
-                pending_gradients[tensor] = Tensor.from_flat(
-                    values,
-                    tensor.shape,
-                    engine=tensor.engine,
-                    _allocation_category=AllocationCategory.AUTODIFF,
-                )
+    except BaseException:
+        # Drop every not-yet-published gradient immediately. This releases
+        # engine-managed reservations even when the caller retains the
+        # propagated exception and its traceback.
+        pending_gradients.clear()
+        raise
 
     # Build the complete replacement registry off to the side. Only the final
     # module-level reference assignment commits the transaction.
