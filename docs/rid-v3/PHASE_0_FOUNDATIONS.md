@@ -325,3 +325,8 @@ A preliminary V2 source/manifest inventory is documented in [V3_PACKAGE_BOUNDARY
 ### Autodiff contract expansion
 
 Added the first-order mathematical contract in [AUTODIFF_MATHEMATICAL_CONTRACT.md](AUTODIFF_MATHEMATICAL_CONTRACT.md), including the VJP adjoint identity and operation-level derivative formulas. Added directional adjoint-identity checks across all currently implemented primitive families. The gradient registry now commits by replacement-reference swap after all VJPs and replacement allocations complete. Exact-head CI and independent review remain required; Phase 0 remains open.
+
+
+## Implementation status boundary
+
+Phase 0 is currently a research prototype stage. A passing prototype test suite demonstrates only the specified operations and invariants exercised by those tests; it does not establish a complete tensor runtime, general numerical stability, production memory isolation, or scientific validation of RID's broader recursive-development claims. Follow-on work must preserve the ownership, numerical, and resource-budget gates defined in the architecture and roadmap.
