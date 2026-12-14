@@ -447,7 +447,7 @@ This section records the observed GitHub state and supersedes earlier pending-CI
 
 ## 10. Phase 0 gate decision — 14 December 2026
 
-**Decision: NOT PASSED.** The current evidence supports continued first-order CPU prototype work, but it does not satisfy every Phase 0 exit requirement.
+**Decision: NOT PASSED — independent technical review is CONDITIONAL PASS.** The independent AI review accepted the first-order mathematics, tested graph behavior, engine-managed payload accounting, and V3 distribution boundary within their stated limits. The reviewed head is not the current final integrated head; audit corrections and SQLite repair are being integrated and require exact-head CI before the gate can be reconsidered.
 
 ### Evidence now available
 
@@ -460,18 +460,21 @@ This section records the observed GitHub state and supersedes earlier pending-CI
 
 ### Remaining blockers
 
-1. **Independent review:** no independent review submissions or inline review threads are recorded for the current V3 stack. Mathematical, implementation, memory-accounting, and package-boundary review remain outstanding.
+1. **Independent review:** an independent AI technical review of candidate head `0a2091d52752aa9ead7ad4bef79ff2c4633b4a00226ea73a49de3915821714a9` returned **CONDITIONAL PASS**. It accepted the first-order VJP formulas, tested graph behavior, engine-managed logical-payload budget, and V3 package boundary within their documented limits. This is a technical assessment, not a GitHub review submission or human specialist sign-off; no GitHub review submission or inline thread is recorded.
 2. **Memory boundary:** the budget covers engine-managed logical payload reservations, not Python graph/object overhead, allocator capacity, interpreter memory, or process RSS. The public no-engine tensor construction path remains unbudgeted. This scope is documented but is not a total-memory guarantee.
-3. **V2 source/dependency audit:** the active V2 third-party import inventory and declared-extra mapping are now recorded in `V2_DEPENDENCY_AUDIT.md`; the committed 103-distribution lock records the resolved union of declared extras for Linux x86_64 / CPython 3.11.18. Cross-platform/all-supported-Python hash-lock coverage remains partial, and independent package review is still required.
+3. **V2 source/dependency audit:** the independent review found and the current follow-up corrects two traceability errors: `torch_backend.py` was missing from the NumPy import map, and scikit-learn was incorrectly presented as an active source import. The `[gnn]` extra declares scikit-learn, but no direct import was found in the audited source snapshot. The 103-distribution lock remains a bounded Linux x86_64 / CPython 3.11.18 closure; cross-platform/all-supported-Python hash-lock coverage remains partial.
 4. **Exact-head validation:** all mandatory checks must be green on the final head after the randomized graph and shared-subgraph lifecycle changes. Earlier green runs do not substitute for the final exact head.
-5. **Review of mathematical scope:** the formulas and automated tests cover the current first-order primitive set; they do not prove correctness for every representable float64 input or every possible graph.
+5. **Review of mathematical scope:** the independent reviewer found no incorrect VJP formula in the supported first-order set, but correctly noted that tests do not prove correctness for every float64 input or graph. The randomized DAG suite uses constants as right operands for multiplication/division and is scalar-only.
+6. **Forward reduction stability:** sequential float64 accumulation means `mean([1e308, 1e308])` currently overflows before division, despite a finite exact mean. This limitation is now documented and has an explicit regression test; the reduction algorithm itself is not yet numerically compensated or rescaled.
+7. **Asynchronous interruption:** registry publication uses three module-level reference stores under a lock. The contract now explicitly excludes asynchronous interruption during the publication statement; no reproduction or normal-path failure was found.
 
 ### Required before reconsidering the gate
 
 - Complete final exact-head CI and resolve every failure.
-- Obtain independent mathematical/autodiff review and independent memory/package review.
-- Obtain independent review of the completed, explicitly bounded V2 source/dependency audit.
-- Confirm the engine-managed memory scope and its exclusions are accepted in review.
+- Re-run all required workflows on the exact integrated head after the V2 audit corrections, numerical-boundary addition, and SQLite repair integration.
+- Preserve the independent review's conditional acceptance and its limits in the gate record; obtain human specialist review if required by the project's governance before a stable release.
+- Keep the engine-managed payload budget and no-engine compatibility path explicitly bounded; do not claim RSS/process-memory protection.
+- Resolve or formally accept the documented forward-mean overflow and asynchronous-interruption limitations.
 - Update this decision only after all required evidence is recorded.
 
 No neural-network layers, transformer engine, or stable V3 release should be promoted on the basis of this incomplete gate.
