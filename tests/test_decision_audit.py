@@ -186,6 +186,31 @@ def test_flis_audit_rejects_understated_floating_point_component():
         audit_flis_approximation(forged)
 
 
+
+def test_flis_audit_rejects_sampling_bound_without_confidence_metadata():
+    from types import MappingProxyType
+
+    result = approximate_flis_from_loss_derivatives(
+        [0.0],
+        [[0.0]],
+        third_derivative_bound=0.0,
+        subsets=[(0,)],
+        sampling_uncertainty_bounds={(0,): 0.1},
+        sampling_confidence_level=0.95,
+        sampling_method="bootstrap",
+        sampling_provenance="protocol: sample-a",
+    )
+    forged = replace(
+        result,
+        sampling_confidence_level=None,
+        sampling_method=None,
+        sampling_provenance=None,
+        sampling_uncertainty_bounds=MappingProxyType({frozenset({0}): 0.1}),
+    )
+    with pytest.raises(ValueError, match="sampling confidence level is required"):
+        audit_flis_approximation(forged)
+
+
 def test_flis_audit_rejects_forged_error_bound():
     from rid.core.flis_approx import FLISApproximation
     from types import MappingProxyType
