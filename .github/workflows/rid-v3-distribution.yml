@@ -1,4 +1,4 @@
-name: RID V3 Distribution Isolation (Python ${{ matrix.python-version }})
+name: RID V3 Distribution Isolation
 
 on:
   pull_request:
@@ -12,6 +12,7 @@ permissions:
 
 jobs:
   build-audit-install:
+    name: RID V3 Distribution Isolation (Python ${{ matrix.python-version }})
     strategy:
       fail-fast: false
       matrix:
