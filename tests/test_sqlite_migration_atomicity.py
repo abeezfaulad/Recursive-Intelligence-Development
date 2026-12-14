@@ -1055,7 +1055,7 @@ def test_concurrent_initializers_synchronize_at_wal_setup_boundary(
     original_connect = sqlite3.connect
     wal_boundary = threading.Barrier(2)
     injection_lock = threading.Lock()
-    state = {"injected": False}
+    state = {"injected": False, "participants": 0}
 
     class SynchronizedWalConnection(sqlite3.Connection):
         first_wal_attempt = True
@@ -1064,13 +1064,18 @@ def test_concurrent_initializers_synchronize_at_wal_setup_boundary(
             if sql.strip().upper() == "PRAGMA JOURNAL_MODE=WAL":
                 if self.first_wal_attempt:
                     self.first_wal_attempt = False
-                    wal_boundary.wait(timeout=5)
                     with injection_lock:
-                        if not state["injected"]:
-                            state["injected"] = True
-                            error = sqlite3.OperationalError("database is locked")
-                            error.sqlite_errorcode = getattr(sqlite3, "SQLITE_BUSY", 5)
-                            raise error
+                        synchronize = state["participants"] < 2
+                        if synchronize:
+                            state["participants"] += 1
+                    if synchronize:
+                        wal_boundary.wait(timeout=5)
+                        with injection_lock:
+                            if not state["injected"]:
+                                state["injected"] = True
+                                error = sqlite3.OperationalError("database is locked")
+                                error.sqlite_errorcode = getattr(sqlite3, "SQLITE_BUSY", 5)
+                                raise error
             return super().execute(sql, parameters)
 
     def connect_synchronized(*args, **kwargs):
