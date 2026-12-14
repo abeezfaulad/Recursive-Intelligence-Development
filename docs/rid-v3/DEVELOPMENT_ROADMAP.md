@@ -550,11 +550,13 @@ independent re-review of the closeout candidate remains pending.
 
 ### Required before Phase 0 can be closed
 
-- Obtain a focused read-only re-review of exact head `8e72dc848ab71d7f6da10a2a2d0b6382692703f34191181f174e42e4a3a5e71b`, including the SQLite classifier, timeout contract, exhaustion cleanup, and synchronized WAL-boundary test.
-- Preserve the recorded exact-head CI run IDs above; inspect individual skip reasons where recoverable, without inventing attributions for aggregate skip counts.
-- Obtain a focused read-only re-review of the new exact head, especially the
-  SQLite classifier, timeout contract, exhaustion cleanup, and synchronized
-  WAL-boundary test.
+- Obtain a focused read-only re-review of exact source/test candidate
+  `8e72dc848ab71d7f6da10a2a2d0b6382692703f34191181f174e42e4a3a5e71b`,
+  including the SQLite classifier, timeout contract, exhaustion cleanup, and
+  synchronized WAL-boundary test.
+- Preserve the recorded exact-head CI run IDs above; inspect individual skip
+  reasons where recoverable, without inventing attributions for aggregate
+  skip counts.
 - Preserve all accepted limitations above; do not convert conditional review
   findings into broader correctness, security, or memory guarantees.
 - Keep PR #244 unmerged until the user explicitly authorizes a merge.
