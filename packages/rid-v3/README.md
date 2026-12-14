@@ -74,3 +74,19 @@ safeguard rather than a security boundary.
 
 The package is a distribution experiment for Phase 0. Do not publish it or
 describe it as a complete RID V3 runtime without the remaining review gates.
+
+
+## Phase 0 verification status
+
+The repository-level verification stack also includes exact-rational
+rectangular matrix multiplication forward/VJP references, division VJP
+boundary cases designed to expose avoidable intermediate overflow and
+underflow, subnormal and large reduction cotangents, and deterministic
+randomized scalar DAG comparisons against an independent dual-number oracle.
+These are repository tests, not additional runtime dependencies or packaged
+features.
+
+Passing those tests and the distribution-isolation workflow is necessary
+engineering evidence, not independent acceptance of the mathematics, memory
+accounting, or package boundary. Phase 0 remains open until independent review
+and the remaining documented gate requirements are satisfied.
