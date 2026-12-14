@@ -188,8 +188,8 @@ class SQLiteKnowledgeStore:
                     code = getattr(exc, "sqlite_errorcode", None)
                     primary_code = code & 0xFF if isinstance(code, int) else None
                     lock_error = primary_code in (
-                        sqlite3.SQLITE_BUSY,
-                        sqlite3.SQLITE_LOCKED,
+                        getattr(sqlite3, "SQLITE_BUSY", 5),
+                        getattr(sqlite3, "SQLITE_LOCKED", 6),
                     ) or "locked" in str(exc).lower() or "busy" in str(exc).lower()
                     remaining = deadline - time.monotonic()
                     if not lock_error or remaining <= 0.0:
