@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from typing import Callable
 from weakref import WeakKeyDictionary, WeakSet
 
+from prototypes.rid_v3.memory import AllocationCategory
 from prototypes.rid_v3.tensor import Tensor
 
 VJP = Callable[[list[float]], tuple[list[float], ...]]
@@ -31,6 +32,8 @@ def record_operation(output: Tensor, parents: tuple[Tensor, ...], vjp: VJP) -> N
         return
     if any(parent in _FREED for parent in parents):
         raise RuntimeError("cannot extend a graph whose backward state was freed")
+    if any(parent.engine is not output.engine for parent in parents):
+        raise ValueError("autograd graph tensors must belong to the same TensorEngine")
     _NODES[output] = _Node(
         tuple(parents),
         vjp,
@@ -77,6 +80,8 @@ def backward(
             raise ValueError("grad_output shape must match output shape")
         if grad_output.requires_grad:
             raise ValueError("gradient seeds cannot require gradients; higher-order AD is unsupported")
+        if grad_output.engine is not None and grad_output.engine is not output.engine:
+            raise ValueError("gradient seed must belong to the output TensorEngine")
         seed = grad_output.to_flat_list()
 
     order: list[Tensor] = []
@@ -133,7 +138,15 @@ def backward(
                         previous.to_flat_list(), values, strict=True
                     )
                 ]
-            pending_gradients[tensor] = Tensor.from_flat(values, tensor.shape)
+            if tensor.engine is None:
+                pending_gradients[tensor] = Tensor.from_flat(values, tensor.shape)
+            else:
+                pending_gradients[tensor] = Tensor.from_flat(
+                    values,
+                    tensor.shape,
+                    engine=tensor.engine,
+                    _allocation_category=AllocationCategory.AUTODIFF,
+                )
 
     # Build the complete replacement registry off to the side. Only the final
     # module-level reference assignment commits the transaction.
