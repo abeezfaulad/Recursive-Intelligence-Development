@@ -476,3 +476,24 @@ def test_degenerate_matmul_vjp_shapes(
     assert right.grad.shape == right_shape
     assert left.grad.to_flat_list() == pytest.approx(expected_left_grad)
     assert right.grad.to_flat_list() == pytest.approx(expected_right_grad)
+
+def test_backward_rejects_another_root_with_a_freed_shared_intermediate():
+    x = scalar(2.0)
+    shared = multiply(x, x)
+    left = sum(multiply(shared, scalar(3.0, grad=False)))
+    right = sum(multiply(shared, scalar(5.0, grad=False)))
+
+    left.backward()
+    prior_x_gradient = x.grad.item()
+    prior_shared_gradient = shared.grad.item()
+
+    # The first backward released shared's producing node. The second root
+    # still points to that intermediate and must fail rather than silently
+    # treating it as a leaf and publishing an incomplete gradient.
+    with pytest.raises(RuntimeError, match="freed"):
+        right.backward()
+
+    assert x.grad.item() == prior_x_gradient
+    assert shared.grad.item() == prior_shared_gradient
+    assert right.grad is None
+
