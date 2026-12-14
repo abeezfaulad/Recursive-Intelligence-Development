@@ -4,6 +4,7 @@ import pytest
 
 from rid import (
     Candidate,
+    FLISRegularityCertificate,
     FullFaceThirdDerivativeCertificate,
     approximate_flis_from_loss_derivatives,
     audit_flis_approximation,
@@ -294,3 +295,57 @@ def test_flis_audit_never_accepts_understated_bound_within_tolerance():
     )
     with pytest.raises(ValueError, match="understated Taylor error bound"):
         audit_flis_approximation(understated)
+
+
+def test_flis_audit_rejects_forged_smoothing_gap_component():
+    from types import MappingProxyType
+
+    certificate = FLISRegularityCertificate(
+        route="certified_smoothing",
+        face_coordinates=(0, 1),
+        objective_sup_error_bound=0.01,
+        proof_method="uniform gap proof",
+        provenance="smoothing audit test",
+        verification_state="caller_asserted",
+    )
+    result = approximate_flis_from_loss_derivatives(
+        [0.0, 0.0],
+        [[0.0, 0.0], [0.0, 0.0]],
+        third_derivative_bound=0.0,
+        subsets=[(0, 1)],
+        regularity_certificate=certificate,
+    )
+    forged = replace(
+        result,
+        regularity_approximation_error_bounds=MappingProxyType({
+            frozenset({0, 1}): 0.0
+        }),
+    )
+    with pytest.raises(ValueError, match="regularity approximation component"):
+        audit_flis_approximation(forged)
+
+
+def test_flis_audit_rejects_nonsmooth_bound_method_tampering():
+    certificate = FLISRegularityCertificate(
+        route="nonsmooth_theorem",
+        face_coordinates=(0,),
+        interaction_error_bounds={frozenset({0}): 0.25},
+        proof_method="closed-form theorem",
+        provenance="ReLU-square kink",
+        verification_state="caller_asserted",
+    )
+    result = approximate_flis_from_loss_derivatives(
+        [0.0],
+        [[0.0]],
+        third_derivative_bound=None,
+        subsets=[(0,)],
+        regularity_certificate=certificate,
+    )
+    forged = replace(
+        result,
+        bound_methods={frozenset({0}): "global_operator_norm_taylor"},
+    )
+    with pytest.raises(ValueError, match="nonsmooth certificate provenance"):
+        audit_flis_approximation(forged)
+
+
