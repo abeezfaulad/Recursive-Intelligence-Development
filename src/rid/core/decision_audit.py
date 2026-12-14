@@ -18,6 +18,8 @@ from rid.core.flis_approx import (
     _best_full_face_certificate,
     _compose_error_components,
     _mul_up,
+    _normalize_regularity_certificate,
+    _regularity_smoothing_error_bound,
     _global_interaction_error_certificate,
     _up,
 )
@@ -160,6 +162,15 @@ def audit_flis_approximation(approximation: FLISApproximation, *,
     interaction_keys = set(approximation.interactions)
     if interaction_keys != set(approximation.absolute_error_bounds):
         raise ValueError("interaction and error-bound keys differ")
+    regularity = _normalize_regularity_certificate(
+        approximation.regularity_certificate,
+        tuple(interaction_keys),
+        approximation.dimension,
+    )
+    direct_nonsmooth_route = (
+        regularity is not None
+        and regularity.route in {"activation_region_partition", "nonsmooth_theorem"}
+    )
     methods = dict(approximation.bound_methods)
     local_bounds = dict(approximation.face_local_error_bounds)
     if methods and set(methods) != interaction_keys:
@@ -169,13 +180,21 @@ def audit_flis_approximation(approximation: FLISApproximation, *,
     full_face_records = dict(approximation.full_face_certificates)
     if not set(full_face_records) <= interaction_keys:
         raise ValueError("full-face certificate keys contain an unknown interaction")
+    if direct_nonsmooth_route and (
+        m3 is not None or local_bounds or full_face_records
+    ):
+        raise ValueError(
+            "direct nonsmooth remainder routes cannot be mixed with C3 derivative certificates"
+        )
     truncation_bounds = dict(approximation.truncation_error_bounds)
+    regularity_bounds = dict(approximation.regularity_approximation_error_bounds)
     derivative_component_bounds = dict(approximation.derivative_estimation_error_bounds)
     measurement_bounds = dict(approximation.measurement_error_bounds)
     distribution_bounds = dict(approximation.distribution_shift_allowances)
     floating_bounds = dict(approximation.floating_point_enclosure_bounds)
     required_component_maps = {
         "truncation": truncation_bounds,
+        "regularity-approximation": regularity_bounds,
         "derivative-estimation": derivative_component_bounds,
         "measurement": measurement_bounds,
         "distribution-shift": distribution_bounds,
@@ -215,6 +234,7 @@ def audit_flis_approximation(approximation: FLISApproximation, *,
     global_checked = 0
     direct_ftc_checked = 0
     full_face_checked = 0
+    nonsmooth_checked = 0
     for subset, estimate in approximation.interactions.items():
         if not isinstance(subset, frozenset) or not subset or any(
             isinstance(index, bool) or not isinstance(index, int)
@@ -237,6 +257,17 @@ def audit_flis_approximation(approximation: FLISApproximation, *,
         if estimate_value != expected_estimate:
             raise ValueError("FLIS estimate does not match the recorded baseline derivatives")
         order = len(subset)
+        if regularity is None:
+            expected_regularity = 0.0
+        elif regularity.route == "certified_smoothing":
+            expected_regularity = _regularity_smoothing_error_bound(
+                order, regularity.objective_sup_error_bound
+            )
+        else:
+            expected_regularity = regularity.interaction_error_bounds[subset]
+        regularity_value = float(regularity_bounds[subset])
+        if regularity_value != expected_regularity:
+            raise ValueError("regularity approximation component does not match its certificate")
         if m3 is None:
             expected_global = None
             expected_global_method = None
@@ -251,9 +282,15 @@ def audit_flis_approximation(approximation: FLISApproximation, *,
         if full_face_record is not None and full_face_candidate is None:
             raise ValueError("full-face certificate does not cover its recorded interaction")
         method = methods.get(subset, expected_global_method)
-        if (method == "full_face_coordinate_partial_direct_ftc") != (full_face_record is not None):
-            raise ValueError("full-face certificate provenance does not match the selected bound method")
-        if method == "global_operator_norm_taylor":
+        if direct_nonsmooth_route:
+            expected_method = f"nonsmooth_{regularity.route}"
+            if method != expected_method:
+                raise ValueError("nonsmooth certificate provenance does not match the selected method")
+            if subset in local_bounds or subset in full_face_records:
+                raise ValueError("nonsmooth certificate must not be mixed with C3 face certificates")
+            expected = 0.0
+            nonsmooth_checked += 1
+        elif method == "global_operator_norm_taylor":
             if expected_global is None or expected_global_method != method:
                 raise ValueError("certificate provenance selects a looser global bound")
             if local_value is not None:
@@ -324,6 +361,8 @@ def audit_flis_approximation(approximation: FLISApproximation, *,
             raise ValueError(f"understated derivative-estimation component for interaction {sorted(subset)}")
         measurement_value = float(measurement_bounds[subset])
         distribution_value = float(distribution_bounds[subset])
+        if direct_nonsmooth_route and truncation_value != 0.0:
+            raise ValueError("direct nonsmooth remainder must be recorded in its regularity component")
         expected_aggregate, expected_floating = _compose_error_components(
             members,
             estimate_value,
@@ -331,6 +370,7 @@ def audit_flis_approximation(approximation: FLISApproximation, *,
             derivative_component_value,
             measurement_value,
             distribution_value,
+            regularity_value,
             baseline_gradient,
             baseline_hessian,
         )
@@ -358,6 +398,8 @@ def audit_flis_approximation(approximation: FLISApproximation, *,
         "direct_ftc_certificates_checked": direct_ftc_checked,
         "face_local_certificates_checked": local_checked,
         "full_face_certificates_checked": full_face_checked,
+        "nonsmooth_certificates_checked": nonsmooth_checked,
+        "regularity_components_checked": checked,
         "truncation_components_checked": checked,
         "derivative_estimation_components_checked": checked,
         "measurement_components_checked": checked,
@@ -369,8 +411,8 @@ def audit_flis_approximation(approximation: FLISApproximation, *,
         "taylor_order": approximation.taylor_order,
         "certified_bound_warning": (
             "The audit recomputes the component formulas and numeric enclosure. It cannot certify "
-            "the truth of caller-supplied derivative/measurement/distribution bounds, authenticate "
-            "review or sampling provenance, or establish statistical coverage."
+            "the truth of caller-supplied derivative/measurement/distribution/regularity bounds, "
+            "authenticate review or sampling provenance, or establish statistical coverage."
         ),
     }
 
