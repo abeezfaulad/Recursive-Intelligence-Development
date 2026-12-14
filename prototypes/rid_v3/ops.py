@@ -124,7 +124,8 @@ def divide(left: Tensor, right: Tensor) -> Tensor:
         if any(b._read_flat(index) == 0.0 for index in range(b.numel)):
             raise ZeroDivisionError("division backward encountered a zero divisor")
         return _workspace_pair(
-            a.engine,
+            a,
+            b,
             len(g),
             (up / b._read_flat(index) for index, up in enumerate(g)),
             (
