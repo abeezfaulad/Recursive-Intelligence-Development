@@ -191,7 +191,12 @@ def audit_flis_approximation(approximation: FLISApproximation, *,
     if any(not isfinite(float(value)) or float(value) < 0 for value in sampling_bounds.values()):
         raise ValueError("sampling uncertainty bounds must be finite and non-negative")
     if sampling_bounds:
-        confidence_level = float(approximation.sampling_confidence_level)
+        if approximation.sampling_confidence_level is None:
+            raise ValueError("sampling confidence level is required when sampling bounds are supplied")
+        try:
+            confidence_level = float(approximation.sampling_confidence_level)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError("sampling confidence level must be finite") from exc
         if not isfinite(confidence_level) or not 0.0 < confidence_level < 1.0:
             raise ValueError("sampling confidence level must lie strictly between zero and one")
         if not isinstance(approximation.sampling_method, str) or not approximation.sampling_method.strip():
