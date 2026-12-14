@@ -272,3 +272,26 @@ def test_paired_retention_difference_is_rounded_up_for_one_sided_ucb():
     assert gains == (0.5,)
     assert Fraction.from_float(damages[0]) >= exact_difference
     assert damages[0] >= 0.3 - 0.2
+
+def test_retention_rejects_integer_values_outside_finite_float_range():
+    common = {
+        "state": {},
+        "candidate_id": "overflow",
+        "damage_upper_bound": 0.0,
+        "reference_id": "fixed-old-task-reference",
+        "budget": 0.08,
+        "predecessor_version": 0,
+        "committed_version": 1,
+        "estimand_digest": _hash("old-task-population-v1|metric=mse|protocol=v1"),
+        "predecessor_state_digest": _hash("overflow-before"),
+        "committed_state_digest": _hash("overflow-after"),
+        "sample_manifest_digest": _hash("overflow-units"),
+    }
+    common["damage_upper_bound"] = 10**10000
+    with pytest.raises(ValueError, match="damage_upper_bound must be a finite real number"):
+        append_retention_record(**common)
+
+    common["damage_upper_bound"] = 0.0
+    common["budget"] = 10**10000
+    with pytest.raises(ValueError, match="budget must be a finite real number"):
+        append_retention_record(**common)
