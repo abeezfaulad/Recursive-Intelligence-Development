@@ -95,3 +95,8 @@ Successful GitHub Actions:
 - Optional GCN/GAT workflow: optional tests and synthetic lab passed.
 
 **Interpretation:** these runs validate the code/test state at the listed commit. They do not replace an independent proof review, certify the external scientific assumptions, or establish population-level transfer or retention claims. V-01/V-02 are implementation-remediated and CI-passing; independent review remains pending. Do not advance the validation workflow to V-03/V-04 until that review gate is satisfied.
+
+
+### V-02 ledger arithmetic hardening
+
+Retention ledger schema v3 now recomputes cumulative increments with exact float-to-Decimal inputs and upward-directed Decimal addition, then converts the total to a float that is never below the Decimal sum. The remaining-budget field is converted downward so it cannot overstate the available budget. Validation requires the recorded cumulative upper bound to equal the deterministic recomputation. This prevents ordinary floating-point summation from rounding the cumulative upper bound downward.
