@@ -61,6 +61,9 @@ def _build_random_dag(seed: int, case: int):
         values.append((value, [0.0] * leaf_count))
         tensors.append(_tensor(value, requires_grad=False))
 
+    constant_start = leaf_count
+    constant_end = leaf_count + constant_count
+
     dual_operations = {
         "add": _dual_add,
         "subtract": _dual_subtract,
