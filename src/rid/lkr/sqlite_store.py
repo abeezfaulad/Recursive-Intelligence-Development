@@ -997,7 +997,18 @@ class SQLiteKnowledgeStore:
         retention_budget, confidence_z, future_gain_bounds,
         old_task_damage_bounds,
     ):
-        """Atomically consume validation units, commit state, and finalize a round."""
+        """Atomically consume validation units, commit state, and finalize a round.
+
+        This is a persistence and decision-recomputation boundary, not a trusted
+        statistical evaluator. It verifies reserved unit identities and
+        recomputes the configured gate from the observations supplied by the
+        caller. It cannot prove that those observations came from the declared
+        sampling units or that candidate/predecessor losses were honestly
+        evaluated and correctly paired. Direct callers must not treat this API
+        as independent provenance or pairing verification; cumulative-retention
+        workflows must perform those checks in RIDFramework and still require
+        an externally controlled evaluator/provenance boundary.
+        """
         from rid.core.evaluation import CandidateEvaluation
         from .store import ConcurrentKnowledgeUpdate
         if not isinstance(evaluation, CandidateEvaluation):
