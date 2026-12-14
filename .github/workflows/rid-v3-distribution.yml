@@ -1,0 +1,75 @@
+name: RID V3 Distribution Isolation
+
+on:
+  pull_request:
+    paths:
+      - "packages/rid-v3/**"
+      - ".github/workflows/rid-v3-distribution.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-audit-install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install pinned build tooling
+        run: python -m pip install --disable-pip-version-check build==1.2.2.post1 setuptools==75.8.0
+      - name: Audit runtime imports and dependency declarations
+        working-directory: packages/rid-v3
+        run: python tools/audit_dependencies.py > dependency-audit.json
+      - name: Build wheel and source distribution
+        working-directory: packages/rid-v3
+        run: python -m build --no-isolation
+      - name: Verify exact distribution contents
+        working-directory: packages/rid-v3
+        run: python tools/verify_artifacts.py dist
+      - name: Generate artifact-bound CycloneDX SBOM
+        working-directory: packages/rid-v3
+        run: python tools/build_sbom.py dist
+      - name: Install wheel in a clean isolated environment
+        working-directory: packages/rid-v3
+        shell: bash
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install --no-deps dist/*.whl
+          .venv/bin/python -m pip check
+          .venv/bin/python -I - <<'PY'
+          import importlib.metadata as metadata
+          import pathlib
+          import sys
+          import rid_v3
+          from rid_v3 import Tensor, add, sum
+
+          forbidden = {"rid", "numpy", "torch", "tensorflow", "jax", "scipy", "sklearn", "keras", "autograd"}
+          assert not (forbidden & set(sys.modules)), forbidden & set(sys.modules)
+          distribution = metadata.distribution("rid-v3-core")
+          assert distribution.requires is None
+          root = pathlib.Path(rid_v3.__file__).resolve().parent
+          expected = {"__init__.py", "tensor.py", "ops.py", "autograd.py", "storage.py", "__pycache__"}
+          actual = {p.name for p in root.iterdir()}
+          assert actual <= expected, actual - expected
+          x = Tensor.from_flat([2.0, 3.0], (2,), requires_grad=True)
+          loss = sum(add(x, x))
+          loss.backward()
+          assert x.grad.to_flat_list() == [2.0, 2.0]
+          print("isolated wheel import, file boundary, dependency metadata, and autograd smoke test passed")
+          PY
+      - name: Upload distribution, SBOM, and audit evidence
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: rid-v3-distribution-evidence
+          path: |
+            packages/rid-v3/dist/*
+            packages/rid-v3/dependency-audit.json
+          if-no-files-found: error
+          retention-days: 30
