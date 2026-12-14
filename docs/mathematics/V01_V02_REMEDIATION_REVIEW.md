@@ -133,3 +133,19 @@ The following code changes supersede the earlier "open" implementation findings 
 | V-02 | Sequential-only cumulative route and predecessor-linked ledger implemented; CI pending | Conditional on caller-attested increment semantics, estimand stability, and valid sampling assumptions |
 
 No gap is marked closed in this addendum until the full test matrix passes and independent review resolves any findings.
+
+
+### CI evidence — tested code commit
+
+The implementation/test commit `e10cc4fe0dae683d206c0702f94bb2bf4acee019503695cde7bb31549731dd29` completed these GitHub Actions workflows successfully:
+
+| Workflow | Result | Relevant evidence |
+|---|---|---|
+| RID Python compatibility | PASS | Core test suite on Python 3.10, 3.11, 3.12, and 3.13 |
+| RID Package Build | PASS | Ruff correctness checks, full test suite, source/wheel builds, metadata checks, isolated wheel install, GNN-extra install |
+| RID Benchmark and Tests | PASS | Automated tests, synthetic benchmark, few-shot structural transfer simulation, exact/approximate FLIS scaling audit |
+| RID Optional GCN-GAT Lab | PASS | Optional graph tests and synthetic GCN/GAT lab |
+ 
+The latest branch commit after this tested commit changes only the sequential-retention API docstring; no executable logic changed after the tested code commit.
+
+**Review gate remains:** CI is green, but no independent mathematical/numerical reviewer has yet reviewed the certificate and retention evidence contract. Therefore V-01 and V-02 are implementation- and CI-validated, not independently certified. The PR remains draft and `main` remains unchanged.
