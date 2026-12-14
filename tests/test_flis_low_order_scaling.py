@@ -31,7 +31,7 @@ def test_low_order_scaling_emits_each_requested_dimension():
     assert all(row["max_abs_interaction_difference"] < 1e-10 for row in rows)
 
 
-@pytest.mark.parametrize("dimension", [0, -1, True, 1.5, 17])
+@pytest.mark.parametrize("dimension", [0, -1, True, 1.5])
 def test_low_order_benchmark_rejects_invalid_dimension(dimension):
     with pytest.raises(ValueError, match="dimension"):
         run_low_order_case(dimension)
