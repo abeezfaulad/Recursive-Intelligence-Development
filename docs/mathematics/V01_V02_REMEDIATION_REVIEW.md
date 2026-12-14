@@ -1,0 +1,95 @@
+# RID Mathematical Foundations — V-01 / V-02 Remediation Review
+
+**Date:** 14 December 2026  
+**Branch:** `research/foundations-validation-2026-12-14`  
+**Reviewed source baseline:** `main` at `a74984f3a1b16809673859466a2969855b3eda36fcabbf6e59bf3617c0d079a8`  
+**Review type:** source inspection and contract reconciliation. No local test suite or CI run is claimed by this document.
+
+## Executive disposition
+
+| Gap | Result | Disposition |
+|---|---|---|
+| V-01 — Ridge stability assumptions | Objective/parameter correspondence is now explicit in `M4_RIDGE_IMPLEMENTATION_CORRESPONDENCE.md`; runtime does not certify the theorem's required norm bounds. | **Open — not safe to certify** |
+| V-02 — Retention increments and joint uncertainty | A durable sequential alpha-spending route exists and is wired into sequential commits. The ordinary retention ledger still accepts caller-supplied scalar bounds and cannot verify that they are consecutive increments under one unchanged estimand. | **Partially addressed — conditional route only** |
+
+The gaps are not closed merely by having tests for selected examples. The scientific assumptions that remain caller obligations are listed below.
+
+## V-01 — Ridge stability
+
+### Verified implementation correspondence
+
+- `src/rid/adapt.py` minimizes the sum-of-squared-errors objective plus `alpha * ||w||^2), with an unregularized intercept.
+- With `fit_intercept=True`, the adapter centers support features and targets before solving.
+- Relative to the M4 objective normalized by `1/(2s)`, the parameter correspondence is `lambda = alpha / s`, where `s` is the support count.
+- `src/rid/benchmarks/structural_ridge_adapter.py` uses a fixed-width structural feature map and fits a fresh ridge estimator on the shared support batch.
+- `tests/test_structural_ridge_adapter.py` checks same support IDs, candidate-dependent inputs, base-graph immutability, support/evaluation ID disjointness, and query-callback ordering.
+- `tests/test_adapt.py` covers solver branches and invalid-input/refit behavior.
+
+### Missing theorem premises
+
+The M4 minimizer-stability bound needs justified bounds on both feature operator norms, their difference, the centered target norm, and the reference minimizer norm. Current finite-input and dimension checks do not establish any of these. The adapter also does not emit a theorem-linked certificate.
+
+A Frobenius norm can upper-bound the spectral norm in exact arithmetic, but ordinary floating-point summation is not by itself a formally outward-rounded certificate. Adding a diagnostic estimate and calling it a certificate would be incorrect. No clipping or hidden normalization is introduced because that would change the method being analyzed.
+
+### Required closure work
+
+1. Freeze the exact adapter, centering convention, support batch, and comparison pair.
+2. Derive conservative upper bounds for the centered feature matrices, their difference, targets, and reference minimizer.
+3. Provide a justified floating-point error/rounding argument or use a validated numerical method.
+4. Add adversarial tests for scale, overflow, centering cancellation, near-degenerate support, mismatched support, and reference agreement.
+5. Make the certificate fail closed when any premise is missing or uncertified.
+
+**Decision:** V-01 remains open. The proof-to-code parameter mapping is clarified, but no implementation-level stability certificate exists for arbitrary adapter inputs.
+
+## V-02 — Retention increments and joint uncertainty
+
+### Verified mathematical contract
+
+For a fixed old-task estimand (J_O) and consecutive committed states (S_{t-1},S_t), define
+[
+r_t = J_O(S_t)-J_O(S_{t-1}).
+]
+Then the finite telescoping identity
+[
+J_O(S_T)-J_O(S_0)=sum_{t=1}^{T}r_t
+]
+is exact. It applies to the sum of valid upper bounds on these *consecutive* increments, not to repeated comparisons against the original baseline.
+
+### Verified implementation path
+
+- `src/rid/core/retention.py` stores a caller-supplied `damage_upper_bound`, fixed `reference_id`, budget, candidate IDs, and committed versions; it checks cumulative arithmetic and rejects budget overruns.
+- `src/rid/core/sequential.py` implements an alpha-spending schedule `delta_t = 6 alpha / (pi^2 t^2)`, split between the future-gain and retention-damage claims.
+- `src/rid/engine.py::evaluate_and_apply_sequential` reserves sampling-unit IDs before opening validation, durably records the round alpha, checks returned IDs against the reserved manifest, computes the sequential damage UCB, and commits state plus sequential evidence atomically.
+- The sequential engine rejects unsupported per-task retention rather than silently applying aggregate evidence to task-wise claims.
+- `tests/test_sequential_commit_protocol.py` covers durable alpha reservation before validation, immutable familywise alpha, unique source/unit consumption, callback/configuration fingerprinting, and atomic commit/abstention behavior.
+- `tests/test_sequential_inference.py` and `tests/test_sequential_empirical_bernstein.py` cover the bound calculations and invalid-input cases.
+
+### What this closes and what it does not
+
+The sequential API provides a mathematically appropriate joint error-allocation mechanism across repeated rounds, conditional on fresh independent bounded sampling units and a frozen candidate/evaluator protocol. Its durable reservation and atomic commit implementation materially strengthens the evidence chain.
+
+However:
+- Unit IDs and source IDs cannot prove actual independence, freshness, or that a holdout was never exposed.
+- A `reference_id` is an identifier, not proof that the underlying task population, data version, preprocessing, episode design, adaptation procedure, and metric remained fixed.
+- The current scalar ledger cannot determine whether a measured damage value is the candidate-minus-immediate-predecessor contrast or candidate-minus-original-baseline.
+- The sequential API's statistical guarantee is conditional on caller-declared valid outcome ranges and sampling units.
+- Ordinary repeated one-shot commits do not inherit time-uniform coverage merely because the ledger sums their values.
+
+### Required operating rule
+
+For a cumulative statistical retention claim, use the sequential commit route with:
+1. a frozen retention estimand and documented protocol;
+2. paired measurements of the candidate against its immediate predecessor;
+3. fresh independent sampling units (or correctly pre-aggregated independent clusters);
+4. valid bounded outcomes and the durable alpha-spending path;
+5. a fixed retention reference identifier and cumulative budget.
+
+Do not interpret the ordinary scalar ledger alone as a confidence certificate.
+
+**Decision:** V-02 is partially addressed by the existing sequential path, but remains open for general certification until the estimand/provenance and consecutive-increment contract are bound to each committed record and independently validated.
+
+## Combined conclusion
+
+No theorem has been weakened and no scientific claim has been upgraded beyond its evidence. V-01 requires a genuine numerical certificate, not a diagnostic norm. V-02 has a usable conditional sequential route, but caller obligations and the gap between identifiers and scientific provenance remain explicit.
+
+**Next pair:** V-03 (FLIS derivative certification) and V-04 (independent sampling units / clustered inference).
