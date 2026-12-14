@@ -73,6 +73,14 @@ class RuntimeImportAliasTests(unittest.TestCase):
         self.assertEqual(len(violations), 1)
         self.assertIn("non-literal dynamic import", violations[0])
 
+    def test_alias_import_declared_after_function_is_resolved(self) -> None:
+        self.assert_import_detected(
+            'def load(name):\\n    return load_module(name)\\n'
+            'from importlib import import_module as load_module\\n'
+            'module = load("numpy")\\n',
+            "numpy",
+        )
+
     def test_unrelated_object_method_is_not_misclassified(self) -> None:
         imports, violations = _scan_source(
             'module = loader.import_module("application.plugin")\n',
