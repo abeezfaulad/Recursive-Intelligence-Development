@@ -52,6 +52,30 @@ def test_higher_order_interaction_is_zero_estimate_with_nonzero_bound():
     assert result.absolute_error_bounds[key] > 0.0
 
 
+
+def test_direct_ftc_bound_covers_four_way_interaction_without_reusing_triple_face_bound():
+    # L(x) = 0.01*x0*x1*x2*x3. On the x3=0 triple face,
+    # d012 L is zero; on the complete four-coordinate face its supremum is
+    # 0.01. The third-derivative tensor has 24 potentially nonzero entries,
+    # each at most 0.01, so its Frobenius norm is <= 0.01*sqrt(24) < 0.05.
+    # Hence M3=0.05 is a valid full-cube operator-norm bound.
+    result = approximate_flis_from_loss_derivatives(
+        loss_gradient=[0.0] * 4,
+        loss_hessian=[[0.0] * 4 for _ in range(4)],
+        third_derivative_bound=0.05,
+        subsets=[(0, 1, 2, 3)],
+        coordinatewise_third_derivative_bounds={(0, 1, 2): 0.0},
+    )
+    key = frozenset({0, 1, 2, 3})
+    exact_interaction = -0.01
+    lower, upper = result.interval((0, 1, 2, 3))
+    assert lower <= exact_interaction <= upper
+    assert result.bound_methods[key] == "global_operator_norm_direct_ftc"
+    assert result.absolute_error_bounds[key] >= 0.1
+    old_taylor_bound = 0.05 * (4 + 6 * 2 ** 1.5 + 4 * 3 ** 1.5 + 4 ** 1.5) / 6
+    assert result.absolute_error_bounds[key] < old_taylor_bound
+
+
 def test_default_computes_only_singletons_and_pairs():
     result = approximate_flis_from_loss_derivatives(
         [0.0, 0.0, 0.0],
