@@ -94,3 +94,23 @@ IDs, hashes, callback declarations, and durable reservations bind protocol metad
 **Scientific assurance:** conditional, not unconditional. The theorem applies only when the assumptions above hold. Per-task sequential retention remains explicitly unsupported and fails closed. The ordinary ledger alone must not be presented as a confidence certificate.
 
 **Independent review:** pending. The code and mathematical correspondence still require review by a genuinely independent reviewer before V-02 can be labelled independently certified.
+
+
+## Storage API trust boundary
+
+`SQLiteKnowledgeStore.apply_sequential_transaction` verifies the durable round
+reservation, consumes the declared unit IDs, validates the frozen decision
+configuration, and recomputes the statistical gate from the arrays it receives.
+It does **not** authenticate the origin of those arrays or independently prove
+that a candidate loss and predecessor loss were measured on the same sampling
+unit. The framework path validates paired losses and their IDs before deriving
+the damage vector, but that validation is not cryptographic proof of evaluator
+honesty or source provenance.
+
+Direct callers of the lower-level SQLite method are therefore trusted to supply
+the declared observations correctly. The method is not a standalone trusted
+evaluator and must not be used to claim independent sampling, freshness,
+representativeness, or honest evaluation. Those assumptions require an
+externally controlled evaluation/data-pipeline boundary and auditable source
+evidence. This limitation is intentional and must remain visible in API and
+release documentation.
