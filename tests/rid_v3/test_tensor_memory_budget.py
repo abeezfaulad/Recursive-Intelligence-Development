@@ -655,3 +655,49 @@ def test_binary_vjp_skips_workspace_for_non_differentiable_parent(monkeypatch):
     snapshot = engine.memory_snapshot()
     assert snapshot["temporary"] == 0
     assert snapshot["pending"] == 0
+
+
+def test_workspace_iterator_cannot_read_payload_after_release():
+    engine = TensorEngine(32)
+    workspace = _Float64Workspace.from_values(engine, 2, [7.0, 9.0])
+    iterator = iter(workspace)
+
+    assert next(iterator) == 7.0
+    workspace.release()
+
+    with pytest.raises(RuntimeError, match="released"):
+        next(iterator)
+    assert engine.memory_snapshot()["temporary"] == 0
+
+
+def test_dot_vjp_skips_buffer_for_frozen_parent():
+    engine = TensorEngine(256)
+    trainable = engine.tensor([2.0, 3.0], (2,), requires_grad=True)
+    frozen = engine.tensor([4.0, 5.0], (2,))
+    loss = dot(trainable, frozen)
+
+    loss.backward()
+
+    assert trainable.grad.to_flat_list() == [4.0, 5.0]
+    assert frozen.grad is None
+    snapshot = engine.memory_snapshot()
+    assert snapshot["temporary"] == 0
+    assert snapshot["pending"] == 0
+
+
+def test_matmul_vjp_skips_buffer_for_frozen_parent():
+    engine = TensorEngine(512)
+    trainable = engine.tensor(
+        [1.0, 2.0, 3.0, 4.0], (2, 2), requires_grad=True
+    )
+    frozen = engine.tensor([5.0, 6.0, 7.0, 8.0], (2, 2))
+    output = matmul(trainable, frozen)
+    seed = engine.tensor([1.0, 1.0, 1.0, 1.0], (2, 2))
+
+    output.backward(seed)
+
+    assert trainable.grad.to_flat_list() == [11.0, 15.0, 11.0, 15.0]
+    assert frozen.grad is None
+    snapshot = engine.memory_snapshot()
+    assert snapshot["temporary"] == 0
+    assert snapshot["pending"] == 0
