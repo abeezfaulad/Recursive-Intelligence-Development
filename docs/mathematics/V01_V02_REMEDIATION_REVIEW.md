@@ -231,3 +231,6 @@ These changes do not prove that a caller's sample units are independent, fresh, 
 ### Verification follow-up
 
 The latest source correction also binds the normalized sequential gain tuple after validation. This followed a Ruff F821 finding on the first post-remediation CI run; the failure was fixed in the branch head. The earlier failed run is retained as evidence and is not represented as green. A fresh exact-head run is required before the implementation can be considered CI-validated.
+
+
+The latest regression pass removed two over-strong test expectations while retaining the exact-rational enclosure and legacy-protocol isolation checks. Exact-head CI is required to validate this final test adjustment.
