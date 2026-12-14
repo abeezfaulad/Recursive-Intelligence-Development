@@ -14,6 +14,7 @@ class AllocationCategory(str, Enum):
 
 class MemoryBudget:
     """Explicit budget for RID-managed payloads; not a process RSS limit."""
+
     def __init__(self, limit_bytes: int) -> None:
         if type(limit_bytes) is not int:
             raise TypeError("limit_bytes must be an integer")
@@ -36,7 +37,10 @@ class MemoryBudget:
             used = sum(self._used.values())
             available = self._limit - used
             if size_bytes > available:
-                raise MemoryError(f"RID engine-managed budget exceeded: {size_bytes} requested, {available} available")
+                raise MemoryError(
+                    f"RID engine-managed budget exceeded: {size_bytes} requested, "
+                    f"{available} available"
+                )
             self._used["pending"] += size_bytes
         return Reservation(self, size_bytes)
 
@@ -49,24 +53,34 @@ class MemoryBudget:
 
     def _commit(self, token: Reservation, category: AllocationCategory) -> None:
         with self._lock:
+            if token._budget is not self:
+                raise ValueError("reservation belongs to a different budget")
             if token._state != "pending":
                 raise RuntimeError("only a pending reservation can be committed")
-            self._used["pending"] -= token.size_bytes
-            self._used[category.value] += token.size_bytes
+            self._used["pending"] -= token._size_bytes
+            self._used[category.value] += token._size_bytes
             token._category = category
             token._state = "committed"
 
     def _release(self, token: Reservation) -> None:
         with self._lock:
+            if token._budget is not self:
+                raise ValueError("reservation belongs to a different budget")
             if token._state == "released":
                 return
-            key = "pending" if token._state == "pending" else token._category.value
-            self._used[key] -= token.size_bytes
+            if token._state == "pending":
+                key = "pending"
+            elif token._state == "committed" and token._category is not None:
+                key = token._category.value
+            else:
+                raise RuntimeError("reservation has an invalid lifecycle state")
+            self._used[key] -= token._size_bytes
             token._state = "released"
 
 
 class Reservation:
     """Single-use reservation token; pending tokens roll back on context exit."""
+
     __slots__ = ("_budget", "_size_bytes", "_state", "_category")
 
     def __init__(self, budget: MemoryBudget, size_bytes: int) -> None:
@@ -81,11 +95,13 @@ class Reservation:
 
     @property
     def state(self) -> str:
-        return self._state
+        with self._budget._lock:
+            return self._state
 
     @property
     def category(self) -> AllocationCategory | None:
-        return self._category
+        with self._budget._lock:
+            return self._category
 
     def commit(self, category: AllocationCategory) -> Reservation:
         if not isinstance(category, AllocationCategory):
@@ -97,11 +113,14 @@ class Reservation:
         self._budget._release(self)
 
     def __enter__(self) -> Reservation:
-        if self._state != "pending":
-            raise RuntimeError("only a pending reservation can enter a context")
-        return self
+        with self._budget._lock:
+            if self._state != "pending":
+                raise RuntimeError("only a pending reservation can enter a context")
+            return self
 
     def __exit__(self, exc_type, exc, traceback) -> bool:
-        if self._state == "pending":
+        with self._budget._lock:
+            pending = self._state == "pending"
+        if pending:
             self.release()
         return False
