@@ -480,6 +480,7 @@ class RIDFramework:
         # Future gains are treated as the callback's declared observations;
         # the confidence routine computes their mean with exact rational
         # arithmetic over these represented binary64 values.
+        gains = raw_gains
 
         if require_retention_pairs:
             pair_fields = {
