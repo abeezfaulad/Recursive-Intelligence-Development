@@ -83,7 +83,7 @@ def _upper_vector_norm(values):
         total = Decimal(0)
         for item in values:
             total = total + item * item
-        return +total.sqrt()
+        return _sqrt_upper(total)
 
 
 
