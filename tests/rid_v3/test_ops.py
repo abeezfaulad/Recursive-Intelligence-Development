@@ -3,6 +3,7 @@ from builtins import sum as py_sum
 from fractions import Fraction
 import math
 import random
+import struct
 
 import pytest
 
@@ -363,3 +364,46 @@ def test_division_denominator_vjp_matches_exact_reference_on_exponent_grid():
                 else:
                     assert math.isfinite(actual)
                     assert abs(actual - expected) <= math.ulp(expected)
+
+
+
+def test_seeded_random_division_denominator_vjp_matches_exact_fraction_reference():
+    from prototypes.rid_v3.ops import _division_denominator_gradient
+
+    rng = random.Random(742109)
+    cases = []
+    while len(cases) < 512:
+        values = []
+        for _ in range(3):
+            value = struct.unpack(
+                ">d", rng.getrandbits(64).to_bytes(8, "big")
+            )[0]
+            if not math.isfinite(value) or value == 0.0:
+                break
+            values.append(value)
+        if len(values) == 3:
+            cases.append(tuple(values))
+
+    for upstream, numerator, denominator in cases:
+        exact = -(
+            Fraction.from_float(upstream)
+            * Fraction.from_float(numerator)
+            / (Fraction.from_float(denominator) ** 2)
+        )
+        try:
+            expected = float(exact)
+        except OverflowError:
+            expected = -math.inf if exact < 0 else math.inf
+
+        actual = _division_denominator_gradient(
+            upstream, numerator, denominator
+        )
+        if math.isinf(expected):
+            assert actual == expected
+            continue
+
+        assert math.isfinite(actual)
+        expected_sign = -1.0 if exact < 0 else 1.0
+        assert math.copysign(1.0, actual) == expected_sign
+        tolerance = 2.0 * max(math.ulp(expected), math.ulp(actual))
+        assert abs(actual - expected) <= tolerance
