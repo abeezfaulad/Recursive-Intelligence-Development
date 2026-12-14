@@ -8,7 +8,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from threading import RLock
 from typing import Callable, Generic, TypeVar
-from weakref import ref, weakref
+import weakref
+from weakref import ref
 
 from prototypes.rid_v3.memory import AllocationCategory
 from prototypes.rid_v3.tensor import Tensor, _Float64Workspace
