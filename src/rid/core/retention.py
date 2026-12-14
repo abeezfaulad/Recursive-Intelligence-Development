@@ -96,7 +96,7 @@ def validate_retention_ledger(
     if not isinstance(ledger, Mapping):
         raise ValueError("retention ledger must be a mapping")
     if ledger.get("schema_version") != 3:
-        raise ValueError("unsupported retention ledger schema; schema version 2 is required")
+        raise ValueError("unsupported retention ledger schema; schema version 3 is required")
     if ledger.get("reference_id") != reference_id:
         raise ValueError("retention reference_id does not match the existing ledger")
     if ledger.get("estimand_digest") != _digest(estimand_digest, "estimand_digest"):
