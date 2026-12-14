@@ -6,6 +6,7 @@ loss backward, and first-order gradients only. No mutation or higher-order AD.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from threading import RLock
 from typing import Callable
 from weakref import WeakKeyDictionary, WeakSet
 
@@ -25,30 +26,57 @@ _NODES: WeakKeyDictionary[Tensor, _Node] = WeakKeyDictionary()
 _GRADIENTS: WeakKeyDictionary[Tensor, Tensor] = WeakKeyDictionary()
 _FREED: WeakSet[Tensor] = WeakSet()
 
+# Weak dictionaries/sets require explicit synchronization. Registry access is
+# protected by one short lock; same-engine graph mutations/backward passes are
+# serialized by a per-engine lock. Legacy tensors share one fallback lock.
+_REGISTRY_LOCK = RLock()
+_LEGACY_AUTOGRAD_LOCK = RLock()
+
+
+def _engine_lock(tensor: Tensor):
+    engine = tensor.engine
+    return engine._autograd_lock if engine is not None else _LEGACY_AUTOGRAD_LOCK
+
 
 def record_operation(output: Tensor, parents: tuple[Tensor, ...], vjp: VJP) -> None:
     """Attach a local vector-Jacobian product to a differentiable result."""
     if not output.requires_grad:
         return
-    if any(parent in _FREED for parent in parents):
-        raise RuntimeError("cannot extend a graph whose backward state was freed")
     if any(parent.engine is not output.engine for parent in parents):
         raise ValueError("autograd graph tensors must belong to the same TensorEngine")
-    _NODES[output] = _Node(
-        tuple(parents),
-        vjp,
-    )
+    with _engine_lock(output):
+        with _REGISTRY_LOCK:
+            if any(parent in _FREED for parent in parents):
+                raise RuntimeError("cannot extend a graph whose backward state was freed")
+            _NODES[output] = _Node(tuple(parents), vjp)
 
 
 def gradient(tensor: Tensor) -> Tensor | None:
-    return _GRADIENTS.get(tensor)
+    with _engine_lock(tensor):
+        with _REGISTRY_LOCK:
+            return _GRADIENTS.get(tensor)
 
 
 def zero_grad(tensor: Tensor) -> None:
-    _GRADIENTS.pop(tensor, None)
+    with _engine_lock(tensor):
+        with _REGISTRY_LOCK:
+            _GRADIENTS.pop(tensor, None)
 
 
 def backward(
+    output: Tensor,
+    grad_output: Tensor | None = None,
+    *,
+    retain_graph: bool = False,
+) -> None:
+    """Serialize backward against other mutations of this tensor's engine graph."""
+    if not isinstance(output, Tensor):
+        raise TypeError("output must be a Tensor")
+    with _engine_lock(output):
+        _backward_locked(output, grad_output, retain_graph=retain_graph)
+
+
+def _backward_locked(
     output: Tensor,
     grad_output: Tensor | None = None,
     *,
@@ -66,8 +94,9 @@ def backward(
         raise TypeError("retain_graph must be a boolean")
     if not output.requires_grad:
         raise RuntimeError("cannot call backward on a tensor without requires_grad")
-    if output in _FREED:
-        raise RuntimeError("this computation graph has already been freed")
+    with _REGISTRY_LOCK:
+        if output in _FREED:
+            raise RuntimeError("this computation graph has already been freed")
 
     if grad_output is None:
         if output.rank != 0:
@@ -100,7 +129,8 @@ def backward(
             continue
         visited.add(current)
         stack.append((current, True))
-        node = _NODES.get(current)
+        with _REGISTRY_LOCK:
+            node = _NODES.get(current)
         if node is not None:
             for parent in reversed(node.parents):
                 if parent not in visited:
@@ -111,7 +141,8 @@ def backward(
         upstream = accumulated.get(current)
         if upstream is None:
             continue
-        node = _NODES.get(current)
+        with _REGISTRY_LOCK:
+            node = _NODES.get(current)
         if node is None:
             continue
         contributions = node.vjp(upstream)
@@ -146,7 +177,8 @@ def backward(
     try:
         for tensor, values in accumulated.items():
             if tensor.requires_grad:
-                previous = _GRADIENTS.get(tensor)
+                with _REGISTRY_LOCK:
+                    previous = _GRADIENTS.get(tensor)
                 if previous is not None:
                     for index, new in enumerate(values):
                         values[index] = previous._read_flat(index) + new
@@ -162,8 +194,9 @@ def backward(
 
         # Build the complete replacement registry off to the side. Only the
         # final module-level reference assignment commits the transaction.
-        next_gradients = WeakKeyDictionary(_GRADIENTS)
-        next_gradients.update(pending_gradients)
+        with _REGISTRY_LOCK:
+            next_gradients = WeakKeyDictionary(_GRADIENTS)
+            next_gradients.update(pending_gradients)
     except BaseException:
         # Drop every not-yet-published gradient immediately. This releases
         # engine-managed reservations even when the caller retains the
@@ -173,10 +206,12 @@ def backward(
             next_gradients.clear()
         raise
 
-    _GRADIENTS = next_gradients
+    with _REGISTRY_LOCK:
+        _GRADIENTS = next_gradients
 
     if not retain_graph:
-        for tensor in order:
-            if tensor in _NODES:
-                _NODES.pop(tensor, None)
-                _FREED.add(tensor)
+        with _REGISTRY_LOCK:
+            for tensor in order:
+                if tensor in _NODES:
+                    _NODES.pop(tensor, None)
+                    _FREED.add(tensor)
