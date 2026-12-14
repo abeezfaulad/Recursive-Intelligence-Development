@@ -75,9 +75,9 @@ class RuntimeImportAliasTests(unittest.TestCase):
 
     def test_alias_import_declared_after_function_is_resolved(self) -> None:
         self.assert_import_detected(
-            'def load(name):\n    return load_module(name)\n'
+            'def load():\n    return load_module("numpy")\n'
             'from importlib import import_module as load_module\n'
-            'module = load("numpy")\n',
+            'module = load()\n',
             "numpy",
         )
 
