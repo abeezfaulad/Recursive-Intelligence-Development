@@ -168,3 +168,17 @@ This closes the implementation ambiguity between candidate-minus-immediate-prede
 ### V-02 ledger arithmetic hardening
 
 Retention ledger schema v3 now recomputes cumulative increments with exact float-to-Decimal inputs and upward-directed Decimal addition, then converts the total to a float that is never below the Decimal sum. The remaining-budget field is converted downward so it cannot overstate the available budget. Validation requires the recorded cumulative upper bound to equal the deterministic recomputation. This prevents ordinary floating-point summation from rounding the cumulative upper bound downward.
+
+
+### V-01 solver-error bridge
+
+The first certificate bounded the distance between exact ridge minimizers, but the adapter returns floating-point Cholesky solutions. Treating those as the exact minimizers would leave an implementation gap.
+
+The certificate now also:
+- fits the same centered primal/dual ridge systems used by the adapter;
+- evaluates each computed coefficient vector's gradient residual exactly as a rational expression over the represented binary-float matrix, target, coefficient, and regularization inputs;
+- converts the exact rational residual norm to a Decimal upper bound;
+- uses `||w_hat-w*|| <= ||grad F(w_hat)||/lambda`, from (lambda)-strong convexity, to bound each solver's coefficient error;
+- adds both solver-error bounds to the exact-minimizer perturbation bound with upward Decimal rounding.
+
+The adapter's reported `coefficient_distance_upper` now bounds the distance between its two computed coefficient vectors, not merely the exact minimizers. The certificate still does not bound the fitted intercept or certify the ideal-real feature-generation/centering pipeline; those remain outside the M4 coefficient theorem's scope.
