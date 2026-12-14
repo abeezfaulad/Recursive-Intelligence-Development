@@ -7,13 +7,108 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from threading import RLock
-from typing import Callable
-from weakref import WeakKeyDictionary, WeakSet
+from typing import Callable, Generic, TypeVar
+from weakref import ref, weakref
 
 from prototypes.rid_v3.memory import AllocationCategory
 from prototypes.rid_v3.tensor import Tensor, _Float64Workspace
 
 VJP = Callable[[_Float64Workspace], tuple[_Float64Workspace, ...]]
+
+_Key = TypeVar("_Key")
+_Value = TypeVar("_Value")
+_MISSING = object()
+
+
+class _LockedWeakKeyDictionary(Generic[_Key, _Value]):
+    """Weak-key map whose explicit operations and key-removal callbacks share a lock."""
+
+    def __init__(self, lock) -> None:
+        self._data: dict[object, _Value] = {}
+        self._lock = lock
+        self_ref = weakref.ref(self)
+
+        def remove_key(key_ref) -> None:
+            owner = self_ref()
+            if owner is not None:
+                owner._remove(key_ref)
+
+        self._remove_key_callback = remove_key
+
+    def _remove(self, key_ref) -> None:
+        with self._lock:
+            self._data.pop(key_ref, None)
+
+    def __setitem__(self, key: _Key, value: _Value) -> None:
+        with self._lock:
+            key_ref = ref(key, self._remove_key_callback)
+            self._data[key_ref] = value
+
+    def __getitem__(self, key: _Key) -> _Value:
+        with self._lock:
+            return self._data[ref(key)]
+
+    def get(self, key: _Key, default=None):
+        with self._lock:
+            return self._data.get(ref(key), default)
+
+    def pop(self, key: _Key, default=_MISSING):
+        with self._lock:
+            key_ref = ref(key)
+            if default is _MISSING:
+                return self._data.pop(key_ref)
+            return self._data.pop(key_ref, default)
+
+    def __contains__(self, key: object) -> bool:
+        try:
+            key_ref = ref(key)
+        except TypeError:
+            return False
+        with self._lock:
+            return key_ref in self._data
+
+    def __len__(self) -> int:
+        with self._lock:
+            return sum(key_ref() is not None for key_ref in self._data)
+
+    def items(self):
+        with self._lock:
+            return [
+                (key, value)
+                for key_ref, value in self._data.items()
+                if (key := key_ref()) is not None
+            ]
+
+    def update(self, values) -> None:
+        items = values.items() if hasattr(values, "items") else values
+        with self._lock:
+            for key, value in items:
+                self[key] = value
+
+    def copy(self):
+        clone = type(self)(self._lock)
+        with self._lock:
+            for key_ref, value in self._data.items():
+                key = key_ref()
+                if key is not None:
+                    clone[key] = value
+        return clone
+
+
+class _LockedWeakSet:
+    """Weak set whose key-removal callbacks are synchronized."""
+
+    def __init__(self, lock) -> None:
+        self._items = _LockedWeakKeyDictionary(lock)
+
+    def add(self, item) -> None:
+        self._items[item] = True
+
+    def __contains__(self, item: object) -> bool:
+        return item in self._items
+
+    def __len__(self) -> int:
+        return len(self._items)
 
 
 @dataclass(frozen=True)
@@ -22,14 +117,13 @@ class _Node:
     vjp: VJP
 
 
-_NODES: WeakKeyDictionary[Tensor, _Node] = WeakKeyDictionary()
-_GRADIENTS: WeakKeyDictionary[Tensor, Tensor] = WeakKeyDictionary()
-_FREED: WeakSet[Tensor] = WeakSet()
-
-# Weak dictionaries/sets require explicit synchronization. Registry access is
-# protected by one short lock; same-engine graph mutations/backward passes are
-# serialized by a per-engine lock. Legacy tensors share one fallback lock.
+# The registry lock is shared with each weak-key removal callback, not just
+# explicit reads/writes. This prevents a collection thread from mutating a
+# registry concurrently with another thread's lookup or replacement.
 _REGISTRY_LOCK = RLock()
+_NODES: _LockedWeakKeyDictionary[Tensor, _Node] = _LockedWeakKeyDictionary(_REGISTRY_LOCK)
+_GRADIENTS: _LockedWeakKeyDictionary[Tensor, Tensor] = _LockedWeakKeyDictionary(_REGISTRY_LOCK)
+_FREED = _LockedWeakSet(_REGISTRY_LOCK)
 _LEGACY_AUTOGRAD_LOCK = RLock()
 
 
@@ -173,7 +267,7 @@ def _backward_locked(
     # Allocation or validation failure therefore cannot partially commit a
     # backward pass's gradient accumulation.
     pending_gradients: dict[Tensor, Tensor] = {}
-    next_gradients: WeakKeyDictionary[Tensor, Tensor] | None = None
+    next_gradients: _LockedWeakKeyDictionary[Tensor, Tensor] | None = None
     try:
         for tensor, values in accumulated.items():
             if tensor.requires_grad:
@@ -195,7 +289,7 @@ def _backward_locked(
         # Build the complete replacement registry off to the side. Only the
         # final module-level reference assignment commits the transaction.
         with _REGISTRY_LOCK:
-            next_gradients = WeakKeyDictionary(_GRADIENTS)
+            next_gradients = _GRADIENTS.copy()
             next_gradients.update(pending_gradients)
     except BaseException:
         # Drop every not-yet-published gradient immediately. This releases
