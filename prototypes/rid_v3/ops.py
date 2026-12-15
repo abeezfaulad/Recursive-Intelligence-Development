@@ -340,7 +340,10 @@ def _reduce(tensor: Tensor, axis: int | None, keepdims: bool, mean: bool) -> Ten
             divisor = tensor.numel if mean else 1
             def reduction_jvp(tangents):
                 tangent = tangents[0]
-                total = 0.0 if tangent is None else math.fsum(tangent)
+                total = 0.0
+                if tangent is not None:
+                    for tangent_value in tangent:
+                        total += tangent_value
                 value = total / divisor
                 return _Float64Workspace.from_values(
                     engine, _element_count(result_shape), (value for _ in range(_element_count(result_shape)))
@@ -430,7 +433,9 @@ def _reduce(tensor: Tensor, axis: int | None, keepdims: bool, mean: bool) -> Ten
                         )
                         flat = _flat_index(source, tensor.shape)
                         group.append(0.0 if tangent is None else tangent[flat])
-                    total = math.fsum(group)
+                    total = 0.0
+                    for tangent_value in group:
+                        total += tangent_value
                     yield total / divisor if mean and divisor else total
             return _Float64Workspace.from_values(engine, _element_count(result_shape), values())
         record_operation(result, (tensor,), reduction_vjp, reduction_jvp)
@@ -466,6 +471,17 @@ def dot(left: Tensor, right: Tensor) -> Tensor:
         engine=engine,
     )
     if result.requires_grad:
+        def dot_tangent(tangents):
+            da, db = tangents
+            total = 0.0
+            for index in range(left.numel):
+                da_value = 0.0 if da is None else da[index]
+                db_value = 0.0 if db is None else db[index]
+                total += (
+                    da_value * right._read_flat(index)
+                    + left._read_flat(index) * db_value
+                )
+            return total
         record_operation(
             result, (left, right),
             lambda g: _workspace_pair(
@@ -476,11 +492,7 @@ def dot(left: Tensor, right: Tensor) -> Tensor:
                 (g[0] * left._read_flat(index) for index in range(left.numel)),
             ),
             lambda tangents: _Float64Workspace.from_values(
-                engine, 1, (math.fsum(
-                    (0.0 if tangents[0] is None else tangents[0][i]) * right._read_flat(i)
-                    + left._read_flat(i) * (0.0 if tangents[1] is None else tangents[1][i])
-                    for i in range(left.numel)
-                ),),
+                engine, 1, (dot_tangent(tangents),),
             ),
         )
     return result
