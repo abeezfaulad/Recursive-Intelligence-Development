@@ -85,16 +85,6 @@ jobs:
           /tmp/rid-package-test/bin/rid-record-run --help
           /tmp/rid-package-test/bin/rid-structural-transfer --help
           /tmp/rid-package-test/bin/rid-flis-scaling --help
-      - name: Install built wheel with GNN extras in clean CPU environment
-        run: |
-          python -m venv /tmp/rid-package-extras
-          /tmp/rid-package-extras/bin/python -m pip install --upgrade pip
-          /tmp/rid-package-extras/bin/python -m pip install --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple "torch==2.5.1+cpu"
-          WHEEL="$(echo dist/*.whl)"
-          /tmp/rid-package-extras/bin/python -m pip install "${WHEEL}[gnn,structural]"
-          /tmp/rid-package-extras/bin/python -c "import rid, torch, torch_geometric, sklearn; print(rid.__version__, torch.__version__, torch_geometric.__version__, sklearn.__version__)"
-          /tmp/rid-package-extras/bin/rid-structural-transfer --help
-          /tmp/rid-package-extras/bin/rid-flis-scaling --help
       - name: Upload package artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:

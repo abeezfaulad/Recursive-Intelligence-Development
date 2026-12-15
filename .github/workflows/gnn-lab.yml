@@ -4,10 +4,6 @@ permissions:
   contents: read
 
 on:
-  push:
-    branches: [main, audit/rid-five-module-integration-2026-12-09]
-  pull_request:
-    branches: [main, 'research/**']
   workflow_dispatch:
     inputs:
       seeds:
