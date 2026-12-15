@@ -59,19 +59,39 @@ def _same_shape(left: Tensor, right: Tensor, operation: str) -> None:
         )
 
 
+def _broadcast_shape(left: tuple[int, ...], right: tuple[int, ...]) -> tuple[int, ...]:
+    """Return the right-aligned broadcast shape or reject incompatible dimensions."""
+    rank = max(len(left), len(right))
+    padded_left = (1,) * (rank - len(left)) + left
+    padded_right = (1,) * (rank - len(right)) + right
+    result = []
+    for axis, (a, b) in enumerate(zip(padded_left, padded_right, strict=True)):
+        if a != b and a != 1 and b != 1:
+            raise ValueError(
+                f"shapes {left} and {right} are not broadcast-compatible "
+                f"(axis {axis}: {a} versus {b})"
+            )
+        result.append(max(a, b))
+    return tuple(result)
+
+
 def _binary(
     left: Tensor, right: Tensor, operation: str, function, vjp
 ) -> Tensor:
     _require_tensor(left, "left")
     _require_tensor(right, "right")
-    _same_shape(left, right, operation)
     engine = _same_engine(left, right)
+    output_shape = _broadcast_shape(left.shape, right.shape)
+    if left.shape != output_shape:
+        left = broadcast_to(left, output_shape)
+    if right.shape != output_shape:
+        right = broadcast_to(right, output_shape)
     result = Tensor.from_flat(
         (
             function(left._read_flat(index), right._read_flat(index))
             for index in range(left.numel)
         ),
-        left.shape,
+        output_shape,
         requires_grad=left.requires_grad or right.requires_grad,
         engine=engine,
     )
@@ -82,7 +102,6 @@ def _binary(
             lambda upstream: vjp(upstream, left, right),
         )
     return result
-
 
 def add(left: Tensor, right: Tensor) -> Tensor:
     """Elementwise addition; operands must have identical shapes."""
@@ -211,6 +230,49 @@ def _flat_index(coordinates: tuple[int, ...], shape: tuple[int, ...]) -> int:
     for index, size in zip(coordinates, shape, strict=True):
         offset = offset * size + index
     return offset
+
+
+def broadcast_to(tensor: Tensor, shape) -> Tensor:
+    """Materialize NumPy-style right-aligned broadcasting as independent storage."""
+    _require_tensor(tensor, "tensor")
+    output_shape = _normalize_shape(shape)
+    if len(output_shape) < tensor.rank:
+        raise ValueError("broadcast target rank cannot be smaller than input rank")
+    padded = (1,) * (len(output_shape) - tensor.rank) + tensor.shape
+    for axis, (source, target) in enumerate(zip(padded, output_shape, strict=True)):
+        if source != target and source != 1:
+            raise ValueError(
+                f"cannot broadcast input shape {tensor.shape} to {output_shape}: "
+                f"axis {axis} has size {source}, target {target}"
+            )
+    _element_count(output_shape)
+    def source_index(output_coordinate):
+        aligned = tuple(
+            0 if source_dimension == 1 else coordinate
+            for source_dimension, coordinate in zip(padded, output_coordinate, strict=True)
+        )
+        return _flat_index(aligned[len(padded) - tensor.rank:], tensor.shape)
+    result = Tensor.from_flat(
+        (
+            tensor._read_flat(source_index(coordinate))
+            for coordinate in _coordinates(output_shape)
+        ),
+        output_shape,
+        requires_grad=tensor.requires_grad,
+        engine=tensor.engine,
+    )
+    if result.requires_grad:
+        def broadcast_vjp(upstream):
+            gradient = _Float64Workspace.zeros(tensor.engine, tensor.numel)
+            try:
+                for coordinate, value in zip(_coordinates(output_shape), upstream, strict=True):
+                    gradient[source_index(coordinate)] += value
+                return (gradient,)
+            except BaseException:
+                gradient.release()
+                raise
+        record_operation(result, (tensor,), broadcast_vjp)
+    return result
 
 
 def _normalize_axis(axis: int, rank: int) -> int:
