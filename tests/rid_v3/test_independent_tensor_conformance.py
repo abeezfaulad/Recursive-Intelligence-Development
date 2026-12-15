@@ -103,8 +103,7 @@ def test_signed_zero_stride_and_offset_view_addressing_matches_oracle():
     assert reverse.to_flat_list() == [50, 40, 30, 20, 10]
     assert repeated.to_flat_list() == [30] * 12
     assert interior.to_flat_list() == [20, 30, 40, 50]
-    for bad in [(-1, (1,), (1,), 0), (5, (2,), (1,), 0)]:
-        _, shape, strides, offset = bad
+    for shape, strides, offset in [((1,), (1,), -1), ((6,), (1,), 0)]:
         with pytest.raises(ValueError):
             Tensor._from_view(owner, shape, strides, offset)
     with pytest.raises(TypeError):
