@@ -15,7 +15,7 @@ import time
 
 from prototypes.rid_v3.dtype import DType
 from prototypes.rid_v3.kernels import execute_binary, execute_unary
-from prototypes.rid_v3.ops import dot, sum as tensor_sum
+from prototypes.rid_v3.ops import dot, matmul, sum as tensor_sum
 from prototypes.rid_v3.tensor import Tensor
 
 
@@ -131,6 +131,58 @@ def run(sizes=(4096, 65536), *, warmups=2, repetitions=7):
             ),
             "dot_scalar_reference": _measure(
                 scalar_dot_reference, warmups=warmups, repetitions=repetitions
+            ),
+        })
+    # Small square matrix cases exercise the contiguous rank-two contraction path.
+    # Kept separate from vector sizes so benchmark input scale remains explicit.
+    for dimension in (8, 16, 32):
+        left_values = [
+            float((row * 7 + column * 3) % 19) / 11.0
+            for row in range(dimension)
+            for column in range(dimension)
+        ]
+        right_values = [
+            float((row * 5 + column * 2) % 23) / 13.0
+            for row in range(dimension)
+            for column in range(dimension)
+        ]
+        left_matrix = Tensor.from_flat(
+            left_values, (dimension, dimension), dtype=DType.FLOAT64
+        )
+        right_matrix = Tensor.from_flat(
+            right_values, (dimension, dimension), dtype=DType.FLOAT64
+        )
+
+        def dispatched_matmul():
+            return matmul(left_matrix, right_matrix).to_flat_list()
+
+        def scalar_matmul_reference():
+            output = []
+            for row in range(dimension):
+                for column in range(dimension):
+                    total = 0.0
+                    for inner in range(dimension):
+                        total += (
+                            left_values[row * dimension + inner]
+                            * right_values[inner * dimension + column]
+                        )
+                    output.append(total)
+            return output
+
+        expected = scalar_matmul_reference()
+        actual = dispatched_matmul()
+        if actual != expected:
+            raise AssertionError(
+                f"{dimension}x{dimension} matmul differs from scalar reference"
+            )
+        report["results"].append({
+            "matrix_dimension": dimension,
+            "dtype": "float64",
+            "contiguous_matmul_dispatch": _measure(
+                dispatched_matmul, warmups=warmups, repetitions=repetitions
+            ),
+            "matmul_scalar_reference": _measure(
+                scalar_matmul_reference, warmups=warmups, repetitions=repetitions
             ),
         })
     return report
