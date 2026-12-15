@@ -9,10 +9,10 @@ from __future__ import annotations
 import array
 import sys
 from collections.abc import Iterable
-from enum import Enum
 from itertools import islice
 from threading import RLock
 
+from prototypes.rid_v3.dtype import DType
 from prototypes.rid_v3.memory import AllocationCategory, MemoryBudget, Reservation
 from prototypes.rid_v3.storage_comparison import ArrayStorage
 
@@ -85,12 +85,6 @@ def _coerce_float64(value: object, index: int) -> float:
         raise OverflowError(
             f"tensor value at flat index {index} cannot be represented as float64"
         ) from exc
-
-
-class DType(str, Enum):
-    """RID-owned dtype identifiers supported by the first prototype."""
-
-    FLOAT64 = "float64"
 
 
 class TensorEngine:
