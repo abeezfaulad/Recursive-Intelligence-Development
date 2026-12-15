@@ -7,6 +7,7 @@ Run: python -m benchmarks.rid_v3.benchmark_cpu_kernels --sizes 4096 65536
 from __future__ import annotations
 
 import argparse
+import array
 import cProfile
 import gc
 import json
@@ -17,10 +18,11 @@ import tracemalloc
 import sys
 import time
 
-from prototypes.rid_v3.dtype import DType
+from prototypes.rid_v3.dtype import DType, coerce_scalar, dtype_info
 from prototypes.rid_v3.kernels import execute_binary, execute_unary
 from prototypes.rid_v3.ops import dot, matmul, sum as tensor_sum
 from prototypes.rid_v3.tensor import Tensor
+from prototypes.rid_v3.storage_comparison import ArrayStorage
 
 
 def _measure(function, *, warmups: int, repetitions: int) -> dict[str, float]:
@@ -111,6 +113,57 @@ def _profile_matmul_stages(left, right, rows, inner, columns):
         "ownership_note": (
             "Tensor.from_flat consumes the iterator into one independently owned "
             "typed storage allocation; list export is a separate detached copy."
+        ),
+    }
+
+
+def _profile_output_storage_strategies(count=65536, *, warmups=2, repetitions=7):
+    """Compare construction strategies without changing Tensor ownership."""
+    dtype = DType.FLOAT64
+    typecode = dtype_info(dtype).array_typecode
+
+    def source():
+        return (float((index * 7) % 101) / 13.0 for index in range(count))
+
+    def production_generator_to_storage():
+        return ArrayStorage(source(), dtype=dtype)
+
+    def staged_list_to_storage():
+        staged = list(source())
+        return ArrayStorage(staged, dtype=dtype)
+
+    def preallocated_buffer_experiment():
+        # Experimental raw buffer only: this is NOT adopted by Tensor/ArrayStorage.
+        buffer = array.array(typecode, [0.0]) * count
+        for index, value in enumerate(source()):
+            buffer[index] = coerce_scalar(value, dtype, index=index)
+        return buffer
+
+    expected = production_generator_to_storage().to_list()
+    candidates = {
+        "production_generator_to_typed_storage": production_generator_to_storage,
+        "intermediate_list_then_typed_storage": staged_list_to_storage,
+        "preallocated_raw_buffer_experiment": preallocated_buffer_experiment,
+    }
+    results = {}
+    for name, build in candidates.items():
+        actual = build()
+        values = actual.to_list() if isinstance(actual, ArrayStorage) else actual.tolist()
+        if values != expected:
+            raise AssertionError(f"{name} changed typed output values")
+        results[name] = {
+            "timing": _measure(build, warmups=warmups, repetitions=repetitions),
+            "allocation": _allocation_profile(build),
+            "profile": _profile(build, iterations=5, limit=10),
+        }
+    return {
+        "elements": count,
+        "dtype": dtype.value,
+        "results": results,
+        "interpretation": (
+            "The raw-buffer candidate is exploratory only. Adopting it would require "
+            "a private storage-adoption constructor that also preserves allocation "
+            "reservation, ownership, rollback, and view-lifetime invariants."
         ),
     }
 
@@ -302,6 +355,9 @@ def run(sizes=(4096, 65536), *, warmups=2, repetitions=7):
         "logical_scalar_reference": _profile(scalar_profile_target),
         "stages": _profile_matmul_stages(
             left_matrix, right_matrix, 32, 32, 32
+        ),
+        "output_storage_strategies": _profile_output_storage_strategies(
+            warmups=warmups, repetitions=repetitions
         ),
     }
     return report
