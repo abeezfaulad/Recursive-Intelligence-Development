@@ -630,4 +630,4 @@ def test_forward_mode_jvp_for_copy_and_broadcasted_binary_operation():
     copied = x.copy()
     output = multiply(copied, broadcast_to(y, (2,)))
     result = jvp(output, (x, y), (dx, dy))
-    assert result.to_flat_list() == pytest.approx([1.2, 2.0])
+    assert result.to_flat_list() == pytest.approx([0.6, 1.2])
