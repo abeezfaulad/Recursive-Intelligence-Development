@@ -41,7 +41,7 @@ def test_axis_reduction_dispatch_preserves_group_order_and_keepdims():
 
 def test_reductions_handle_empty_sum_and_reject_undefined_mean():
     x = tensor([], (0, 3), DType.FLOAT64)
-    assert sum(x, axis=0).to_flat_list() == [0.0, 0.0, 0.0]
+    assert rid_sum(x, axis=0).to_flat_list() == [0.0, 0.0, 0.0]
     with pytest.raises(ValueError, match="mean of an empty"):
         mean(x, axis=0)
 
@@ -68,7 +68,7 @@ def test_matrix_kernel_handles_strided_reads_and_empty_contraction():
     expected = []
     for i in range(3):
         for j in range(3):
-            expected.append(sum(
+            expected.append(__import__('builtins').sum(
                 at.to_flat_list()[i * 2 + k] * bt.to_flat_list()[k * 3 + j]
                 for k in range(2)
             ))
