@@ -894,3 +894,35 @@ def test_graph_finalization_failure_does_not_publish_partial_gradients(monkeypat
     monkeypatch.undo()
     loss.backward()
     assert variable.grad.item() == 4.0
+
+
+
+def test_concurrent_jvp_and_backward_calls_share_engine_lock_safely():
+    from prototypes.rid_v3.autograd import jvp
+
+    engine = TensorEngine(8192)
+    variable = engine.tensor([2.0], (), requires_grad=True)
+    direction = engine.tensor([0.5], ())
+    output = multiply(variable, variable)
+    workers = 8
+    rounds = 6
+    barrier = Barrier(workers)
+
+    def execute(_):
+        barrier.wait()
+        observed = []
+        for _ in range(rounds):
+            tangent = jvp(output, (variable,), (direction,))
+            observed.append(tangent.item())
+            output.backward(retain_graph=True)
+        return observed
+
+    with ThreadPoolExecutor(max_workers=workers) as executor:
+        results = list(executor.map(execute, range(workers)))
+
+    assert all(values == [2.0] * rounds for values in results)
+    assert variable.grad.item() == pytest.approx(4.0 * workers * rounds)
+    snapshot = engine.memory_snapshot()
+    assert snapshot["temporary"] == 0
+    assert snapshot["pending"] == 0
+    assert snapshot["autodiff"] == 16
