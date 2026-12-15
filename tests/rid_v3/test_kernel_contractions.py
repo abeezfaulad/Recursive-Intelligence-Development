@@ -1,6 +1,5 @@
 """Independent conformance tests for reduction and contraction kernel dispatch."""
-import pytest
-from builtins import sum as py_sum
+import random\n\nimport pytest\nfrom builtins import sum as py_sum
 
 from prototypes.rid_v3.dtype import DType
 from prototypes.rid_v3.kernels import execute_contract, execute_dot, execute_matmul, execute_reduce_sum
@@ -102,3 +101,31 @@ def test_batched_matmul_uses_generic_contraction_kernel_with_batch_broadcast():
     a = tensor([1, 2, 3], (3,), DType.INT32)
     b = tensor([4, 5, 6], (3,), DType.INT32)
     assert list(execute_contract(a, b, (((0, 0), (1, 1)), ((2, 2),)))) == [14, 18]
+
+
+def test_randomized_reductions_and_matrix_products_match_independent_python_reference():
+    rng = random.Random(7319)
+    for rows in range(1, 4):
+        for inner in range(1, 4):
+            for columns in range(1, 4):
+                left_values = [rng.randint(-7, 7) for _ in range(rows * inner)]
+                right_values = [rng.randint(-7, 7) for _ in range(inner * columns)]
+                left = tensor(left_values, (rows, inner), DType.INT64)
+                right = tensor(right_values, (inner, columns), DType.INT64)
+                actual = matmul(left, right).to_flat_list()
+                expected = [
+                    py_sum(
+                        left_values[row * inner + k] * right_values[k * columns + column]
+                        for k in range(inner)
+                    )
+                    for row in range(rows)
+                    for column in range(columns)
+                ]
+                assert actual == expected
+
+                reduced = rid_sum(left, axis=1).to_flat_list()
+                expected_reduced = [
+                    py_sum(left_values[row * inner:(row + 1) * inner])
+                    for row in range(rows)
+                ]
+                assert reduced == expected_reduced
