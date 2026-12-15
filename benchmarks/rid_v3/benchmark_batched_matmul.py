@@ -83,6 +83,8 @@ def run(*, warmups: int = 2, repetitions: int = 7) -> dict[str, object]:
         (4, 4, 16, 16, 16),
         (8, 1, 16, 16, 16),
         (2, 2, 32, 16, 24),
+        # Cross the contiguous-kernel column tile boundary.
+        (2, 2, 8, 16, 257),
     )
     report: dict[str, object] = {
         "environment": {
