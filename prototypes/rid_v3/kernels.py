@@ -1,17 +1,15 @@
 """RID-owned CPU kernel dispatch and scalar reference backend.
 
-This is the first execution-backend boundary for the RID v3 tensor engine.
-The reference backend is deliberately dependency-free and supports arbitrary
-read-only tensor strides through the public internal flat-read contract.
-Optimized backends can implement the same protocol without changing tensor
-semantics or autodiff rules.
+The reference backend is the deterministic semantic implementation for typed
+RID tensors. It supports arbitrary validated tensor strides in logical order.
 """
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from typing import Protocol
 
+from prototypes.rid_v3.dtype import DType, accumulation_dtype
 from prototypes.rid_v3.tensor import Tensor
 
 
@@ -22,8 +20,6 @@ UnaryScalar = Callable[[Scalar], Scalar]
 
 @dataclass(frozen=True, slots=True)
 class KernelCapabilities:
-    """Declared execution properties of a kernel backend."""
-
     device: str
     supports_strided_reads: bool
     supports_all_rid_dtypes: bool
@@ -31,24 +27,19 @@ class KernelCapabilities:
 
 
 class KernelBackend(Protocol):
-    """Minimal contract for RID tensor execution backends."""
-
     @property
     def name(self) -> str: ...
-
     @property
     def capabilities(self) -> KernelCapabilities: ...
-
-    def binary(
-        self, left: Tensor, right: Tensor, function: BinaryScalar
-    ) -> Iterator[Scalar]: ...
-
+    def binary(self, left: Tensor, right: Tensor, function: BinaryScalar) -> Iterator[Scalar]: ...
     def unary(self, tensor: Tensor, function: UnaryScalar) -> Iterator[Scalar]: ...
+    def reduce_sum(self, tensor: Tensor, index_groups: Iterable[Iterable[int]]) -> Iterator[Scalar]: ...
+    def dot(self, left: Tensor, right: Tensor) -> Scalar: ...
+    def matmul(self, left: Tensor, right: Tensor, rows: int, inner: int, columns: int) -> Iterator[Scalar]: ...
 
 
 class ReferenceCPUBackend:
     """Deterministic scalar CPU backend used as the semantic reference."""
-
     __slots__ = ()
 
     @property
@@ -57,56 +48,86 @@ class ReferenceCPUBackend:
 
     @property
     def capabilities(self) -> KernelCapabilities:
-        return KernelCapabilities(
-            device="cpu",
-            supports_strided_reads=True,
-            supports_all_rid_dtypes=True,
-            deterministic=True,
-        )
+        return KernelCapabilities("cpu", True, True, True)
 
-    def binary(
-        self, left: Tensor, right: Tensor, function: BinaryScalar
-    ) -> Iterator[Scalar]:
-        if not isinstance(left, Tensor) or not isinstance(right, Tensor):
-            raise TypeError("binary kernels require Tensor operands")
-        if left.device != "cpu" or right.device != "cpu":
+    @staticmethod
+    def _validate_tensor(tensor: Tensor) -> None:
+        if not isinstance(tensor, Tensor):
+            raise TypeError("kernel operand must be a Tensor")
+        if tensor.device != "cpu":
             raise ValueError("reference CPU backend only accepts CPU tensors")
+
+    def binary(self, left: Tensor, right: Tensor, function: BinaryScalar) -> Iterator[Scalar]:
+        self._validate_tensor(left)
+        self._validate_tensor(right)
         if left.shape != right.shape:
             raise ValueError("binary kernel operands must have equal logical shapes")
         if left.engine is not right.engine:
             raise ValueError("binary kernel operands must share a TensorEngine")
-        return (
-            function(left._read_flat(index), right._read_flat(index))
-            for index in range(left.numel)
-        )
+        return (function(left._read_flat(i), right._read_flat(i)) for i in range(left.numel))
 
     def unary(self, tensor: Tensor, function: UnaryScalar) -> Iterator[Scalar]:
-        if not isinstance(tensor, Tensor):
-            raise TypeError("unary kernels require a Tensor operand")
-        if tensor.device != "cpu":
-            raise ValueError("reference CPU backend only accepts CPU tensors")
-        return (
-            function(tensor._read_flat(index))
-            for index in range(tensor.numel)
-        )
+        self._validate_tensor(tensor)
+        return (function(tensor._read_flat(i)) for i in range(tensor.numel))
+
+    def reduce_sum(self, tensor: Tensor, index_groups: Iterable[Iterable[int]]) -> Iterator[Scalar]:
+        """Reduce each group of logical flat indices in its supplied order."""
+        self._validate_tensor(tensor)
+        zero: Scalar = 0.0 if accumulation_dtype(tensor.dtype) is DType.FLOAT64 else 0
+        def values():
+            for group in index_groups:
+                total = zero
+                for index in group:
+                    if type(index) is not int or index < 0 or index >= tensor.numel:
+                        raise IndexError(f"reduction kernel index {index!r} is out of range")
+                    total += tensor._read_flat(index)
+                yield total
+        return values()
+
+    def dot(self, left: Tensor, right: Tensor) -> Scalar:
+        """Left-to-right dot product over equal-length logical vectors."""
+        self._validate_tensor(left)
+        self._validate_tensor(right)
+        if left.engine is not right.engine:
+            raise ValueError("contraction operands must share a TensorEngine")
+        if left.rank != 1 or right.rank != 1 or left.shape != right.shape:
+            raise ValueError("dot kernel requires equal-length rank-one tensors")
+        total: Scalar = 0.0 if accumulation_dtype(left.dtype) is DType.FLOAT64 or accumulation_dtype(right.dtype) is DType.FLOAT64 else 0
+        for i in range(left.numel):
+            total += left._read_flat(i) * right._read_flat(i)
+        return total
+
+    def matmul(self, left: Tensor, right: Tensor, rows: int, inner: int, columns: int) -> Iterator[Scalar]:
+        """Rank-two row-major logical matmul; tensor reads honor arbitrary strides."""
+        self._validate_tensor(left)
+        self._validate_tensor(right)
+        if left.engine is not right.engine:
+            raise ValueError("contraction operands must share a TensorEngine")
+        if left.rank != 2 or right.rank != 2:
+            raise ValueError("matmul kernel requires rank-two tensors")
+        if left.shape != (rows, inner) or right.shape != (inner, columns):
+            raise ValueError("matmul kernel dimensions do not match operand shapes")
+        zero: Scalar = 0.0 if accumulation_dtype(left.dtype) is DType.FLOAT64 or accumulation_dtype(right.dtype) is DType.FLOAT64 else 0
+        def values():
+            for row in range(rows):
+                for column in range(columns):
+                    total = zero
+                    for k in range(inner):
+                        total += left._read_flat(row * inner + k) * right._read_flat(k * columns + column)
+                    yield total
+        return values()
 
 
 _REFERENCE_CPU = ReferenceCPUBackend()
 
 
 def get_backend(device: str = "cpu") -> KernelBackend:
-    """Resolve the RID-owned backend for a tensor device."""
     if device != "cpu":
         raise ValueError(f"no RID kernel backend is registered for device {device!r}")
     return _REFERENCE_CPU
 
 
-def execute_binary(
-    left: Tensor,
-    right: Tensor,
-    function: BinaryScalar,
-) -> Iterator[Scalar]:
-    """Dispatch a binary elementwise kernel using the operands' device."""
+def execute_binary(left: Tensor, right: Tensor, function: BinaryScalar) -> Iterator[Scalar]:
     if not isinstance(left, Tensor) or not isinstance(right, Tensor):
         raise TypeError("binary kernel operands must be Tensors")
     if left.device != right.device:
@@ -115,14 +136,28 @@ def execute_binary(
 
 
 def execute_unary(tensor: Tensor, function: UnaryScalar) -> Iterator[Scalar]:
-    """Dispatch a unary elementwise kernel using the operand's device."""
     if not isinstance(tensor, Tensor):
         raise TypeError("unary kernel operand must be a Tensor")
     return get_backend(tensor.device).unary(tensor, function)
 
 
+def execute_reduce_sum(tensor: Tensor, index_groups: Iterable[Iterable[int]]) -> Iterator[Scalar]:
+    return get_backend(tensor.device).reduce_sum(tensor, index_groups)
+
+
+def execute_dot(left: Tensor, right: Tensor) -> Scalar:
+    if left.device != right.device:
+        raise ValueError("kernel operands must reside on the same device")
+    return get_backend(left.device).dot(left, right)
+
+
+def execute_matmul(left: Tensor, right: Tensor, rows: int, inner: int, columns: int) -> Iterator[Scalar]:
+    if left.device != right.device:
+        raise ValueError("kernel operands must reside on the same device")
+    return get_backend(left.device).matmul(left, right, rows, inner, columns)
+
+
 def backend_info(device: str = "cpu") -> dict[str, object]:
-    """Return stable, serializable information about the selected backend."""
     backend = get_backend(device)
     caps = backend.capabilities
     return {
