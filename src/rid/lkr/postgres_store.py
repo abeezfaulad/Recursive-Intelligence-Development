@@ -1251,7 +1251,7 @@ class PostgresKnowledgeStore:
                         (round_index,),
                     )
                 ]
-                if sorted(roles) != ["future_gain", "old_task_damage"]:
+                if not {"future_gain", "old_task_damage"}.issubset(roles) or not set(roles).issubset({"future_gain", "old_task_damage"}):
                     raise RuntimeError(
                         f"sequential round {round_index} has an incomplete "
                         "protocol-v1 sampling-unit manifest"
