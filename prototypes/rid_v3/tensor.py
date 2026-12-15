@@ -12,7 +12,7 @@ from collections.abc import Iterable
 from itertools import islice
 from threading import RLock
 
-from prototypes.rid_v3.dtype import DType, coerce_scalar, dtype_info, gradient_dtype, validate_storage_abi
+from prototypes.rid_v3.dtype import DType, dtype_info, gradient_dtype, validate_storage_abi
 from prototypes.rid_v3.memory import AllocationCategory, MemoryBudget, Reservation
 from prototypes.rid_v3.storage_comparison import ArrayStorage
 
@@ -354,11 +354,7 @@ class Tensor:
                 raise TypeError("values must be an iterable of Python numbers") from exc
 
             validate_storage_abi()
-            storage = ArrayStorage(
-                (coerce_scalar(value, dtype, index=index)
-                 for index, value in enumerate(islice(iterator, expected))),
-                dtype=dtype,
-            )
+            storage = ArrayStorage(islice(iterator, expected), dtype=dtype)
             if len(storage) != expected:
                 raise ValueError(
                     f"shape {normalized_shape} requires {expected} values; "
