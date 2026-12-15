@@ -12,6 +12,22 @@ permissions:
 jobs:
   package:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: rid
+          POSTGRES_PASSWORD: rid
+          POSTGRES_DB: rid_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U rid -d rid_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      RID_POSTGRES_TEST_DSN: postgresql://rid:rid@localhost:5432/rid_test
     steps:
       - name: Configure Git SHA-256 object format
         run: git config --global init.defaultObjectFormat sha256
@@ -62,6 +78,8 @@ jobs:
               'Requires-Dist: numpy>=1.26; extra == "nn"',
               "Provides-Extra: torch",
               'Requires-Dist: torch>=2.2; extra == "torch"',
+              "Provides-Extra: postgres",
+              'Requires-Dist: psycopg[binary]>=3.2,<4; extra == "postgres"',
           ]
           for item in required_metadata:
               assert item in metadata, f"missing wheel metadata: {item}"
@@ -79,8 +97,21 @@ jobs:
         run: |
           python -m venv /tmp/rid-package-test
           /tmp/rid-package-test/bin/python -m pip install --upgrade pip
-          /tmp/rid-package-test/bin/python -m pip install dist/*.whl
-          /tmp/rid-package-test/bin/python -c "import rid; print(rid.__version__)"
+          wheel="$(echo dist/*.whl)"
+          /tmp/rid-package-test/bin/python -m pip install "${wheel}[postgres]"
+          /tmp/rid-package-test/bin/python -c "import psycopg; import rid; from rid import PostgresKnowledgeStore; print(rid.__version__)"
+          /tmp/rid-package-test/bin/python - <<'PY'
+          import os
+          from rid import PostgresKnowledgeStore
+
+          with PostgresKnowledgeStore(
+              os.environ["RID_POSTGRES_TEST_DSN"],
+              {"wheel_smoke": True},
+          ) as store:
+              assert store.current.state == {"wheel_smoke": True}
+              assert store.verify_integrity()
+          print("Built wheel PostgreSQL extra and live store smoke test passed.")
+          PY
           /tmp/rid-package-test/bin/rid-benchmark --help
           /tmp/rid-package-test/bin/rid-record-run --help
           /tmp/rid-package-test/bin/rid-structural-transfer --help
