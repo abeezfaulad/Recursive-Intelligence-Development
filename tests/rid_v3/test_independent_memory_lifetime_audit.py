@@ -185,7 +185,7 @@ def test_successful_backward_releases_temporary_scratch_but_retains_gradients():
 def test_zero_grad_and_weak_gradient_registry_release_autodiff_allocations():
     engine = TensorEngine(256)
     variable = engine.tensor([1.0, 2.0], (2,), requires_grad=True)
-    output = multiply(variable, variable)
+    output = sum(multiply(variable, variable))
     output_ref = weakref.ref(output)
 
     output.backward()
