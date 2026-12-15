@@ -369,3 +369,73 @@ def test_migrated_reserved_round_uses_canonical_unit_keys(tmp_path):
                 ("Old-Task-Unit", "old_task_damage"),
             ],
         ) == {"future_gain": 1, "old_task_damage": 1}
+
+
+def test_protocol_v1_migration_rejects_missing_sequential_units_table(tmp_path):
+    source = tmp_path / "protocol-v1-no-units-table.sqlite3"
+    _make_source(source)
+    connection = sqlite3.connect(source)
+    connection.execute(
+        "UPDATE sequential_rounds SET protocol_version=1 WHERE round_index=1"
+    )
+    connection.commit()
+    connection.execute("DROP TABLE sequential_units")
+    connection.commit()
+    connection.close()
+
+    schema = schema_for_test_key(tmp_path / "protocol-v1-no-units-target")
+    register_test_schema(schema)
+    with pytest.raises(RuntimeError, match="require the sequential_units table"):
+        migrate_sqlite_to_postgres(source, postgres_test_dsn(), schema=schema)
+
+
+@pytest.mark.parametrize(
+    "roles",
+    [
+        ["future_gain"],
+        ["old_task_damage"],
+        ["future_gain", "future_gain", "old_task_damage"],
+    ],
+)
+def test_protocol_v1_migration_rejects_incomplete_or_duplicate_sampling_roles(
+    tmp_path, roles
+):
+    source = tmp_path / ("protocol-v1-bad-roles-" + str(len(roles)) + ".sqlite3")
+    _make_source(source)
+    connection = sqlite3.connect(source)
+    connection.execute(
+        "UPDATE sequential_rounds SET protocol_version=1 WHERE round_index=1"
+    )
+    connection.execute("DELETE FROM sequential_units")
+    connection.executemany(
+        "INSERT INTO sequential_units(unit_id,round_index,role) VALUES(?,1,?)",
+        [(f"unit-{index}", role) for index, role in enumerate(roles)],
+    )
+    connection.commit()
+    connection.close()
+
+    schema = schema_for_test_key(tmp_path / ("protocol-v1-bad-target-" + str(len(roles))))
+    register_test_schema(schema)
+    with pytest.raises(RuntimeError, match="incomplete or invalid sampling-unit manifest"):
+        migrate_sqlite_to_postgres(source, postgres_test_dsn(), schema=schema)
+
+
+def test_postgres_integrity_rejects_protocol_v1_round_without_sampling_manifest(tmp_path):
+    source = tmp_path / "protocol-v1-integrity.sqlite3"
+    _make_source(source)
+    connection = sqlite3.connect(source)
+    connection.execute(
+        "UPDATE sequential_rounds SET protocol_version=1 WHERE round_index=1"
+    )
+    # This fixture intentionally contains a complete manifest, then the
+    # target is tampered with after migration to exercise destination audit.
+    connection.commit()
+    connection.close()
+
+    schema = schema_for_test_key(tmp_path / "protocol-v1-integrity-target")
+    register_test_schema(schema)
+    migrate_sqlite_to_postgres(source, postgres_test_dsn(), schema=schema)
+    with PostgresKnowledgeStore(postgres_test_dsn(), schema=schema) as target:
+        target._db.execute("DELETE FROM sequential_units WHERE round_index=1")
+        with pytest.raises(RuntimeError, match="incomplete protocol-v1 sampling-unit manifest"):
+            target.verify_integrity()
