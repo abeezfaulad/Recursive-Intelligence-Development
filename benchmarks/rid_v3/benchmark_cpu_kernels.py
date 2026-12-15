@@ -8,10 +8,12 @@ from __future__ import annotations
 
 import argparse
 import cProfile
+import gc
 import json
 import platform
 import pstats
 import statistics
+import tracemalloc
 import sys
 import time
 
@@ -55,6 +57,61 @@ def _profile(function, *, iterations=25, limit=15):
             }
             for key, value in entries
         ],
+    }
+
+
+def _allocation_profile(function):
+    """Measure one isolated stage's traced Python allocation footprint."""
+    gc.collect()
+    tracemalloc.start()
+    try:
+        function()
+        current_bytes, peak_bytes = tracemalloc.get_traced_memory()
+        return {
+            "current_bytes_after_call": current_bytes,
+            "peak_bytes_during_call": peak_bytes,
+        }
+    finally:
+        tracemalloc.stop()
+
+
+def _profile_matmul_stages(left, right, rows, inner, columns):
+    """Separate kernel iteration, typed output construction, and list export."""
+    from prototypes.rid_v3.kernels import execute_matmul
+
+    def consume_kernel_generator():
+        for _ in execute_matmul(left, right, rows, inner, columns):
+            pass
+
+    def materialize_tensor():
+        return Tensor.from_flat(
+            execute_matmul(left, right, rows, inner, columns),
+            (rows, columns),
+            dtype=DType.FLOAT64,
+        )
+
+    materialized = materialize_tensor()
+
+    def export_detached_list():
+        return materialized.to_flat_list()
+
+    return {
+        "kernel_generator_only": {
+            "profile": _profile(consume_kernel_generator),
+            "allocation": _allocation_profile(consume_kernel_generator),
+        },
+        "typed_tensor_materialization": {
+            "profile": _profile(materialize_tensor),
+            "allocation": _allocation_profile(materialize_tensor),
+        },
+        "detached_list_export": {
+            "profile": _profile(export_detached_list),
+            "allocation": _allocation_profile(export_detached_list),
+        },
+        "ownership_note": (
+            "Tensor.from_flat consumes the iterator into one independently owned "
+            "typed storage allocation; list export is a separate detached copy."
+        ),
     }
 
 
@@ -243,6 +300,9 @@ def run(sizes=(4096, 65536), *, warmups=2, repetitions=7):
         "target": "32x32 float64 matmul",
         "dispatched": _profile(dispatched_profile_target),
         "logical_scalar_reference": _profile(scalar_profile_target),
+        "stages": _profile_matmul_stages(
+            left_matrix, right_matrix, 32, 32, 32
+        ),
     }
     return report
 
