@@ -80,3 +80,28 @@ validation, output dtype selection, checked tensor materialization, and
 autodiff rules. The backend computes primal values only; JVP/VJP workspaces
 remain in the operation/autodiff layer. Batched matmul in the separate
 linalg.py module also uses the generic ordered-pair contraction kernel for its primal values.
+
+
+## Contiguous CPU fast path and benchmark
+
+For contiguous operands, the reference CPU backend iterates the owning packed
+array directly from the view's storage offset. This avoids repeated logical
+flat-index decoding (coordinate division and stride accumulation) for each
+element. Bool payload bytes are converted back to Python bool values at the
+kernel boundary. Non-contiguous and strided views retain the validated logical
+index path, so the optimization does not change their semantics.
+
+The microbenchmark harness at
+`benchmarks/rid_v3/benchmark_cpu_kernels.py` compares dispatched contiguous
+unary/binary kernels with independent scalar-reference loops, checks exact
+output parity before timing, and reports environment details plus median/min/max
+wall time. Run it from the repository root:
+
+```bash
+python -m benchmarks.rid_v3.benchmark_cpu_kernels --sizes 4096 65536 --warmups 2 --repetitions 7
+```
+
+Benchmark numbers are machine- and interpreter-dependent. No speedup claim is
+made until measurements are collected on a named target environment. This
+optimization is a Python-level contiguous fast path, not SIMD or native-code
+vectorization.
