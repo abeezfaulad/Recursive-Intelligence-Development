@@ -917,3 +917,48 @@ def test_empty_dimension_sum_and_zero_sized_broadcast_jvp_vjp_identity():
     assert empty_tangent.to_flat_list() == []
     empty_view.backward(Tensor.from_flat([], (0, 3)))
     assert source.grad.to_flat_list() == [0.0, 0.0, 0.0]
+
+
+
+def test_jvp_preserves_retained_graph_and_rejects_released_graph():
+    from prototypes.rid_v3.autograd import jvp
+    from prototypes.rid_v3.tensor import TensorEngine
+
+    engine = TensorEngine(512)
+    primal = engine.tensor([2.0], (), requires_grad=True)
+    direction = engine.tensor([0.5], ())
+    output = multiply(primal, primal)
+
+    first = jvp(output, (primal,), (direction,))
+    assert first.item() == pytest.approx(2.0)
+    output.backward(retain_graph=True)
+    second = jvp(output, (primal,), (direction,))
+    assert second.item() == pytest.approx(2.0)
+    output.backward()
+
+    with pytest.raises(RuntimeError, match="freed"):
+        jvp(output, (primal,), (direction,))
+    snapshot = engine.memory_snapshot()
+    assert snapshot["temporary"] == 0
+    assert snapshot["pending"] == 0
+
+
+def test_jvp_output_allocation_failure_releases_all_tangent_workspaces():
+    from prototypes.rid_v3.autograd import jvp
+    from prototypes.rid_v3.tensor import TensorEngine
+
+    # Inputs and primal output consume 24 bytes. The JVP's two 8-byte
+    # workspaces fit exactly; its 8-byte result tensor must fail to allocate.
+    engine = TensorEngine(40)
+    primal = engine.tensor([2.0], (), requires_grad=True)
+    direction = engine.tensor([0.5], ())
+    output = multiply(primal, primal)
+
+    with pytest.raises(MemoryError, match="budget exceeded"):
+        jvp(output, (primal,), (direction,))
+
+    snapshot = engine.memory_snapshot()
+    assert snapshot["persistent"] == 24
+    assert snapshot["temporary"] == 0
+    assert snapshot["autodiff"] == 0
+    assert snapshot["pending"] == 0
