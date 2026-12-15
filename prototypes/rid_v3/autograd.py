@@ -408,6 +408,8 @@ def jvp(
             raise TypeError(f"primal and tangent {index} must be Tensors")
         if primal.shape != tangent.shape or primal.engine is not tangent.engine:
             raise ValueError(f"tangent {index} must match its primal shape and engine")
+        if tangent.requires_grad:
+            raise ValueError("JVP tangents cannot require gradients; higher-order AD is unsupported")
         if primal.engine is not output.engine:
             raise ValueError("all primals must belong to the output TensorEngine")
     with _engine_lock(output):
