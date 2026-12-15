@@ -300,6 +300,7 @@ class Tensor:
         "_shape",
         "_strides",
         "_numel",
+        "_storage_offset",
         "_requires_grad",
         "_allocation",
         "__weakref__",
@@ -370,6 +371,7 @@ class Tensor:
             object.__setattr__(tensor, "_shape", normalized_shape)
             object.__setattr__(tensor, "_strides", _contiguous_strides(normalized_shape))
             object.__setattr__(tensor, "_numel", expected)
+            object.__setattr__(tensor, "_storage_offset", 0)
             object.__setattr__(tensor, "_requires_grad", requires_grad)
             allocation = _TensorAllocation(storage, engine, reservation)
             if reservation is not None:
@@ -380,6 +382,53 @@ class Tensor:
             if reservation is not None:
                 reservation.release()
             raise
+
+    @classmethod
+    def _from_view(
+        cls,
+        owner: Tensor,
+        shape: Iterable[int],
+        strides: Iterable[int],
+        storage_offset: int,
+    ) -> Tensor:
+        """Create a read-only alias after proving every reachable storage address."""
+        if not isinstance(owner, Tensor):
+            raise TypeError("view owner must be a Tensor")
+        normalized_shape = _normalize_shape(shape)
+        try:
+            normalized_strides = tuple(strides)
+        except TypeError as exc:
+            raise TypeError("view strides must be iterable integers") from exc
+        if len(normalized_strides) != len(normalized_shape):
+            raise ValueError("view shape and strides must have equal rank")
+        if any(type(stride) is not int for stride in normalized_strides):
+            raise TypeError("view strides must be integers, not booleans")
+        if type(storage_offset) is not int:
+            raise TypeError("view storage offset must be an integer")
+        count = _element_count(normalized_shape)
+        storage_size = len(owner._allocation.storage)
+        if count == 0:
+            if storage_offset < 0 or storage_offset > storage_size:
+                raise ValueError("empty view storage offset is outside its owner")
+        else:
+            minimum = storage_offset
+            maximum = storage_offset
+            for dimension, stride in zip(normalized_shape, normalized_strides, strict=True):
+                extent = (dimension - 1) * stride
+                minimum += min(0, extent)
+                maximum += max(0, extent)
+            if minimum < 0 or maximum >= storage_size:
+                raise ValueError(
+                    "view reachable storage span exceeds its retained owner allocation"
+                )
+        view = object.__new__(cls)
+        object.__setattr__(view, "_shape", normalized_shape)
+        object.__setattr__(view, "_strides", normalized_strides)
+        object.__setattr__(view, "_numel", count)
+        object.__setattr__(view, "_storage_offset", storage_offset)
+        object.__setattr__(view, "_requires_grad", owner.requires_grad)
+        object.__setattr__(view, "_allocation", owner._allocation)
+        return view
 
     @property
     def shape(self) -> tuple[int, ...]:
@@ -434,7 +483,7 @@ class Tensor:
 
     @property
     def storage_offset(self) -> int:
-        return 0
+        return self._storage_offset
 
     def _read_flat(self, index: int) -> float:
         """Read one checked contiguous payload element for RID internal kernels."""
@@ -442,7 +491,14 @@ class Tensor:
             raise TypeError("flat storage index must be an integer")
         if index < 0 or index >= self._numel:
             raise IndexError("flat storage index out of range")
-        return self._allocation.storage.read(index)
+        remainder = index
+        offset = self._storage_offset
+        for axis in range(self.rank - 1, -1, -1):
+            dimension = self._shape[axis]
+            coordinate = remainder % dimension
+            remainder //= dimension
+            offset += coordinate * self._strides[axis]
+        return self._allocation.storage.read(offset)
 
     def at(self, *indices: int) -> float:
         """Read one element using a checked row-major multi-index."""
@@ -470,11 +526,11 @@ class Tensor:
         """Return the value of a rank-zero scalar tensor."""
         if self.rank != 0:
             raise ValueError("item() is only valid for a scalar tensor")
-        return self._allocation.storage.read(0)
+        return self._read_flat(0)
 
     def to_flat_list(self) -> list[float]:
         """Return a detached Python list in logical row-major order."""
-        return self._allocation.storage.to_list()
+        return [self._read_flat(index) for index in range(self._numel)]
 
     def copy(self) -> Tensor:
         """Create an independent owning tensor with identical metadata/values."""
