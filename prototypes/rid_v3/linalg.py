@@ -9,7 +9,7 @@ from __future__ import annotations
 from itertools import product
 
 from prototypes.rid_v3.autograd import record_operation
-from prototypes.rid_v3.kernels import execute_contract
+from prototypes.rid_v3.kernels import _MATMUL_COLUMN_TILE, execute_contract
 from prototypes.rid_v3.dtype import DType, accumulation_dtype, promote_types
 from prototypes.rid_v3.tensor import Tensor, _Float64Workspace, _element_count
 
@@ -148,18 +148,23 @@ def matmul(left: Tensor, right: Tensor) -> Tensor:
                 )
 
                 for row in range(left_rows):
-                    row_totals = [zero] * right_columns
                     left_row_base = left_base + (row * k if not lv else 0)
-                    for inner in range(k):
-                        left_value = left_values[left_row_base + inner]
-                        right_row_base = right_base + inner * n
-                        for column in range(right_columns):
-                            right_column = column if not rv else 0
-                            row_totals[column] += (
-                                left_value
-                                * right_values[right_row_base + right_column]
-                            )
-                    yield from row_totals
+                    for tile_start in range(0, right_columns, _MATMUL_COLUMN_TILE):
+                        tile_width = min(
+                            _MATMUL_COLUMN_TILE, right_columns - tile_start
+                        )
+                        row_totals = [zero] * tile_width
+                        for inner in range(k):
+                            left_value = left_values[left_row_base + inner]
+                            right_row_base = right_base + inner * n
+                            for tile_column in range(tile_width):
+                                column = tile_start + tile_column
+                                right_column = column if not rv else 0
+                                row_totals[tile_column] += (
+                                    left_value
+                                    * right_values[right_row_base + right_column]
+                                )
+                        yield from row_totals
             return
 
         yield from execute_contract(left, right, contraction_groups())
