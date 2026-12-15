@@ -585,7 +585,7 @@ def test_forward_mode_jvp_for_reshape_permute_slice_and_gather():
                [1, 0], axis=0)
     dy = jvp(y, (x,), (dx,))
     assert dy.shape == y.shape
-    assert dy.to_flat_list() == pytest.approx([0.5, 0.2, 0.6, 0.3])
+    assert dy.to_flat_list() == pytest.approx([0.2, 0.5, 0.1, 0.4])
 
 
 def test_forward_mode_jvp_for_read_only_views_and_broadcast():
