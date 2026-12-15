@@ -16,7 +16,7 @@ The implementation has substantial built-in coverage, including read-only stride
 
 ### P2 — Public operation docstrings contradict supported broadcasting
 
-- **Location:** `prototypes/rid_v3/ops.py`, `add` and `subtract` definitions (immediately after the shared `_binary` implementation; inspect current branch for exact line numbers).
+- **Location:** `prototypes/rid_v3/ops.py:124-137` (the `add` and `subtract` definitions/docstrings).
 - **Evidence:** `_binary` computes `_broadcast_shape` and converts mismatched operand shapes to read-only broadcast views before computing the result. The numerical-semantics contract also explicitly says all four binary arithmetic operations support right-aligned broadcasting.
 - **Issue:** `add` and `subtract` docstrings still state that operands must have identical shapes. This is false for the implemented public behavior and can lead callers to rely on an unnecessarily narrow contract.
 - **Recommendation:** Correct the docstrings and document exact rank-alignment/zero-dimension behavior. No implementation change is included in this audit.
