@@ -48,7 +48,7 @@ def test_backend_rejects_out_of_range_contraction_indices(pair):
 def test_backend_rejects_cross_engine_contractions():
     left = make([1.0], (1,))
     right = make([2.0], (1,), engine=TensorEngine(1024))
-    with pytest.raises(ValueError, match="same TensorEngine"):
+    with pytest.raises(ValueError, match="share a TensorEngine"):
         list(execute_contract(left, right, (((0, 0),),)))
 
 
