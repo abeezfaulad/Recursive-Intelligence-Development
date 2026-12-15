@@ -117,3 +117,25 @@ def test_dtype_memory_limit_uses_physical_width():
     assert engine.memory_snapshot()["persistent"] == 12
     with pytest.raises(MemoryError):
         Tensor.from_flat([1.0, 2.0], (2,), engine=engine, dtype=DType.FLOAT64)
+
+
+def test_views_preserve_dtype_and_do_not_double_charge_storage():
+    from prototypes.rid_v3.tensor import Tensor, TensorEngine
+
+    engine = TensorEngine(64)
+    tensor = Tensor.from_flat([1, 2, 3, 4], (2, 2), dtype=DType.INT64, engine=engine)
+    before = engine.memory_snapshot()["persistent"]
+    view = tensor[0]
+    assert view.dtype is DType.INT64
+    assert view.to_flat_list() == [1, 2]
+    assert engine.memory_snapshot()["persistent"] == before
+
+
+def test_float32_and_int64_payload_accounting():
+    from prototypes.rid_v3.tensor import Tensor, TensorEngine
+
+    engine = TensorEngine(64)
+    Tensor.from_flat([0.5, 1.5], (2,), dtype=DType.FLOAT32, engine=engine)
+    assert engine.memory_snapshot()["persistent"] == 8
+    Tensor.from_flat([1, 2], (2,), dtype=DType.INT64, engine=engine)
+    assert engine.memory_snapshot()["persistent"] == 24
