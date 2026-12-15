@@ -1,6 +1,7 @@
-"""RID-owned CPU reference operations for contiguous float64 tensors.
+"""RID-owned CPU reference operations for float64 tensors.
 
-No broadcasting, views, mutation, fused kernels, or external numerical runtime.
+Supports right-aligned broadcasting and validated read-only strided views.
+No in-place mutation, fused kernels, or external numerical runtime is used.
 """
 from __future__ import annotations
 
