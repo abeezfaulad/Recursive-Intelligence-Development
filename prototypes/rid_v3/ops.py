@@ -468,6 +468,13 @@ def dot(left: Tensor, right: Tensor) -> Tensor:
                 (g[0] * right._read_flat(index) for index in range(right.numel)),
                 (g[0] * left._read_flat(index) for index in range(left.numel)),
             ),
+            lambda tangents: _Float64Workspace.from_values(
+                engine, 1, (math.fsum(
+                    (0.0 if tangents[0] is None else tangents[0][i]) * right._read_flat(i)
+                    + left._read_flat(i) * (0.0 if tangents[1] is None else tangents[1][i])
+                    for i in range(left.numel)
+                ),),
+            ),
         )
     return result
 
@@ -537,7 +544,24 @@ def matmul(left: Tensor, right: Tensor) -> Tensor:
                 if grad_b is not None:
                     grad_b.release()
                 raise
-        record_operation(result, (left, right), matmul_vjp)
+        def matmul_jvp(tangents):
+            da, db = tangents
+            values = []
+            for row in range(rows):
+                for column in range(columns):
+                    total = 0.0
+                    for inner in range(inner_left):
+                        a_index = row * inner_left + inner
+                        b_index = inner * columns + column
+                        da_value = 0.0 if da is None else da[a_index]
+                        db_value = 0.0 if db is None else db[b_index]
+                        total += (
+                            da_value * right._read_flat(b_index)
+                            + left._read_flat(a_index) * db_value
+                        )
+                    values.append(total)
+            return _Float64Workspace.from_values(engine, result.numel, values)
+        record_operation(result, (left, right), matmul_vjp, matmul_jvp)
     return result
 
 
@@ -586,7 +610,13 @@ def reshape(tensor: Tensor, shape) -> Tensor:
         engine=tensor.engine,
     )
     if result.requires_grad:
-        record_operation(result, (tensor,), lambda upstream: (upstream.copy(),))
+        record_operation(
+            result, (tensor,), lambda upstream: (upstream.copy(),),
+            lambda tangents: (
+                _Float64Workspace.zeros(tensor.engine, tensor.numel)
+                if tangents[0] is None else tangents[0].copy()
+            ),
+        )
     return result
 
 
@@ -646,7 +676,15 @@ def permute(tensor: Tensor, dims) -> Tensor:
                 ),
             )
 
-        record_operation(result, (tensor,), permute_vjp)
+        def permute_jvp(tangents):
+            tangent = tangents[0]
+            if tangent is None:
+                return _Float64Workspace.zeros(tensor.engine, result.numel)
+            return _Float64Workspace.from_values(
+                tensor.engine, result.numel,
+                _permuted_flat_values(tangent, tensor.shape, permutation),
+            )
+        record_operation(result, (tensor,), permute_vjp, permute_jvp)
     return result
 
 
