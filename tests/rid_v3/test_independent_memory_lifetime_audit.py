@@ -114,12 +114,12 @@ def test_chained_views_keep_one_owner_allocation_until_last_alias_dies():
     engine = TensorEngine(256)
     owner = engine.tensor(range(1, 13), (3, 4))
     owner_ref = weakref.ref(owner)
-    allocation = owner._allocation
+    allocation_identity = id(owner._allocation)
 
     transposed = permute_view(owner, (1, 0))
     transposed_ref = weakref.ref(transposed)
     selected = slice_view(transposed, (slice(None, None, -1), slice(1, 3)))
-    assert selected._allocation is allocation
+    assert id(selected._allocation) == allocation_identity
     assert engine.memory_snapshot()["persistent"] == 96
 
     del owner
