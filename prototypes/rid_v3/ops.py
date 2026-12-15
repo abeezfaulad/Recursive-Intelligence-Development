@@ -632,3 +632,67 @@ def squeeze(tensor: Tensor, axis: int | None = None) -> Tensor:
         raise ValueError(f"cannot squeeze axis {normalized} with size {tensor.shape[normalized]}")
     shape = tensor.shape[:normalized] + tensor.shape[normalized + 1 :]
     return reshape(tensor, shape)
+
+
+def _unary(tensor: Tensor, operation: str, function, derivative) -> Tensor:
+    _require_tensor(tensor, "tensor")
+    result = Tensor.from_flat(
+        (function(tensor._read_flat(index)) for index in range(tensor.numel)),
+        tensor.shape,
+        requires_grad=tensor.requires_grad,
+        engine=tensor.engine,
+    )
+    if result.requires_grad:
+        def unary_vjp(upstream):
+            return (
+                _Float64Workspace.from_values(
+                    tensor.engine,
+                    tensor.numel,
+                    (
+                        upstream[index] * derivative(
+                            tensor._read_flat(index), result._read_flat(index)
+                        )
+                        for index in range(tensor.numel)
+                    ),
+                ),
+            )
+        record_operation(result, (tensor,), unary_vjp)
+    return result
+
+
+def exp(tensor: Tensor) -> Tensor:
+    """Elementwise exponential; finite overflow follows IEEE-754 and yields +infinity."""
+    def exponential(value):
+        try:
+            return math.exp(value)
+        except OverflowError:
+            return math.inf
+    return _unary(tensor, "exp", exponential, lambda _x, y: y)
+
+
+def log(tensor: Tensor) -> Tensor:
+    """Elementwise natural logarithm; negative values and zero are domain errors."""
+    def logarithm(value):
+        if value <= 0.0:
+            raise ValueError("log is undefined for zero or negative tensor elements")
+        return math.log(value)
+    def logarithm_derivative(value, _result):
+        return 1.0 / value
+    return _unary(tensor, "log", logarithm, logarithm_derivative)
+
+
+def sqrt(tensor: Tensor) -> Tensor:
+    """Elementwise square root; negative values are domain errors.
+
+    The reverse-mode derivative at exactly zero is undefined and is rejected
+    during backward rather than silently assigning an arbitrary subgradient.
+    """
+    def square_root(value):
+        if value < 0.0:
+            raise ValueError("sqrt is undefined for negative tensor elements")
+        return math.sqrt(value)
+    def square_root_derivative(_value, result):
+        if result == 0.0:
+            raise ValueError("sqrt derivative is undefined at zero")
+        return 0.5 / result
+    return _unary(tensor, "sqrt", square_root, square_root_derivative)
