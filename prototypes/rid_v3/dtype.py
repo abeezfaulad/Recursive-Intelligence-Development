@@ -104,7 +104,7 @@ def coerce_scalar(value: object, dtype: DType | str, *, index: int = 0):
             )
         return value
     if type(value) not in (int, float):
-        raise TypeError(f"{info.dtype.value} value at flat index {index} must be int or float")
+        raise TypeError(f"{info.dtype.value} value at flat index {index} must be a Python int or float")
     try:
         number = float(value)
     except OverflowError as exc:
