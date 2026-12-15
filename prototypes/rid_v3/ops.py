@@ -384,7 +384,7 @@ def _reduce(tensor: Tensor, axis: int | None, keepdims: bool, mean: bool) -> Ten
                 if keepdims else output_coordinate
             )
             if tensor.is_contiguous and normalized_axis == tensor.rank - 1:
-                output_flat = _flat_index(base, result_shape)
+                output_flat = _flat_index(output_coordinate, result_shape)
                 start = output_flat * reduced_size
                 yield range(start, start + reduced_size)
             else:
