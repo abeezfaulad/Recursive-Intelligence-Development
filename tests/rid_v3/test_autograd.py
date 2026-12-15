@@ -686,7 +686,7 @@ def test_jvp_vjp_adjoint_identity_for_every_registered_primitive(operation_name)
         unsqueeze,
     )
 
-    rng = random.Random(20261215 + sum(map(ord, operation_name)))
+    rng = random.Random(20261215 + 97 * len(operation_name))
 
     def make(shape, *, positive=False):
         count = math.prod(shape) if shape else 1
