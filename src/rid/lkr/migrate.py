@@ -208,7 +208,7 @@ def _read_snapshot(source: Path, *, max_state_bytes: int | None) -> dict[str, An
             units_by_round.setdefault(round_index, []).append(role)
         for round_index in protocol_v1_rounds:
             roles = units_by_round.get(round_index, [])
-            if sorted(roles) != ["future_gain", "old_task_damage"]:
+            if not {"future_gain", "old_task_damage"}.issubset(roles) or not set(roles).issubset({"future_gain", "old_task_damage"}):
                 raise RuntimeError(
                     f"SQLite protocol-v1 sequential round {round_index} "
                     "has an incomplete or invalid sampling-unit manifest"
