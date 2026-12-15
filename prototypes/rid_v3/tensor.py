@@ -1,7 +1,7 @@
 """Initial immutable RID v3 CPU tensor descriptor prototype.
 
 Research-only: this module is not part of the RIDPy 2.0.0 public API.
-Owning CPU tensors support the RID scalar dtypes; arithmetic kernels remain float64-oriented.
+Owning CPU tensors support the RID scalar dtypes. Elementwise execution is\nprovided by a RID-owned scalar CPU reference backend.
 """
 
 from __future__ import annotations
@@ -211,7 +211,7 @@ class _Float64Workspace:
         cls,
         engine: TensorEngine | None,
         size: int,
-        values: Iterable[float],
+        values: Iterable[bool | int | float],
     ) -> _Float64Workspace:
         return cls(engine, size, values=values)
 
