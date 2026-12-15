@@ -105,19 +105,6 @@ def matmul(left: Tensor, right: Tensor) -> Tensor:
     engine = _same_engine(left, right)
     (lv, rv, ls, rs, batch, m, k, n, out_shape) = _layout(left, right)
 
-    def source_flat(coords, shape):
-        return _flat(coords, shape)
-
-    def product_at(batch_coord, row, col):
-        total = 0.0 if accumulation_dtype(promote_types(left.dtype, right.dtype)).value.startswith("float") else 0
-        for inner in range(k):
-            lc = _operand_coords(batch_coord, row, inner, lv, left.shape, ls, True)
-            rc = _operand_coords(batch_coord, inner, col, rv, right.shape, rs, False)
-            total += left._read_flat(source_flat(lc, left.shape)) * right._read_flat(
-                source_flat(rc, right.shape)
-            )
-        return total
-
     def contraction_groups():
         for bc in _coords(batch):
             for row in range(m if not lv else 1):
