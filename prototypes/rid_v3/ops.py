@@ -331,15 +331,22 @@ def _reduce(tensor: Tensor, axis: int | None, keepdims: bool, mean: bool) -> Ten
         )
         if result.requires_grad:
             divisor = tensor.numel if mean else 1
+            def reduction_jvp(tangents):
+                tangent = tangents[0]
+                total = 0.0 if tangent is None else math.fsum(tangent)
+                value = total / divisor
+                return _Float64Workspace.from_values(
+                    engine, result.numel, (value for _ in range(result.numel))
+                )
             record_operation(
                 result, (tensor,),
                 lambda g: (
                     _Float64Workspace.from_values(
-                        engine,
-                        tensor.numel,
+                        engine, tensor.numel,
                         (g[0] / divisor for _ in range(tensor.numel)),
                     ),
                 ),
+                reduction_jvp,
             )
         return result
 
@@ -399,7 +406,27 @@ def _reduce(tensor: Tensor, axis: int | None, keepdims: bool, mean: bool) -> Ten
             except BaseException:
                 gradients.release()
                 raise
-        record_operation(result, (tensor,), reduction_vjp)
+        def reduction_jvp(tangents):
+            tangent = tangents[0]
+            def values():
+                for output_coordinate in _coordinates(result_shape):
+                    base = (
+                        output_coordinate[:normalized_axis]
+                        + output_coordinate[normalized_axis + 1:]
+                        if keepdims else output_coordinate
+                    )
+                    group = []
+                    for reduced_index in range(reduced_size):
+                        source = (
+                            base[:normalized_axis] + (reduced_index,)
+                            + base[normalized_axis:]
+                        )
+                        flat = _flat_index(source, tensor.shape)
+                        group.append(0.0 if tangent is None else tangent[flat])
+                    total = math.fsum(group)
+                    yield total / divisor if mean and divisor else total
+            return _Float64Workspace.from_values(engine, result.numel, values())
+        record_operation(result, (tensor,), reduction_vjp, reduction_jvp)
     return result
 
 
