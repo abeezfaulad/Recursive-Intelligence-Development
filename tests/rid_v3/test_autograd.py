@@ -807,3 +807,113 @@ def test_jvp_vjp_adjoint_identity_for_every_registered_primitive(operation_name)
         )
     )
     assert lhs == pytest.approx(rhs, rel=2e-10, abs=2e-10), operation_name
+
+
+
+def _assert_jvp_vjp_adjoint(output, primals, directions, *, seed_values):
+    import math
+    from prototypes.rid_v3.autograd import jvp
+
+    tangent_output = jvp(output, primals, directions)
+    cotangent = Tensor.from_flat(seed_values, output.shape)
+    lhs = math.fsum(
+        a * b
+        for a, b in zip(
+            cotangent.to_flat_list(), tangent_output.to_flat_list(), strict=True
+        )
+    )
+    output.backward(cotangent)
+    rhs = math.fsum(
+        grad * direction
+        for primal, tangent in zip(primals, directions, strict=True)
+        for grad, direction in zip(
+            primal.grad.to_flat_list(), tangent.to_flat_list(), strict=True
+        )
+    )
+    assert lhs == pytest.approx(rhs, rel=5e-10, abs=5e-10)
+
+
+def test_randomized_broadcast_jvp_vjp_adjoint_identity():
+    import random
+    from prototypes.rid_v3.ops import add, multiply, subtract
+
+    for seed in range(24):
+        rng = random.Random(81000 + seed)
+        rows, columns = rng.randint(1, 4), rng.randint(1, 5)
+        left_values = [rng.uniform(-1.0, 1.0) for _ in range(rows)]
+        right_values = [rng.uniform(0.2, 1.5) for _ in range(columns)]
+        left_direction = [rng.uniform(-0.5, 0.5) for _ in range(rows)]
+        right_direction = [rng.uniform(-0.5, 0.5) for _ in range(columns)]
+        left = Tensor.from_flat(left_values, (rows, 1), requires_grad=True)
+        right = Tensor.from_flat(right_values, (1, columns), requires_grad=True)
+        dl = Tensor.from_flat(left_direction, (rows, 1))
+        dr = Tensor.from_flat(right_direction, (1, columns))
+        operation = (add, subtract, multiply)[seed % 3]
+        output = operation(left, right)
+        cotangent = [rng.uniform(-0.7, 0.7) for _ in range(rows * columns)]
+        _assert_jvp_vjp_adjoint(
+            output, (left, right), (dl, dr), seed_values=cotangent
+        )
+
+
+def test_randomized_view_slice_and_repeated_gather_jvp_vjp_adjoint_identity():
+    import random
+    from prototypes.rid_v3.ops import gather, permute_view, slice_view
+
+    for seed in range(20):
+        rng = random.Random(82000 + seed)
+        values = [rng.uniform(-2.0, 2.0) for _ in range(20)]
+        direction = [rng.uniform(-0.5, 0.5) for _ in range(20)]
+        primal = Tensor.from_flat(values, (4, 5), requires_grad=True)
+        tangent = Tensor.from_flat(direction, (4, 5))
+        view = permute_view(primal, (1, 0))
+        view = slice_view(view, (slice(None, None, -1), slice(0, None, 2)))
+        indices = [rng.randrange(5) for _ in range(4)]
+        output = gather(view, indices, axis=0)
+        cotangent = [rng.uniform(-1.0, 1.0) for _ in range(output.numel)]
+        _assert_jvp_vjp_adjoint(
+            output, (primal,), (tangent,), seed_values=cotangent
+        )
+
+
+@pytest.mark.parametrize("reduction", [sum, mean])
+def test_randomized_axis_reduction_jvp_vjp_adjoint_identity(reduction):
+    import random
+
+    for seed in range(24):
+        rng = random.Random(83000 + seed)
+        shape = (2, 3, 4)
+        values = [rng.uniform(-2.0, 2.0) for _ in range(24)]
+        direction = [rng.uniform(-0.5, 0.5) for _ in range(24)]
+        primal = Tensor.from_flat(values, shape, requires_grad=True)
+        tangent = Tensor.from_flat(direction, shape)
+        axis = (0, 1, 2, -1, -2, -3)[seed % 6]
+        keepdims = bool(seed % 2)
+        output = reduction(primal, axis=axis, keepdims=keepdims)
+        cotangent = [rng.uniform(-0.8, 0.8) for _ in range(output.numel)]
+        _assert_jvp_vjp_adjoint(
+            output, (primal,), (tangent,), seed_values=cotangent
+        )
+
+
+def test_empty_dimension_sum_and_zero_sized_broadcast_jvp_vjp_identity():
+    from prototypes.rid_v3.autograd import jvp
+    from prototypes.rid_v3.ops import broadcast_to_view
+
+    primal = Tensor.from_flat([], (2, 0, 3), requires_grad=True)
+    tangent = Tensor.from_flat([], (2, 0, 3))
+    reduced = sum(primal, axis=1)
+    reduced_tangent = jvp(reduced, (primal,), (tangent,))
+    seed = Tensor.from_flat([1.0] * reduced.numel, reduced.shape)
+    assert reduced_tangent.to_flat_list() == [0.0] * reduced.numel
+    reduced.backward(seed)
+    assert primal.grad.to_flat_list() == []
+
+    source = Tensor.from_flat([1.0, 2.0, 3.0], (1, 3), requires_grad=True)
+    source_tangent = Tensor.from_flat([0.2, -0.1, 0.4], (1, 3))
+    empty_view = broadcast_to_view(source, (0, 3))
+    empty_tangent = jvp(empty_view, (source,), (source_tangent,))
+    assert empty_tangent.shape == (0, 3)
+    assert empty_tangent.to_flat_list() == []
+    empty_view.backward(Tensor.from_flat([], (0, 3)))
+    assert source.grad.to_flat_list() == [0.0, 0.0, 0.0]
