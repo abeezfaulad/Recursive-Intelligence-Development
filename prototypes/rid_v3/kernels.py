@@ -171,15 +171,17 @@ class ReferenceCPUBackend:
                 right_start = right.storage_offset
                 accumulator = accumulation_dtype(promote_types(left.dtype, right.dtype))
                 zero: Scalar = 0.0 if accumulator is DType.FLOAT64 else 0
+                left_is_bool = left.dtype is DType.BOOL
+                right_is_bool = right.dtype is DType.BOOL
                 for row in range(rows):
                     for column in range(columns):
                         total = zero
                         for inner_index in range(inner):
                             a = left_values[left_start + row * inner + inner_index]
                             b = right_values[right_start + inner_index * columns + column]
-                            if left.dtype is DType.BOOL:
+                            if left_is_bool:
                                 a = bool(a)
-                            if right.dtype is DType.BOOL:
+                            if right_is_bool:
                                 b = bool(b)
                             total += a * b
                         yield total
