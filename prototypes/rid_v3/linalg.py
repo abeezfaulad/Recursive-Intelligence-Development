@@ -1,4 +1,4 @@
-"""RID-owned batched matrix multiplication for the v3 float64 tensor prototype.
+"""RID-owned batched matrix multiplication for the v3 typed tensor prototype.
 
 The operation follows NumPy-style matmul rank promotion and right-aligned
 broadcasting, but all indexing, arithmetic, and differentiation are RID-owned.
@@ -95,7 +95,7 @@ def matmul(left: Tensor, right: Tensor) -> Tensor:
       (...,M,K) @ (K,)  -> (...,M)
       (...,M,K) @ (...,K,N) -> broadcast(...),M,N
 
-    The contraction dimension K must match. Batch dimensions follow NumPy
+    Accumulation follows RID dtype promotion and checked result conversion.\n    The contraction dimension K must match. Batch dimensions follow NumPy
     broadcasting. Scalar operands are rejected. Zero-sized batch, row, column,
     and contraction dimensions are supported. Reads honor arbitrary Tensor
     strides, including negative-stride and non-contiguous views.
