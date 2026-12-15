@@ -69,7 +69,7 @@ def test_strided_unary_and_binary_reads_are_logical(
     assert list(backend.binary(view, view, lambda a, b: a - b)) == [0.0] * len(expected)
 
 
-def test_kernel_rejects_shape_engine_and_device_mismatches(backend):
+def test_kernel_rejects_shape_and_engine_mismatches(backend):
     a = tensor([1.0, 2.0], (2,))
     b = tensor([1.0], (1,))
     with pytest.raises(ValueError, match="equal logical shapes"):
@@ -107,10 +107,10 @@ def test_reduction_validates_noncontiguous_indices(backend):
     "dtype,left,right,expected",
     [
         (DType.BOOL, [True, False, True], [True, True, False], 1),
-        (DType.INT32, [2, -3, 4], [5, 6, -2], -8),
-        (DType.INT64, [2**40, 2, -3], [2, 7, 4], 2**41 - 2),
-        (DType.FLOAT32, [0.5, -1.25, 2.0], [2.0, 4.0, -0.5], -3.0),
-        (DType.FLOAT64, [0.5, -1.25, 2.0], [2.0, 4.0, -0.5], -3.0),
+        (DType.INT32, [2, -3, 4], [5, 6, -2], -16),
+        (DType.INT64, [2**40, 2, -3], [2, 7, 4], 2**41 + 2),
+        (DType.FLOAT32, [0.5, -1.25, 2.0], [2.0, 4.0, -0.5], -5.0),
+        (DType.FLOAT64, [0.5, -1.25, 2.0], [2.0, 4.0, -0.5], -5.0),
     ],
 )
 def test_dot_matches_left_to_right_scalar_reference(
