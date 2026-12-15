@@ -9,7 +9,7 @@ from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from typing import Protocol
 
-from prototypes.rid_v3.dtype import DType, accumulation_dtype
+from prototypes.rid_v3.dtype import DType, accumulation_dtype, promote_types
 from prototypes.rid_v3.tensor import Tensor
 
 
@@ -34,7 +34,7 @@ class KernelBackend(Protocol):
     def binary(self, left: Tensor, right: Tensor, function: BinaryScalar) -> Iterator[Scalar]: ...
     def unary(self, tensor: Tensor, function: UnaryScalar) -> Iterator[Scalar]: ...
     def reduce_sum(self, tensor: Tensor, index_groups: Iterable[Iterable[int]]) -> Iterator[Scalar]: ...
-    def dot(self, left: Tensor, right: Tensor) -> Scalar: ...
+    def contract(self, left: Tensor, right: Tensor, pair_groups: Iterable[Iterable[tuple[int, int]]]) -> Iterator[Scalar]: ...\n    def dot(self, left: Tensor, right: Tensor) -> Scalar: ...
     def matmul(self, left: Tensor, right: Tensor, rows: int, inner: int, columns: int) -> Iterator[Scalar]: ...
 
 
@@ -84,18 +84,38 @@ class ReferenceCPUBackend:
                 yield total
         return values()
 
-    def dot(self, left: Tensor, right: Tensor) -> Scalar:
-        """Left-to-right dot product over equal-length logical vectors."""
+    def contract(self, left: Tensor, right: Tensor, pair_groups: Iterable[Iterable[tuple[int, int]]]) -> Iterator[Scalar]:
+        """Evaluate ordered groups of logical-index products with typed accumulation."""
         self._validate_tensor(left)
         self._validate_tensor(right)
         if left.engine is not right.engine:
             raise ValueError("contraction operands must share a TensorEngine")
+        accumulator = accumulation_dtype(promote_types(left.dtype, right.dtype))
+        zero: Scalar = 0.0 if accumulator is DType.FLOAT64 else 0
+        def values():
+            for group in pair_groups:
+                total = zero
+                for pair in group:
+                    if not isinstance(pair, tuple) or len(pair) != 2:
+                        raise TypeError("contraction pairs must be (left_index, right_index) tuples")
+                    li, ri = pair
+                    if type(li) is not int or type(ri) is not int:
+                        raise TypeError("contraction indices must be integers")
+                    if li < 0 or li >= left.numel or ri < 0 or ri >= right.numel:
+                        raise IndexError("contraction index is outside an operand")
+                    total += left._read_flat(li) * right._read_flat(ri)
+                yield total
+        return values()
+
+    def dot(self, left: Tensor, right: Tensor) -> Scalar:
+        """Left-to-right dot product over equal-length logical vectors."""
+        self._validate_tensor(left)
+        self._validate_tensor(right)
         if left.rank != 1 or right.rank != 1 or left.shape != right.shape:
             raise ValueError("dot kernel requires equal-length rank-one tensors")
-        total: Scalar = 0.0 if accumulation_dtype(left.dtype) is DType.FLOAT64 or accumulation_dtype(right.dtype) is DType.FLOAT64 else 0
-        for i in range(left.numel):
-            total += left._read_flat(i) * right._read_flat(i)
-        return total
+        return next(self.contract(left, right, (
+            ((index, index) for index in range(left.numel)),
+        )))
 
     def matmul(self, left: Tensor, right: Tensor, rows: int, inner: int, columns: int) -> Iterator[Scalar]:
         """Rank-two row-major logical matmul; tensor reads honor arbitrary strides."""
@@ -107,15 +127,14 @@ class ReferenceCPUBackend:
             raise ValueError("matmul kernel requires rank-two tensors")
         if left.shape != (rows, inner) or right.shape != (inner, columns):
             raise ValueError("matmul kernel dimensions do not match operand shapes")
-        zero: Scalar = 0.0 if accumulation_dtype(left.dtype) is DType.FLOAT64 or accumulation_dtype(right.dtype) is DType.FLOAT64 else 0
-        def values():
+        def groups():
             for row in range(rows):
                 for column in range(columns):
-                    total = zero
-                    for k in range(inner):
-                        total += left._read_flat(row * inner + k) * right._read_flat(k * columns + column)
-                    yield total
-        return values()
+                    yield (
+                        (row * inner + k, k * columns + column)
+                        for k in range(inner)
+                    )
+        return self.contract(left, right, groups())
 
 
 _REFERENCE_CPU = ReferenceCPUBackend()
@@ -143,6 +162,12 @@ def execute_unary(tensor: Tensor, function: UnaryScalar) -> Iterator[Scalar]:
 
 def execute_reduce_sum(tensor: Tensor, index_groups: Iterable[Iterable[int]]) -> Iterator[Scalar]:
     return get_backend(tensor.device).reduce_sum(tensor, index_groups)
+
+
+def execute_contract(left: Tensor, right: Tensor, pair_groups: Iterable[Iterable[tuple[int, int]]]) -> Iterator[Scalar]:
+    if left.device != right.device:
+        raise ValueError("kernel operands must reside on the same device")
+    return get_backend(left.device).contract(left, right, pair_groups)
 
 
 def execute_dot(left: Tensor, right: Tensor) -> Scalar:
