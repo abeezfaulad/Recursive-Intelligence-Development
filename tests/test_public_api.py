@@ -13,7 +13,7 @@ def test_rid_public_api_exports_core_framework_and_modules():
         RetentionBudgetExceeded,
         HypothesisRegistry,
         RIDFramework,
-        SQLiteKnowledgeStore,
+        PostgresKnowledgeStore,
         ScenarioOutcome,
         VersionedKnowledgeStore,
         compare_scenarios,
@@ -30,7 +30,7 @@ def test_rid_public_api_exports_core_framework_and_modules():
     assert RetentionBudgetExceeded is not None
     assert HypothesisRegistry is not None
     assert RIDFramework is not None
-    assert SQLiteKnowledgeStore is not None
+    assert PostgresKnowledgeStore is not None
     assert ScenarioOutcome is not None
     assert VersionedKnowledgeStore is not None
     assert callable(compare_scenarios)

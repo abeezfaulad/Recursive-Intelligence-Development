@@ -14,6 +14,7 @@ Optional capabilities are installed through extras:
 |---|---|---|
 | none | Core engine, ASSE, SDPE, SFS, LKR, CKEE, FLIS | Lightweight framework |
 | `[dev]` | Tests, linting, build and release tools | Contributors |
+| `[postgres]` | Psycopg 3 PostgreSQL driver | Persistent LKR storage and SQLite import migration |
 | `[gnn]` | NumPy, PyTorch, PyTorch Geometric, scikit-learn | GCN/GAT research lab |
 | `[structural]` | NumPy | Structural benchmark utilities |
 | `[nn]` | NumPy | NumPy MLP backend |
@@ -35,6 +36,18 @@ Upgrade an existing installation to the latest stable release:
 ```bash
 pip install --upgrade ridpy
 ```
+
+PostgreSQL persistence is an optional capability and is not imported by the
+lightweight core install. Install the PostgreSQL driver only when a persistent
+LKR store is required:
+
+```bash
+python -m pip install "ridpy[postgres]"
+```
+
+Pass a PostgreSQL libpq connection URI or connection string to
+`PostgresKnowledgeStore`. The in-memory `VersionedKnowledgeStore` remains
+available without the PostgreSQL extra.
 
 Optional GNN dependencies are not included in the lightweight core
 install. Install them only when needed. The OGB extra is not distributed in
@@ -77,7 +90,7 @@ Use the stable API facade for common research components:
 from rid.api import (
     Candidate,
     RIDFramework,
-    SQLiteKnowledgeStore,
+    PostgresKnowledgeStore,
     Hypothesis,
     HypothesisRegistry,
     ScenarioOutcome,
@@ -85,6 +98,26 @@ from rid.api import (
     compute_flis,
 )
 ```
+
+### Migrating an existing knowledge database
+
+SQLite is no longer a supported runtime persistence backend. Existing LKR
+SQLite databases can be imported once into an empty PostgreSQL database.
+The importer opens the source in read-only mode, validates its integrity and
+version checksums, copies version history, current-version pointer, metadata,
+sequential validation rounds and sampling-unit records in one PostgreSQL
+transaction, then performs row-level and semantic integrity verification.
+
+Set `RID_POSTGRES_DSN` to the destination connection string and run:
+
+```bash
+rid-migrate-sqlite-to-postgres ./rid-knowledge.sqlite3
+```
+
+The importer never mutates the SQLite source. It refuses a non-empty
+PostgreSQL destination rather than merging or overwriting records. Keep a
+separate backup of the source until the migrated store has been independently
+verified in the target environment.
 
 Specialist APIs remain available from their module namespaces, for example
 `rid.sfs`, `rid.lkr`, `rid.sdpe`, `rid.ckee`, and `rid.core`; these are experimental

@@ -1,0 +1,164 @@
+"""Read-only SQLite import and atomic PostgreSQL migration tests."""
+from __future__ import annotations
+
+import hashlib
+import json
+import sqlite3
+
+import pytest
+
+from rid.lkr.migrate import migrate_sqlite_to_postgres
+from rid.lkr import PostgresKnowledgeStore
+from tests.pg_helpers import (
+    postgres_test_dsn,
+    register_test_schema,
+    schema_for_test_key,
+)
+
+
+def _digest(payload: str) -> str:
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def _make_source(path, *, corrupt=False, canonical_collision=False):
+    connection = sqlite3.connect(path)
+    connection.execute("PRAGMA foreign_keys=ON")
+    connection.executescript(
+        """
+        CREATE TABLE versions(
+            version INTEGER PRIMARY KEY,
+            parent_version INTEGER,
+            change_id TEXT NOT NULL,
+            state_json TEXT NOT NULL,
+            checksum TEXT NOT NULL,
+            FOREIGN KEY(parent_version) REFERENCES versions(version)
+        );
+        CREATE TABLE metadata(key TEXT PRIMARY KEY,value TEXT NOT NULL);
+        CREATE TABLE sequential_rounds(
+            round_index INTEGER PRIMARY KEY AUTOINCREMENT,
+            candidate_digest TEXT NOT NULL,
+            evaluator_digest TEXT NOT NULL,
+            validation_source_id TEXT NOT NULL UNIQUE,
+            expected_version INTEGER NOT NULL,
+            familywise_alpha REAL,
+            per_claim_alpha REAL,
+            committed_version INTEGER,
+            protocol_version INTEGER NOT NULL DEFAULT 0,
+            status TEXT NOT NULL CHECK(status IN ('reserved','committed','abstained'))
+        );
+        CREATE TABLE sequential_units(
+            unit_id TEXT PRIMARY KEY,
+            round_index INTEGER NOT NULL,
+            role TEXT NOT NULL CHECK(role IN ('future_gain','old_task_damage')),
+            FOREIGN KEY(round_index) REFERENCES sequential_rounds(round_index)
+        );
+        """
+    )
+    initial = '{"knowledge":{"depth":1}}'
+    updated = '{"knowledge":{"depth":2}}'
+    connection.execute(
+        "INSERT INTO versions VALUES(0,NULL,'initial',?,?)",
+        (initial, _digest(initial)),
+    )
+    connection.execute(
+        "INSERT INTO versions VALUES(1,0,'second',?,?)",
+        (updated, "0" * 64 if corrupt else _digest(updated)),
+    )
+    evaluator = _digest("evaluator")
+    engine = _digest("engine")
+    connection.executemany(
+        "INSERT INTO metadata(key,value) VALUES(?,?)",
+        [
+            ("current_version", "1"),
+            ("sequential_evaluator_digest", evaluator),
+            ("sequential_engine_config_digest", engine),
+        ],
+    )
+    connection.execute(
+        """INSERT INTO sequential_rounds(
+               candidate_digest,evaluator_digest,validation_source_id,expected_version,
+               familywise_alpha,per_claim_alpha,committed_version,protocol_version,status
+           ) VALUES(?,?,?,?,NULL,NULL,NULL,0,'reserved')""",
+        (_digest("candidate"), evaluator, "Validation-Source", 1),
+    )
+    connection.execute(
+        "INSERT INTO sequential_units VALUES(1,1,'future_gain')"
+    )
+    connection.execute(
+        "INSERT INTO sequential_units VALUES(2,1,'old_task_damage')"
+    )
+    if canonical_collision:
+        connection.execute(
+            "INSERT INTO sequential_units VALUES(3,1,'future_gain')"
+        )
+        connection.execute(
+            "INSERT INTO sequential_units VALUES(4,1,'old_task_damage')"
+        )
+        connection.execute(
+            "UPDATE sequential_units SET unit_id='Café-Unit' WHERE unit_id='1'"
+        )
+        connection.execute(
+            "UPDATE sequential_units SET unit_id='Cafe\u0301-Unit' WHERE unit_id='3'"
+        )
+    connection.commit()
+    connection.close()
+
+
+def test_migration_preserves_versions_metadata_and_sequential_history(tmp_path):
+    source = tmp_path / "legacy.sqlite3"
+    _make_source(source)
+    before = hashlib.sha256(source.read_bytes()).hexdigest()
+    schema = schema_for_test_key(tmp_path / "migration-target")
+    register_test_schema(schema)
+
+    result = migrate_sqlite_to_postgres(
+        source, postgres_test_dsn(), schema=schema
+    )
+    assert result == {
+        "source": str(source),
+        "versions": 2,
+        "sequential_rounds": 1,
+        "sequential_units": 2,
+        "metadata_entries": 3,
+        "current_version": 1,
+        "integrity_verified": True,
+    }
+    assert hashlib.sha256(source.read_bytes()).hexdigest() == before
+
+    with PostgresKnowledgeStore(postgres_test_dsn(), schema=schema) as target:
+        assert target.current.version == 1
+        assert target.current.state == {"knowledge": {"depth": 2}}
+        assert [item.version for item in target.history] == [0, 1]
+        assert target.sequential_rounds[0]["validation_source_id"] == "Validation-Source"
+        assert {item["role"] for item in target.sequential_units} == {
+            "future_gain", "old_task_damage"
+        }
+        assert target.verify_integrity()
+
+
+def test_migration_rejects_nonempty_target_without_overwriting_it(tmp_path):
+    source = tmp_path / "legacy-nonempty-target.sqlite3"
+    _make_source(source)
+    schema = schema_for_test_key(tmp_path / "nonempty-target")
+    register_test_schema(schema)
+    with PostgresKnowledgeStore(postgres_test_dsn(), {"preserve": True}, schema=schema) as target:
+        with pytest.raises(ValueError, match="not empty"):
+            migrate_sqlite_to_postgres(source, postgres_test_dsn(), schema=schema)
+        assert target.current.state == {"preserve": True}
+        assert len(target.history) == 1
+
+
+def test_migration_rejects_corrupt_source_before_opening_destination(tmp_path):
+    source = tmp_path / "corrupt-source.sqlite3"
+    _make_source(source, corrupt=True)
+    schema = schema_for_test_key(tmp_path / "corrupt-destination")
+    with pytest.raises(RuntimeError, match="checksum mismatch"):
+        migrate_sqlite_to_postgres(source, postgres_test_dsn(), schema=schema)
+
+
+def test_migration_rejects_canonical_unit_collisions(tmp_path):
+    source = tmp_path / "colliding-source.sqlite3"
+    _make_source(source, canonical_collision=True)
+    schema = schema_for_test_key(tmp_path / "colliding-destination")
+    with pytest.raises(RuntimeError, match="colliding canonical"):
+        migrate_sqlite_to_postgres(source, postgres_test_dsn(), schema=schema)

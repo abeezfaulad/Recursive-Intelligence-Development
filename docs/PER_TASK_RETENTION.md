@@ -1,6 +1,6 @@
 # Per-task retention gates
 
-**RIDPy V2 support status:** Per-task retention is supported by the one-shot evaluation and commit paths, but is **not supported by the durable sequential SQLite commit API**. This is an explicit V2 limitation, not a fallback to aggregate-only evidence. The sequential API rejects a configured per-task retention policy before opening a validation round. Do not collapse per-task samples into the aggregate vector to bypass this restriction.
+**RIDPy V2 support status:** Per-task retention is supported by the one-shot evaluation and commit paths, but is **not supported by the durable sequential PostgreSQL commit API**. This is an explicit V2 limitation, not a fallback to aggregate-only evidence. The sequential API rejects a configured per-task retention policy before opening a validation round. Do not collapse per-task samples into the aggregate vector to bypass this restriction.
 
 The durable sequential extension is tracked separately in [issue #176](https://github.com/abeezfaulad/Recursive-Intelligence-Development/issues/176) and is deferred beyond RIDPy 2.0.0. This exclusion does not remove or weaken the one-shot per-task gates.
 
@@ -66,7 +66,7 @@ now. Its durable SQLite reservation and commit-boundary recomputation currently
 bind a single aggregate old-task observation vector. Supporting per-task
 sequential guarantees requires persisting task identities, per-task unit
 manifests, task-specific ranges and the full task-to-observation mapping, then
-recomputing every task gate inside the same SQLite transaction. Do not work
+recomputing every task gate inside the same PostgreSQL transaction. Do not work
 around this restriction by collapsing task samples into one aggregate.
 
 ## Interpretation

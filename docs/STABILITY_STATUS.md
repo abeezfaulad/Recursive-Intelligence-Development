@@ -34,9 +34,9 @@ The following are not covered by the 1.x compatibility guarantee unless they are
 - Specialist module internals and implementation details.
 - GCN/GAT, OGB, GOOD-PCBA, and other benchmark adapters.
 - Protocol-specific experiment runners, result schemas, and research-only helper functions.
-- The internal SQLite schema and serialized state representation.
+- The internal PostgreSQL schema and serialized state representation.
 
-Users should back up persisted state before upgrading. The SQLite schema is not a cross-major-version interchange format, and automatic migration of arbitrary historical databases is not promised.
+Users should back up persisted state before upgrading. The PostgreSQL schema is not a cross-major-version interchange format, and automatic migration of arbitrary historical databases is not promised.
 
 ## 4. Research claims that remain unvalidated
 
@@ -86,6 +86,6 @@ The PR remains draft and unmerged. F-13 is partially closed only for affine-logi
 
 ## 7. Audit boundary
 
-The current CI evidence establishes that the tested code and packaging workflows passed on the release commit. It does not establish absence of all bugs, security vulnerabilities, license issues, numerical edge cases, or scientific flaws. Further source-level review should prioritize the public API and state-mutation paths, statistical decision gates, SQLite persistence and rollback, dataset ingestion/licensing boundaries, and workflow permissions.
+The current CI evidence establishes that the tested code and packaging workflows passed on the release commit. It does not establish absence of all bugs, security vulnerabilities, license issues, numerical edge cases, or scientific flaws. Further source-level review should prioritize the public API and state-mutation paths, statistical decision gates, PostgreSQL persistence and rollback, dataset ingestion/licensing boundaries, and workflow permissions.
 
 Update this status only when a new commit, reproducible test, release artifact, proof review, experiment, or independent audit changes the evidence.

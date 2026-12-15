@@ -3,7 +3,8 @@ import json
 
 import pytest
 
-from rid import Candidate, RIDFramework, SQLiteKnowledgeStore
+from rid import Candidate, RIDFramework
+from tests.pg_helpers import PostgresTestStore
 
 
 def _framework(store):
@@ -62,9 +63,9 @@ def _run(framework, candidate, validation, *, source="source-one"):
 
 
 def test_sequential_round_commits_state_and_validation_ledger_atomically(tmp_path):
-    path = tmp_path / "sequential.sqlite"
+    path = tmp_path / "sequential.postgres"
     candidate = Candidate("sequential-commit", "commit under sequential coverage")
-    with SQLiteKnowledgeStore(path, {"initial": True}) as store:
+    with PostgresTestStore(path, {"initial": True}) as store:
         run = _run(_framework(store), candidate, _validation())
         assert run.selected is not None
         assert run.committed_version == 1
@@ -77,7 +78,7 @@ def test_sequential_round_commits_state_and_validation_ledger_atomically(tmp_pat
         assert store.sequential_rounds[0]["committed_version"] == 1
         assert store.verify_integrity()
 
-    with SQLiteKnowledgeStore(path) as reopened:
+    with PostgresTestStore(path) as reopened:
         assert reopened.current.version == 1
         assert reopened.sequential_rounds[0]["status"] == "committed"
         assert len(reopened.sequential_units) == 60
@@ -85,7 +86,7 @@ def test_sequential_round_commits_state_and_validation_ledger_atomically(tmp_pat
 
 
 def test_alpha_allocation_is_durable_before_validation_callback(tmp_path):
-    with SQLiteKnowledgeStore(tmp_path / "alpha-before-data.sqlite", {}) as store:
+    with PostgresTestStore(tmp_path / "alpha-before-data.postgres", {}) as store:
         framework = _framework(store)
         candidate = Candidate("alpha-frozen", "alpha frozen before validation")
 
@@ -113,7 +114,7 @@ def test_alpha_allocation_is_durable_before_validation_callback(tmp_path):
 
 
 def test_familywise_alpha_is_immutable_across_sequential_rounds(tmp_path):
-    with SQLiteKnowledgeStore(tmp_path / "fixed-family-alpha.sqlite", {}) as store:
+    with PostgresTestStore(tmp_path / "fixed-family-alpha.postgres", {}) as store:
         evaluator_digest = hashlib.sha256(b"fixed-evaluator").hexdigest()
         engine_config_digest = hashlib.sha256(b"fixed-engine-config").hexdigest()
         first = Candidate("alpha-round-one", "first family round")
@@ -155,7 +156,7 @@ def test_familywise_alpha_is_immutable_across_sequential_rounds(tmp_path):
 
 
 def test_evaluator_digest_is_strict_and_immutable_across_rounds(tmp_path):
-    with SQLiteKnowledgeStore(tmp_path / "fixed-evaluator.sqlite", {}) as store:
+    with PostgresTestStore(tmp_path / "fixed-evaluator.postgres", {}) as store:
         framework = _framework(store)
         _run(
             framework,
@@ -178,7 +179,7 @@ def test_evaluator_digest_is_strict_and_immutable_across_rounds(tmp_path):
         assert len(store.sequential_rounds) == 1
         assert store.verify_integrity()
 
-    with SQLiteKnowledgeStore(tmp_path / "strict-digest.sqlite", {}) as store:
+    with PostgresTestStore(tmp_path / "strict-digest.postgres", {}) as store:
         with pytest.raises(ValueError, match="lowercase hexadecimal"):
             _framework(store).evaluate_and_apply_sequential(
                 Candidate("bad-prefix", "prefixed digest"),
@@ -195,7 +196,7 @@ def test_evaluator_digest_is_strict_and_immutable_across_rounds(tmp_path):
 
 
 def test_canonical_engine_configuration_is_frozen_across_rounds(tmp_path):
-    with SQLiteKnowledgeStore(tmp_path / "frozen-engine-config.sqlite", {}) as store:
+    with PostgresTestStore(tmp_path / "frozen-engine-config.postgres", {}) as store:
         framework = _framework(store)
         _run(
             framework,
@@ -216,7 +217,7 @@ def test_canonical_engine_configuration_is_frozen_across_rounds(tmp_path):
 
 
 def test_evaluator_configuration_cannot_change_after_round_reservation(tmp_path):
-    with SQLiteKnowledgeStore(tmp_path / "config-change.sqlite", {}) as store:
+    with PostgresTestStore(tmp_path / "config-change.postgres", {}) as store:
         framework = _framework(store)
 
         def mutate_config(_candidate):
@@ -241,7 +242,7 @@ def test_evaluator_configuration_cannot_change_after_round_reservation(tmp_path)
 
 
 def test_failed_validation_abstains_but_consumes_round_source_and_units(tmp_path):
-    with SQLiteKnowledgeStore(tmp_path / "abstain.sqlite", {}) as store:
+    with PostgresTestStore(tmp_path / "abstain.postgres", {}) as store:
         run = _run(
             _framework(store),
             Candidate("sequential-reject", "reject weak future gain"),
@@ -257,7 +258,7 @@ def test_failed_validation_abstains_but_consumes_round_source_and_units(tmp_path
 
 
 def test_validation_source_cannot_be_reused(tmp_path):
-    with SQLiteKnowledgeStore(tmp_path / "source-replay.sqlite", {}) as store:
+    with PostgresTestStore(tmp_path / "source-replay.postgres", {}) as store:
         framework = _framework(store)
         _run(framework, Candidate("first", "first"), _validation(), source="same-source")
         with pytest.raises(ValueError, match="already been consumed"):
@@ -271,7 +272,7 @@ def test_validation_source_cannot_be_reused(tmp_path):
 
 
 def test_sampling_units_cannot_be_reused_across_sources(tmp_path):
-    with SQLiteKnowledgeStore(tmp_path / "unit-replay.sqlite", {}) as store:
+    with PostgresTestStore(tmp_path / "unit-replay.postgres", {}) as store:
         framework = _framework(store)
         _run(framework, Candidate("first-unit", "first"), _validation(), source="source-a")
         reused = _validation("new-source")
@@ -288,7 +289,7 @@ def test_sampling_units_cannot_be_reused_across_sources(tmp_path):
 
 
 def test_callback_failure_consumes_reserved_round_and_source(tmp_path):
-    with SQLiteKnowledgeStore(tmp_path / "callback-failure.sqlite", {}) as store:
+    with PostgresTestStore(tmp_path / "callback-failure.postgres", {}) as store:
         framework = _framework(store)
         candidate = Candidate("callback-failure", "callback failure")
         def fail(_candidate):
@@ -322,22 +323,32 @@ def test_callback_failure_consumes_reserved_round_and_source(tmp_path):
             )
 
 
-def test_failed_sqlite_commit_abstains_and_keeps_validation_units_consumed(tmp_path):
-    import sqlite3
+def test_failed_postgres_commit_abstains_and_keeps_validation_units_consumed(tmp_path):
+    import psycopg
 
-    with SQLiteKnowledgeStore(tmp_path / "atomic-failure.sqlite", {}) as store:
+    with PostgresTestStore(tmp_path / "atomic-failure", {}) as store:
+        store._db.execute(
+            """
+            CREATE OR REPLACE FUNCTION rid_test_fail_sequential_commit()
+            RETURNS trigger LANGUAGE plpgsql AS $body$
+            BEGIN
+                IF NEW.version = 1 THEN
+                    RAISE EXCEPTION 'injected sequential commit failure';
+                END IF;
+                RETURN NEW;
+            END;
+            $body$
+            """
+        )
         store._db.execute(
             """
             CREATE TRIGGER fail_sequential_commit
             BEFORE INSERT ON versions
-            WHEN NEW.version = 1
-            BEGIN
-                SELECT RAISE(ABORT, 'injected sequential commit failure');
-            END;
+            FOR EACH ROW EXECUTE FUNCTION rid_test_fail_sequential_commit()
             """
         )
         framework = _framework(store)
-        with pytest.raises(sqlite3.IntegrityError, match="injected sequential commit failure"):
+        with pytest.raises(psycopg.Error, match="injected sequential commit failure"):
             _run(
                 framework,
                 Candidate("atomic-failure", "atomic failure"),
@@ -346,11 +357,12 @@ def test_failed_sqlite_commit_abstains_and_keeps_validation_units_consumed(tmp_p
         assert store.current.version == 0
         assert store.sequential_rounds[0]["status"] == "abstained"
         assert len(store.sequential_units) == 60
-        store._db.execute("DROP TRIGGER fail_sequential_commit")
+        store._db.execute("DROP TRIGGER fail_sequential_commit ON versions")
+        store._db.execute("DROP FUNCTION rid_test_fail_sequential_commit()")
 
 
 def test_keyboard_interrupt_cannot_release_pre_reserved_validation_units(tmp_path):
-    with SQLiteKnowledgeStore(tmp_path / "interrupt-reservation.sqlite", {}) as store:
+    with PostgresTestStore(tmp_path / "interrupt-reservation.postgres", {}) as store:
         framework = _framework(store)
         manifest = _validation("interrupt")
 
@@ -386,7 +398,7 @@ def test_keyboard_interrupt_cannot_release_pre_reserved_validation_units(tmp_pat
 
 
 def test_validation_output_must_match_pre_reserved_unit_manifest(tmp_path):
-    with SQLiteKnowledgeStore(tmp_path / "manifest-mismatch.sqlite", {}) as store:
+    with PostgresTestStore(tmp_path / "manifest-mismatch.postgres", {}) as store:
         framework = _framework(store)
         manifest = _validation("declared")
         returned = _validation("returned")
@@ -410,7 +422,7 @@ def test_validation_output_must_match_pre_reserved_unit_manifest(tmp_path):
 def test_store_rejects_candidate_changed_after_reservation(tmp_path):
     from rid.core.evaluation import evaluate_candidate
 
-    with SQLiteKnowledgeStore(tmp_path / "candidate-freeze.sqlite", {}) as store:
+    with PostgresTestStore(tmp_path / "candidate-freeze.postgres", {}) as store:
         frozen = Candidate("frozen", "original candidate")
         changed = Candidate("changed", "different candidate")
         digest = RIDFramework._candidate_digest(frozen)
@@ -467,7 +479,7 @@ def test_store_rejects_candidate_changed_after_reservation(tmp_path):
 def test_store_recomputes_acceptance_instead_of_trusting_forged_evaluation(tmp_path):
     from rid.core.evaluation import evaluate_candidate
 
-    with SQLiteKnowledgeStore(tmp_path / "forged-evaluation.sqlite", {}) as store:
+    with PostgresTestStore(tmp_path / "forged-evaluation.postgres", {}) as store:
         candidate = Candidate("forged-acceptance", "must fail recomputed gate")
         units = tuple(
             (f"forged-future-{i}", "future_gain") for i in range(30)
@@ -541,7 +553,7 @@ def test_store_rejects_each_decision_parameter_substitution_after_reservation(
 ):
     from rid.core.evaluation import evaluate_candidate
 
-    with SQLiteKnowledgeStore(tmp_path / f"decision-config-{field}.sqlite", {}) as store:
+    with PostgresTestStore(tmp_path / f"decision-config-{field}.postgres", {}) as store:
         candidate = Candidate("decision-config-freeze", "gate config must remain frozen")
         units = tuple(
             (f"decision-future-{i}", "future_gain") for i in range(30)
@@ -605,14 +617,14 @@ def test_store_rejects_each_decision_parameter_substitution_after_reservation(
 
 
 def test_decision_configuration_persists_and_is_audited_after_reopen(tmp_path):
-    database = tmp_path / "decision-config-reopen.sqlite"
+    database = tmp_path / "decision-config-reopen.postgres"
     candidate = Candidate("decision-config-reopen", "persist frozen gate")
     units = tuple(
         (f"reopen-future-{i}", "future_gain") for i in range(2)
     ) + tuple(
         (f"reopen-retention-{i}", "old_task_damage") for i in range(2)
     )
-    with SQLiteKnowledgeStore(database, {}) as store:
+    with PostgresTestStore(database, {}) as store:
         reservation = store.reserve_sequential_round(
             candidate_digest=RIDFramework._candidate_digest(candidate),
             evaluator_digest=hashlib.sha256(b"reopen-evaluator").hexdigest(),
@@ -625,14 +637,14 @@ def test_decision_configuration_persists_and_is_audited_after_reopen(tmp_path):
         round_index = reservation["round_index"]
         assert store.verify_integrity()
 
-    with SQLiteKnowledgeStore(database, {}) as reopened:
+    with PostgresTestStore(database, {}) as reopened:
         assert reopened.verify_integrity()
         digest = reopened._db.execute(
-            "SELECT value FROM metadata WHERE key=?",
+            "SELECT value FROM metadata WHERE key=%s",
             (f"sequential_decision_config:{round_index}",),
         ).fetchone()
         payload = reopened._db.execute(
-            "SELECT value FROM metadata WHERE key=?",
+            "SELECT value FROM metadata WHERE key=%s",
             (f"sequential_decision_config_payload:{round_index}",),
         ).fetchone()
         assert digest is not None and payload is not None
@@ -646,7 +658,7 @@ def test_decision_configuration_persists_and_is_audited_after_reopen(tmp_path):
 def test_integrity_audit_rejects_corrupt_decision_configuration_metadata(
     tmp_path, corruption
 ):
-    database = tmp_path / f"decision-config-corrupt-{corruption}.sqlite"
+    database = tmp_path / f"decision-config-corrupt-{corruption}.postgres"
     candidate = Candidate("decision-config-corrupt", "audit corrupt metadata")
     units = (
         ("corrupt-future-1", "future_gain"),
@@ -654,7 +666,7 @@ def test_integrity_audit_rejects_corrupt_decision_configuration_metadata(
         ("corrupt-old-1", "old_task_damage"),
         ("corrupt-old-2", "old_task_damage"),
     )
-    with SQLiteKnowledgeStore(database, {}) as store:
+    with PostgresTestStore(database, {}) as store:
         reservation = store.reserve_sequential_round(
             candidate_digest=RIDFramework._candidate_digest(candidate),
             evaluator_digest=hashlib.sha256(b"corrupt-evaluator").hexdigest(),
@@ -666,25 +678,25 @@ def test_integrity_audit_rejects_corrupt_decision_configuration_metadata(
         )
         key = f"sequential_decision_config:{reservation['round_index']}"
         if corruption == "missing_digest":
-            store._db.execute("DELETE FROM metadata WHERE key=?", (key,))
+            store._db.execute("DELETE FROM metadata WHERE key=%s", (key,))
         elif corruption == "malformed_digest":
-            store._db.execute("UPDATE metadata SET value='not-a-digest' WHERE key=?", (key,))
+            store._db.execute("UPDATE metadata SET value='not-a-digest' WHERE key=%s", (key,))
         elif corruption == "mismatch":
-            store._db.execute("UPDATE metadata SET value=? WHERE key=?", ("0" * 64, key))
+            store._db.execute("UPDATE metadata SET value=%s WHERE key=%s", ("0" * 64, key))
         elif corruption == "missing_payload":
             store._db.execute(
-                "DELETE FROM metadata WHERE key=?",
+                "DELETE FROM metadata WHERE key=%s",
                 (f"sequential_decision_config_payload:{reservation['round_index']}",),
             )
         elif corruption == "malformed_payload":
             store._db.execute(
-                "UPDATE metadata SET value='not-json' WHERE key=?",
+                "UPDATE metadata SET value='not-json' WHERE key=%s",
                 (f"sequential_decision_config_payload:{reservation['round_index']}",),
             )
         else:
             payload_key = f"sequential_decision_config_payload:{reservation['round_index']}"
             original = store._db.execute(
-                "SELECT value FROM metadata WHERE key=?", (payload_key,)
+                "SELECT value FROM metadata WHERE key=%s", (payload_key,)
             ).fetchone()[0]
             if corruption == "duplicate_keys":
                 corrupted = original.replace(
@@ -708,7 +720,7 @@ def test_integrity_audit_rejects_corrupt_decision_configuration_metadata(
                     ensure_ascii=False,
                 )
             store._db.execute(
-                "UPDATE metadata SET value=? WHERE key=?", (corrupted, payload_key)
+                "UPDATE metadata SET value=%s WHERE key=%s", (corrupted, payload_key)
             )
         with pytest.raises(RuntimeError, match="decision configuration"):
             store.verify_integrity()
@@ -721,7 +733,7 @@ def test_zero_width_outcome_bounds_are_valid_for_sequential_configuration():
         future_gain_bounds=(0.5, 0.5),
         old_task_damage_bounds=(0.0, 0.0),
     )
-    digest = SQLiteKnowledgeStore._sequential_decision_config_digest(config)
+    digest = PostgresTestStore._sequential_decision_config_digest(config)
     assert len(digest) == 64
     result = evaluate_candidate(
         Candidate("constant-range", "zero-width bounded outcomes"),
@@ -738,42 +750,7 @@ def test_zero_width_outcome_bounds_are_valid_for_sequential_configuration():
     assert result.accepted
 
 
-def test_legacy_sequential_round_is_explicitly_supported_without_decision_metadata(tmp_path):
-    database = tmp_path / "legacy-sequential-protocol.sqlite"
-    candidate = Candidate("legacy-round", "legacy protocol compatibility")
-    units = (
-        ("legacy-future-1", "future_gain"),
-        ("legacy-future-2", "future_gain"),
-        ("legacy-old-1", "old_task_damage"),
-        ("legacy-old-2", "old_task_damage"),
-    )
-    with SQLiteKnowledgeStore(database, {}) as store:
-        reservation = store.reserve_sequential_round(
-            candidate_digest=RIDFramework._candidate_digest(candidate),
-            evaluator_digest=hashlib.sha256(b"legacy-evaluator").hexdigest(),
-            engine_config_digest=hashlib.sha256(b"legacy-engine").hexdigest(),
-            validation_source_id="legacy-source",
-            expected_version=0,
-            sample_units=units,
-            decision_config=_decision_config(),
-        )
-        round_index = reservation["round_index"]
-        # Simulate the pre-v1 table schema: reopening must add the protocol
-        # column with legacy-v0 as its explicit default.
-        store._db.execute("ALTER TABLE sequential_rounds DROP COLUMN protocol_version")
-        store._db.execute(
-            "DELETE FROM metadata WHERE key IN (?, ?)",
-            (
-                f"sequential_decision_config:{round_index}",
-                f"sequential_decision_config_payload:{round_index}",
-            ),
-        )
-
-    with SQLiteKnowledgeStore(database, {}) as reopened:
-        assert reopened.verify_integrity()
-        assert reopened.sequential_rounds[0]["round_index"] == round_index
-
-def test_in_memory_and_sqlite_stores_reject_forged_accepted_evaluations(tmp_path):
+def test_in_memory_and_postgres_stores_reject_forged_accepted_evaluations(tmp_path):
     from dataclasses import replace
     from rid.core.evaluation import evaluate_candidate
     from rid.lkr.store import VersionedKnowledgeStore
@@ -801,7 +778,7 @@ def test_in_memory_and_sqlite_stores_reject_forged_accepted_evaluations(tmp_path
         memory.apply(forged, {"forged": True})
     assert memory.current.version == 0
 
-    with SQLiteKnowledgeStore(tmp_path / "forged-standard-commit.sqlite", {}) as store:
+    with PostgresTestStore(tmp_path / "forged-standard-commit.postgres", {}) as store:
         with pytest.raises(ValueError, match="not issued by evaluate_candidate"):
             store.apply(forged, {"forged": True})
         assert store.current.version == 0
@@ -814,7 +791,7 @@ def test_sequential_api_requires_durable_store_and_sha256_digests(tmp_path):
         future_gain_bounds=(0.0, 1.0),
         old_task_damage_bounds=(0.0, 0.2),
     )
-    with pytest.raises(TypeError, match="durable SQLiteKnowledgeStore"):
+    with pytest.raises(TypeError, match="durable PostgresKnowledgeStore"):
         in_memory.evaluate_and_apply_sequential(
             Candidate("memory", "memory"),
             _discovery,
@@ -827,7 +804,7 @@ def test_sequential_api_requires_durable_store_and_sha256_digests(tmp_path):
             },
         )
 
-    with SQLiteKnowledgeStore(tmp_path / "digest.sqlite", {}) as store:
+    with PostgresTestStore(tmp_path / "digest.postgres", {}) as store:
         with pytest.raises(ValueError, match="SHA-256"):
             _framework(store).evaluate_and_apply_sequential(
                 Candidate("bad-digest", "bad digest"),
@@ -934,7 +911,7 @@ def test_sequential_manifest_rejects_non_collection_unit_inputs(bad_collection, 
 
 
 def test_sequential_ids_are_unicode_normalized_and_casefolded(tmp_path):
-    with SQLiteKnowledgeStore(tmp_path / "canonical-identifiers.sqlite", {}) as store:
+    with PostgresTestStore(tmp_path / "canonical-identifiers.postgres", {}) as store:
         framework = _framework(store)
         first = _validation("canonical")
         first["future_unit_ids"][0] = "Caf\u00e9-Unit"
@@ -953,194 +930,21 @@ def test_sequential_ids_are_unicode_normalized_and_casefolded(tmp_path):
         assert len(store.sequential_rounds) == 1
 
 
-def _create_pre_canonical_ledger(path, source_ids, unit_records):
-    """Create a database using the legacy raw-string uniqueness schema."""
-    import sqlite3
-
-    connection = sqlite3.connect(path)
-    try:
-        connection.execute("PRAGMA foreign_keys=ON")
-        connection.executescript(
-            """
-            CREATE TABLE versions(
-                version INTEGER PRIMARY KEY,
-                parent_version INTEGER,
-                change_id TEXT NOT NULL,
-                state_json TEXT NOT NULL,
-                checksum TEXT NOT NULL
-            );
-            CREATE TABLE metadata(key TEXT PRIMARY KEY,value TEXT NOT NULL);
-            CREATE TABLE sequential_rounds(
-                round_index INTEGER PRIMARY KEY AUTOINCREMENT,
-                candidate_digest TEXT NOT NULL,
-                evaluator_digest TEXT NOT NULL,
-                validation_source_id TEXT NOT NULL UNIQUE,
-                expected_version INTEGER NOT NULL,
-                status TEXT NOT NULL CHECK(status IN ('reserved','committed','abstained'))
-            );
-            CREATE TABLE sequential_units(
-                unit_id TEXT PRIMARY KEY,
-                round_index INTEGER NOT NULL,
-                role TEXT NOT NULL CHECK(role IN ('future_gain','old_task_damage')),
-                FOREIGN KEY(round_index) REFERENCES sequential_rounds(round_index)
-            );
-            """
-        )
-        state_payload = "{}"
-        state_digest = hashlib.sha256(state_payload.encode("utf-8")).hexdigest()
-        frozen_digest = hashlib.sha256(b"legacy-frozen-config").hexdigest()
-        evaluator_digest = hashlib.sha256(b"legacy-evaluator").hexdigest()
-        connection.execute(
-            "INSERT INTO versions VALUES(0,NULL,'initial',?,?)",
-            (state_payload, state_digest),
-        )
-        connection.executemany(
-            "INSERT INTO metadata(key,value) VALUES(?,?)",
-            (
-                ("current_version", "0"),
-                ("sequential_engine_config_digest", frozen_digest),
-            ),
-        )
-        for round_index, source_id in enumerate(source_ids, start=1):
-            connection.execute(
-                """INSERT INTO sequential_rounds
-                   (round_index,candidate_digest,evaluator_digest,
-                    validation_source_id,expected_version,status)
-                   VALUES(?,?,?,?,0,'abstained')""",
-                (
-                    round_index,
-                    hashlib.sha256(f"candidate-{round_index}".encode()).hexdigest(),
-                    evaluator_digest,
-                    source_id,
-                ),
-            )
-        connection.executemany(
-            "INSERT INTO sequential_units(unit_id,round_index,role) VALUES(?,?,?)",
-            [
-                (unit_id, round_index, "future_gain" if i % 2 == 0 else "old_task_damage")
-                for i, (unit_id, round_index) in enumerate(unit_records)
-            ],
-        )
-        connection.commit()
-    finally:
-        connection.close()
-
-
-@pytest.mark.parametrize(
-    ("source_ids", "unit_records"),
-    [
-        (["Study-Source", "study-source"], []),
-        (["Café-Source", "Cafe\u0301-Source"], []),
-        (
-            ["legacy-source-a", "legacy-source-b"],
-            [("Café-Unit", 1), ("Cafe\u0301-Unit", 2)],
-        ),
-        (
-            ["legacy-source-a", "legacy-source-b"],
-            [("Study-Unit", 1), ("study-unit", 2)],
-        ),
-    ],
-)
-def test_legacy_canonical_identifier_collisions_fail_closed_and_rollback(
-    tmp_path, source_ids, unit_records
-):
-    import sqlite3
-
-    database = tmp_path / "legacy-identifier-collision.sqlite"
-    _create_pre_canonical_ledger(database, source_ids, unit_records)
-
-    with pytest.raises(RuntimeError, match="canonical identifier collision"):
-        SQLiteKnowledgeStore(database)
-
-    # The migration's DDL and backfill are one transaction: a rejected
-    # migration must leave the original legacy schema and records untouched.
-    with sqlite3.connect(database) as connection:
-        source_columns = {
-            row[1] for row in connection.execute("PRAGMA table_info(sequential_rounds)")
-        }
-        unit_columns = {
-            row[1] for row in connection.execute("PRAGMA table_info(sequential_units)")
-        }
-        assert "validation_source_key" not in source_columns
-        assert "unit_key" not in unit_columns
-        assert connection.execute(
-            "SELECT validation_source_id FROM sequential_rounds ORDER BY round_index"
-        ).fetchall() == [(value,) for value in source_ids]
-
-
-def test_legacy_identifier_migration_preserves_history_and_blocks_canonical_replay(
-    tmp_path,
-):
-    database = tmp_path / "legacy-identifier-upgrade.sqlite"
-    _create_pre_canonical_ledger(
-        database,
-        ["Study-Source"],
-        [("Café-Unit", 1), ("Legacy-Old-Unit", 1)],
-    )
-
-    with SQLiteKnowledgeStore(database) as store:
-        assert store.verify_integrity()
-        # Keep the original historical identifiers for auditability.
-        assert store._db.execute(
-            "SELECT validation_source_id FROM sequential_rounds"
-        ).fetchone() == ("Study-Source",)
-        assert store._db.execute(
-            "SELECT unit_id FROM sequential_units WHERE unit_key='café-unit'"
-        ).fetchone() == ("Café-Unit",)
-        assert store._db.execute(
-            "SELECT validation_source_key FROM sequential_rounds"
-        ).fetchone() == ("study-source",)
-
-        digest = hashlib.sha256(b"legacy-evaluator").hexdigest()
-        engine_digest = hashlib.sha256(b"legacy-frozen-config").hexdigest()
-        candidate_digest = hashlib.sha256(b"new-candidate").hexdigest()
-
-        with pytest.raises(ValueError, match="already been consumed"):
-            store.reserve_sequential_round(
-                candidate_digest=candidate_digest,
-                evaluator_digest=digest,
-                engine_config_digest=engine_digest,
-                validation_source_id=" study-source ",
-                expected_version=0,
-                sample_units=(
-                    ("fresh-future-source-check", "future_gain"),
-                    ("fresh-old-source-check", "old_task_damage"),
-                ),
-                decision_config=_decision_config(),
-            )
-
-        with pytest.raises(ValueError, match="already been consumed"):
-            store.reserve_sequential_round(
-                candidate_digest=candidate_digest,
-                evaluator_digest=digest,
-                engine_config_digest=engine_digest,
-                validation_source_id="new-source",
-                expected_version=0,
-                sample_units=(
-                    ("Cafe\u0301-Unit", "future_gain"),
-                    ("fresh-old-unit-check", "old_task_damage"),
-                ),
-                decision_config=_decision_config(),
-            )
-
-        assert store.sequential_rounds[0]["validation_source_id"] == "Study-Source"
-        assert store.verify_integrity()
-
 def test_sequential_commit_rejects_corrupted_persisted_decision_payload(tmp_path):
-    database = tmp_path / "corrupted-decision-payload.sqlite"
+    database = tmp_path / "corrupted-decision-payload.postgres"
     validation = _validation("payload-corruption")
-    with SQLiteKnowledgeStore(database, {}) as store:
+    with PostgresTestStore(database, {}) as store:
         framework = _framework(store)
         original_payload = {}
 
         def corrupt_after_reservation(_candidate):
             key = "sequential_decision_config_payload:1"
             original_payload["value"] = store._db.execute(
-                "SELECT value FROM metadata WHERE key=?", (key,)
+                "SELECT value FROM metadata WHERE key=%s", (key,)
             ).fetchone()[0]
             # Preserve the frozen digest but make the persisted bytes non-canonical.
             store._db.execute(
-                "UPDATE metadata SET value=? WHERE key=?",
+                "UPDATE metadata SET value=%s WHERE key=%s",
                 (original_payload["value"] + " ", key),
             )
             return validation
@@ -1165,7 +969,7 @@ def test_sequential_commit_rejects_corrupted_persisted_decision_payload(tmp_path
 
         # Restore the test-only corruption so the database can be integrity-checked.
         store._db.execute(
-            "UPDATE metadata SET value=? WHERE key=?",
+            "UPDATE metadata SET value=%s WHERE key=%s",
             (original_payload["value"], "sequential_decision_config_payload:1"),
         )
         assert store.verify_integrity()
@@ -1173,7 +977,7 @@ def test_sequential_commit_rejects_corrupted_persisted_decision_payload(tmp_path
 
 
 def test_sequential_per_task_retention_is_rejected_before_reservation_or_validation(tmp_path):
-    with SQLiteKnowledgeStore(tmp_path / "sequential-per-task-excluded.sqlite", {}) as store:
+    with PostgresTestStore(tmp_path / "sequential-per-task-excluded.postgres", {}) as store:
         framework = RIDFramework(
             {},
             knowledge_store=store,

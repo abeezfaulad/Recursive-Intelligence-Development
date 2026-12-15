@@ -103,11 +103,11 @@ def test_candidate_cost_and_upper_bound_can_be_audited():
 
 
 
-def test_cumulative_ledger_survives_sqlite_reopen(tmp_path):
-    from rid import SQLiteKnowledgeStore
+def test_cumulative_ledger_survives_postgres_reopen(tmp_path):
+    from tests.pg_helpers import PostgresTestStore
 
-    path = tmp_path / "rid-ledger.sqlite"
-    store = SQLiteKnowledgeStore(path, {"knowledge": "initial"})
+    path = tmp_path / "rid-ledger.postgres"
+    store = PostgresTestStore(path, {"knowledge": "initial"})
     rid = RIDFramework(
         {},
         knowledge_store=store,
@@ -120,15 +120,15 @@ def test_cumulative_ledger_survives_sqlite_reopen(tmp_path):
         "old_task_damages": [0.03, 0.03],
     }
     committed = rid.evaluate_and_apply(
-        [Candidate("sqlite-first", "first update")], evaluator
+        [Candidate("postgres-first", "first update")], evaluator
     )
     assert committed.committed_version == 1
     store.close()
 
-    reopened = SQLiteKnowledgeStore(path)
+    reopened = PostgresTestStore(path)
     state = reopened.current.state
     assert state[LEDGER_KEY]["cumulative_upper_bound"] == pytest.approx(0.03)
-    assert state[LEDGER_KEY]["entries"][0]["candidate_id"] == "sqlite-first"
+    assert state[LEDGER_KEY]["entries"][0]["candidate_id"] == "postgres-first"
     reopened.close()
 
 

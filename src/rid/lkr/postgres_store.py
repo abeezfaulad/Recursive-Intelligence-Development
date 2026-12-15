@@ -1,8 +1,16 @@
-"""Crash-conscious SQLite persistence adapter for LKR."""
+"""PostgreSQL persistence adapter for RID's versioned knowledge repository."""
 from __future__ import annotations
-import hashlib, json, math, sqlite3, time, unicodedata
+
+import hashlib
+import json
+import math
+import os
+import re
+import subprocess
+import unicodedata
 from pathlib import Path
 from typing import Any, Mapping
+
 from rid.core.evaluation import (
     CandidateEvaluation,
     evaluate_candidate,
@@ -23,31 +31,10 @@ def _canonical(value):
             for child in item:
                 check_keys(child)
     check_keys(value)
-    return json.dumps(value,sort_keys=True,separators=(",",":"),ensure_ascii=False,allow_nan=False)
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
 
-def _checksum(payload:str)->str:
+def _checksum(payload: str) -> str:
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
-
-def _is_sqlite_lock_error(exc: sqlite3.OperationalError) -> bool:
-    """Classify only BUSY/LOCKED SQLite errors as retryable.
-
-    Numeric SQLite result codes are authoritative when available. Message
-    matching is retained only for Python/SQLite builds that expose no code.
-    """
-    code = getattr(exc, "sqlite_errorcode", None)
-    if isinstance(code, int) and not isinstance(code, bool):
-        primary_code = code & 0xFF
-        return primary_code in (
-            getattr(sqlite3, "SQLITE_BUSY", 5),
-            getattr(sqlite3, "SQLITE_LOCKED", 6),
-        )
-    message = str(exc).lower()
-    return "locked" in message or "busy" in message
-
-
-_WAL_MODE_RETRY_TIMEOUT_SECONDS = 30.0
-_WAL_MODE_RETRY_SLEEP_SECONDS = 0.01
-
 
 def _canonical_sequential_identifier(value, name):
     """Return the protocol identity for a source or sampling-unit identifier."""
@@ -59,21 +46,36 @@ def _canonical_sequential_identifier(value, name):
     return canonical
 
 
-class SQLiteKnowledgeStore:
-    """Versioned JSON state in SQLite WAL mode with FULL synchronous commits.
+class PostgresKnowledgeStore:
+    """Versioned LKR state persisted transactionally in PostgreSQL.
 
-    State must be JSON serializable. By default, serialized state is limited
-    to 64 MiB per version; pass max_state_bytes=None to disable that guard.
-    This is a local persistence adapter, not a distributed transaction
-    system. Checksums detect accidental corruption, not malicious rewriting.
+    PostgreSQL is the sole supported persistent backend. State is canonical
+    JSON with a SHA-256 checksum per immutable version. Writers serialize on
+    the current-version metadata row and use explicit expected-version checks.
+    Checksums detect accidental corruption; they are not an authenticity
+    mechanism. The optional schema argument is useful for isolated deployments
+    and test databases.
+
+    Args:
+        conninfo: PostgreSQL libpq connection string or URI.
+        initial_state: Required only when creating an empty knowledge store.
+        max_state_bytes: Maximum canonical UTF-8 state size per version.
+        schema: Optional existing/new PostgreSQL schema to isolate this store.
     """
+
+    _SCHEMA_LOCK_ID = 5931890871994550852
+
     def __init__(
         self,
-        path:str|Path,
-        initial_state:Mapping[str,Any]|None=None,
+        conninfo: str,
+        initial_state: Mapping[str, Any] | None = None,
         *,
-        max_state_bytes:int|None=64*1024*1024,
+        max_state_bytes: int | None = 64 * 1024 * 1024,
+        schema: str | None = None,
+        _allow_empty: bool = False,
     ):
+        if not isinstance(conninfo, str) or not conninfo.strip():
+            raise ValueError("conninfo must be a non-empty PostgreSQL connection string")
         if max_state_bytes is not None and (
             isinstance(max_state_bytes, bool)
             or not isinstance(max_state_bytes, int)
@@ -82,280 +84,189 @@ class SQLiteKnowledgeStore:
             raise ValueError("max_state_bytes must be a positive integer or None")
         if initial_state is not None and not isinstance(initial_state, Mapping):
             raise TypeError("initial_state must be a mapping")
-        self.max_state_bytes=max_state_bytes
-        self.path=str(path)
-        Path(self.path).parent.mkdir(parents=True,exist_ok=True)
-        self._db=sqlite3.connect(self.path,timeout=30,isolation_level=None)
-        # All constructor initialization after connect is guarded so even
-        # failures before BEGIN IMMEDIATE release the newly opened handle.
+        if schema is not None and (
+            not isinstance(schema, str)
+            or re.fullmatch(r"[a-z_][a-z0-9_]{0,62}", schema) is None
+        ):
+            raise ValueError("schema must be a lowercase PostgreSQL identifier")
+
         try:
-            # Connection-local settings are safe before the transaction. The
-            # persistent journal-mode change is deferred until migration commits.
-            self._db.execute("PRAGMA foreign_keys=ON")
-            # All schema and metadata upgrades run in one transaction. In
-            # autocommit mode, executescript() is avoided because it may commit.
-            self._db.execute("BEGIN IMMEDIATE")
-            schema_statements = (
-                """CREATE TABLE IF NOT EXISTS versions(
-                    version INTEGER PRIMARY KEY,
-                    parent_version INTEGER,
-                    change_id TEXT NOT NULL,
-                    state_json TEXT NOT NULL,
-                    checksum TEXT NOT NULL,
-                    FOREIGN KEY(parent_version) REFERENCES versions(version)
-                )""",
-                "CREATE TABLE IF NOT EXISTS metadata(key TEXT PRIMARY KEY,value TEXT NOT NULL)",
-                """CREATE TABLE IF NOT EXISTS sequential_rounds(
-                    round_index INTEGER PRIMARY KEY AUTOINCREMENT,
-                    candidate_digest TEXT NOT NULL,
-                    evaluator_digest TEXT NOT NULL,
-                    validation_source_id TEXT NOT NULL UNIQUE,
-                    expected_version INTEGER NOT NULL,
-                    familywise_alpha REAL,
-                    per_claim_alpha REAL,
-                    committed_version INTEGER,
-                    protocol_version INTEGER NOT NULL DEFAULT 0,
-                    status TEXT NOT NULL CHECK(status IN ('reserved','committed','abstained'))
-                )""",
-                """CREATE TABLE IF NOT EXISTS sequential_units(
-                    unit_id TEXT PRIMARY KEY,
-                    round_index INTEGER NOT NULL,
-                    role TEXT NOT NULL CHECK(role IN ('future_gain','old_task_damage')),
-                    FOREIGN KEY(round_index) REFERENCES sequential_rounds(round_index)
-                )""",
-            )
-            for statement in schema_statements:
-                self._db.execute(statement)
+            import psycopg
+            from psycopg.conninfo import make_conninfo
+        except ImportError as exc:
+            raise ImportError(
+                "PostgreSQL storage requires the optional dependency; "
+                "install it with: pip install 'ridpy[postgres]'"
+            ) from exc
 
-            round_columns = {
-                row[1] for row in self._db.execute("PRAGMA table_info(sequential_rounds)")
-            }
-            if "familywise_alpha" not in round_columns:
+        self.schema = schema
+        self.max_state_bytes = max_state_bytes
+        self._db = None
+        try:
+            if schema is not None:
+                with psycopg.connect(conninfo, autocommit=True) as admin:
+                    admin.execute(f'CREATE SCHEMA IF NOT EXISTS "{schema}"')
+                conninfo = make_conninfo(conninfo, options=f"-c search_path={schema}")
+            self.conninfo = conninfo
+            self._db = psycopg.connect(conninfo, autocommit=True)
+            with self._db.transaction():
+                self._db.execute("SELECT pg_advisory_xact_lock(%s)", (self._SCHEMA_LOCK_ID,))
+                for statement in (
+                    """CREATE TABLE IF NOT EXISTS versions(
+                        version BIGINT PRIMARY KEY CHECK(version >= 0),
+                        parent_version BIGINT NULL REFERENCES versions(version),
+                        change_id TEXT NOT NULL,
+                        state_json TEXT NOT NULL,
+                        checksum TEXT NOT NULL
+                    )""",
+                    """CREATE TABLE IF NOT EXISTS metadata(
+                        key TEXT PRIMARY KEY,
+                        value TEXT NOT NULL
+                    )""",
+                    """CREATE TABLE IF NOT EXISTS sequential_rounds(
+                        round_index BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+                        candidate_digest TEXT NOT NULL,
+                        evaluator_digest TEXT NOT NULL,
+                        validation_source_id TEXT NOT NULL UNIQUE,
+                        expected_version BIGINT NOT NULL,
+                        familywise_alpha DOUBLE PRECISION,
+                        per_claim_alpha DOUBLE PRECISION,
+                        committed_version BIGINT,
+                        protocol_version INTEGER NOT NULL DEFAULT 0
+                            CHECK(protocol_version IN (0, 1)),
+                        status TEXT NOT NULL
+                            CHECK(status IN ('reserved', 'committed', 'abstained'))
+                    )""",
+                    """CREATE TABLE IF NOT EXISTS sequential_units(
+                        unit_id TEXT PRIMARY KEY,
+                        round_index BIGINT NOT NULL REFERENCES sequential_rounds(round_index),
+                        role TEXT NOT NULL CHECK(role IN ('future_gain', 'old_task_damage'))
+                    )""",
+                ):
+                    self._db.execute(statement)
                 self._db.execute(
-                    "ALTER TABLE sequential_rounds ADD COLUMN familywise_alpha REAL"
+                    "ALTER TABLE sequential_rounds ADD COLUMN IF NOT EXISTS familywise_alpha DOUBLE PRECISION"
                 )
-            if "per_claim_alpha" not in round_columns:
                 self._db.execute(
-                    "ALTER TABLE sequential_rounds ADD COLUMN per_claim_alpha REAL"
+                    "ALTER TABLE sequential_rounds ADD COLUMN IF NOT EXISTS per_claim_alpha DOUBLE PRECISION"
                 )
-            if "committed_version" not in round_columns:
                 self._db.execute(
-                    "ALTER TABLE sequential_rounds ADD COLUMN committed_version INTEGER"
+                    "ALTER TABLE sequential_rounds ADD COLUMN IF NOT EXISTS committed_version BIGINT"
                 )
-            if "protocol_version" not in round_columns:
-                # Existing rows predate decision-configuration binding and remain
-                # explicitly tagged as legacy protocol 0.
                 self._db.execute(
-                    "ALTER TABLE sequential_rounds ADD COLUMN "
-                    "protocol_version INTEGER NOT NULL DEFAULT 0"
+                    "ALTER TABLE sequential_rounds ADD COLUMN IF NOT EXISTS protocol_version INTEGER NOT NULL DEFAULT 0"
                 )
+                self._db.execute(
+                    "ALTER TABLE sequential_units ADD COLUMN IF NOT EXISTS unit_key TEXT"
+                )
+                self._migrate_sequential_alpha_family()
+                self._migrate_sequential_evaluator_identity()
+                self._migrate_sequential_identifier_keys()
 
-            # These metadata migrations can write rows.  They deliberately
-            # execute inside the same transaction as the schema changes and
-            # canonical identifier backfill below.
-            self._migrate_sequential_alpha_family()
-            self._migrate_sequential_evaluator_identity()
-            self._migrate_sequential_identifier_keys()
-
-            if self._db.execute("SELECT COUNT(*) FROM versions").fetchone()[0] == 0:
-                if initial_state is None:
+                count = self._db.execute("SELECT COUNT(*) FROM versions").fetchone()[0]
+                if count == 0 and initial_state is not None:
+                    payload = _canonical(dict(initial_state))
+                    self._check_payload_size(payload)
+                    self._db.execute(
+                        "INSERT INTO versions(version,parent_version,change_id,state_json,checksum) "
+                        "VALUES(0,NULL,%s,%s,%s)",
+                        ("initial", payload, _checksum(payload)),
+                    )
+                    self._db.execute(
+                        "INSERT INTO metadata(key,value) VALUES('current_version','0') "
+                        "ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value"
+                    )
+                elif count == 0 and not _allow_empty:
                     raise ValueError("initial_state required for a new database")
-                payload = _canonical(dict(initial_state))
-                self._check_payload_size(payload)
-                self._db.execute(
-                    "INSERT INTO versions VALUES(0,NULL,?,?,?)",
-                    ("initial", payload, _checksum(payload)),
-                )
-                self._db.execute(
-                    "INSERT OR REPLACE INTO metadata VALUES('current_version','0')"
-                )
-            # Audit the fully upgraded database (including a newly
-            # initialized root version) before making any part durable.
-            self.verify_integrity()
+                elif count > 0 and initial_state is not None:
+                    # Reopening an existing database must not silently discard
+                    # a caller's proposed initial state.
+                    pass
 
-            self._db.execute("COMMIT")
+                if count > 0 or initial_state is not None:
+                    self.verify_integrity()
         except BaseException:
-            # A rollback failure must not prevent handle cleanup. Closing an
-            # active SQLite connection also causes SQLite to roll back any
-            # still-open transaction.
-            try:
-                if self._db.in_transaction:
-                    self._db.execute("ROLLBACK")
-            except BaseException:
-                pass
-            try:
-                self._db.close()
-            except BaseException:
-                pass
-            raise
-
-        # Journal mode is persistent database state, not part of the schema
-        # migration. Change it only after the atomic upgrade has committed.
-        # If post-commit connection setup fails, the migration remains committed,
-        # but the incomplete constructor must still release its SQLite handle.
-        try:
-            # Two constructors can both commit their serialized migrations and
-            # then race while changing the persistent journal mode. Retry only
-            # SQLITE_BUSY/SQLITE_LOCKED; numeric result codes are authoritative
-            # when available, and message matching is a compatibility fallback.
-            # The Python retry deadline bounds retries/sleeps, not an in-flight
-            # SQLite call: the connection's 30-second busy timeout can let the
-            # final call overrun that deadline. This is a bounded best-effort
-            # retry window, not a strict 30-second total constructor SLA.
-            deadline = time.monotonic() + _WAL_MODE_RETRY_TIMEOUT_SECONDS
-            while True:
+            if self._db is not None:
                 try:
-                    self._db.execute("PRAGMA journal_mode=WAL")
-                    break
-                except sqlite3.OperationalError as exc:
-                    remaining = deadline - time.monotonic()
-                    if not _is_sqlite_lock_error(exc) or remaining <= 0.0:
-                        raise
-                    time.sleep(min(_WAL_MODE_RETRY_SLEEP_SECONDS, remaining))
-            self._db.execute("PRAGMA synchronous=FULL")
-        except BaseException:
-            try:
-                self._db.close()
-            except BaseException:
-                pass
+                    self._db.close()
+                except BaseException:
+                    pass
             raise
 
     def _migrate_sequential_identifier_keys(self):
-        """Backfill canonical replay keys inside the constructor transaction.
-
-        This method intentionally owns no transaction boundary: all schema,
-        data, and metadata migrations must commit or roll back together.
-        Historical raw identifiers remain unchanged for auditability.
-        """
-        if not self._db.in_transaction:
-            raise RuntimeError(
-                "sequential identifier migration requires the outer migration transaction"
-            )
+        """Backfill canonical replay keys inside the schema transaction."""
         migrations = (
-            (
-                "sequential_rounds",
-                "validation_source_id",
-                "validation_source_key",
-                "idx_sequential_rounds_source_key",
-                "validation source",
-            ),
-            (
-                "sequential_units",
-                "unit_id",
-                "unit_key",
-                "idx_sequential_units_unit_key",
-                "sampling unit",
-            ),
+            ("sequential_rounds", "validation_source_id", "validation_source_key",
+             "idx_sequential_rounds_source_key", "validation source", "round_index"),
+            ("sequential_units", "unit_id", "unit_key",
+             "idx_sequential_units_unit_key", "sampling unit", "unit_id"),
         )
-        for table, raw_column, key_column, index_name, label in migrations:
-            columns = {
-                row[1] for row in self._db.execute(f"PRAGMA table_info({table})")
-            }
-            if key_column not in columns:
-                self._db.execute(
-                    f"ALTER TABLE {table} ADD COLUMN {key_column} TEXT"
-                )
-
-            seen = {}
-            updates = []
+        for table, raw_column, key_column, index_name, label, primary_key in migrations:
+            self._db.execute(
+                f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {key_column} TEXT"
+            )
             rows = self._db.execute(
-                f"SELECT rowid,{raw_column},{key_column} FROM {table} ORDER BY rowid"
+                f"SELECT {primary_key},{raw_column},{key_column} FROM {table} ORDER BY {primary_key}"
             ).fetchall()
-            for rowid, raw_value, stored_key in rows:
+            seen = {}
+            for row_id, raw_value, stored_key in rows:
                 try:
                     canonical = _canonical_sequential_identifier(raw_value, label)
                 except ValueError as exc:
                     raise RuntimeError(
                         f"legacy {label} identifier is invalid; refusing migration"
                     ) from exc
-                previous = seen.get(canonical)
-                if previous is not None:
+                if canonical in seen:
                     raise RuntimeError(
                         f"legacy {label} canonical identifier collision: "
-                        f"{previous!r} and {raw_value!r}"
+                        f"{seen[canonical]!r} and {raw_value!r}"
                     )
                 seen[canonical] = raw_value
                 if stored_key is not None and stored_key != canonical:
                     raise RuntimeError(
                         f"stored canonical {label} key does not match its historical identifier"
                     )
-                updates.append((canonical, rowid))
-
-            self._db.executemany(
-                f"UPDATE {table} SET {key_column}=? WHERE rowid=?",
-                updates,
-            )
+                self._db.execute(
+                    f"UPDATE {table} SET {key_column}=%s WHERE {primary_key}=%s",
+                    (canonical, row_id),
+                )
             self._db.execute(
-                f"CREATE UNIQUE INDEX IF NOT EXISTS {index_name} "
-                f"ON {table}({key_column})"
+                f"CREATE UNIQUE INDEX IF NOT EXISTS {index_name} ON {table}({key_column})"
             )
         self._verify_sequential_identifier_indexes()
 
     def _verify_sequential_identifier_indexes(self):
-        """Require the canonical replay indexes to have their exact SQLite definition."""
+        """Require full, valid, unique single-column btree replay indexes."""
         for table, key_column, index_name in (
-            (
-                "sequential_rounds",
-                "validation_source_key",
-                "idx_sequential_rounds_source_key",
-            ),
-            (
-                "sequential_units",
-                "unit_key",
-                "idx_sequential_units_unit_key",
-            ),
+            ("sequential_rounds", "validation_source_key", "idx_sequential_rounds_source_key"),
+            ("sequential_units", "unit_key", "idx_sequential_units_unit_key"),
         ):
-            quoted_table = '"' + table.replace('"', '""') + '"'
-            listed = self._db.execute(
-                f"PRAGMA index_list({quoted_table})"
-            ).fetchall()
-            matches = [row for row in listed if row[1] == index_name]
-            if len(matches) != 1:
-                raise RuntimeError(
-                    f"canonical replay index {index_name} is missing or ambiguous"
-                )
-            index = matches[0]
-            # index_list: seq, name, unique, origin, partial
-            if index[2] != 1 or index[3] != "c" or index[4] != 0:
-                raise RuntimeError(
-                    f"canonical replay index {index_name} must be a full, "
-                    "unique, explicitly-created index"
-                )
-
-            schema_row = self._db.execute(
-                "SELECT type,tbl_name,sql FROM sqlite_master WHERE name=?",
-                (index_name,),
+            row = self._db.execute(
+                """
+                SELECT i.indisunique, i.indisvalid, i.indpred IS NULL,
+                       i.indexprs IS NULL, i.indnkeyatts, i.indnatts,
+                       pg_get_indexdef(i.indexrelid)
+                FROM pg_catalog.pg_class AS idx
+                JOIN pg_catalog.pg_index AS i ON i.indexrelid=idx.oid
+                JOIN pg_catalog.pg_class AS tbl ON tbl.oid=i.indrelid
+                JOIN pg_catalog.pg_namespace AS ns ON ns.oid=idx.relnamespace
+                WHERE ns.nspname=current_schema()
+                  AND idx.relname=%s AND tbl.relname=%s
+                """,
+                (index_name, table),
             ).fetchone()
+            if row is None:
+                raise RuntimeError(f"canonical replay index {index_name} is missing")
+            unique, valid, full, no_expression, key_columns, all_columns, definition = row
+            expected_suffix = f"using btree ({key_column})"
             if (
-                schema_row is None
-                or schema_row[0] != "index"
-                or schema_row[1] != table
-                or not isinstance(schema_row[2], str)
+                not unique or not valid or not full or not no_expression
+                or key_columns != 1 or all_columns != 1
+                or not str(definition).lower().endswith(expected_suffix)
             ):
                 raise RuntimeError(
-                    f"canonical replay index {index_name} has invalid schema ownership"
-                )
-
-            quoted_index = '"' + index_name.replace('"', '""') + '"'
-            xinfo = self._db.execute(
-                f"PRAGMA index_xinfo({quoted_index})"
-            ).fetchall()
-            key_parts = [row for row in xinfo if row[5] == 1]
-            if len(key_parts) != 1:
-                raise RuntimeError(
-                    f"canonical replay index {index_name} must index exactly one column"
-                )
-            part = key_parts[0]
-            # index_xinfo: seqno, cid, name, desc, coll, key
-            if (
-                part[1] < 0
-                or part[2] != key_column
-                or part[3] != 0
-                or part[4].upper() != "BINARY"
-            ):
-                raise RuntimeError(
-                    f"canonical replay index {index_name} has an unexpected "
-                    "column, expression, sort order, or collation"
+                    f"canonical replay index {index_name} must be a full, valid, "
+                    "unique, single-column btree index"
                 )
 
     def _verify_sequential_identifier_keys(self):
@@ -409,7 +320,7 @@ class SQLiteKnowledgeStore:
         if stored is None and values:
             value = next(iter(values))
             self._db.execute(
-                "INSERT INTO metadata(key,value) VALUES('sequential_familywise_alpha',?)",
+                "INSERT INTO metadata(key,value) VALUES('sequential_familywise_alpha',%s)",
                 (repr(value),),
             )
             stored = (repr(value),)
@@ -444,7 +355,7 @@ class SQLiteKnowledgeStore:
             value = next(iter(values))
             self._validate_digest(value, "stored evaluator_digest")
             self._db.execute(
-                "INSERT INTO metadata(key,value) VALUES('sequential_evaluator_digest',?)",
+                "INSERT INTO metadata(key,value) VALUES('sequential_evaluator_digest',%s)",
                 (value,),
             )
             stored = (value,)
@@ -462,10 +373,10 @@ class SQLiteKnowledgeStore:
     def _insert_initial(self,state):
         payload=_canonical(dict(state))
         self._check_payload_size(payload)
-        self._db.execute("BEGIN IMMEDIATE")
+        self._db.execute("BEGIN")
         try:
-            self._db.execute("INSERT INTO versions VALUES(0,NULL,?,?,?)",("initial",payload,_checksum(payload)))
-            self._db.execute("INSERT OR REPLACE INTO metadata VALUES('current_version','0')")
+            self._db.execute("INSERT INTO versions VALUES(0,NULL,%s,%s,%s)",("initial",payload,_checksum(payload)))
+            self._db.execute("INSERT INTO metadata(key,value) VALUES('current_version','0') ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value")
             self._db.execute("COMMIT")
         except BaseException:
             self._db.execute("ROLLBACK"); raise
@@ -475,7 +386,7 @@ class SQLiteKnowledgeStore:
         row=self._db.execute("SELECT value FROM metadata WHERE key='current_version'").fetchone()
         if row is None: raise RuntimeError("current version metadata is missing")
         version=int(row[0])
-        item=self._db.execute("SELECT parent_version,change_id,state_json,checksum FROM versions WHERE version=?",(version,)).fetchone()
+        item=self._db.execute("SELECT parent_version,change_id,state_json,checksum FROM versions WHERE version=%s",(version,)).fetchone()
         if item is None: raise RuntimeError("current version metadata points to a missing version")
         parent,change_id,payload,digest=item
         if _checksum(payload)!=digest: raise RuntimeError(f"checksum mismatch for version {version}")
@@ -500,7 +411,7 @@ class SQLiteKnowledgeStore:
         retention_weight: float = 1.0,
         retention_budget: float = float("inf"),
     ):
-        """Build and persist a derived patch inside one SQLite transaction."""
+        """Build and persist a derived patch inside one PostgreSQL transaction."""
         validate_candidate_evaluation_decision(
             evaluation,
             retention_weight=retention_weight,
@@ -514,10 +425,10 @@ class SQLiteKnowledgeStore:
             isinstance(expected_version, bool) or not isinstance(expected_version, int) or expected_version < 0
         ):
             raise ValueError("expected_version must be a non-negative integer or None")
-        self._db.execute("BEGIN IMMEDIATE")
+        self._db.execute("BEGIN")
         try:
             row = self._db.execute(
-                "SELECT value FROM metadata WHERE key='current_version'"
+                "SELECT value FROM metadata WHERE key='current_version' FOR UPDATE"
             ).fetchone()
             if row is None:
                 raise RuntimeError("current version metadata is missing")
@@ -531,14 +442,14 @@ class SQLiteKnowledgeStore:
 
             candidate_id = evaluation.candidate.candidate_id
             duplicate = self._db.execute(
-                "SELECT 1 FROM versions WHERE change_id=? AND version<>0 LIMIT 1",
+                "SELECT 1 FROM versions WHERE change_id=%s AND version<>0 LIMIT 1",
                 (candidate_id,),
             ).fetchone()
             if duplicate is not None:
                 raise ValueError(f"candidate {candidate_id!r} has already been committed")
 
             state_row = self._db.execute(
-                "SELECT state_json,checksum FROM versions WHERE version=?",
+                "SELECT state_json,checksum FROM versions WHERE version=%s",
                 (current,),
             ).fetchone()
             if state_row is None:
@@ -562,11 +473,11 @@ class SQLiteKnowledgeStore:
             payload = _canonical(state)
             self._check_payload_size(payload)
             self._db.execute(
-                "INSERT INTO versions VALUES(?,?,?,?,?)",
+                "INSERT INTO versions VALUES(%s,%s,%s,%s,%s)",
                 (next_version, current, candidate_id, payload, _checksum(payload)),
             )
             self._db.execute(
-                "UPDATE metadata SET value=? WHERE key='current_version'",
+                "UPDATE metadata SET value=%s WHERE key='current_version'",
                 (str(next_version),),
             )
             self._db.execute("COMMIT")
@@ -800,10 +711,10 @@ class SQLiteKnowledgeStore:
         validation_source_id = self._validate_source_id(validation_source_id)
         if isinstance(expected_version, bool) or not isinstance(expected_version, int) or expected_version < 0:
             raise ValueError("expected_version must be a non-negative integer")
-        self._db.execute("BEGIN IMMEDIATE")
+        self._db.execute("BEGIN")
         try:
             current_row = self._db.execute(
-                "SELECT value FROM metadata WHERE key='current_version'"
+                "SELECT value FROM metadata WHERE key='current_version' FOR UPDATE"
             ).fetchone()
             if current_row is None or int(current_row[0]) != expected_version:
                 from .store import ConcurrentKnowledgeUpdate
@@ -813,7 +724,7 @@ class SQLiteKnowledgeStore:
             ).fetchone()
             if frozen_evaluator is None:
                 self._db.execute(
-                    "INSERT INTO metadata(key,value) VALUES('sequential_evaluator_digest',?)",
+                    "INSERT INTO metadata(key,value) VALUES('sequential_evaluator_digest',%s)",
                     (evaluator_digest,),
                 )
             elif frozen_evaluator[0] != evaluator_digest:
@@ -825,7 +736,7 @@ class SQLiteKnowledgeStore:
             ).fetchone()
             if frozen_config is None:
                 self._db.execute(
-                    "INSERT INTO metadata(key,value) VALUES('sequential_engine_config_digest',?)",
+                    "INSERT INTO metadata(key,value) VALUES('sequential_engine_config_digest',%s)",
                     (engine_config_digest,),
                 )
             elif frozen_config[0] != engine_config_digest:
@@ -833,7 +744,7 @@ class SQLiteKnowledgeStore:
                     "engine_config_digest differs from the immutable sequential configuration"
                 )
             used_source = self._db.execute(
-                "SELECT 1 FROM sequential_rounds WHERE validation_source_key=?",
+                "SELECT 1 FROM sequential_rounds WHERE validation_source_key=%s",
                 (validation_source_id,),
             ).fetchone()
             if used_source is not None:
@@ -842,7 +753,7 @@ class SQLiteKnowledgeStore:
                 """INSERT INTO sequential_rounds
                    (candidate_digest,evaluator_digest,validation_source_id,
                     validation_source_key,expected_version,protocol_version,status)
-                   VALUES(?,?,?,?,?,1,'reserved')""",
+                   VALUES(%s,%s,%s,%s,%s,1,'reserved') RETURNING round_index""",
                 (
                     candidate_digest,
                     evaluator_digest,
@@ -851,14 +762,14 @@ class SQLiteKnowledgeStore:
                     expected_version,
                 ),
             )
-            round_index = int(cursor.lastrowid)
-            self._db.executemany(
-                "INSERT INTO metadata(key,value) VALUES(?,?)",
-                (
-                    (f"sequential_decision_config:{round_index}", decision_config_digest),
-                    (f"sequential_decision_config_payload:{round_index}", decision_config_payload),
-                ),
-            )
+            round_index = int(cursor.fetchone()[0])
+            for key, value in (
+                (f"sequential_decision_config:{round_index}", decision_config_digest),
+                (f"sequential_decision_config_payload:{round_index}", decision_config_payload),
+            ):
+                self._db.execute(
+                    "INSERT INTO metadata(key,value) VALUES(%s,%s)", (key, value)
+                )
             # The complete validation-unit manifest is consumed in the same
             # durable transaction as the source and round reservation. A crash
             # after this point cannot make these units available to another round.
@@ -891,7 +802,7 @@ class SQLiteKnowledgeStore:
             raise ValueError("familywise_alpha must be between zero and one")
         round_alpha = 6.0 * alpha / (math.pi ** 2 * round_index ** 2)
         per_claim_alpha = round_alpha / 2.0
-        self._db.execute("BEGIN IMMEDIATE")
+        self._db.execute("BEGIN")
         try:
             family_row = self._db.execute(
                 "SELECT value FROM metadata WHERE key='sequential_familywise_alpha'"
@@ -909,7 +820,7 @@ class SQLiteKnowledgeStore:
                         "familywise_alpha differs from the immutable sequential family alpha"
                     )
                 self._db.execute(
-                    "INSERT INTO metadata(key,value) VALUES('sequential_familywise_alpha',?)",
+                    "INSERT INTO metadata(key,value) VALUES('sequential_familywise_alpha',%s)",
                     (repr(alpha),),
                 )
             elif float(family_row[0]) != alpha:
@@ -918,8 +829,8 @@ class SQLiteKnowledgeStore:
                 )
             cursor = self._db.execute(
                 """UPDATE sequential_rounds
-                   SET familywise_alpha=?, per_claim_alpha=?
-                   WHERE round_index=? AND status='reserved'
+                   SET familywise_alpha=%s, per_claim_alpha=%s
+                   WHERE round_index=%s AND status='reserved'
                      AND familywise_alpha IS NULL AND per_claim_alpha IS NULL""",
                 (alpha, per_claim_alpha, round_index),
             )
@@ -940,18 +851,19 @@ class SQLiteKnowledgeStore:
         rows = self._validated_unit_rows(round_index, sample_units)
         for unit_id, _round_index, _role in rows:
             used = self._db.execute(
-                "SELECT 1 FROM sequential_units WHERE unit_key=?",
+                "SELECT 1 FROM sequential_units WHERE unit_key=%s",
                 (unit_id,),
             ).fetchone()
             if used is not None:
                 raise ValueError(f"sampling unit {unit_id!r} has already been consumed")
         if rows:
-            self._db.executemany(
-                """INSERT INTO sequential_units(unit_id,unit_key,round_index,role)
-                   VALUES(?,?,?,?)""",
-                [(unit_id, unit_id, round_index, role)
-                 for unit_id, round_index, role in rows],
-            )
+            with self._db.cursor() as cursor:
+                cursor.executemany(
+                    """INSERT INTO sequential_units(unit_id,unit_key,round_index,role)
+                       VALUES(%s,%s,%s,%s)""",
+                    [(unit_id, unit_id, round_index, role)
+                     for unit_id, round_index, role in rows],
+                )
 
     def _verify_reserved_units(self, round_index, sample_units):
         expected = {
@@ -961,7 +873,7 @@ class SQLiteKnowledgeStore:
         actual = {
             (row[0], row[1])
             for row in self._db.execute(
-                "SELECT unit_id,role FROM sequential_units WHERE round_index=?",
+                "SELECT unit_id,role FROM sequential_units WHERE round_index=%s",
                 (round_index,),
             )
         }
@@ -973,7 +885,7 @@ class SQLiteKnowledgeStore:
             row[0]: row[1]
             for row in self._db.execute(
                 "SELECT role,COUNT(*) FROM sequential_units "
-                "WHERE round_index=? GROUP BY role",
+                "WHERE round_index=%s GROUP BY role",
                 (round_index,),
             )
         }
@@ -982,10 +894,10 @@ class SQLiteKnowledgeStore:
         """Consume a reserved round and its source even when no commit occurs."""
         if isinstance(round_index, bool) or not isinstance(round_index, int) or round_index < 1:
             raise ValueError("round_index must be a positive integer")
-        self._db.execute("BEGIN IMMEDIATE")
+        self._db.execute("BEGIN")
         try:
             row = self._db.execute(
-                "SELECT status FROM sequential_rounds WHERE round_index=?",
+                "SELECT status FROM sequential_rounds WHERE round_index=%s FOR UPDATE",
                 (round_index,),
             ).fetchone()
             if row is None or row[0] != "reserved":
@@ -993,7 +905,7 @@ class SQLiteKnowledgeStore:
             if sample_units:
                 self._verify_reserved_units(round_index, sample_units)
             self._db.execute(
-                "UPDATE sequential_rounds SET status='abstained' WHERE round_index=?",
+                "UPDATE sequential_rounds SET status='abstained' WHERE round_index=%s",
                 (round_index,),
             )
             self._db.execute("COMMIT")
@@ -1037,11 +949,11 @@ class SQLiteKnowledgeStore:
             raise ValueError("evaluation candidate does not match the frozen candidate digest")
         if isinstance(round_index, bool) or not isinstance(round_index, int) or round_index < 1:
             raise ValueError("round_index must be a positive integer")
-        self._db.execute("BEGIN IMMEDIATE")
+        self._db.execute("BEGIN")
         try:
             round_row = self._db.execute(
                 """SELECT candidate_digest,expected_version,status,per_claim_alpha,evaluator_digest
-                   FROM sequential_rounds WHERE round_index=?""",
+                   FROM sequential_rounds WHERE round_index=%s FOR UPDATE""",
                 (round_index,),
             ).fetchone()
             if round_row is None or round_row[2] != "reserved":
@@ -1060,8 +972,8 @@ class SQLiteKnowledgeStore:
             decision_config_record = self._db.execute(
                 """SELECT digest.value,payload.value
                    FROM metadata AS digest
-                   JOIN metadata AS payload ON payload.key=?
-                   WHERE digest.key=?""",
+                   JOIN metadata AS payload ON payload.key=%s
+                   WHERE digest.key=%s""",
                 (
                     f"sequential_decision_config_payload:{round_index}",
                     f"sequential_decision_config:{round_index}",
@@ -1121,19 +1033,19 @@ class SQLiteKnowledgeStore:
                 )
             expected_version = int(round_row[1])
             current_row = self._db.execute(
-                "SELECT value FROM metadata WHERE key='current_version'"
+                "SELECT value FROM metadata WHERE key='current_version' FOR UPDATE"
             ).fetchone()
             if current_row is None or int(current_row[0]) != expected_version:
                 raise ConcurrentKnowledgeUpdate("knowledge changed during sequential validation")
             candidate_id = evaluation.candidate.candidate_id
             duplicate = self._db.execute(
-                "SELECT 1 FROM versions WHERE change_id=? AND version<>0 LIMIT 1",
+                "SELECT 1 FROM versions WHERE change_id=%s AND version<>0 LIMIT 1",
                 (candidate_id,),
             ).fetchone()
             if duplicate is not None:
                 raise ValueError(f"candidate {candidate_id!r} has already been committed")
             state_row = self._db.execute(
-                "SELECT state_json,checksum FROM versions WHERE version=?",
+                "SELECT state_json,checksum FROM versions WHERE version=%s",
                 (expected_version,),
             ).fetchone()
             if state_row is None:
@@ -1156,16 +1068,16 @@ class SQLiteKnowledgeStore:
             payload = _canonical(state)
             self._check_payload_size(payload)
             self._db.execute(
-                "INSERT INTO versions VALUES(?,?,?,?,?)",
+                "INSERT INTO versions VALUES(%s,%s,%s,%s,%s)",
                 (next_version, expected_version, candidate_id, payload, _checksum(payload)),
             )
             self._db.execute(
-                "UPDATE metadata SET value=? WHERE key='current_version'",
+                "UPDATE metadata SET value=%s WHERE key='current_version'",
                 (str(next_version),),
             )
             self._db.execute(
                 """UPDATE sequential_rounds
-                   SET status='committed',committed_version=? WHERE round_index=?""",
+                   SET status='committed',committed_version=%s WHERE round_index=%s""",
                 (next_version, round_index),
             )
             self._db.execute("COMMIT")
@@ -1204,16 +1116,17 @@ class SQLiteKnowledgeStore:
     def rollback(self,version:int):
         if isinstance(version, bool) or not isinstance(version, int) or version < 0:
             raise ValueError("version must be a non-negative integer")
-        self._db.execute("BEGIN IMMEDIATE")
+        self._db.execute("BEGIN")
         try:
-            row=self._db.execute("SELECT state_json,checksum FROM versions WHERE version=?",(version,)).fetchone()
+            self._db.execute("SELECT value FROM metadata WHERE key='current_version' FOR UPDATE")
+            row=self._db.execute("SELECT state_json,checksum FROM versions WHERE version=%s",(version,)).fetchone()
             if row is None: raise ValueError("unknown knowledge version")
             payload,digest=row
             if _checksum(payload)!=digest: raise RuntimeError(f"checksum mismatch for version {version}")
             self._check_payload_size(payload)
             state=json.loads(payload)
             if not isinstance(state,dict): raise RuntimeError(f"state for version {version} is not a JSON object")
-            self._db.execute("UPDATE metadata SET value=? WHERE key='current_version'",(str(version),))
+            self._db.execute("UPDATE metadata SET value=%s WHERE key='current_version'",(str(version),))
             self._db.execute("COMMIT")
         except BaseException:
             self._db.execute("ROLLBACK")
@@ -1271,7 +1184,7 @@ class SQLiteKnowledgeStore:
         if frozen_evaluator is not None:
             self._validate_digest(frozen_evaluator, "stored evaluator_digest")
             mismatch = self._db.execute(
-                "SELECT 1 FROM sequential_rounds WHERE evaluator_digest<>? LIMIT 1",
+                "SELECT 1 FROM sequential_rounds WHERE evaluator_digest<>%s LIMIT 1",
                 (frozen_evaluator,),
             ).fetchone()
             if mismatch is not None:
@@ -1291,10 +1204,10 @@ class SQLiteKnowledgeStore:
             digest_key = f"sequential_decision_config:{round_index}"
             payload_key = f"sequential_decision_config_payload:{round_index}"
             digest_row = self._db.execute(
-                "SELECT value FROM metadata WHERE key=?", (digest_key,)
+                "SELECT value FROM metadata WHERE key=%s", (digest_key,)
             ).fetchone()
             payload_row = self._db.execute(
-                "SELECT value FROM metadata WHERE key=?", (payload_key,)
+                "SELECT value FROM metadata WHERE key=%s", (payload_key,)
             ).fetchone()
             if protocol_version == 0:
                 if digest_row is not None or payload_row is not None:
@@ -1332,7 +1245,7 @@ class SQLiteKnowledgeStore:
                 if family_alpha is None or committed_version not in known:
                     raise RuntimeError(f"committed sequential round {round_index} has no valid commit")
                 version_row = self._db.execute(
-                    "SELECT parent_version FROM versions WHERE version=?", (committed_version,)
+                    "SELECT parent_version FROM versions WHERE version=%s", (committed_version,)
                 ).fetchone()
                 if version_row is None or version_row[0] != expected_version:
                     raise RuntimeError(f"sequential round {round_index} commit/version mismatch")
@@ -1348,17 +1261,48 @@ class SQLiteKnowledgeStore:
             raise RuntimeError("sequential decision configuration metadata has orphaned or malformed records")
         return True
 
-    def backup(self,destination:str|Path):
-        destination=Path(destination)
-        if destination.resolve()==Path(self.path).resolve():
-            raise ValueError("backup destination must differ from the live database")
-        destination.parent.mkdir(parents=True,exist_ok=True)
-        target=sqlite3.connect(str(destination))
-        try: self._db.backup(target)
-        finally: target.close()
 
-    def close(self): self._db.close()
-    def __enter__(self): return self
-    def __exit__(self,*_): self.close()
+    def backup(self, destination: str | Path):
+        """Create a PostgreSQL custom-format backup with pg_dump.
 
-__all__=["SQLiteKnowledgeStore"]
+        The password is passed through the child process environment rather
+        than command-line arguments. Install the PostgreSQL client tools and
+        keep the destination on encrypted storage.
+        """
+        from psycopg.conninfo import conninfo_to_dict, make_conninfo
+
+        destination = Path(destination)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        parameters = conninfo_to_dict(self.conninfo)
+        password = parameters.pop("password", None)
+        env = os.environ.copy()
+        if password is not None:
+            env["PGPASSWORD"] = password
+        safe_conninfo = make_conninfo(**parameters)
+        command = [
+            "pg_dump", "--format=custom", "--no-owner", "--no-privileges",
+            "--file", str(destination), "--dbname", safe_conninfo,
+        ]
+        if self.schema is not None:
+            command.extend(["--schema", self.schema])
+        result = subprocess.run(
+            command, capture_output=True, text=True, check=False, env=env,
+        )
+        if result.returncode != 0:
+            destination.unlink(missing_ok=True)
+            raise RuntimeError(
+                "pg_dump failed; verify PostgreSQL client tools, privileges, and connection"
+            )
+        return destination
+
+    def close(self):
+        self._db.close()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        self.close()
+
+
+__all__ = ["PostgresKnowledgeStore"]

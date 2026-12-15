@@ -1,3 +1,5 @@
+> **Historical test record:** The SQLite persistence tests below describe a retired backend and do not establish current PostgreSQL guarantees. The current integration-test contract is in [PostgreSQL LKR storage](../architecture/LKR_POSTGRESQL_STORAGE.md) and the `RID PostgreSQL LKR Integration` workflow. These results are retained only as historical engineering evidence.
+
 # RID SQLite persistence stress-test record
 
 **Status:** test coverage added; not a production-readiness certification.

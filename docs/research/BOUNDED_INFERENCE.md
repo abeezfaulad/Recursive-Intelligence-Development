@@ -115,7 +115,7 @@ independence assumptions.
 The standalone alpha-spending helper remains useful for calculating one
 round's bounds. Repeated adaptive commits should instead use
 RIDFramework.evaluate_and_apply_sequential with a persistent
-SQLiteKnowledgeStore. The engine reserves a unique source and round, persists
+PostgresKnowledgeStore. The engine reserves a unique source and round, persists
 the alpha allocation before validation, records sampling-unit IDs, and commits
 the knowledge version and round ledger atomically. This local enforcement
 does not prove sample independence, holdout freshness, range validity, or

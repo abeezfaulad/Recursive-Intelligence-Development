@@ -1,6 +1,6 @@
-# Sequential SQLite reservation protocol
+# Sequential PostgreSQL reservation protocol
 
-The low-level `SQLiteKnowledgeStore.reserve_sequential_round(...)` API requires
+The low-level `PostgresKnowledgeStore.reserve_sequential_round(...)` API requires
 an explicit `decision_config` mapping for every new reservation. The
 `RIDFramework.evaluate_and_apply_sequential(...)` orchestration path builds
 this mapping from its frozen configuration.
@@ -41,10 +41,10 @@ decision configuration. All new reservations use protocol v1.
 
 Source IDs and sampling-unit IDs use the same replay identity:
 Unicode NFC normalization, trimming surrounding whitespace, then Unicode
-case-folding. The SQLite ledger stores this identity in dedicated unique-key
+case-folding. The PostgreSQL ledger stores this identity in dedicated unique-key
 columns while retaining each historical raw identifier unchanged.
 
-On upgrade, the store backfills those keys in one SQLite transaction. It
+On upgrade, the store backfills those keys in one PostgreSQL schema transaction. It
 checks the complete legacy source and unit populations before committing the
 unique indexes. If two historical values collapse to the same canonical
 identity (including case-only or composed/decomposed Unicode variants), the
@@ -59,7 +59,7 @@ spelling. Integrity verification also recomputes every stored key from its
 preserved raw identifier and rejects missing or inconsistent keys.
 
 These checks detect missing, malformed, or accidentally mismatched metadata.
-SQLite metadata and SHA-256 values are not an external trust anchor: a party
+PostgreSQL metadata and SHA-256 values are not an external trust anchor: a party
 able to maliciously rewrite the database can rewrite both the payload and its
 digest. This mechanism does not authenticate evaluator code, data provenance,
 or sampling independence.

@@ -14,7 +14,7 @@ from rid import (
     RIDFramework,
     RIDPipeline,
     Hypothesis,
-    SQLiteKnowledgeStore,
+    PostgresKnowledgeStore,
     compute_flis,
     compute_flis_v2,
     create_model,
@@ -30,7 +30,7 @@ The following remain outside the 2.x compatibility guarantee unless separately d
 - specialist implementation internals and private module paths;
 - benchmark-only adapters, synthetic episode runners, and experiment result schemas;
 - the structural ridge learner adapter, which is a synthetic integration fixture;
-- internal SQLite schema, model checkpoints, and serialized research state;
+- internal PostgreSQL schema, model checkpoints, and serialized research state;
 - Rust and TypeScript FLIS kernel packages, which are prototypes and not full five-module language ports.
 
 The legacy `RIDStructure` / `StructuralIntervention` representation and benchmark `StructuralGraph` / multi-operation intervention representation are distinct. They are not interchangeable.
@@ -63,7 +63,7 @@ PyTorch is optional in V2. The planned PyTorch-independent V3 architecture is a 
 
 ## Persistence and upgrade safety
 
-The public classes and methods in `rid.api.__all__` are supported. The internal SQLite schema and experimental model-state formats are not promised as cross-major-version interchange formats. Users must back up and verify persisted stores before upgrading. Automatic migration of arbitrary V1 databases or research checkpoints is not promised.
+The public classes and methods in `rid.api.__all__` are supported. The internal PostgreSQL schema and experimental model-state formats are not promised as cross-major-version interchange formats. Users must back up and verify persisted stores before upgrading. Automatic migration of arbitrary V1 databases or research checkpoints is not promised.
 
 ## Versioning
 
