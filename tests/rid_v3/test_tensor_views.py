@@ -107,3 +107,12 @@ def test_view_retains_engine_memory_reservation_without_double_charging():
     del view
     gc.collect()
     assert engine.memory_snapshot()["persistent"] == 0
+
+
+def test_contiguity_metadata_distinguishes_owning_and_strided_views():
+    source = Tensor.from_flat(range(1, 7), (2, 3))
+    assert source.is_contiguous
+    assert permute_view(source, (1, 0)).is_contiguous is False
+    assert source[:, 1:].is_contiguous is False
+    assert source[:, :].is_contiguous
+    assert Tensor.from_flat([], (0, 3)).is_contiguous
