@@ -88,7 +88,7 @@ def test_shape_operations_preserve_engine_ownership_and_gradient_contract():
     result = permute(reshape(source, (3, 2)), (1, 0))
     assert result.engine is engine
     assert result.requires_grad
-    result.backward(Tensor.from_flat([1, 2, 3, 4, 5, 6], (2, 3)))
+    result.backward(engine.tensor([1, 2, 3, 4, 5, 6], (2, 3)))
     assert source.grad.to_flat_list() == [1, 2, 3, 4, 5, 6]
 
 
