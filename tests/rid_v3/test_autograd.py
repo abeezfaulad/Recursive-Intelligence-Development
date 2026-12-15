@@ -571,3 +571,30 @@ def test_forward_mode_jvp_linear_algebra_directional_checks(operation_name):
     plus, minus = evaluate(1.0, step), evaluate(-1.0, step)
     numerical = [(x - y) / (2 * step) for x, y in zip(plus, minus, strict=True)]
     assert analytic == pytest.approx(numerical, rel=2e-6, abs=2e-7)
+
+
+
+def test_forward_mode_jvp_for_reshape_permute_slice_and_gather():
+    from prototypes.rid_v3.autograd import jvp
+    from prototypes.rid_v3.ops import gather, permute, slice_tensor
+
+    x = Tensor.from_flat([1.0, 2.0, 3.0, 4.0, 5.0, 6.0], (2, 3), requires_grad=True)
+    dx = Tensor.from_flat([0.1, 0.2, 0.3, 0.4, 0.5, 0.6], (2, 3))
+
+    y = gather(slice_tensor(permute(x, (1, 0)), (slice(None), slice(0, 2))),
+               [1, 0], axis=0)
+    dy = jvp(y, (x,), (dx,))
+    assert dy.shape == y.shape
+    assert dy.to_flat_list() == pytest.approx([0.5, 0.2, 0.6, 0.3])
+
+
+def test_forward_mode_jvp_for_read_only_views_and_broadcast():
+    from prototypes.rid_v3.autograd import jvp
+    from prototypes.rid_v3.ops import broadcast_to_view, permute_view, slice_view
+
+    x = Tensor.from_flat([1.0, 2.0, 3.0, 4.0], (2, 2), requires_grad=True)
+    dx = Tensor.from_flat([0.1, 0.2, 0.3, 0.4], (2, 2))
+    view = broadcast_to_view(slice_view(permute_view(x, (1, 0)), (slice(None), 0)), (3, 2))
+    tangent = jvp(view, (x,), (dx,))
+    assert tangent.shape == (3, 2)
+    assert tangent.to_flat_list() == pytest.approx([0.1, 0.3, 0.1, 0.3, 0.1, 0.3])
