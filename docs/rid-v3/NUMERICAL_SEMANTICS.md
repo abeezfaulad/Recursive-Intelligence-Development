@@ -72,9 +72,9 @@ Reverse-mode differentiation records vector-Jacobian products for add, subtract,
 - Forward-mode JVP is implemented as a separate analytic graph traversal for the currently supported elementwise, elementary, reduction, dot/matmul, shape-transform, broadcast, indexing, gather, copy, and read-only-view operations. It does not reuse VJPs or finite differences.
 - `jvp(output, primals, tangents)` accepts equal-length tuples of primal and tangent tensors. Each tangent must match its primal shape and engine. The operation graph must have been recorded through at least one contributing primal with `requires_grad=True`; tangents may also be supplied for non-differentiable constants in that recorded graph. An unrecorded operation graph is rejected.
 - JVP results are returned as a new tensor and do not mutate gradients or consume the reverse-mode graph. The graph's existing reverse-mode lifecycle rules still apply.
-- Higher-order derivatives, custom VJPs, sparse gradients, and gradient checkpointing are unsupported.
+- Higher-order derivatives, custom VJPs, sparse gradients, writable views, in-place mutation, and gradient checkpointing are unsupported.
 
-The implementation is an initial research prototype. Analytic fixtures and finite-difference checks are required before treating each derivative rule as validated.
+The implementation is an initial research prototype. Analytic fixtures, JVP–VJP adjoint-identity checks, and independent finite-difference checks are required before treating each derivative rule as validated. The adjoint identity is a cross-check between independently implemented forward- and reverse-mode paths; it is not a proof of either implementation.
 
 ## 7. Independent verification
 
