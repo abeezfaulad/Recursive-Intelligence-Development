@@ -102,6 +102,9 @@ def _coerce_scalar_with_info(value: object, info: DTypeInfo, *, index: int = 0):
                 f"value {value} at flat index {index} is outside {info.dtype.value} range"
             )
         return value
+    if info.dtype is DType.FLOAT64 and type(value) is float:
+        # Python floats already have the exact RID float64 scalar representation.
+        return value
     if type(value) not in (int, float):
         raise TypeError(f"{info.dtype.value} value at flat index {index} must be a Python int or float")
     try:
