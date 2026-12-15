@@ -109,7 +109,7 @@ class TensorEngine:
 
     def tensor(
         self,
-        values: Iterable[float],
+        values: Iterable[bool | int | float],
         shape: Iterable[int],
         *,
         requires_grad: bool = False,
@@ -538,7 +538,7 @@ class Tensor:
             offset += index * stride
         return self._allocation.storage.read(offset)
 
-    def item(self) -> float:
+    def item(self) -> bool | int | float:
         """Return the value of a rank-zero scalar tensor."""
         if self.rank != 0:
             raise ValueError("item() is only valid for a scalar tensor")
