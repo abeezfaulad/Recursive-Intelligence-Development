@@ -5,7 +5,7 @@ import gc
 import threading
 
 from prototypes.rid_v3.dtype import DType
-from prototypes.rid_v3.tensor import Tensor, TensorEngine
+from prototypes.rid_v3.memory import AllocationCategory\nfrom prototypes.rid_v3.tensor import Tensor, TensorEngine
 
 
 def test_view_keeps_owner_allocation_and_budget_alive_after_base_is_deleted():
