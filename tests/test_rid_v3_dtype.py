@@ -73,3 +73,47 @@ def test_gradients_are_floating_only_and_accumulate_in_float64():
     for dtype in (DType.BOOL, DType.INT32, DType.INT64):
         with pytest.raises(TypeError):
             gradient_dtype(dtype)
+
+
+def test_tensor_owning_storage_uses_selected_dtype_and_width():
+    from prototypes.rid_v3.tensor import Tensor, TensorEngine
+
+    engine = TensorEngine(64)
+    values = Tensor.from_flat([1, 2, 3], (3,), engine=engine, dtype=DType.INT32)
+    assert values.dtype is DType.INT32
+    assert values.to_flat_list() == [1, 2, 3]
+    assert engine.memory_snapshot()["persistent"] == 12
+    copied = values.copy()
+    assert copied.dtype is DType.INT32
+    assert copied.to_flat_list() == [1, 2, 3]
+    assert engine.memory_snapshot()["persistent"] == 24
+
+
+def test_tensor_float32_rounding_and_bool_storage():
+    from prototypes.rid_v3.tensor import Tensor
+
+    floats = Tensor.from_flat([1.0 / 3.0, -0.0], (2,), dtype=DType.FLOAT32)
+    assert floats.dtype is DType.FLOAT32
+    assert floats.to_flat_list()[0] == coerce_scalar(1.0 / 3.0, DType.FLOAT32)
+    assert math.copysign(1.0, floats.to_flat_list()[1]) < 0
+    flags = Tensor.from_flat([True, False, True], (3,), dtype=DType.BOOL)
+    assert flags.dtype is DType.BOOL
+    assert flags.to_flat_list() == [True, False, True]
+
+
+def test_discrete_tensors_cannot_require_gradients():
+    from prototypes.rid_v3.tensor import Tensor
+
+    for dtype, value in ((DType.BOOL, True), (DType.INT32, 1), (DType.INT64, 1)):
+        with pytest.raises(TypeError):
+            Tensor.from_flat([value], (1,), dtype=dtype, requires_grad=True)
+
+
+def test_dtype_memory_limit_uses_physical_width():
+    from prototypes.rid_v3.tensor import Tensor, TensorEngine
+
+    engine = TensorEngine(12)
+    tensor = Tensor.from_flat([1, 2, 3], (3,), engine=engine, dtype=DType.INT32)
+    assert engine.memory_snapshot()["persistent"] == 12
+    with pytest.raises(MemoryError):
+        Tensor.from_flat([1.0, 2.0], (2,), engine=engine, dtype=DType.FLOAT64)
