@@ -495,7 +495,8 @@ def test_forward_mode_jvp_matches_analytic_elementwise_chain_rule():
         for i in range(3)
     ]
     assert tangent.shape == ()
-    assert tangent.item() == pytest.approx(sum(expected), rel=1e-12, abs=1e-12)
+    import math
+    assert tangent.item() == pytest.approx(math.fsum(expected), rel=1e-12, abs=1e-12)
 
 
 def test_forward_mode_jvp_matches_directional_finite_difference():
