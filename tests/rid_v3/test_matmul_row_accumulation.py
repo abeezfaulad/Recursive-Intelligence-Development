@@ -56,7 +56,7 @@ def test_strided_matmul_fallback_preserves_logical_results():
 
     expected = []
     for row in range(2):
-        for column in range(3):
+        for column in range(2):
             total = 0.0
             for inner in range(3):
                 total += left._read_flat(row * 3 + inner) * right._read_flat(inner * 2 + column)
