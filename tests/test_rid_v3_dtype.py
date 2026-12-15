@@ -1,0 +1,75 @@
+"""Boundary and promotion tests for RID's scalar dtype contract."""
+import math
+import struct
+
+import pytest
+
+from prototypes.rid_v3.dtype import (
+    DType, accumulation_dtype, coerce_scalar, dtype_info, gradient_dtype,
+    promote_types, validate_storage_abi,
+)
+
+
+def test_dtype_widths_and_storage_abi():
+    validate_storage_abi()
+    assert {dtype: dtype_info(dtype).itemsize for dtype in DType} == {
+        DType.BOOL: 1, DType.INT32: 4, DType.INT64: 8,
+        DType.FLOAT32: 4, DType.FLOAT64: 8,
+    }
+
+
+@pytest.mark.parametrize(
+    "dtype,low,high",
+    [
+        (DType.INT32, -(1 << 31), (1 << 31) - 1),
+        (DType.INT64, -(1 << 63), (1 << 63) - 1),
+    ],
+)
+def test_integer_boundaries_and_checked_overflow(dtype, low, high):
+    assert coerce_scalar(low, dtype) == low
+    assert coerce_scalar(high, dtype) == high
+    with pytest.raises(OverflowError):
+        coerce_scalar(low - 1, dtype)
+    with pytest.raises(OverflowError):
+        coerce_scalar(high + 1, dtype)
+    with pytest.raises(TypeError):
+        coerce_scalar(True, dtype)
+
+
+def test_bool_conversion_is_strict():
+    assert coerce_scalar(True, DType.BOOL) is True
+    with pytest.raises(TypeError):
+        coerce_scalar(1, DType.BOOL)
+
+
+def test_float32_rounding_subnormal_nan_inf_and_signed_zero():
+    value = coerce_scalar(1.0 / 3.0, DType.FLOAT32)
+    assert struct.pack("=f", value) == struct.pack("=f", 1.0 / 3.0)
+    assert coerce_scalar(1e-45, DType.FLOAT32) > 0.0
+    assert math.copysign(1.0, coerce_scalar(-0.0, DType.FLOAT32)) < 0
+    assert math.isnan(coerce_scalar(math.nan, DType.FLOAT32))
+    assert coerce_scalar(math.inf, DType.FLOAT32) == math.inf
+    assert coerce_scalar(1e100, DType.FLOAT32) == math.inf
+    assert coerce_scalar(-1e100, DType.FLOAT32) == -math.inf
+
+
+def test_promotion_and_accumulation_contract():
+    assert promote_types(DType.BOOL, DType.INT32) is DType.INT32
+    assert promote_types(DType.INT32, DType.INT64) is DType.INT64
+    assert promote_types(DType.BOOL, DType.FLOAT32) is DType.FLOAT32
+    assert promote_types(DType.INT32, DType.FLOAT32) is DType.FLOAT64
+    assert promote_types(DType.INT64, DType.FLOAT32) is DType.FLOAT64
+    assert promote_types(DType.FLOAT32, DType.FLOAT64) is DType.FLOAT64
+    assert accumulation_dtype(DType.BOOL) is DType.INT64
+    assert accumulation_dtype(DType.INT32) is DType.INT64
+    assert accumulation_dtype(DType.INT64) is DType.INT64
+    assert accumulation_dtype(DType.FLOAT32) is DType.FLOAT64
+    assert accumulation_dtype(DType.FLOAT64) is DType.FLOAT64
+
+
+def test_gradients_are_floating_only_and_accumulate_in_float64():
+    assert gradient_dtype(DType.FLOAT32) is DType.FLOAT64
+    assert gradient_dtype(DType.FLOAT64) is DType.FLOAT64
+    for dtype in (DType.BOOL, DType.INT32, DType.INT64):
+        with pytest.raises(TypeError):
+            gradient_dtype(dtype)
