@@ -442,3 +442,22 @@ This section records the observed GitHub state and supersedes earlier pending-CI
 - **Repository policy:** keep the work on the existing v3 branches/PRs; do not push to `main`, merge, tag, release, package, modify the Rule Book, or touch protected PRs #128, #131, #133, or #134. Dataset-rights-blocked research remains out of scope for this engineering sequence.
 
 **Next execution gate:** fix/reconcile the PR #212 architecture branch's exact-head failure, preserve PR #213's successful test state, request independent review, and close Phase 0–4 gates with evidence before opening Phase 5 NN work.
+
+
+## 15. Forward-mode JVP prototype follow-up — 2026-12-15
+
+A separate forward-mode JVP traversal has been added to the native CPU prototype on the tensor-shape research branch (PR #246). It uses operation-specific analytic tangent rules and does not derive JVPs from VJPs or finite differences.
+
+The current implementation covers:
+- elementwise add, subtract, multiply, divide, and negate;
+- exp, log, and sqrt;
+- sum and mean reductions;
+- vector dot and rank-two matrix multiplication;
+- reshape, flatten, permute, transpose, squeeze, and unsqueeze;
+- materialized broadcasting and basic slicing/gather;
+- read-only permutation, slice, and broadcast views;
+- independent tensor copies.
+
+The public prototype entry point is `prototypes.rid_v3.autograd.jvp(output, primals, tangents)`. It returns a new tangent tensor and leaves reverse-mode gradients and graph lifecycle unchanged. The current graph recorder still records differentiable operation graphs through `requires_grad=True`; JVP primals must be graph leaves and ancestors of the requested output. Tangent tensors cannot require gradients because higher-order AD remains unsupported.
+
+Verification includes analytic chain-rule fixtures, directional finite-difference checks for smooth elementwise and linear-algebra cases, and shape/index/view propagation tests. An initial CI run found a weak-reference retention regression caused by a JVP callback retaining its output; the callback captures were corrected. That earlier run had two memory-budget failures and is not a passing result. The latest exact-head CI must complete successfully before this follow-up can be considered verified. This does not close Phase 4 or authorize NN/transformer work.
