@@ -71,7 +71,7 @@ def _broadcast_shape(left: tuple[int, ...], right: tuple[int, ...]) -> tuple[int
                 f"shapes {left} and {right} are not broadcast-compatible "
                 f"(axis {axis}: {a} versus {b})"
             )
-        result.append(max(a, b))
+        result.append(b if a == 1 else a)
     return tuple(result)
 
 
