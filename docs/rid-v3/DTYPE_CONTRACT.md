@@ -66,3 +66,17 @@ small: binary and unary scalar iteration plus explicit device capabilities.
 No accelerated backend is claimed or selected implicitly; unsupported devices
 fail closed. Reductions and contractions remain reference loops pending their
 own kernel entry points and independent conformance coverage.
+
+
+## Reduction and contraction kernel boundary
+
+The reference CPU backend also exposes deterministic entry points for grouped
+sum reductions, vector dot products, and rank-two matrix multiplication.
+Reduction groups are sequences of logical flat indices; the backend preserves
+the supplied group and element order and validates every index. Dot and matrix
+kernels read through the tensor's logical flat accessor, so non-contiguous
+views retain correct semantics. Public operations continue to own shape
+validation, output dtype selection, checked tensor materialization, and
+autodiff rules. The backend computes primal values only; JVP/VJP workspaces
+remain in the operation/autodiff layer. Batched matmul in the separate
+linalg.py module has not yet been migrated to this dispatch boundary.
