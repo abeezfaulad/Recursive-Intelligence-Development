@@ -431,6 +431,10 @@ def test_protocol_v1_migration_rejects_incomplete_or_unexpected_sampling_roles(
     connection = sqlite3.connect(source)
     _promote_fixture_round_to_protocol_v1(connection)
     connection.execute("DELETE FROM sequential_units")
+    if "unexpected" in roles:
+        # Simulate a malformed historical database whose CHECK constraint
+        # was absent or bypassed; the importer must still validate its rows.
+        connection.execute("PRAGMA ignore_check_constraints=ON")
     connection.executemany(
         "INSERT INTO sequential_units(unit_id,round_index,role) VALUES(?,1,?)",
         [(f"unit-{index}", role) for index, role in enumerate(roles)],
