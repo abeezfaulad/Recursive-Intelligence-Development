@@ -3,7 +3,7 @@ import pytest
 
 from prototypes.rid_v3.dtype import DType
 from prototypes.rid_v3.kernels import execute_dot, execute_matmul, execute_reduce_sum
-from prototypes.rid_v3.ops import dot, matmul, mean, permute_view, sum
+from prototypes.rid_v3.ops import dot, matmul, mean, permute_view, slice_view, sum as rid_sum
 from prototypes.rid_v3.tensor import Tensor
 
 
@@ -23,8 +23,8 @@ def tensor(values, shape, dtype=DType.FLOAT64):
 )
 def test_reduce_sum_dispatches_every_dtype(dtype, values, expected):
     x = tensor(values, (3,), dtype)
-    result = sum(x)
-    assert result.item() == expected
+    result = rid_sum(x)
+    assert result.to_flat_list()[0] == expected
     assert result.dtype is (DType.INT64 if dtype in (DType.BOOL, DType.INT32, DType.INT64) else DType.FLOAT64)
     assert list(execute_reduce_sum(x, ([0, 2], [1]))) == [
         values[0] + values[2], values[1]
@@ -33,9 +33,9 @@ def test_reduce_sum_dispatches_every_dtype(dtype, values, expected):
 
 def test_axis_reduction_dispatch_preserves_group_order_and_keepdims():
     x = tensor([1, 2, 3, 4, 5, 6], (2, 3), DType.INT32)
-    assert sum(x, axis=0).to_flat_list() == [5, 7, 9]
-    assert sum(x, axis=1, keepdims=True).shape == (2, 1)
-    assert sum(x, axis=1).to_flat_list() == [6, 15]
+    assert rid_sum(x, axis=0).to_flat_list() == [5, 7, 9]
+    assert rid_sum(x, axis=1, keepdims=True).shape == (2, 1)
+    assert rid_sum(x, axis=1).to_flat_list() == [6, 15]
     assert mean(x, axis=0).to_flat_list() == pytest.approx([2.5, 3.5, 4.5])
 
 
@@ -53,9 +53,9 @@ def test_dot_dispatch_matches_scalar_reference_for_typed_strided_views(dtype):
     av, bv = permute_view(a, (1, 0)), permute_view(b, (1, 0))
     left = av[:, 0]
     right = bv[:, 0]
-    expected = sum(left).item() if False else left.to_flat_list()[0] * right.to_flat_list()[0] + left.to_flat_list()[1] * right.to_flat_list()[1]
+    expected = left.to_flat_list()[0] * right.to_flat_list()[0] + left.to_flat_list()[1] * right.to_flat_list()[1]
     assert execute_dot(left, right) == expected
-    assert dot(left, right).item() == expected
+    assert dot(left, right).to_flat_list()[0] == expected
 
 
 def test_matrix_kernel_handles_strided_reads_and_empty_contraction():
