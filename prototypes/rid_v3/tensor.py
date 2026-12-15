@@ -12,7 +12,7 @@ from collections.abc import Iterable
 from itertools import islice
 from threading import RLock
 
-from prototypes.rid_v3.dtype import DType
+from prototypes.rid_v3.dtype import DType, coerce_scalar, dtype_info, gradient_dtype, validate_storage_abi
 from prototypes.rid_v3.memory import AllocationCategory, MemoryBudget, Reservation
 from prototypes.rid_v3.storage_comparison import ArrayStorage
 
@@ -54,10 +54,6 @@ def _element_count(shape: tuple[int, ...]) -> int:
         if count > sys.maxsize // dimension:
             raise OverflowError("tensor element count exceeds platform index limit")
         count *= dimension
-    if count > MAX_TENSOR_BYTES // _FLOAT64_BYTES:
-        raise MemoryError(
-            f"tensor allocation exceeds the {MAX_TENSOR_BYTES}-byte prototype limit"
-        )
     return count
 
 
@@ -117,9 +113,10 @@ class TensorEngine:
         shape: Iterable[int],
         *,
         requires_grad: bool = False,
+        dtype: DType | str = DType.FLOAT64,
     ) -> Tensor:
         """Construct an owning tensor under this engine's shared memory budget."""
-        return Tensor.from_flat(values, shape, requires_grad=requires_grad, engine=self)
+        return Tensor.from_flat(values, shape, requires_grad=requires_grad, engine=self, dtype=dtype)
 
 
 class _Float64Workspace:
@@ -296,6 +293,7 @@ class Tensor:
         "_numel",
         "_storage_offset",
         "_requires_grad",
+        "_dtype",
         "_allocation",
         "__weakref__",
     )
@@ -314,6 +312,7 @@ class Tensor:
         *,
         requires_grad: bool = False,
         engine: TensorEngine | None = None,
+        dtype: DType | str = DType.FLOAT64,
         _allocation_category: AllocationCategory = AllocationCategory.PERSISTENT,
     ) -> Tensor:
         """Copy exactly the required values into a new owning tensor.
@@ -325,6 +324,14 @@ class Tensor:
         """
         normalized_shape = _normalize_shape(shape)
         expected = _element_count(normalized_shape)
+        dtype = dtype_info(dtype).dtype
+        itemsize = dtype_info(dtype).itemsize
+        if expected > MAX_TENSOR_BYTES // itemsize:
+            raise MemoryError(
+                f"tensor allocation exceeds the {MAX_TENSOR_BYTES}-byte prototype limit"
+            )
+        if requires_grad:
+            gradient_dtype(dtype)
         if type(requires_grad) is not bool:
             raise TypeError("requires_grad must be a boolean")
         if engine is not None and not isinstance(engine, TensorEngine):
@@ -335,7 +342,7 @@ class Tensor:
             raise ValueError("non-persistent allocation categories require a TensorEngine")
 
         reservation = (
-            engine.memory_budget.reserve(expected * _FLOAT64_BYTES)
+            engine.memory_budget.reserve(expected * itemsize)
             if engine is not None
             else None
         )
@@ -345,9 +352,11 @@ class Tensor:
             except TypeError as exc:
                 raise TypeError("values must be an iterable of Python numbers") from exc
 
+            validate_storage_abi()
             storage = ArrayStorage(
-                _coerce_float64(value, index)
-                for index, value in enumerate(islice(iterator, expected))
+                (coerce_scalar(value, dtype, index=index)
+                 for index, value in enumerate(islice(iterator, expected))),
+                dtype=dtype,
             )
             if len(storage) != expected:
                 raise ValueError(
@@ -367,6 +376,7 @@ class Tensor:
             object.__setattr__(tensor, "_numel", expected)
             object.__setattr__(tensor, "_storage_offset", 0)
             object.__setattr__(tensor, "_requires_grad", requires_grad)
+            object.__setattr__(tensor, "_dtype", dtype)
             allocation = _TensorAllocation(storage, engine, reservation)
             if reservation is not None:
                 reservation.commit(_allocation_category)
@@ -421,6 +431,7 @@ class Tensor:
         object.__setattr__(view, "_numel", count)
         object.__setattr__(view, "_storage_offset", storage_offset)
         object.__setattr__(view, "_requires_grad", owner.requires_grad)
+        object.__setattr__(view, "_dtype", owner.dtype)
         object.__setattr__(view, "_allocation", owner._allocation)
         return view
 
@@ -469,7 +480,7 @@ class Tensor:
 
     @property
     def dtype(self) -> DType:
-        return DType.FLOAT64
+        return self._dtype
 
     @property
     def device(self) -> str:
@@ -547,6 +558,7 @@ class Tensor:
             self._shape,
             requires_grad=self._requires_grad,
             engine=self.engine,
+            dtype=self.dtype,
         )
         if self._requires_grad:
             from prototypes.rid_v3.autograd import record_operation
@@ -573,7 +585,7 @@ class Tensor:
 
     def __repr__(self) -> str:
         return (
-            f"Tensor(shape={self._shape!r}, dtype='float64', "
+            f"Tensor(shape={self._shape!r}, dtype={self._dtype.value!r}, "
             f"device='cpu', numel={self._numel})"
         )
 
