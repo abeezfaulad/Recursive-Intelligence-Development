@@ -1,6 +1,8 @@
 name: RID PostgreSQL LKR Integration
 
 on:
+  push:
+    branches: [research/rid-postgresql-storage-replacement]
   pull_request:
     paths:
       - "src/rid/lkr/**"
