@@ -476,3 +476,56 @@ def test_degenerate_matmul_vjp_shapes(
     assert right.grad.shape == right_shape
     assert left.grad.to_flat_list() == pytest.approx(expected_left_grad)
     assert right.grad.to_flat_list() == pytest.approx(expected_right_grad)
+
+
+
+def test_forward_mode_jvp_matches_analytic_elementwise_chain_rule():
+    from prototypes.rid_v3.autograd import jvp
+
+    x = Tensor.from_flat([0.4, -1.2, 2.5], (3,), requires_grad=True)
+    y = Tensor.from_flat([1.3, 0.8, 1.7], (3,), requires_grad=True)
+    dx = Tensor.from_flat([0.2, -0.3, 0.7], (3,))
+    dy = Tensor.from_flat([-0.4, 0.5, 0.1], (3,))
+    output = sum(multiply(add(x, y), subtract(x, y)))
+    tangent = jvp(output, (x, y), (dx, dy))
+
+    expected = [
+        (dx._read_flat(i) + dy._read_flat(i)) * (x._read_flat(i) - y._read_flat(i))
+        + (x._read_flat(i) + y._read_flat(i)) * (dx._read_flat(i) - dy._read_flat(i))
+        for i in range(3)
+    ]
+    assert tangent.shape == ()
+    assert tangent.item() == pytest.approx(sum(expected), rel=1e-12, abs=1e-12)
+
+
+def test_forward_mode_jvp_matches_directional_finite_difference():
+    from prototypes.rid_v3.autograd import jvp
+
+    point = [0.4, -1.2, 2.5]
+    direction = [0.2, -0.3, 0.7]
+    primal = Tensor.from_flat(point, (3,), requires_grad=True)
+    tangent = Tensor.from_flat(direction, (3,))
+    output = sum(multiply(primal, primal))
+    analytic = jvp(output, (primal,), (tangent,)).item()
+
+    def objective(values):
+        value = Tensor.from_flat(values, (3,))
+        return sum(multiply(value, value)).item()
+
+    step = 1e-6
+    plus = [x + step * dx for x, dx in zip(point, direction, strict=True)]
+    minus = [x - step * dx for x, dx in zip(point, direction, strict=True)]
+    numerical = (objective(plus) - objective(minus)) / (2 * step)
+    assert analytic == pytest.approx(numerical, rel=2e-8, abs=2e-8)
+
+
+def test_forward_mode_jvp_supports_non_differentiable_constant_direction():
+    from prototypes.rid_v3.autograd import jvp
+
+    x = Tensor.from_flat([2.0, 3.0], (2,), requires_grad=True)
+    constant = Tensor.from_flat([5.0, 7.0], (2,))
+    dx = Tensor.from_flat([0.1, 0.2], (2,))
+    dc = Tensor.from_flat([0.3, -0.4], (2,))
+    output = sum(multiply(x, constant))
+    result = jvp(output, (x, constant), (dx, dc))
+    assert result.item() == pytest.approx(0.1 * 5.0 + 2.0 * 0.3 + 0.2 * 7.0 + 3.0 * -0.4)
