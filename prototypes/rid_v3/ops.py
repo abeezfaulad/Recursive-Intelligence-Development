@@ -10,6 +10,7 @@ import math
 
 from prototypes.rid_v3.autograd import record_operation
 from prototypes.rid_v3.dtype import DType, accumulation_dtype, promote_types
+from prototypes.rid_v3.kernels import execute_binary, execute_unary
 from prototypes.rid_v3.tensor import (
     Tensor, TensorEngine, _Float64Workspace, _element_count, _normalize_shape,
 )
@@ -90,10 +91,7 @@ def _binary(
     if right.shape != output_shape:
         right = broadcast_to_view(right, output_shape)
     result = Tensor.from_flat(
-        (
-            function(left._read_flat(index), right._read_flat(index))
-            for index in range(left.numel)
-        ),
+        execute_binary(left, right, function),
         output_shape,
         requires_grad=left.requires_grad or right.requires_grad,
         engine=engine,
@@ -214,7 +212,7 @@ def negate(tensor: Tensor) -> Tensor:
     """Elementwise negation."""
     _require_tensor(tensor, "tensor")
     result = Tensor.from_flat(
-        (-tensor._read_flat(index) for index in range(tensor.numel)),
+        execute_unary(tensor, lambda value: -value),
         tensor.shape,
         requires_grad=tensor.requires_grad,
         engine=tensor.engine,
@@ -759,7 +757,7 @@ def squeeze(tensor: Tensor, axis: int | None = None) -> Tensor:
 def _unary(tensor: Tensor, operation: str, function, derivative) -> Tensor:
     _require_tensor(tensor, "tensor")
     result = Tensor.from_flat(
-        (function(tensor._read_flat(index)) for index in range(tensor.numel)),
+        execute_unary(tensor, function),
         tensor.shape,
         requires_grad=tensor.requires_grad,
         engine=tensor.engine,
