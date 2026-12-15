@@ -173,18 +173,23 @@ class ReferenceCPUBackend:
                 zero: Scalar = 0.0 if accumulator is DType.FLOAT64 else 0
                 left_is_bool = left.dtype is DType.BOOL
                 right_is_bool = right.dtype is DType.BOOL
+                # Keep the contraction index in ascending order for every output,
+                # while traversing each right-hand row contiguously. A single
+                # output row of accumulators bounds scratch memory by O(columns).
                 for row in range(rows):
-                    for column in range(columns):
-                        total = zero
-                        for inner_index in range(inner):
-                            a = left_values[left_start + row * inner + inner_index]
-                            b = right_values[right_start + inner_index * columns + column]
-                            if left_is_bool:
-                                a = bool(a)
+                    row_totals = [zero] * columns
+                    left_row_start = left_start + row * inner
+                    for inner_index in range(inner):
+                        a = left_values[left_row_start + inner_index]
+                        if left_is_bool:
+                            a = bool(a)
+                        right_row_start = right_start + inner_index * columns
+                        for column in range(columns):
+                            b = right_values[right_row_start + column]
                             if right_is_bool:
                                 b = bool(b)
-                            total += a * b
-                        yield total
+                            row_totals[column] += a * b
+                    yield from row_totals
             return contiguous_values()
 
         def groups():
