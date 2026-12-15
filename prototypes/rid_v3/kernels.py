@@ -163,6 +163,28 @@ class ReferenceCPUBackend:
             raise ValueError("matmul kernel requires rank-two tensors")
         if left.shape != (rows, inner) or right.shape != (inner, columns):
             raise ValueError("matmul kernel dimensions do not match operand shapes")
+        if left.is_contiguous and right.is_contiguous:
+            def contiguous_values():
+                left_values = left._allocation.storage._values
+                right_values = right._allocation.storage._values
+                left_start = left.storage_offset
+                right_start = right.storage_offset
+                accumulator = accumulation_dtype(promote_types(left.dtype, right.dtype))
+                zero: Scalar = 0.0 if accumulator is DType.FLOAT64 else 0
+                for row in range(rows):
+                    for column in range(columns):
+                        total = zero
+                        for inner_index in range(inner):
+                            a = left_values[left_start + row * inner + inner_index]
+                            b = right_values[right_start + inner_index * columns + column]
+                            if left.dtype is DType.BOOL:
+                                a = bool(a)
+                            if right.dtype is DType.BOOL:
+                                b = bool(b)
+                            total += a * b
+                        yield total
+            return contiguous_values()
+
         def groups():
             for row in range(rows):
                 for column in range(columns):
