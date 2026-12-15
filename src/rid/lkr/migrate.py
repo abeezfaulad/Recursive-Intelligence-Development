@@ -166,6 +166,16 @@ def _read_snapshot(source: Path, *, max_state_bytes: int | None) -> dict[str, An
         else:
             normalized_rounds = []
 
+        protocol_v1_rounds = {
+            row["round_index"]
+            for row in normalized_rounds
+            if row["protocol_version"] == 1
+        }
+        if protocol_v1_rounds and "sequential_units" not in tables:
+            raise RuntimeError(
+                "SQLite protocol-v1 sequential rounds require the sequential_units table"
+            )
+
         if "sequential_units" in tables:
             unit_columns = _columns(db, "sequential_units")
             if not {"unit_id", "round_index", "role"}.issubset(unit_columns):
@@ -188,6 +198,27 @@ def _read_snapshot(source: Path, *, max_state_bytes: int | None) -> dict[str, An
                 units.append((raw, key, round_index, role))
         else:
             units = []
+
+        # Protocol-v1 rounds freeze a two-role sampling manifest. Reject
+        # missing, duplicated, or unexpected roles rather than importing an
+        # incomplete replay ledger. Protocol-v0 remains compatible with
+        # genuinely older schemas and does not require this manifest.
+        units_by_round: dict[int, list[str]] = {}
+        for _raw, _key, round_index, role in units:
+            units_by_round.setdefault(round_index, []).append(role)
+        for round_index in protocol_v1_rounds:
+            roles = units_by_round.get(round_index, [])
+            if sorted(roles) != ["future_gain", "old_task_damage"]:
+                raise RuntimeError(
+                    f"SQLite protocol-v1 sequential round {round_index} "
+                    "has an incomplete or invalid sampling-unit manifest"
+                )
+        known_rounds = {row["round_index"] for row in normalized_rounds}
+        orphaned_units = set(units_by_round) - known_rounds
+        if orphaned_units:
+            raise RuntimeError(
+                "SQLite sequential_units contains records for missing rounds"
+            )
 
         # Apply the same legacy metadata recovery as the original SQLite adapter.
         round_alphas = {
