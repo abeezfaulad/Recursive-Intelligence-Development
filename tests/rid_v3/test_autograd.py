@@ -530,3 +530,44 @@ def test_forward_mode_jvp_supports_non_differentiable_constant_direction():
     output = sum(multiply(x, constant))
     result = jvp(output, (x, constant), (dx, dc))
     assert result.item() == pytest.approx(0.1 * 5.0 + 2.0 * 0.3 + 0.2 * 7.0 + 3.0 * -0.4)
+
+
+
+@pytest.mark.parametrize("operation_name", ["dot", "matmul"])
+def test_forward_mode_jvp_linear_algebra_directional_checks(operation_name):
+    import math
+    from prototypes.rid_v3.autograd import jvp
+
+    if operation_name == "dot":
+        a_values, b_values = [0.4, -1.2], [1.3, 0.8]
+        da_values, db_values = [0.2, -0.3], [-0.4, 0.5]
+        shape_a = shape_b = (2,)
+        operation = dot
+    else:
+        a_values = [0.4, -1.2, 2.5, 0.7]
+        b_values = [1.3, 0.8, -0.4, 1.7]
+        da_values = [0.2, -0.3, 0.7, 0.1]
+        db_values = [-0.4, 0.5, 0.1, -0.2]
+        shape_a = shape_b = (2, 2)
+        operation = matmul
+
+    a = Tensor.from_flat(a_values, shape_a, requires_grad=True)
+    b = Tensor.from_flat(b_values, shape_b, requires_grad=True)
+    da = Tensor.from_flat(da_values, shape_a)
+    db = Tensor.from_flat(db_values, shape_b)
+    output = operation(a, b)
+    analytic = jvp(output, (a, b), (da, db)).to_flat_list()
+
+    def evaluate(sign, step):
+        moved_a = [x + sign * step * dx for x, dx in zip(a_values, da_values, strict=True)]
+        moved_b = [x + sign * step * dx for x, dx in zip(b_values, db_values, strict=True)]
+        value = operation(
+            Tensor.from_flat(moved_a, shape_a),
+            Tensor.from_flat(moved_b, shape_b),
+        )
+        return value.to_flat_list()
+
+    step = 1e-6
+    plus, minus = evaluate(1.0, step), evaluate(-1.0, step)
+    numerical = [(x - y) / (2 * step) for x, y in zip(plus, minus, strict=True)]
+    assert analytic == pytest.approx(numerical, rel=2e-6, abs=2e-7)
