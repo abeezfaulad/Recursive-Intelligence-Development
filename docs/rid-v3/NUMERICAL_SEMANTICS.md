@@ -76,3 +76,10 @@ The implementation is an initial research prototype. Analytic fixtures and finit
 ## 7. Independent verification
 
 Tests use hand-derived fixtures and Python-standard-library exact rational references (`fractions.Fraction`) for selected dot and sum workloads. Randomized inputs use fixed seeds. Gradient tests compare analytic results to hand-derived values and finite differences on smooth functions. These references do not import NumPy, PyTorch, TensorFlow, JAX, or SciPy.
+
+
+## 8. Copy-based shape transformations
+
+The CPU reference prototype provides `reshape`, `flatten`, `permute`, `transpose`, `squeeze`, and `unsqueeze`. These operations return independent owning tensors; they do not create aliases or views. Logical values are copied in row-major order. Axis and permutation arguments are checked, including rejection of booleans as integer axes. Empty tensors and scalar tensors follow the explicit shape rules exercised by the test suite.
+
+All six operations preserve `requires_grad` and record first-order reverse-mode rules. Reshape-like operations preserve the flattened upstream gradient order. Permutation and transpose apply the inverse permutation to the upstream gradient. This is a deliberately conservative copy-based contract: view semantics, storage offsets, arbitrary strides, slicing, broadcasting, and mutation remain unsupported.
