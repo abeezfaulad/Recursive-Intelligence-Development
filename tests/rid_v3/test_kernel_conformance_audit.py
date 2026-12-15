@@ -78,7 +78,7 @@ def test_kernel_rejects_shape_and_engine_mismatches(backend):
     first_engine, second_engine = TensorEngine(128), TensorEngine(128)
     first = first_engine.tensor([1.0], (1,))
     second = second_engine.tensor([2.0], (1,))
-    with pytest.raises(ValueError, match="same TensorEngine"):
+    with pytest.raises(ValueError, match="share a TensorEngine"):
         list(backend.binary(first, second, lambda x, y: x + y))
 
     with pytest.raises(ValueError, match="CPU tensors"):
