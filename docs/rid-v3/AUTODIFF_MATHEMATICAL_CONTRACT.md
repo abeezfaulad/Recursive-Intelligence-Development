@@ -183,9 +183,10 @@ It propagates tangent vectors from graph leaves toward the output. For a composi
 The local JVP and VJP must satisfy the same adjoint identity:
 
 \[
-\langle u,\operatorname{JVP}_f(x,v)\rangle
+\langle u,\operatorname{JVP}_f(x;v_1,\ldots,v_n)\rangle
 =
-\langle \operatorname{VJP}_f(x,u),v\rangle.
+\sum_{i=1}^{n}
+\langle \operatorname{VJP}_{f,i}(x,u),v_i\rangle.
 \]
 
 This identity is a cross-check between two independently implemented derivative paths; the JVP implementation must not be defined by calling the VJP or by finite differences.
