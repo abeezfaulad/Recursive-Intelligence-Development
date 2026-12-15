@@ -96,10 +96,31 @@ def _binary(
         engine=engine,
     )
     if result.requires_grad:
+        def binary_jvp(tangents):
+            left_tangent, right_tangent = tangents
+            values = []
+            for index in range(result.numel):
+                a, b = left._read_flat(index), right._read_flat(index)
+                da = 0.0 if left_tangent is None else left_tangent[index]
+                db = 0.0 if right_tangent is None else right_tangent[index]
+                if operation == "add":
+                    value = da + db
+                elif operation == "subtract":
+                    value = da - db
+                elif operation == "multiply":
+                    value = da * b + a * db
+                elif operation == "divide":
+                    if b == 0.0:
+                        raise ZeroDivisionError("division JVP encountered a zero divisor")
+                    value = (da - (a / b) * db) / b
+                else:
+                    raise RuntimeError(f"missing binary JVP rule for {operation}")
+                values.append(value)
+            return _Float64Workspace.from_values(engine, result.numel, values)
         record_operation(
-            result,
-            (left, right),
+            result, (left, right),
             lambda upstream: vjp(upstream, left, right),
+            binary_jvp,
         )
     return result
 
@@ -202,6 +223,11 @@ def negate(tensor: Tensor) -> Tensor:
                 _Float64Workspace.from_values(
                     tensor.engine, len(g), (-value for value in g)
                 ),
+            ),
+            lambda tangents: _Float64Workspace.from_values(
+                tensor.engine, tensor.numel,
+                (0.0 if tangents[0] is None else -tangents[0][i]
+                 for i in range(tensor.numel)),
             ),
         )
     return result
@@ -656,7 +682,16 @@ def _unary(tensor: Tensor, operation: str, function, derivative) -> Tensor:
                     ),
                 ),
             )
-        record_operation(result, (tensor,), unary_vjp)
+        def unary_jvp(tangents):
+            tangent = tangents[0]
+            return _Float64Workspace.from_values(
+                tensor.engine, tensor.numel,
+                (0.0 if tangent is None else
+                 tangent[index] * derivative(
+                     tensor._read_flat(index), result._read_flat(index)
+                 ) for index in range(tensor.numel)),
+            )
+        record_operation(result, (tensor,), unary_vjp, unary_jvp)
     return result
 
 
@@ -991,5 +1026,18 @@ def broadcast_to_view(tensor: Tensor, shape) -> Tensor:
             except BaseException:
                 gradient.release()
                 raise
-        record_operation(result, (tensor,), broadcast_view_vjp)
+        def broadcast_view_jvp(tangents):
+            tangent = tangents[0]
+            if tangent is None:
+                return _Float64Workspace.zeros(tensor.engine, result.numel)
+            padded = (1,) * (len(output_shape) - tensor.rank) + tensor.shape
+            return _Float64Workspace.from_values(
+                tensor.engine, result.numel,
+                (tangent[_flat_index(tuple(
+                    0 if dimension == 1 else item
+                    for dimension, item in zip(padded, coordinate, strict=True)
+                )[len(padded) - tensor.rank:], tensor.shape)]
+                 for coordinate in _coordinates(output_shape)),
+            )
+        record_operation(result, (tensor,), broadcast_view_vjp, broadcast_view_jvp)
     return result
