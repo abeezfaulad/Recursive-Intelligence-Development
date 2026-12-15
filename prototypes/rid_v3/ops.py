@@ -129,7 +129,7 @@ def _binary(
     return result
 
 def add(left: Tensor, right: Tensor) -> Tensor:
-    """Elementwise addition; operands must have identical shapes."""
+    """Elementwise addition with right-aligned broadcasting."""
     return _binary(
         left, right, "add", lambda a, b: a + b,
         lambda g, a, b: _workspace_pair(a, b, len(g), g, g),
@@ -137,7 +137,7 @@ def add(left: Tensor, right: Tensor) -> Tensor:
 
 
 def subtract(left: Tensor, right: Tensor) -> Tensor:
-    """Elementwise subtraction; operands must have identical shapes."""
+    """Elementwise subtraction with right-aligned broadcasting."""
     return _binary(
         left, right, "subtract", lambda a, b: a - b,
         lambda g, a, b: _workspace_pair(
