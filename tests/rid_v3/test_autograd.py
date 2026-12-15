@@ -322,7 +322,7 @@ def test_gradient_allocation_failure_does_not_partially_commit(monkeypatch):
          [[0.3, -0.2]], lambda x: x.copy(), [0.7, -1.1]),
     ],
 )
-def test_primitive_vjps_satisfy_directional_adjoint_identity(
+def test_primitive_vjps_match_directional_finite_difference(
     name, inputs, directions, operation, seed
 ):
     import math
