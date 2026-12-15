@@ -15,6 +15,7 @@ import time
 
 from prototypes.rid_v3.dtype import DType
 from prototypes.rid_v3.kernels import execute_binary, execute_unary
+from prototypes.rid_v3.ops import dot, sum as tensor_sum
 from prototypes.rid_v3.tensor import Tensor
 
 
@@ -80,6 +81,30 @@ def run(sizes=(4096, 65536), *, warmups=2, repetitions=7):
         if dispatched_unary() != scalar_unary_reference():
             raise AssertionError("unary kernel output differs from scalar reference")
 
+        def dispatched_sum():
+            return tensor_sum(left).item()
+
+        def scalar_sum_reference():
+            total = 0.0
+            for value in left_values:
+                total += value
+            return total
+
+        if dispatched_sum() != scalar_sum_reference():
+            raise AssertionError("sum kernel output differs from scalar reference")
+
+        def dispatched_dot():
+            return dot(left, right).item()
+
+        def scalar_dot_reference():
+            total = 0.0
+            for a, b in zip(left_values, right_values, strict=True):
+                total += a * b
+            return total
+
+        if dispatched_dot() != scalar_dot_reference():
+            raise AssertionError("dot kernel output differs from scalar reference")
+
         report["results"].append({
             "elements": size,
             "dtype": "float64",
@@ -94,6 +119,18 @@ def run(sizes=(4096, 65536), *, warmups=2, repetitions=7):
             ),
             "unary_scalar_reference": _measure(
                 scalar_unary_reference, warmups=warmups, repetitions=repetitions
+            ),
+            "contiguous_sum_dispatch": _measure(
+                dispatched_sum, warmups=warmups, repetitions=repetitions
+            ),
+            "sum_scalar_reference": _measure(
+                scalar_sum_reference, warmups=warmups, repetitions=repetitions
+            ),
+            "contiguous_dot_dispatch": _measure(
+                dispatched_dot, warmups=warmups, repetitions=repetitions
+            ),
+            "dot_scalar_reference": _measure(
+                scalar_dot_reference, warmups=warmups, repetitions=repetitions
             ),
         })
     return report
