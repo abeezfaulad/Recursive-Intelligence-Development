@@ -14,6 +14,7 @@ from prototypes.rid_v3.tensor import Tensor
 
 
 Scalar = bool | int | float
+_MATMUL_COLUMN_TILE = 256
 BinaryScalar = Callable[[Scalar, Scalar], Scalar]
 UnaryScalar = Callable[[Scalar], Scalar]
 
@@ -173,23 +174,25 @@ class ReferenceCPUBackend:
                 zero: Scalar = 0.0 if accumulator is DType.FLOAT64 else 0
                 left_is_bool = left.dtype is DType.BOOL
                 right_is_bool = right.dtype is DType.BOOL
-                # Keep the contraction index in ascending order for every output,
-                # while traversing each right-hand row contiguously. A single
-                # output row of accumulators bounds scratch memory by O(columns).
+                # Keep each contraction index ascending while traversing
+                # right-hand rows contiguously. Tile columns so scratch stays
+                # bounded even when the output has a very wide final axis.
                 for row in range(rows):
-                    row_totals = [zero] * columns
                     left_row_start = left_start + row * inner
-                    for inner_index in range(inner):
-                        a = left_values[left_row_start + inner_index]
-                        if left_is_bool:
-                            a = bool(a)
-                        right_row_start = right_start + inner_index * columns
-                        for column in range(columns):
-                            b = right_values[right_row_start + column]
-                            if right_is_bool:
-                                b = bool(b)
-                            row_totals[column] += a * b
-                    yield from row_totals
+                    for tile_start in range(0, columns, _MATMUL_COLUMN_TILE):
+                        tile_width = min(_MATMUL_COLUMN_TILE, columns - tile_start)
+                        row_totals = [zero] * tile_width
+                        for inner_index in range(inner):
+                            a = left_values[left_row_start + inner_index]
+                            if left_is_bool:
+                                a = bool(a)
+                            right_row_start = right_start + inner_index * columns + tile_start
+                            for tile_column in range(tile_width):
+                                b = right_values[right_row_start + tile_column]
+                                if right_is_bool:
+                                    b = bool(b)
+                                row_totals[tile_column] += a * b
+                        yield from row_totals
             return contiguous_values()
 
         def groups():
