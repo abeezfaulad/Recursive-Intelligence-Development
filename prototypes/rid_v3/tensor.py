@@ -557,7 +557,13 @@ class Tensor:
         if self._requires_grad:
             from prototypes.rid_v3.autograd import record_operation
 
-            record_operation(copied, (self,), lambda upstream: (upstream.copy(),))
+            record_operation(
+                copied, (self,), lambda upstream: (upstream.copy(),),
+                lambda tangents: (
+                    _Float64Workspace.zeros(self.engine, self.numel)
+                    if tangents[0] is None else tangents[0].copy()
+                ),
+            )
         return copied
 
     def __getitem__(self, key) -> Tensor:
