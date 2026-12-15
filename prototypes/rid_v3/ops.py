@@ -1,4 +1,4 @@
-"""RID-owned CPU reference operations for float64 tensors.
+"""RID-owned CPU reference operations for typed RID tensors.
 
 Supports right-aligned broadcasting and validated read-only strided views.
 No in-place mutation, fused kernels, or external numerical runtime is used.
@@ -9,6 +9,10 @@ from collections.abc import Iterator
 import math
 
 from prototypes.rid_v3.autograd import record_operation
+from prototypes.rid_v3.dtype import DType, accumulation_dtype, promote_types
+from prototypes.rid_v3.kernels import (
+    execute_binary, execute_dot, execute_matmul, execute_reduce_sum, execute_unary,
+)
 from prototypes.rid_v3.tensor import (
     Tensor, TensorEngine, _Float64Workspace, _element_count, _normalize_shape,
 )
@@ -83,18 +87,17 @@ def _binary(
     _require_tensor(right, "right")
     engine = _same_engine(left, right)
     output_shape = _broadcast_shape(left.shape, right.shape)
+    output_dtype = DType.FLOAT64 if operation == "divide" and left.dtype not in (DType.FLOAT32, DType.FLOAT64) and right.dtype not in (DType.FLOAT32, DType.FLOAT64) else promote_types(left.dtype, right.dtype)
     if left.shape != output_shape:
         left = broadcast_to_view(left, output_shape)
     if right.shape != output_shape:
         right = broadcast_to_view(right, output_shape)
     result = Tensor.from_flat(
-        (
-            function(left._read_flat(index), right._read_flat(index))
-            for index in range(left.numel)
-        ),
+        execute_binary(left, right, function),
         output_shape,
         requires_grad=left.requires_grad or right.requires_grad,
         engine=engine,
+        dtype=output_dtype,
     )
     if result.requires_grad:
         def binary_jvp(tangents):
@@ -126,7 +129,7 @@ def _binary(
     return result
 
 def add(left: Tensor, right: Tensor) -> Tensor:
-    """Elementwise addition; operands must have identical shapes."""
+    """Elementwise addition with right-aligned broadcasting."""
     return _binary(
         left, right, "add", lambda a, b: a + b,
         lambda g, a, b: _workspace_pair(a, b, len(g), g, g),
@@ -134,7 +137,7 @@ def add(left: Tensor, right: Tensor) -> Tensor:
 
 
 def subtract(left: Tensor, right: Tensor) -> Tensor:
-    """Elementwise subtraction; operands must have identical shapes."""
+    """Elementwise subtraction with right-aligned broadcasting."""
     return _binary(
         left, right, "subtract", lambda a, b: a - b,
         lambda g, a, b: _workspace_pair(
@@ -211,10 +214,11 @@ def negate(tensor: Tensor) -> Tensor:
     """Elementwise negation."""
     _require_tensor(tensor, "tensor")
     result = Tensor.from_flat(
-        (-tensor._read_flat(index) for index in range(tensor.numel)),
+        execute_unary(tensor, lambda value: -value),
         tensor.shape,
         requires_grad=tensor.requires_grad,
         engine=tensor.engine,
+        dtype=DType.INT64 if tensor.dtype is DType.BOOL else tensor.dtype,
     )
     if result.requires_grad:
         record_operation(
@@ -287,6 +291,7 @@ def broadcast_to(tensor: Tensor, shape) -> Tensor:
         output_shape,
         requires_grad=tensor.requires_grad,
         engine=tensor.engine,
+        dtype=tensor.dtype,
     )
     if result.requires_grad:
         def broadcast_vjp(upstream):
@@ -326,9 +331,8 @@ def _reduce(tensor: Tensor, axis: int | None, keepdims: bool, mean: bool) -> Ten
     if axis is None:
         if mean and tensor.numel == 0:
             raise ValueError("mean of an empty tensor is undefined")
-        total = 0.0
-        for index in range(tensor.numel):
-            total += tensor._read_flat(index)
+        totals = execute_reduce_sum(tensor, (range(tensor.numel),))
+        total = next(totals)
         result_values = [total / tensor.numel] if mean else [total]
         result_shape = (1,) * tensor.rank if keepdims else ()
         result = Tensor.from_flat(
@@ -336,6 +340,7 @@ def _reduce(tensor: Tensor, axis: int | None, keepdims: bool, mean: bool) -> Ten
             result_shape,
             requires_grad=tensor.requires_grad,
             engine=engine,
+            dtype=DType.FLOAT64 if mean else accumulation_dtype(tensor.dtype),
         )
         if result.requires_grad:
             divisor = tensor.numel if mean else 1
@@ -372,23 +377,36 @@ def _reduce(tensor: Tensor, axis: int | None, keepdims: bool, mean: bool) -> Ten
     if mean and reduced_size == 0 and output_count > 0:
         raise ValueError("mean of an empty reduction is undefined")
 
-    def output_values():
+    def index_groups():
         for output_coordinate in _coordinates(result_shape):
             base = (
                 output_coordinate[:normalized_axis] + output_coordinate[normalized_axis + 1:]
                 if keepdims else output_coordinate
             )
-            total = 0.0
-            for reduced_index in range(reduced_size):
-                source = base[:normalized_axis] + (reduced_index,) + base[normalized_axis:]
-                total += tensor._read_flat(_flat_index(source, tensor.shape))
-            yield total / reduced_size if mean else total
+            if tensor.is_contiguous and normalized_axis == tensor.rank - 1:
+                output_flat = _flat_index(output_coordinate, result_shape)
+                start = output_flat * reduced_size
+                yield range(start, start + reduced_size)
+            else:
+                yield (
+                    _flat_index(
+                        base[:normalized_axis] + (reduced_index,) + base[normalized_axis:],
+                        tensor.shape,
+                    )
+                    for reduced_index in range(reduced_size)
+                )
+
+    def output_values():
+        totals = execute_reduce_sum(tensor, index_groups())
+        for total in totals:
+            yield total / reduced_size if mean and reduced_size else total
 
     result = Tensor.from_flat(
         output_values(),
         result_shape,
         requires_grad=tensor.requires_grad,
         engine=engine,
+        dtype=DType.FLOAT64 if mean else accumulation_dtype(tensor.dtype),
     )
     if result.requires_grad:
         divisor = reduced_size if mean else 1
@@ -444,7 +462,7 @@ def _reduce(tensor: Tensor, axis: int | None, keepdims: bool, mean: bool) -> Ten
 
 
 def sum(tensor: Tensor, axis: int | None = None, *, keepdims: bool = False) -> Tensor:
-    """Sequential float64 sum; empty reductions return the additive identity 0."""
+    """Sum using dtype-specific accumulation; empty reductions return additive identity 0."""
     return _reduce(tensor, axis, keepdims, False)
 
 
@@ -454,7 +472,7 @@ def mean(tensor: Tensor, axis: int | None = None, *, keepdims: bool = False) -> 
 
 
 def dot(left: Tensor, right: Tensor) -> Tensor:
-    """Left-to-right float64 dot product of equal-length rank-one tensors."""
+    """Left-to-right dot product with promoted, dtype-specific accumulation."""
     _require_tensor(left, "left")
     _require_tensor(right, "right")
     if left.rank != 1 or right.rank != 1:
@@ -462,14 +480,13 @@ def dot(left: Tensor, right: Tensor) -> Tensor:
     if left.shape != right.shape:
         raise ValueError("dot requires vectors with equal lengths")
     engine = _same_engine(left, right)
-    total = 0.0
-    for index in range(left.numel):
-        total += left._read_flat(index) * right._read_flat(index)
+    total = execute_dot(left, right)
     result = Tensor.from_flat(
         [total],
         (),
         requires_grad=left.requires_grad or right.requires_grad,
         engine=engine,
+        dtype=accumulation_dtype(promote_types(left.dtype, right.dtype)),
     )
     if result.requires_grad:
         def dot_tangent(tangents):
@@ -500,7 +517,7 @@ def dot(left: Tensor, right: Tensor) -> Tensor:
 
 
 def matmul(left: Tensor, right: Tensor) -> Tensor:
-    """Reference rank-two matrix multiplication with left-to-right accumulation."""
+    """Reference rank-two matrix multiplication with checked dtype-specific outputs."""
     _require_tensor(left, "left")
     _require_tensor(right, "right")
     if left.rank != 2 or right.rank != 2:
@@ -514,20 +531,13 @@ def matmul(left: Tensor, right: Tensor) -> Tensor:
         )
     engine = _same_engine(left, right)
     def output_values():
-        for row in range(rows):
-            for column in range(columns):
-                total = 0.0
-                for inner in range(inner_left):
-                    total += (
-                        left._read_flat(row * inner_left + inner)
-                        * right._read_flat(inner * columns + column)
-                    )
-                yield total
+        yield from execute_matmul(left, right, rows, inner_left, columns)
     result = Tensor.from_flat(
         output_values(),
         (rows, columns),
         requires_grad=left.requires_grad or right.requires_grad,
         engine=engine,
+        dtype=accumulation_dtype(promote_types(left.dtype, right.dtype)),
     )
     if result.requires_grad:
         def matmul_vjp(upstream):
@@ -628,6 +638,7 @@ def reshape(tensor: Tensor, shape) -> Tensor:
         normalized_shape,
         requires_grad=tensor.requires_grad,
         engine=tensor.engine,
+        dtype=tensor.dtype,
     )
     if result.requires_grad:
         record_operation(
@@ -683,6 +694,7 @@ def permute(tensor: Tensor, dims) -> Tensor:
         output_shape,
         requires_grad=tensor.requires_grad,
         engine=tensor.engine,
+        dtype=tensor.dtype,
     )
     if result.requires_grad:
         inverse = tuple(permutation.index(axis) for axis in range(tensor.rank))
@@ -748,10 +760,11 @@ def squeeze(tensor: Tensor, axis: int | None = None) -> Tensor:
 def _unary(tensor: Tensor, operation: str, function, derivative) -> Tensor:
     _require_tensor(tensor, "tensor")
     result = Tensor.from_flat(
-        (function(tensor._read_flat(index)) for index in range(tensor.numel)),
+        execute_unary(tensor, function),
         tensor.shape,
         requires_grad=tensor.requires_grad,
         engine=tensor.engine,
+        dtype=tensor.dtype if tensor.dtype in (DType.FLOAT32, DType.FLOAT64) else DType.FLOAT64,
     )
     if result.requires_grad:
         def unary_vjp(upstream):
@@ -883,6 +896,7 @@ def slice_tensor(tensor: Tensor, key) -> Tensor:
         normalized_output_shape,
         requires_grad=tensor.requires_grad,
         engine=tensor.engine,
+        dtype=tensor.dtype,
     )
     if result.requires_grad:
         def slice_vjp(upstream):
@@ -952,6 +966,7 @@ def gather(tensor: Tensor, indices, axis: int = 0) -> Tensor:
         output_shape,
         requires_grad=tensor.requires_grad,
         engine=tensor.engine,
+        dtype=tensor.dtype,
     )
     if result.requires_grad:
         def gather_vjp(upstream):

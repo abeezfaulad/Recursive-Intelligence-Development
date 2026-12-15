@@ -1,4 +1,4 @@
-"""RID-owned batched matrix multiplication for the v3 float64 tensor prototype.
+"""RID-owned batched matrix multiplication for the v3 typed tensor prototype.
 
 The operation follows NumPy-style matmul rank promotion and right-aligned
 broadcasting, but all indexing, arithmetic, and differentiation are RID-owned.
@@ -9,6 +9,8 @@ from __future__ import annotations
 from itertools import product
 
 from prototypes.rid_v3.autograd import record_operation
+from prototypes.rid_v3.kernels import execute_contract
+from prototypes.rid_v3.dtype import accumulation_dtype, promote_types
 from prototypes.rid_v3.tensor import Tensor, _Float64Workspace, _element_count
 
 
@@ -94,6 +96,7 @@ def matmul(left: Tensor, right: Tensor) -> Tensor:
       (...,M,K) @ (K,)  -> (...,M)
       (...,M,K) @ (...,K,N) -> broadcast(...),M,N
 
+    Accumulation follows RID dtype promotion and checked result conversion.
     The contraction dimension K must match. Batch dimensions follow NumPy
     broadcasting. Scalar operands are rejected. Zero-sized batch, row, column,
     and contraction dimensions are supported. Reads honor arbitrary Tensor
@@ -104,28 +107,25 @@ def matmul(left: Tensor, right: Tensor) -> Tensor:
     engine = _same_engine(left, right)
     (lv, rv, ls, rs, batch, m, k, n, out_shape) = _layout(left, right)
 
-    def source_flat(coords, shape):
-        return _flat(coords, shape)
-
-    def product_at(batch_coord, row, col):
-        total = 0.0
-        for inner in range(k):
-            lc = _operand_coords(batch_coord, row, inner, lv, left.shape, ls, True)
-            rc = _operand_coords(batch_coord, inner, col, rv, right.shape, rs, False)
-            total += left._read_flat(source_flat(lc, left.shape)) * right._read_flat(
-                source_flat(rc, right.shape)
-            )
-        return total
-
-    def output_values():
+    def contraction_groups():
         for bc in _coords(batch):
             for row in range(m if not lv else 1):
                 for col in range(n if not rv else 1):
-                    yield product_at(bc, row, col)
+                    yield (
+                        (
+                            _flat(_operand_coords(bc, row, inner, lv, left.shape, ls, True), left.shape),
+                            _flat(_operand_coords(bc, inner, col, rv, right.shape, rs, False), right.shape),
+                        )
+                        for inner in range(k)
+                    )
+
+    def output_values():
+        yield from execute_contract(left, right, contraction_groups())
 
     requires_grad = left.requires_grad or right.requires_grad
     result = Tensor.from_flat(
-        output_values(), out_shape, requires_grad=requires_grad, engine=engine
+        output_values(), out_shape, requires_grad=requires_grad, engine=engine,
+        dtype=accumulation_dtype(promote_types(left.dtype, right.dtype)),
     )
     if not requires_grad:
         return result

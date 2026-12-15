@@ -6,6 +6,7 @@ on:
       - "prototypes/rid_v3/**"
       - "tests/rid_v3/**"
       - "benchmarks/rid_v3_memory_budget.py"
+      - "benchmarks/rid_v3/**"
       - "benchmarks/__init__.py"
       - "benchmarks/README.md"
       - ".github/workflows/rid-v3-storage.yml"
@@ -54,11 +55,22 @@ jobs:
           --memory-limit-mib 256
           --output rid-v3-memory-results.json
 
+      - name: Run contiguous CPU kernel microbenchmarks
+        run: >-
+          python -m benchmarks.rid_v3.benchmark_cpu_kernels
+          --sizes 1024 8192
+          --warmups 2
+          --repetitions 7
+          > rid-v3-cpu-kernel-results.json
+
       - name: Print memory benchmark results for audit log
         run: cat rid-v3-memory-results.json
 
       - name: Print benchmark results for audit log
         run: cat rid-v3-storage-results.json
+
+      - name: Print CPU kernel benchmark results for audit log
+        run: cat rid-v3-cpu-kernel-results.json
 
       - name: Upload benchmark results
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -73,5 +85,13 @@ jobs:
         with:
           name: rid-v3-memory-results
           path: rid-v3-memory-results.json
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload CPU kernel benchmark results
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: rid-v3-cpu-kernel-results
+          path: rid-v3-cpu-kernel-results.json
           if-no-files-found: error
           retention-days: 30
