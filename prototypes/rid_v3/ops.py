@@ -297,7 +297,14 @@ def broadcast_to(tensor: Tensor, shape) -> Tensor:
             except BaseException:
                 gradient.release()
                 raise
-        record_operation(result, (tensor,), broadcast_vjp)
+        def broadcast_jvp(tangents):
+            tangent = tangents[0]
+            return _Float64Workspace.from_values(
+                tensor.engine, result.numel,
+                (0.0 if tangent is None else tangent[source_index(coordinate)]
+                 for coordinate in _coordinates(output_shape)),
+            )
+        record_operation(result, (tensor,), broadcast_vjp, broadcast_jvp)
     return result
 
 
@@ -979,16 +986,23 @@ def permute_view(tensor: Tensor, dims) -> Tensor:
     )
     if result.requires_grad:
         inverse = tuple(permutation.index(axis) for axis in range(tensor.rank))
+        def permute_view_jvp(tangents):
+            tangent = tangents[0]
+            if tangent is None:
+                return _Float64Workspace.zeros(tensor.engine, result.numel)
+            return _Float64Workspace.from_values(
+                tensor.engine, result.numel,
+                _permuted_flat_values(tangent, tensor.shape, permutation),
+            )
         record_operation(
-            result,
-            (tensor,),
+            result, (tensor,),
             lambda upstream: (
                 _Float64Workspace.from_values(
-                    tensor.engine,
-                    tensor.numel,
+                    tensor.engine, tensor.numel,
                     _permuted_flat_values(upstream, result.shape, inverse),
                 ),
             ),
+            permute_view_jvp,
         )
     return result
 
