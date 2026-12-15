@@ -108,6 +108,36 @@ def matmul(left: Tensor, right: Tensor) -> Tensor:
     (lv, rv, ls, rs, batch, m, k, n, out_shape) = _layout(left, right)
 
     def contraction_groups():
+        # Contiguous operands have simple row-major offsets. Resolve broadcast
+        # batch coordinates once per batch instead of once per multiply.
+        # Keep the general logical-coordinate path for arbitrary-stride views.
+        if left.is_contiguous and right.is_contiguous:
+            left_batch_shape = ls[:-2]
+            right_batch_shape = rs[:-2]
+            left_matrix_size = m * k
+            right_matrix_size = k * n
+            left_rows = m if not lv else 1
+            right_columns = n if not rv else 1
+
+            for bc in _coords(batch):
+                left_source = _batch_source(bc, left_batch_shape)
+                right_source = _batch_source(bc, right_batch_shape)
+                left_base = _flat(left_source, left_batch_shape) * left_matrix_size
+                right_base = _flat(right_source, right_batch_shape) * right_matrix_size
+
+                for row in range(left_rows):
+                    left_row_base = left_base + (row * k if not lv else 0)
+                    for col in range(right_columns):
+                        right_column = col if not rv else 0
+                        yield (
+                            (
+                                left_row_base + inner,
+                                right_base + inner * n + right_column,
+                            )
+                            for inner in range(k)
+                        )
+            return
+
         for bc in _coords(batch):
             for row in range(m if not lv else 1):
                 for col in range(n if not rv else 1):
