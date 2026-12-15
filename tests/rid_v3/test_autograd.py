@@ -616,3 +616,18 @@ def test_forward_mode_jvp_for_elementary_functions():
         for xv, dv in zip(x.to_flat_list(), dx.to_flat_list(), strict=True)
     ]
     assert actual == pytest.approx(expected, rel=1e-12, abs=1e-12)
+
+
+
+def test_forward_mode_jvp_for_copy_and_broadcasted_binary_operation():
+    from prototypes.rid_v3.autograd import jvp
+    from prototypes.rid_v3.ops import broadcast_to
+
+    x = Tensor.from_flat([1.0, 2.0], (2,), requires_grad=True)
+    y = Tensor.from_flat([3.0], (1,), requires_grad=True)
+    dx = Tensor.from_flat([0.1, 0.2], (2,))
+    dy = Tensor.from_flat([0.3], (1,))
+    copied = x.copy()
+    output = multiply(copied, broadcast_to(y, (2,)))
+    result = jvp(output, (x, y), (dx, dy))
+    assert result.to_flat_list() == pytest.approx([1.2, 2.0])
