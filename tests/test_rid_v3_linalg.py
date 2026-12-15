@@ -41,7 +41,7 @@ def test_batched_broadcasting_and_zero_dimensions():
     assert out.shape == (2, 2, 4)
     assert out.to_flat_list() == [20, 23, 26, 29, 56, 68, 80, 92,
                                   92, 113, 134, 155, 128, 158, 188, 218]
-    assert matmul(t([], (0, 2, 3)), t([], (1, 3, 4))).shape == (0, 2, 4)
+    assert matmul(t([], (0, 2, 3)), t(range(12), (1, 3, 4))).shape == (0, 2, 4)
     assert matmul(t([], (2, 0)), t([], (0, 3))).to_flat_list() == [0.0] * 6
 
 
@@ -56,7 +56,7 @@ def test_vector_promotions_and_invalid_shapes():
 
 
 def test_broadcast_batch_axes():
-    a = t([1, 0, 0, 1], (2, 1, 2, 2))
+    a = t([1, 0, 0, 1, 1, 0, 0, 1], (2, 1, 2, 2))
     b = t([1, 2, 3, 4, 5, 6, 7, 8], (1, 2, 2, 2))
     assert matmul(a, b).shape == (2, 2, 2, 2)
 
