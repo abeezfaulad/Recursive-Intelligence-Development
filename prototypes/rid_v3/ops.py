@@ -1080,7 +1080,7 @@ def slice_view(tensor: Tensor, key) -> Tensor:
                 gradient.release()
                 raise
         record_operation(
-            result, (tensor,), slice_view_vjp,
+            result, (tensor,), gather_vjp,
             lambda tangents: _Float64Workspace.from_values(
                 tensor.engine, _element_count(output_shape),
                 (0.0 if tangents[0] is None else tangents[0][source_flat(coordinate)]
