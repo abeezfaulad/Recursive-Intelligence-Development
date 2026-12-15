@@ -207,3 +207,62 @@ def test_zero_grad_and_weak_gradient_registry_release_autodiff_allocations():
     assert after_collection["autodiff"] == 0
     assert after_collection["pending"] == 0
     assert after_collection["temporary"] == 0
+
+
+def test_concurrent_tensor_allocations_respect_shared_engine_budget_and_release():
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    workers = 8
+    payload_count = 64
+    payload_bytes = payload_count * 8
+    engine = TensorEngine(workers * payload_bytes)
+    allocated = Barrier(workers + 1)
+    release = Barrier(workers + 1)
+
+    def hold_tensor():
+        tensor = engine.tensor(range(payload_count), (payload_count,))
+        allocated.wait(timeout=10)
+        release.wait(timeout=10)
+        assert tensor.numel == payload_count
+
+    with ThreadPoolExecutor(max_workers=workers) as executor:
+        futures = [executor.submit(hold_tensor) for _ in range(workers)]
+        allocated.wait(timeout=10)
+
+        snapshot = engine.memory_snapshot()
+        assert snapshot["persistent"] == workers * payload_bytes
+        assert snapshot["total"] == snapshot["limit"]
+        assert snapshot["available"] == 0
+        release.wait(timeout=10)
+        for future in futures:
+            future.result()
+
+    gc.collect()
+    final = engine.memory_snapshot()
+    assert final["persistent"] == 0
+    assert final["total"] == 0
+    assert final["pending"] == 0
+
+
+def test_concurrent_backward_calls_on_one_engine_serialize_and_accumulate():
+    from concurrent.futures import ThreadPoolExecutor
+
+    engine = TensorEngine(4096)
+    variable = engine.tensor([2.0], (), requires_grad=True)
+    output = multiply(variable, variable)
+
+    repetitions = 12
+    with ThreadPoolExecutor(max_workers=repetitions) as executor:
+        futures = [
+            executor.submit(output.backward, retain_graph=True)
+            for _ in range(repetitions)
+        ]
+        for future in futures:
+            future.result()
+
+    assert variable.grad.item() == pytest.approx(4.0 * repetitions)
+    snapshot = engine.memory_snapshot()
+    assert snapshot["pending"] == 0
+    assert snapshot["temporary"] == 0
+    assert snapshot["autodiff"] > 0
