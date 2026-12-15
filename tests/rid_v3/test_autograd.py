@@ -598,3 +598,20 @@ def test_forward_mode_jvp_for_read_only_views_and_broadcast():
     tangent = jvp(view, (x,), (dx,))
     assert tangent.shape == (3, 2)
     assert tangent.to_flat_list() == pytest.approx([0.1, 0.3, 0.1, 0.3, 0.1, 0.3])
+
+
+
+def test_forward_mode_jvp_for_elementary_functions():
+    from prototypes.rid_v3.autograd import jvp
+    from prototypes.rid_v3.ops import exp, log, sqrt
+
+    x = Tensor.from_flat([0.7, 1.4, 2.2], (3,), requires_grad=True)
+    dx = Tensor.from_flat([0.2, -0.3, 0.5], (3,))
+    output = exp(log(sqrt(x)))
+    actual = jvp(output, (x,), (dx,)).to_flat_list()
+    expected = [
+        math.exp(math.log(math.sqrt(xv)))
+        * (0.5 / math.sqrt(xv)) / math.sqrt(xv) * dv
+        for xv, dv in zip(x.to_flat_list(), dx.to_flat_list(), strict=True)
+    ]
+    assert actual == pytest.approx(expected, rel=1e-12, abs=1e-12)
