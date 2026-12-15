@@ -99,7 +99,7 @@ def _binary(
         def binary_jvp(tangents):
             left_tangent, right_tangent = tangents
             values = []
-            for index in range(result.numel):
+            for index in range(_element_count(output_shape)):
                 a, b = left._read_flat(index), right._read_flat(index)
                 da = 0.0 if left_tangent is None else left_tangent[index]
                 db = 0.0 if right_tangent is None else right_tangent[index]
@@ -116,7 +116,7 @@ def _binary(
                 else:
                     raise RuntimeError(f"missing binary JVP rule for {operation}")
                 values.append(value)
-            return _Float64Workspace.from_values(engine, result.numel, values)
+            return _Float64Workspace.from_values(engine, _element_count(output_shape), values)
         record_operation(
             result, (left, right),
             lambda upstream: vjp(upstream, left, right),
@@ -300,7 +300,7 @@ def broadcast_to(tensor: Tensor, shape) -> Tensor:
         def broadcast_jvp(tangents):
             tangent = tangents[0]
             return _Float64Workspace.from_values(
-                tensor.engine, result.numel,
+                tensor.engine, _element_count(output_shape),
                 (0.0 if tangent is None else tangent[source_index(coordinate)]
                  for coordinate in _coordinates(output_shape)),
             )
@@ -343,7 +343,7 @@ def _reduce(tensor: Tensor, axis: int | None, keepdims: bool, mean: bool) -> Ten
                 total = 0.0 if tangent is None else math.fsum(tangent)
                 value = total / divisor
                 return _Float64Workspace.from_values(
-                    engine, result.numel, (value for _ in range(result.numel))
+                    engine, _element_count(result_shape), (value for _ in range(_element_count(result_shape)))
                 )
             record_operation(
                 result, (tensor,),
@@ -432,7 +432,7 @@ def _reduce(tensor: Tensor, axis: int | None, keepdims: bool, mean: bool) -> Ten
                         group.append(0.0 if tangent is None else tangent[flat])
                     total = math.fsum(group)
                     yield total / divisor if mean and divisor else total
-            return _Float64Workspace.from_values(engine, result.numel, values())
+            return _Float64Workspace.from_values(engine, _element_count(result_shape), values())
         record_operation(result, (tensor,), reduction_vjp, reduction_jvp)
     return result
 
@@ -567,7 +567,7 @@ def matmul(left: Tensor, right: Tensor) -> Tensor:
                             + left._read_flat(a_index) * db_value
                         )
                     values.append(total)
-            return _Float64Workspace.from_values(engine, result.numel, values)
+            return _Float64Workspace.from_values(engine, rows * columns, values)
         record_operation(result, (left, right), matmul_vjp, matmul_jvp)
     return result
 
@@ -686,9 +686,9 @@ def permute(tensor: Tensor, dims) -> Tensor:
         def permute_jvp(tangents):
             tangent = tangents[0]
             if tangent is None:
-                return _Float64Workspace.zeros(tensor.engine, result.numel)
+                return _Float64Workspace.zeros(tensor.engine, _element_count(output_shape))
             return _Float64Workspace.from_values(
-                tensor.engine, result.numel,
+                tensor.engine, _element_count(output_shape),
                 _permuted_flat_values(tangent, tensor.shape, permutation),
             )
         record_operation(result, (tensor,), permute_vjp, permute_jvp)
@@ -748,7 +748,7 @@ def _unary(tensor: Tensor, operation: str, function, derivative) -> Tensor:
                     tensor.numel,
                     (
                         upstream[index] * derivative(
-                            tensor._read_flat(index), result._read_flat(index)
+                            tensor._read_flat(index), function(tensor._read_flat(index))
                         )
                         for index in range(tensor.numel)
                     ),
@@ -760,7 +760,7 @@ def _unary(tensor: Tensor, operation: str, function, derivative) -> Tensor:
                 tensor.engine, tensor.numel,
                 (0.0 if tangent is None else
                  tangent[index] * derivative(
-                     tensor._read_flat(index), result._read_flat(index)
+                     tensor._read_flat(index), function(tensor._read_flat(index))
                  ) for index in range(tensor.numel)),
             )
         record_operation(result, (tensor,), unary_vjp, unary_jvp)
@@ -886,7 +886,7 @@ def slice_tensor(tensor: Tensor, key) -> Tensor:
         record_operation(
             result, (tensor,), slice_vjp,
             lambda tangents: _Float64Workspace.from_values(
-                tensor.engine, result.numel,
+                tensor.engine, _element_count(normalized_output_shape),
                 (0.0 if tangents[0] is None else tangents[0][source_flat(coordinate)]
                  for coordinate in _coordinates(normalized_output_shape)),
             ),
@@ -953,9 +953,9 @@ def gather(tensor: Tensor, indices, axis: int = 0) -> Tensor:
                 gradient.release()
                 raise
         record_operation(
-            result, (tensor,), gather_vjp,
+            result, (tensor,), slice_view_vjp,
             lambda tangents: _Float64Workspace.from_values(
-                tensor.engine, result.numel,
+                tensor.engine, _element_count(output_shape),
                 (0.0 if tangents[0] is None else tangents[0][source_flat(coordinate)]
                  for coordinate in _coordinates(output_shape)),
             ),
@@ -991,7 +991,7 @@ def permute_view(tensor: Tensor, dims) -> Tensor:
             if tangent is None:
                 return _Float64Workspace.zeros(tensor.engine, result.numel)
             return _Float64Workspace.from_values(
-                tensor.engine, result.numel,
+                tensor.engine, _element_count(output_shape),
                 _permuted_flat_values(tangent, tensor.shape, permutation),
             )
         record_operation(
@@ -1132,7 +1132,7 @@ def broadcast_to_view(tensor: Tensor, shape) -> Tensor:
                 return _Float64Workspace.zeros(tensor.engine, result.numel)
             padded = (1,) * (len(output_shape) - tensor.rank) + tensor.shape
             return _Float64Workspace.from_values(
-                tensor.engine, result.numel,
+                tensor.engine, _element_count(output_shape),
                 (tangent[_flat_index(tuple(
                     0 if dimension == 1 else item
                     for dimension, item in zip(padded, coordinate, strict=True)
