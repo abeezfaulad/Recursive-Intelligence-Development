@@ -54,7 +54,10 @@ class PostgresKnowledgeStore:
     the current-version metadata row and use explicit expected-version checks.
     Checksums detect accidental corruption; they are not an authenticity
     mechanism. The optional schema argument is useful for isolated deployments
-    and test databases.
+    and test databases. Each store owns one long-lived PostgreSQL session;
+    connect directly or use session-mode pooling. Transaction-pooling proxies
+    are unsupported because initialization and schema routing rely on
+    session-scoped advisory locks and search_path state.
 
     Args:
         conninfo: PostgreSQL libpq connection string or URI.

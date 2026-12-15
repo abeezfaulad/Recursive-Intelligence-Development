@@ -27,7 +27,7 @@ All adapter writers that create versions or reserve sequential rounds lock the s
 
 The adapter uses ordinary PostgreSQL transactions. It does not silently set cluster-wide durability settings. Operators must configure PostgreSQL `fsync`, `synchronous_commit`, backups, WAL archiving, replication, and failover according to their recovery-point and recovery-time objectives. A successful database commit is not by itself a guarantee against every infrastructure-level failover scenario.
 
-Direct out-of-band SQL writes that bypass the adapter's locking and validation contract are unsupported. Multiple application processes may share one PostgreSQL database when using the adapter and a single authoritative writer primary.
+Direct out-of-band SQL writes that bypass the adapter's locking and validation contract are unsupported. Each store owns one long-lived PostgreSQL session. Use a direct PostgreSQL connection or session-mode pooling; transaction-pooling proxies are unsupported because initialization and schema-scoped connections depend on session advisory locks and session `search_path` state. Multiple application processes may share one PostgreSQL database when using the adapter and a single authoritative writer primary.
 
 ## Sequential-validation ledger
 
