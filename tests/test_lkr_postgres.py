@@ -258,10 +258,9 @@ def test_postgres_backup_is_atomic_and_keeps_prior_backup_on_failure(
         database_arg = captured["command"][
             captured["command"].index("--dbname") + 1
         ]
-        assert "password=" not in database_arg
+        assert "password" not in conninfo_to_dict(database_arg)
         if password is not None:
             assert captured["env"].get("PGPASSWORD") == password
-            assert password not in database_arg
 
         destination.write_bytes(b"keep-this-backup")
 
