@@ -1,7 +1,7 @@
 """Initial immutable RID v3 CPU tensor descriptor prototype.
 
 Research-only: this module is not part of the RIDPy 2.0.0 public API.
-The first contract supports dense, contiguous, owning float64 tensors only.
+Owning CPU tensors support the RID scalar dtypes; arithmetic kernels remain float64-oriented.
 """
 
 from __future__ import annotations
@@ -285,7 +285,7 @@ class _TensorAllocation:
 
 
 class Tensor:
-    """Immutable metadata and privately owned contiguous float64 storage."""
+    """Immutable metadata and privately owned contiguous dtype-selected CPU storage."""
 
     __slots__ = (
         "_shape",
@@ -317,7 +317,8 @@ class Tensor:
     ) -> Tensor:
         """Copy exactly the required values into a new owning tensor.
 
-        Input values are Python int/float objects (bool is excluded). Extra
+        Values are checked and converted according to dtype. bool is accepted
+        only for bool tensors; integer and floating tensors reject bool. Extra
         values are rejected after reading at most one item beyond the shape's
         element count, so infinite or adversarial iterables cannot be fully
         consumed just to discover a length mismatch.
@@ -504,7 +505,7 @@ class Tensor:
             expected *= dimension
         return True
 
-    def _read_flat(self, index: int) -> float:
+    def _read_flat(self, index: int) -> bool | int | float:
         """Read one checked contiguous payload element for RID internal kernels."""
         if type(index) is not int:
             raise TypeError("flat storage index must be an integer")
@@ -519,7 +520,7 @@ class Tensor:
             offset += coordinate * self._strides[axis]
         return self._allocation.storage.read(offset)
 
-    def at(self, *indices: int) -> float:
+    def at(self, *indices: int) -> bool | int | float:
         """Read one element using a checked row-major multi-index."""
         if len(indices) != self.rank:
             raise IndexError(
@@ -547,7 +548,7 @@ class Tensor:
             raise ValueError("item() is only valid for a scalar tensor")
         return self._read_flat(0)
 
-    def to_flat_list(self) -> list[float]:
+    def to_flat_list(self) -> list[bool | int | float]:
         """Return a detached Python list in logical row-major order."""
         return [self._read_flat(index) for index in range(self._numel)]
 
