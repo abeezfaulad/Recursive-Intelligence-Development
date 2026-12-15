@@ -456,8 +456,8 @@ def test_protocol_v1_migration_accepts_multiple_units_per_sampling_role(tmp_path
     connection.executemany(
         "INSERT INTO sequential_units(unit_id,round_index,role) VALUES(?,1,?)",
         [
-            ("future-gain-2", 1, "future_gain"),
-            ("old-task-damage-2", 1, "old_task_damage"),
+            ("future-gain-2", "future_gain"),
+            ("old-task-damage-2", "old_task_damage"),
         ],
     )
     connection.commit()
