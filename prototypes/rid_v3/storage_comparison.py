@@ -16,8 +16,12 @@ import statistics
 import struct
 import sys
 import time
+from pathlib import Path
 from collections.abc import Callable, Iterable, Sized
 from typing import Protocol
+
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from prototypes.rid_v3.dtype import DType, coerce_scalar, dtype_info, validate_storage_abi
 
