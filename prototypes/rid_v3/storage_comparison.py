@@ -19,6 +19,8 @@ import time
 from collections.abc import Callable, Iterable, Sized
 from typing import Protocol
 
+from prototypes.rid_v3.dtype import DType, coerce_scalar, dtype_info, validate_storage_abi
+
 
 def _validate_index(index: int, length: int) -> None:
     if type(index) is not int:
@@ -70,41 +72,37 @@ class ListStorage:
 
 
 class ArrayStorage:
-    """Native-endian C double array; width is checked at construction."""
+    """Packed native-endian storage selected by the RID scalar dtype contract."""
 
-    def __init__(self, values: Iterable[float]) -> None:
-        # Validate the numeric representation before allocating the payload.
-        info = sys.float_info
-        if (
-            array.array("d").itemsize != 8
-            or info.radix != 2
-            or info.mant_dig != 53
-            or info.max_exp != 1024
-            or info.min_exp != -1021
-        ):
-            raise RuntimeError(
-                "array('d') and Python float do not satisfy the "
-                "required binary64 representation on this platform"
-            )
-        self._values = array.array("d", (float(value) for value in values))
+    def __init__(self, values: Iterable[float], *, dtype: DType | str = DType.FLOAT64) -> None:
+        validate_storage_abi()
+        self._dtype = dtype_info(dtype).dtype
+        typecode = dtype_info(self._dtype).array_typecode
+        self._values = array.array(
+            typecode,
+            (coerce_scalar(value, self._dtype, index=index)
+             for index, value in enumerate(values)),
+        )
 
     def __len__(self) -> int:
         return len(self._values)
 
     def read(self, index: int) -> float:
         _validate_index(index, len(self))
-        return self._values[index]
+        value = self._values[index]
+        return bool(value) if self._dtype is DType.BOOL else value
 
     def write(self, index: int, value: float) -> None:
         _validate_index(index, len(self))
-        self._values[index] = float(value)
+        self._values[index] = coerce_scalar(value, self._dtype, index=index)
 
     def to_list(self) -> list[float]:
-        return self._values.tolist()
+        values = self._values.tolist()
+        return [bool(value) for value in values] if self._dtype is DType.BOOL else values
 
     @property
     def memory_bytes(self) -> int:
-        return sys.getsizeof(self._values)
+        return len(self._values) * dtype_info(self._dtype).itemsize
 
 
 class ByteBufferStorage:
