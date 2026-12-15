@@ -452,7 +452,7 @@ def _permuted_flat_values(values, input_shape: tuple[int, ...], permutation: tup
         input_flat = 0
         for coordinate, dimension in zip(input_coordinates, input_shape, strict=True):
             input_flat = input_flat * dimension + coordinate
-        yield values[input_flat]
+        yield values._read_flat(input_flat) if isinstance(values, Tensor) else values[input_flat]
 
 
 def reshape(tensor: Tensor, shape) -> Tensor:
