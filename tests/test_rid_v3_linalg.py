@@ -1,4 +1,5 @@
 """Deterministic and randomized tests for the isolated RID v3 linalg module."""
+import math
 import random
 
 import pytest
@@ -116,3 +117,27 @@ def test_deterministic_randomized_reference():
             for i in range(m) for j in range(n)
         ]
         assert actual == pytest.approx(expected, rel=1e-13, abs=1e-13)
+
+
+def test_batched_broadcast_jvp_vjp_adjoint_identity():
+    engine = TensorEngine(1 << 16)
+    a_values = [0.2, -0.4, 0.7, 1.1, -0.3, 0.8, 1.2, -0.6]
+    b_values = [0.5, -0.2, 0.9, 0.3, -0.7, 1.0, 0.4, 0.6]
+    da_values = [0.1, 0.2, -0.1, 0.3, -0.2, 0.4, 0.5, -0.3]
+    db_values = [-0.3, 0.1, 0.2, -0.4, 0.6, -0.2, 0.3, 0.5]
+    a = t(a_values, (2, 1, 2, 2), grad=True, engine=engine)
+    b = t(b_values, (1, 2, 2, 2), grad=True, engine=engine)
+    da = t(da_values, a.shape, engine=engine)
+    db = t(db_values, b.shape, engine=engine)
+    out = matmul(a, b)
+    tangent = jvp(out, (a, b), (da, db))
+    cotangent_values = [0.2, -0.1, 0.4, 0.3, -0.5, 0.7, 0.6, -0.2,
+                        0.1, 0.8, -0.4, 0.5, 0.3, -0.6, 0.9, -0.7]
+    cotangent = t(cotangent_values, out.shape, engine=engine)
+    lhs = math.fsum(x * y for x, y in zip(tangent.to_flat_list(), cotangent_values))
+    out.backward(cotangent)
+    rhs = (
+        math.fsum(x * y for x, y in zip(a.grad.to_flat_list(), da_values))
+        + math.fsum(x * y for x, y in zip(b.grad.to_flat_list(), db_values))
+    )
+    assert lhs == pytest.approx(rhs, rel=2e-13, abs=2e-13)
