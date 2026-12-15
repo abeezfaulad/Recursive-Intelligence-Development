@@ -43,4 +43,8 @@ Integer true-division result typing and per-operation overflow policy are finali
 
 ## Implementation staging
 
-This branch initially provides dtype descriptors, ABI checks, checked scalar conversion, promotion and accumulation/gradient dtype policies. The next stage replaces float64-only allocation/storage/accounting and then threads dtype semantics through constructors, views, operators and serialization. A dtype enum alone is not evidence that every kernel supports all five types.
+**Stage 1 — complete:** dtype descriptors, ABI checks, checked scalar conversion, promotion and accumulation/gradient dtype policies.
+
+**Stage 2 — in progress:** owning tensor construction now accepts all five dtypes; packed storage uses the selected native array representation; tensor metadata and copies preserve dtype; engine memory reservations count exactly `numel * itemsize`; views retain their owner's dtype; discrete tensors cannot require gradients.
+
+**Not yet complete:** arithmetic and reduction kernels still use the existing float64 computation path and generally produce float64 outputs. Dtype-aware promotion, checked integer arithmetic, reduction accumulation, serialization dtype tags, and broader autograd dtype rules are separate follow-on work. Do not infer full end-to-end dtype support from the storage milestone.
