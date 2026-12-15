@@ -631,3 +631,20 @@ def test_forward_mode_jvp_for_copy_and_broadcasted_binary_operation():
     output = multiply(copied, broadcast_to(y, (2,)))
     result = jvp(output, (x, y), (dx, dy))
     assert result.to_flat_list() == pytest.approx([0.6, 1.2])
+
+
+
+def test_forward_mode_jvp_for_axis_sum_and_mean_reductions():
+    from prototypes.rid_v3.autograd import jvp
+
+    x = Tensor.from_flat([1.0, 2.0, 3.0, 4.0], (2, 2), requires_grad=True)
+    dx = Tensor.from_flat([0.1, 0.2, 0.3, 0.4], (2, 2))
+    row_sums = sum(x, axis=1, keepdims=True)
+    row_tangents = jvp(row_sums, (x,), (dx,))
+    assert row_tangents.shape == (2, 1)
+    assert row_tangents.to_flat_list() == pytest.approx([0.3, 0.7])
+
+    column_means = mean(x, axis=0)
+    column_tangents = jvp(column_means, (x,), (dx,))
+    assert column_tangents.shape == (2,)
+    assert column_tangents.to_flat_list() == pytest.approx([0.2, 0.3])
