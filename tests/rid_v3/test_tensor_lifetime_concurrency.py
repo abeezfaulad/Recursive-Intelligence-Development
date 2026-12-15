@@ -5,7 +5,8 @@ import gc
 import threading
 
 from prototypes.rid_v3.dtype import DType
-from prototypes.rid_v3.memory import AllocationCategory\nfrom prototypes.rid_v3.tensor import Tensor, TensorEngine
+from prototypes.rid_v3.memory import AllocationCategory
+from prototypes.rid_v3.tensor import Tensor, TensorEngine
 
 
 def test_view_keeps_owner_allocation_and_budget_alive_after_base_is_deleted():
@@ -79,9 +80,7 @@ def test_concurrent_reservation_release_is_idempotent_and_balanced():
     engine = TensorEngine(4096)
     reservations = [engine.memory_budget.reserve(8) for _ in range(128)]
     for reservation in reservations:
-        reservation.commit(__import__(
-            "prototypes.rid_v3.memory", fromlist=["AllocationCategory"]
-        ).AllocationCategory.TEMPORARY)
+        reservation.commit(AllocationCategory.TEMPORARY)
 
     with ThreadPoolExecutor(max_workers=16) as pool:
         list(pool.map(lambda reservation: reservation.release(), reservations * 2))
