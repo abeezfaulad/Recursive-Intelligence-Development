@@ -84,4 +84,4 @@ def test_nonfinite_derivative_propagation_is_not_silently_finite():
     x = engine.tensor([math.inf], (1,), requires_grad=True)
     y = multiply(x, x)
     y.backward(engine.tensor([1.0], (1,)))
-    assert math.isinf(x.grad.item())
+    assert math.isinf(x.grad.to_flat_list()[0])
