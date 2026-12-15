@@ -123,3 +123,19 @@ def test_typed_serialization_round_trip(dtype, values):
                     assert math.copysign(1.0, actual) == math.copysign(1.0, expected)
     else:
         assert restored.to_flat_list() == values
+
+
+def test_legacy_ridt_v1_float64_stream_remains_readable():
+    import struct
+
+    from prototypes.rid_v3.serialization import deserialize_tensor
+
+    legacy = (
+        struct.pack(">4sHHHHQ", b"RIDT", 1, 1, 1, 0, 8)
+        + struct.pack(">Q", 1)
+        + struct.pack("<d", 4.25)
+    )
+    restored = deserialize_tensor(legacy)
+    assert restored.dtype is DType.FLOAT64
+    assert restored.shape == (1,)
+    assert restored.to_flat_list() == [4.25]
