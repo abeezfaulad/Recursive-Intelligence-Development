@@ -96,11 +96,14 @@ def test_independent_audit_uses_the_same_objects_as_public_tensor_facade():
         DType as PublicDType,
         Tensor as PublicTensor,
         add as public_add,
+        batched_matmul as public_batched_matmul,
     )
 
+    from prototypes.rid_v3.linalg import matmul as module_batched_matmul
     from prototypes.rid_v3.ops import add as module_add
     from prototypes.rid_v3.tensor import Tensor as ModuleTensor
 
     assert PublicDType is DType
     assert PublicTensor is Tensor is ModuleTensor
     assert public_add is add is module_add
+    assert public_batched_matmul is module_batched_matmul
