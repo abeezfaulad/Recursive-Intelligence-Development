@@ -3,13 +3,11 @@
 **Status:** candidate package-level research API; not a stable public API.
 
 This document records the behavior implemented by the current RID v3 CPU tensor
-prototype and the candidate package facade introduced in companion PR #254.
-The facade exposes a curated import surface, but neither this prototype nor its
-imports carry a compatibility guarantee across released versions. This
-contract describes the combined state intended after the facade PR is
-integrated; the documentation branch is still based directly on the dtype
-foundation and does not itself contain the facade commit. RID v3 is research
-code and is separate from the RIDPy package API.
+prototype and its package facade. The facade exposes a curated import surface,
+but neither this prototype nor its imports carry a compatibility guarantee
+across released versions. This contract is reviewed against the facade branch
+used as this PR's base. RID v3 is research code and is separate from the RIDPy
+package API.
 
 ## 1. Supported imports
 
@@ -279,16 +277,13 @@ oversized inputs, and trailing bytes are rejected with serialization errors.
 
 ## 9. Deliberately unsupported or not yet stable
 
-- The package facade is proposed in companion PR #254; it is not present in
-  this documentation branch's dtype-foundation base until that PR is
-  integrated.
 - No compatibility guarantee or stable release version is assigned to this API.
 - CPU only; no GPU device or native SIMD/vectorized backend is claimed.
 - No in-place tensor mutation, operator overloads, advanced indexing, or
   new-axis indexing.
 - No higher-order autodiff.
-- `ops.matmul` is rank-two only; generalized vector/batch matmul is a separate
-  function in `linalg.py`.
+- `matmul` is rank-two only; generalized vector/batch matmul is exported as
+  `batched_matmul` and implemented in `linalg.py`.
 - Timing and memory observations are environment-dependent. The CI benchmark
   is not a substitute for measurements on a target developer machine.
 
