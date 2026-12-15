@@ -8,7 +8,9 @@ from collections.abc import Iterator
 import math
 
 from prototypes.rid_v3.autograd import record_operation
-from prototypes.rid_v3.tensor import Tensor, TensorEngine, _Float64Workspace, _element_count
+from prototypes.rid_v3.tensor import (
+    Tensor, TensorEngine, _Float64Workspace, _element_count, _normalize_shape,
+)
 
 
 def _require_tensor(value: Tensor, argument_name: str) -> None:
@@ -422,3 +424,147 @@ def matmul(left: Tensor, right: Tensor) -> Tensor:
                 raise
         record_operation(result, (left, right), matmul_vjp)
     return result
+
+
+def _normalize_axis(axis: int, rank: int, argument_name: str = "axis") -> int:
+    if type(axis) is not int:
+        raise TypeError(f"{argument_name} must be an integer")
+    if axis < -rank or axis >= rank:
+        raise ValueError(f"{argument_name} {axis} is out of range for rank-{rank} tensor")
+    return axis % rank
+
+
+def _permuted_flat_values(values, input_shape: tuple[int, ...], permutation: tuple[int, ...]):
+    """Yield a copy in permuted row-major order without materializing coordinates."""
+    output_shape = tuple(input_shape[axis] for axis in permutation)
+    rank = len(input_shape)
+    output_count = _element_count(output_shape)
+    for output_flat in range(output_count):
+        remainder = output_flat
+        output_coordinates = [0] * rank
+        for axis in range(rank - 1, -1, -1):
+            dimension = output_shape[axis]
+            output_coordinates[axis] = remainder % dimension
+            remainder //= dimension
+        input_coordinates = [0] * rank
+        for output_axis, input_axis in enumerate(permutation):
+            input_coordinates[input_axis] = output_coordinates[output_axis]
+        input_flat = 0
+        for coordinate, dimension in zip(input_coordinates, input_shape, strict=True):
+            input_flat = input_flat * dimension + coordinate
+        yield values[input_flat]
+
+
+def reshape(tensor: Tensor, shape) -> Tensor:
+    """Return an independent row-major copy with a new shape and identical values."""
+    _require_tensor(tensor, "tensor")
+    normalized_shape = _normalize_shape(shape)
+    if _element_count(normalized_shape) != tensor.numel:
+        raise ValueError(
+            f"reshape cannot change element count from {tensor.numel} "
+            f"to {_element_count(normalized_shape)}"
+        )
+    result = Tensor.from_flat(
+        (tensor._read_flat(index) for index in range(tensor.numel)),
+        normalized_shape,
+        requires_grad=tensor.requires_grad,
+        engine=tensor.engine,
+    )
+    if result.requires_grad:
+        record_operation(result, (tensor,), lambda upstream: (upstream.copy(),))
+    return result
+
+
+def flatten(tensor: Tensor, start_dim: int = 0, end_dim: int = -1) -> Tensor:
+    """Flatten an inclusive dimension range into one dimension; result owns a copy."""
+    _require_tensor(tensor, "tensor")
+    if tensor.rank == 0:
+        if start_dim == 0 and end_dim == -1:
+            return reshape(tensor, (1,))
+        raise ValueError("flatten dimension range is invalid for a scalar tensor")
+    start = _normalize_axis(start_dim, tensor.rank, "start_dim")
+    end = _normalize_axis(end_dim, tensor.rank, "end_dim")
+    if start > end:
+        raise ValueError("flatten start_dim must not follow end_dim")
+    merged = 1
+    for dimension in tensor.shape[start : end + 1]:
+        merged *= dimension
+    shape = tensor.shape[:start] + (merged,) + tensor.shape[end + 1 :]
+    return reshape(tensor, shape)
+
+
+def permute(tensor: Tensor, dims) -> Tensor:
+    """Return an independent copy with dimensions reordered by a full permutation."""
+    _require_tensor(tensor, "tensor")
+    if isinstance(dims, (str, bytes)):
+        raise TypeError("dims must be an iterable of integer axes")
+    try:
+        permutation = tuple(dims)
+    except TypeError as exc:
+        raise TypeError("dims must be an iterable of integer axes") from exc
+    if len(permutation) != tensor.rank:
+        raise ValueError(
+            f"permute requires {tensor.rank} axes; received {len(permutation)}"
+        )
+    if any(type(axis) is not int for axis in permutation):
+        raise TypeError("permutation axes must be integers, not booleans")
+    if sorted(permutation) != list(range(tensor.rank)):
+        raise ValueError("dims must contain each tensor axis exactly once")
+    output_shape = tuple(tensor.shape[axis] for axis in permutation)
+    result = Tensor.from_flat(
+        _permuted_flat_values(tensor, tensor.shape, permutation),
+        output_shape,
+        requires_grad=tensor.requires_grad,
+        engine=tensor.engine,
+    )
+    if result.requires_grad:
+        inverse = tuple(permutation.index(axis) for axis in range(tensor.rank))
+
+        def permute_vjp(upstream):
+            return (
+                _Float64Workspace.from_values(
+                    tensor.engine,
+                    tensor.numel,
+                    _permuted_flat_values(upstream, output_shape, inverse),
+                ),
+            )
+
+        record_operation(result, (tensor,), permute_vjp)
+    return result
+
+
+def transpose(tensor: Tensor, dim0: int = 0, dim1: int = 1) -> Tensor:
+    """Swap two axes and return an independent copy."""
+    _require_tensor(tensor, "tensor")
+    if tensor.rank < 2:
+        raise ValueError("transpose requires a tensor of rank at least two")
+    first = _normalize_axis(dim0, tensor.rank, "dim0")
+    second = _normalize_axis(dim1, tensor.rank, "dim1")
+    permutation = list(range(tensor.rank))
+    permutation[first], permutation[second] = permutation[second], permutation[first]
+    return permute(tensor, permutation)
+
+
+def unsqueeze(tensor: Tensor, axis: int) -> Tensor:
+    """Insert a length-one dimension and return an independent copy."""
+    _require_tensor(tensor, "tensor")
+    if type(axis) is not int:
+        raise TypeError("axis must be an integer")
+    if axis < -(tensor.rank + 1) or axis > tensor.rank:
+        raise ValueError(f"axis {axis} is out of range for unsqueeze")
+    normalized = axis if axis >= 0 else axis + tensor.rank + 1
+    shape = tensor.shape[:normalized] + (1,) + tensor.shape[normalized:]
+    return reshape(tensor, shape)
+
+
+def squeeze(tensor: Tensor, axis: int | None = None) -> Tensor:
+    """Remove singleton dimensions; a selected non-singleton axis is an error."""
+    _require_tensor(tensor, "tensor")
+    if axis is None:
+        shape = tuple(dimension for dimension in tensor.shape if dimension != 1)
+        return reshape(tensor, shape)
+    normalized = _normalize_axis(axis, tensor.rank)
+    if tensor.shape[normalized] != 1:
+        raise ValueError(f"cannot squeeze axis {normalized} with size {tensor.shape[normalized]}")
+    shape = tensor.shape[:normalized] + tensor.shape[normalized + 1 :]
+    return reshape(tensor, shape)
