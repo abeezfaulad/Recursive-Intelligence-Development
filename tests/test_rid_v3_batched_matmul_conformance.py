@@ -9,6 +9,7 @@ import math
 import pytest
 
 from prototypes.rid_v3.autograd import jvp
+from prototypes.rid_v3.dtype import DType
 from prototypes.rid_v3.linalg import matmul
 from prototypes.rid_v3.tensor import Tensor, TensorEngine
 
@@ -133,3 +134,46 @@ def test_noncontiguous_and_negative_stride_operands_use_logical_values():
     actual = matmul(transposed_a, reversed_b)
     assert actual.shape == expected_shape
     assert actual.to_flat_list() == pytest.approx(expected, rel=1e-13, abs=1e-13)
+
+
+@pytest.mark.parametrize(
+    ("dtype", "left_values", "right_values", "guard"),
+    [
+        (DType.BOOL, [True, False, True, True, False, True, False, True],
+         [True, True, False, True], False),
+        (DType.INT32, [1, -2, 3, 4, -5, 6, 7, -8],
+         [2, 1, -1, 3], 99),
+        (DType.INT64, [2**40, -2, 3, 4, -5, 6, 7, -8],
+         [2, 1, -1, 3], 99),
+        (DType.FLOAT32, [0.25, -2.5, 3.0, 4.25, -5.5, 6.0, 7.25, -8.0],
+         [2.0, 1.5, -1.0, 3.0], 99.0),
+        (DType.FLOAT64, [0.25, -2.5, 3.0, 4.25, -5.5, 6.0, 7.25, -8.0],
+         [2.0, 1.5, -1.0, 3.0], 99.0),
+    ],
+)
+def test_contiguous_batched_views_with_storage_offsets_match_scalar_oracle(
+    dtype, left_values, right_values, guard
+):
+    left_owner = Tensor.from_flat([guard, *left_values, guard], (10,), dtype=dtype)
+    right_owner = Tensor.from_flat([guard, *right_values, guard], (6,), dtype=dtype)
+    left = Tensor._from_view(left_owner, (2, 2, 2), (4, 2, 1), 1)
+    # The single right batch is broadcast across the two left batches.
+    right = Tensor._from_view(right_owner, (1, 2, 2), (4, 2, 1), 1)
+
+    expected_shape, expected = scalar_reference(
+        left.to_flat_list(), left.shape, right.to_flat_list(), right.shape
+    )
+    actual = matmul(left, right)
+
+    assert actual.shape == expected_shape == (2, 2, 2)
+    assert actual.to_flat_list() == pytest.approx(expected, rel=1e-13, abs=1e-13)
+
+
+def test_zero_batch_dimension_broadcasts_against_singleton_batch():
+    left = tensor([], (0, 2, 3))
+    right = tensor([float(i + 1) for i in range(12)], (1, 3, 4))
+
+    result = matmul(left, right)
+
+    assert result.shape == (0, 2, 4)
+    assert result.to_flat_list() == []
