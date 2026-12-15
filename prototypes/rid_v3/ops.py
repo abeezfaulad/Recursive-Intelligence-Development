@@ -478,6 +478,8 @@ def reshape(tensor: Tensor, shape) -> Tensor:
 def flatten(tensor: Tensor, start_dim: int = 0, end_dim: int = -1) -> Tensor:
     """Flatten an inclusive dimension range into one dimension; result owns a copy."""
     _require_tensor(tensor, "tensor")
+    if type(start_dim) is not int or type(end_dim) is not int:
+        raise TypeError("flatten dimensions must be integers, not booleans")
     if tensor.rank == 0:
         if start_dim == 0 and end_dim == -1:
             return reshape(tensor, (1,))
