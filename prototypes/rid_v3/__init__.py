@@ -34,7 +34,7 @@ from .ops import (
     unsqueeze,
 )
 from .linalg import matmul as batched_matmul
-from .autograd import jvp
+from prototypes.rid_v3.autograd import jvp
 from .serialization import (
     SerializationError,
     UnsupportedFormatError,
