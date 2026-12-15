@@ -546,6 +546,12 @@ class Tensor:
             record_operation(copied, (self,), lambda upstream: (upstream.copy(),))
         return copied
 
+    def __getitem__(self, key) -> Tensor:
+        """Return a read-only basic-indexing view; use at() for a Python scalar."""
+        from prototypes.rid_v3.ops import slice_view
+
+        return slice_view(self, key)
+
     def __len__(self) -> int:
         if self.rank == 0:
             raise TypeError("len() of a scalar tensor is undefined")
