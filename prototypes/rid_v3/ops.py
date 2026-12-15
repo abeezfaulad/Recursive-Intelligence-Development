@@ -778,3 +778,65 @@ def slice_tensor(tensor: Tensor, key) -> Tensor:
                 raise
         record_operation(result, (tensor,), slice_vjp)
     return result
+
+
+def gather(tensor: Tensor, indices, axis: int = 0) -> Tensor:
+    """Gather integer positions along one axis; repeated indices accumulate in VJP."""
+    _require_tensor(tensor, "tensor")
+    normalized_axis = _normalize_axis(axis, tensor.rank)
+    if isinstance(indices, (str, bytes)):
+        raise TypeError("gather indices must be an iterable of integers")
+    try:
+        raw_indices = tuple(indices)
+    except TypeError as exc:
+        raise TypeError("gather indices must be an iterable of integers") from exc
+    normalized_indices = []
+    axis_size = tensor.shape[normalized_axis]
+    for position, index in enumerate(raw_indices):
+        if type(index) is not int:
+            raise TypeError(f"gather index at position {position} must be an integer")
+        normalized = index + axis_size if index < 0 else index
+        if normalized < 0 or normalized >= axis_size:
+            raise IndexError(
+                f"gather index {index} is out of bounds for axis {normalized_axis} "
+                f"with size {axis_size}"
+            )
+        normalized_indices.append(normalized)
+    output_shape = (
+        tensor.shape[:normalized_axis]
+        + (len(normalized_indices),)
+        + tensor.shape[normalized_axis + 1:]
+    )
+    _element_count(output_shape)
+
+    def source_flat(output_coordinate):
+        source_coordinate = (
+            output_coordinate[:normalized_axis]
+            + (normalized_indices[output_coordinate[normalized_axis]],)
+            + output_coordinate[normalized_axis + 1:]
+        )
+        return _flat_index(source_coordinate, tensor.shape)
+
+    result = Tensor.from_flat(
+        (
+            tensor._read_flat(source_flat(coordinate))
+            for coordinate in _coordinates(output_shape)
+        ),
+        output_shape,
+        requires_grad=tensor.requires_grad,
+        engine=tensor.engine,
+    )
+    if result.requires_grad:
+        def gather_vjp(upstream):
+            gradient = _Float64Workspace.zeros(tensor.engine, tensor.numel)
+            try:
+                for coordinate, value in zip(
+                    _coordinates(output_shape), upstream, strict=True
+                ):
+                    gradient[source_flat(coordinate)] += value
+                return (gradient,)
+            except BaseException:
+                gradient.release()
+                raise
+        record_operation(result, (tensor,), gather_vjp)
+    return result
