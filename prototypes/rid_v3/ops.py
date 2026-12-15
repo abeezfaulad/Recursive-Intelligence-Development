@@ -1,4 +1,4 @@
-"""RID-owned CPU reference operations for float64 tensors.
+"""RID-owned CPU reference operations for typed RID tensors.
 
 Supports right-aligned broadcasting and validated read-only strided views.
 No in-place mutation, fused kernels, or external numerical runtime is used.
@@ -451,7 +451,7 @@ def _reduce(tensor: Tensor, axis: int | None, keepdims: bool, mean: bool) -> Ten
 
 
 def sum(tensor: Tensor, axis: int | None = None, *, keepdims: bool = False) -> Tensor:
-    """Sequential float64 sum; empty reductions return the additive identity 0."""
+    """Sum using dtype-specific accumulation; empty reductions return additive identity 0."""
     return _reduce(tensor, axis, keepdims, False)
 
 
@@ -461,7 +461,7 @@ def mean(tensor: Tensor, axis: int | None = None, *, keepdims: bool = False) -> 
 
 
 def dot(left: Tensor, right: Tensor) -> Tensor:
-    """Left-to-right float64 dot product of equal-length rank-one tensors."""
+    """Left-to-right dot product with promoted, dtype-specific accumulation."""
     _require_tensor(left, "left")
     _require_tensor(right, "right")
     if left.rank != 1 or right.rank != 1:
@@ -508,7 +508,7 @@ def dot(left: Tensor, right: Tensor) -> Tensor:
 
 
 def matmul(left: Tensor, right: Tensor) -> Tensor:
-    """Reference rank-two matrix multiplication with left-to-right accumulation."""
+    """Reference rank-two matrix multiplication with checked dtype-specific outputs."""
     _require_tensor(left, "left")
     _require_tensor(right, "right")
     if left.rank != 2 or right.rank != 2:
