@@ -106,7 +106,7 @@ The initial elementary set includes `exp`, `log`, and `sqrt`.
 - `exp` follows binary64 behavior; positive overflow produces positive infinity.
 - `log` rejects zero and negative values with `ValueError`.
 - `sqrt` rejects negative values with `ValueError`.
-- The reverse-mode derivative of `sqrt` at exactly zero is undefined and raises `ValueError` during backward. Backward remains atomic if that VJP fails.
+- The derivative of `sqrt` at exactly zero is undefined. Both JVP and VJP evaluation raise `ValueError` when a tangent or cotangent is propagated through that point; reverse-mode backward remains atomic if that VJP fails.
 - NaN and infinity behavior follows the corresponding Python binary64 elementary function where defined.
 
 Comparison operations and a boolean tensor dtype are not yet implemented. The float64 dtype is not used to disguise boolean results.
