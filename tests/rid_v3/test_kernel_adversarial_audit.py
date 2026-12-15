@@ -12,7 +12,7 @@ from prototypes.rid_v3.kernels import (
     execute_matmul,
     execute_reduce_sum,
 )
-from prototypes.rid_v3.tensor import Tensor
+from prototypes.rid_v3.tensor import Tensor, TensorEngine
 
 
 def make(values, shape, dtype=DType.FLOAT64, *, engine=None):
@@ -47,7 +47,7 @@ def test_backend_rejects_out_of_range_contraction_indices(pair):
 
 def test_backend_rejects_cross_engine_contractions():
     left = make([1.0], (1,))
-    right = make([2.0], (1,), engine=left.engine.__class__())
+    right = make([2.0], (1,), engine=TensorEngine(1024))
     with pytest.raises(ValueError, match="same TensorEngine"):
         list(execute_contract(left, right, (((0, 0),),)))
 
@@ -60,7 +60,7 @@ def test_mixed_dtype_contraction_uses_promoted_float64_accumulation():
 
 def test_matrix_kernel_zero_output_dimensions_and_zero_inner_dimension():
     left = make([], (0, 3), DType.FLOAT64)
-    right = make([], (3, 2), DType.FLOAT64)
+    right = make([1.0, 2.0, 3.0, 4.0, 5.0, 6.0], (3, 2), DType.FLOAT64)
     assert list(execute_matmul(left, right, 0, 3, 2)) == []
 
     left = make([], (2, 0), DType.INT64)
