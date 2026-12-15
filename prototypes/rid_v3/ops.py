@@ -866,7 +866,7 @@ def slice_tensor(tensor: Tensor, key) -> Tensor:
             selectors.append(normalized)
         elif isinstance(selector, slice):
             try:
-                selected = tuple(range(*selector.indices(dimension)))
+                selected = range(*selector.indices(dimension))
             except (TypeError, ValueError) as exc:
                 raise TypeError(f"invalid slice for axis {axis}") from exc
             selectors.append(selected)
@@ -1074,7 +1074,7 @@ def slice_view(tensor: Tensor, key) -> Tensor:
             offset += start * stride
             shape.append(selected_length)
             strides.append(stride * step)
-            selectors.append(tuple(range(start, stop, step)))
+            selectors.append(range(start, stop, step))
         else:
             raise IndexError("basic indexing accepts only integers, slices, and one ellipsis")
 
