@@ -1319,6 +1319,12 @@ class PostgresKnowledgeStore:
         destination.parent.mkdir(parents=True, exist_ok=True)
         parameters = conninfo_to_dict(self.conninfo)
         password = parameters.pop("password", None)
+        sslpassword = parameters.pop("sslpassword", None)
+        if sslpassword:
+            raise ValueError(
+                "pg_dump backup does not accept inline sslpassword values; "
+                "configure the encrypted client-key passphrase in a PostgreSQL service file"
+            )
         env = os.environ.copy()
         if password is not None:
             env["PGPASSWORD"] = password

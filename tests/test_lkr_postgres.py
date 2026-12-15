@@ -305,3 +305,31 @@ def test_postgres_backup_is_atomic_and_keeps_prior_backup_on_failure(
         assert list(tmp_path.glob(".rid-backup.dump.*.pgdump.tmp")) == []
 
 
+
+
+def test_postgres_backup_rejects_inline_sslpassword(tmp_path, monkeypatch):
+    import psycopg.conninfo
+    from rid.lkr import postgres_store as postgres_store_module
+
+    with PostgresTestStore(tmp_path / "sslpassword-backup", {"items": 1}) as store:
+        destination = tmp_path / "must-not-be-created.dump"
+
+        monkeypatch.setattr(
+            psycopg.conninfo,
+            "conninfo_to_dict",
+            lambda _conninfo: {
+                "host": "localhost",
+                "dbname": "rid",
+                "sslpassword": "private-key-secret",
+            },
+        )
+
+        def forbidden_dump(*_args, **_kwargs):
+            raise AssertionError("pg_dump must not start with inline sslpassword")
+
+        monkeypatch.setattr(postgres_store_module.subprocess, "run", forbidden_dump)
+        with pytest.raises(ValueError, match="service file"):
+            store.backup(destination)
+        assert not destination.exists()
+
+

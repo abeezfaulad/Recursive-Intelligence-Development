@@ -52,7 +52,7 @@ The importer never modifies the SQLite source and never merges into a non-empty 
 
 ## Backup
 
-`PostgresKnowledgeStore.backup(path)` uses the PostgreSQL `pg_dump` client in custom format. The PostgreSQL client tools must be installed and the connected role must have the required read privileges. Credentials are removed from the child command line and supplied via the child environment; prefer service files or a dedicated backup identity for production operations. Restore with `pg_restore` into a separately provisioned database/schema and run `verify_integrity()` after restoration.
+`PostgresKnowledgeStore.backup(path)` uses the PostgreSQL `pg_dump` client in custom format. The PostgreSQL client tools must be installed and the connected role must have the required read privileges. The database password is removed from the child command line and supplied through `PGPASSWORD`; PostgreSQL warns that environment variables may be visible to other local users, so prefer a protected password file or service file for production. Inline `sslpassword` values are rejected because libpq has no environment-variable equivalent for encrypted client-key passphrases; put that value in a protected PostgreSQL service file instead. Restore with `pg_restore` into a separately provisioned database/schema and run `verify_integrity()` after restoration.
 
 ## Verification boundary
 
