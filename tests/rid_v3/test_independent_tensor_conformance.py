@@ -175,3 +175,13 @@ def test_nan_inf_and_signed_zero_forward_contracts_are_explicit():
     with pytest.raises(ZeroDivisionError):
         from prototypes.rid_v3.ops import divide
         divide(engine.tensor([1.0], (1,)), engine.tensor([-0.0], (1,)))
+
+
+def test_gather_repeated_index_vjp_accumulates_each_occurrence():
+    source = Tensor.from_flat(
+        [2, 3, 5, 7, 11, 13], (2, 3), requires_grad=True
+    )
+    selected = gather(source, [2, 0, 2], axis=1)
+    assert selected.to_flat_list() == [5, 2, 5, 13, 7, 13]
+    selected.backward(Tensor.from_flat([1, 2, 3, 4, 5, 6], (2, 3)))
+    assert source.grad.to_flat_list() == [2, 0, 4, 5, 0, 10]
