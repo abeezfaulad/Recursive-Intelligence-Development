@@ -1,9 +1,9 @@
-"""Portable, bounded binary serialization for RID v3 float64 tensors.
+"""Portable, bounded binary serialization for RID v3 typed tensors.
 
-Format RIDT v1 (all offsets are from the beginning of the stream):
+Format RIDT v2 (all offsets are from the beginning of the stream):
   0..3   magic             4 bytes, ASCII "RIDT"
   4..5   format version    unsigned 16-bit, big-endian (currently 1)
-  6..7   dtype identifier  unsigned 16-bit, big-endian (1 = IEEE-754 binary64)
+  6..7   dtype identifier  unsigned 16-bit, big-endian (1=float64, 2=bool,\n                           3=int32, 4=int64, 5=float32)
   8..9   rank              unsigned 16-bit, big-endian (0..64)
   10..11 flags/reserved    unsigned 16-bit, big-endian (must be zero)
   12..19 payload length    unsigned 64-bit, big-endian, bytes
@@ -25,7 +25,7 @@ import struct
 import sys
 from typing import TYPE_CHECKING
 
-from prototypes.rid_v3.tensor import MAX_TENSOR_BYTES, MAX_TENSOR_RANK, Tensor
+from prototypes.rid_v3.dtype import DType, dtype_info\nfrom prototypes.rid_v3.tensor import MAX_TENSOR_BYTES, MAX_TENSOR_RANK, Tensor
 
 if TYPE_CHECKING:
     from prototypes.rid_v3.tensor import TensorEngine
@@ -36,7 +36,7 @@ FORMAT_VERSION = 1
 DTYPE_FLOAT64 = 1
 HEADER = struct.Struct(">4sHHHHQ")
 U64 = struct.Struct(">Q")
-FLOAT64_LE = struct.Struct("<d")
+_DTYPE_STRUCTS = {\n    DType.FLOAT64: struct.Struct("<d"),\n    DType.BOOL: struct.Struct("<?"),\n    DType.INT32: struct.Struct("<i"),\n    DType.INT64: struct.Struct("<q"),\n    DType.FLOAT32: struct.Struct("<f"),\n}\n_DTYPE_IDS = {DType.FLOAT64: 1, DType.BOOL: 2, DType.INT32: 3, DType.INT64: 4, DType.FLOAT32: 5}\n_ID_TO_DTYPE = {value: key for key, value in _DTYPE_IDS.items()}\n_LEGACY_FLOAT64 = struct.Struct("<d")
 
 # The tensor prototype currently supports only float64. Keep the identifier
 # table explicit so future dtypes can be added deliberately and versioned.
@@ -56,7 +56,7 @@ class UnsupportedFormatError(SerializationError):
     """The stream uses an unknown format version or dtype identifier."""
 
 
-def _checked_numel(shape: tuple[int, ...]) -> int:
+def _checked_numel(shape: tuple[int, ...], itemsize: int) -> int:
     if len(shape) > MAX_SERIALIZED_RANK:
         raise SerializationError("tensor rank exceeds the serialization limit")
     count = 1
@@ -69,13 +69,13 @@ def _checked_numel(shape: tuple[int, ...]) -> int:
             if count > sys.maxsize // dim:
                 raise SerializationError("tensor element count overflows the platform limit")
             count *= dim
-        if count > MAX_SERIALIZED_PAYLOAD_BYTES // FLOAT64_LE.size:
+        if count > MAX_SERIALIZED_PAYLOAD_BYTES // itemsize:
             raise SerializationError("tensor payload exceeds the serialization limit")
     return count
 
 
 def serialize_tensor(tensor: Tensor) -> bytes:
-    """Encode a Tensor as RIDT v1, independent of host byte order.
+    """Encode a Tensor as RIDT v2, independent of host byte order.
 
     Views are serialized by logical row-major value order, not by exposing
     their backing storage. Serialization is data-only; autograd state is not
@@ -114,7 +114,7 @@ def deserialize_tensor(
     *,
     engine: TensorEngine | None = None,
 ) -> Tensor:
-    """Decode a bounded RIDT stream into an owning float64 Tensor.
+    """Decode a bounded RIDT stream into an owning typed Tensor.
 
     All header fields, dimensions, computed sizes, and exact stream length are
     validated before Tensor.from_flat performs its payload allocation.
