@@ -171,7 +171,7 @@ a scalar tensor.
 
 `ops.matmul(left, right)` accepts **only two rank-two tensors**. It computes
 a conventional matrix product and checks matching inner dimensions. Use
-`prototypes.rid_v3.linalg.matmul` for vectors or batched operands.
+`batched_matmul` from the package facade for vectors or batched operands.
 
 ## 5. Shape transformations, indexing, and views
 
