@@ -23,7 +23,10 @@ from typing import Protocol
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from prototypes.rid_v3.dtype import DType, coerce_scalar, dtype_info, validate_storage_abi
+from prototypes.rid_v3.dtype import (
+    DType, _coerce_scalar_with_info, coerce_scalar, dtype_info,
+    validate_storage_abi,
+)
 
 
 def _validate_index(index: int, length: int) -> None:
@@ -80,11 +83,11 @@ class ArrayStorage:
 
     def __init__(self, values: Iterable[float], *, dtype: DType | str = DType.FLOAT64) -> None:
         validate_storage_abi()
-        self._dtype = dtype_info(dtype).dtype
-        typecode = dtype_info(self._dtype).array_typecode
+        self._dtype_info = dtype_info(dtype)
+        self._dtype = self._dtype_info.dtype
         self._values = array.array(
-            typecode,
-            (coerce_scalar(value, self._dtype, index=index)
+            self._dtype_info.array_typecode,
+            (_coerce_scalar_with_info(value, self._dtype_info, index=index)
              for index, value in enumerate(values)),
         )
 
@@ -98,7 +101,9 @@ class ArrayStorage:
 
     def write(self, index: int, value: float) -> None:
         _validate_index(index, len(self))
-        self._values[index] = coerce_scalar(value, self._dtype, index=index)
+        self._values[index] = _coerce_scalar_with_info(
+            value, self._dtype_info, index=index
+        )
 
     def to_list(self) -> list[float]:
         values = self._values.tolist()
@@ -106,7 +111,7 @@ class ArrayStorage:
 
     @property
     def memory_bytes(self) -> int:
-        return len(self._values) * dtype_info(self._dtype).itemsize
+        return len(self._values) * self._dtype_info.itemsize
 
 
 class ByteBufferStorage:
