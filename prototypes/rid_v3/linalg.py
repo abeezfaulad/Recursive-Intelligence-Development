@@ -9,6 +9,7 @@ from __future__ import annotations
 from itertools import product
 
 from prototypes.rid_v3.autograd import record_operation
+from prototypes.rid_v3.dtype import accumulation_dtype, promote_types
 from prototypes.rid_v3.tensor import Tensor, _Float64Workspace, _element_count
 
 
@@ -108,7 +109,7 @@ def matmul(left: Tensor, right: Tensor) -> Tensor:
         return _flat(coords, shape)
 
     def product_at(batch_coord, row, col):
-        total = 0.0
+        total = 0.0 if accumulation_dtype(promote_types(left.dtype, right.dtype)).value.startswith("float") else 0
         for inner in range(k):
             lc = _operand_coords(batch_coord, row, inner, lv, left.shape, ls, True)
             rc = _operand_coords(batch_coord, inner, col, rv, right.shape, rs, False)
@@ -125,7 +126,8 @@ def matmul(left: Tensor, right: Tensor) -> Tensor:
 
     requires_grad = left.requires_grad or right.requires_grad
     result = Tensor.from_flat(
-        output_values(), out_shape, requires_grad=requires_grad, engine=engine
+        output_values(), out_shape, requires_grad=requires_grad, engine=engine,
+        dtype=accumulation_dtype(promote_types(left.dtype, right.dtype)),
     )
     if not requires_grad:
         return result
