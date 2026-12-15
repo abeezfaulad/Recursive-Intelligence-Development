@@ -1,5 +1,6 @@
 """Independent conformance tests for reduction and contraction kernel dispatch."""
 import pytest
+from builtins import sum as py_sum
 
 from prototypes.rid_v3.dtype import DType
 from prototypes.rid_v3.kernels import execute_dot, execute_matmul, execute_reduce_sum
@@ -53,7 +54,7 @@ def test_dot_dispatch_matches_scalar_reference_for_typed_strided_views(dtype):
     av, bv = permute_view(a, (1, 0)), permute_view(b, (1, 0))
     left = slice_view(av, (slice(None), 0))
     right = slice_view(bv, (slice(None), 0))
-    expected = left.to_flat_list()[0] * right.to_flat_list()[0] + left.to_flat_list()[1] * right.to_flat_list()[1]
+    expected = py_sum(a_value * b_value for a_value, b_value in zip(left.to_flat_list(), right.to_flat_list(), strict=True))
     assert execute_dot(left, right) == expected
     assert dot(left, right).to_flat_list()[0] == expected
 
@@ -68,7 +69,7 @@ def test_matrix_kernel_handles_strided_reads_and_empty_contraction():
     expected = []
     for i in range(3):
         for j in range(3):
-            expected.append(__import__('builtins').sum(
+            expected.append(py_sum(
                 at.to_flat_list()[i * 2 + k] * bt.to_flat_list()[k * 3 + j]
                 for k in range(2)
             ))
