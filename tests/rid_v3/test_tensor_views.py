@@ -91,3 +91,19 @@ def test_tensor_getitem_returns_read_only_basic_indexing_views():
     assert scalar.shape == ()
     assert scalar.item() == 2
     assert row._allocation is source._allocation
+
+
+def test_view_retains_engine_memory_reservation_without_double_charging():
+    from prototypes.rid_v3.tensor import TensorEngine
+
+    engine = TensorEngine(128)
+    source = engine.tensor([1, 2, 3, 4], (2, 2))
+    assert engine.memory_snapshot()["persistent"] == 32
+    view = permute_view(source, (1, 0))
+    assert engine.memory_snapshot()["persistent"] == 32
+    del source
+    gc.collect()
+    assert engine.memory_snapshot()["persistent"] == 32
+    del view
+    gc.collect()
+    assert engine.memory_snapshot()["persistent"] == 0
