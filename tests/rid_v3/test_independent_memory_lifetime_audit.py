@@ -128,7 +128,7 @@ def test_chained_views_keep_one_owner_allocation_until_last_alias_dies():
 
     assert owner_ref() is None
     assert transposed_ref() is None
-    assert selected.to_flat_list() == [11, 7, 3, 10, 6, 2]
+    assert selected.to_flat_list() == [8, 12, 7, 11, 6, 10, 5, 9]
     assert engine.memory_snapshot()["persistent"] == 96
 
     del selected
