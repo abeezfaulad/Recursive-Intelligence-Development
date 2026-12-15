@@ -79,4 +79,4 @@ views retain correct semantics. Public operations continue to own shape
 validation, output dtype selection, checked tensor materialization, and
 autodiff rules. The backend computes primal values only; JVP/VJP workspaces
 remain in the operation/autodiff layer. Batched matmul in the separate
-linalg.py module has not yet been migrated to this dispatch boundary.
+linalg.py module also uses the generic ordered-pair contraction kernel for its primal values.
