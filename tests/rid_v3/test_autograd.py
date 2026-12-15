@@ -597,7 +597,7 @@ def test_forward_mode_jvp_for_read_only_views_and_broadcast():
     view = broadcast_to_view(slice_view(permute_view(x, (1, 0)), (slice(None), 0)), (3, 2))
     tangent = jvp(view, (x,), (dx,))
     assert tangent.shape == (3, 2)
-    assert tangent.to_flat_list() == pytest.approx([0.1, 0.3, 0.1, 0.3, 0.1, 0.3])
+    assert tangent.to_flat_list() == pytest.approx([0.1, 0.2, 0.1, 0.2, 0.1, 0.2])
 
 
 
