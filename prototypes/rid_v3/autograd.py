@@ -398,6 +398,11 @@ def jvp(
         raise TypeError("primals and tangents must be tuples")
     if len(primals) != len(tangents) or not primals:
         raise ValueError("primals and tangents must be non-empty tuples of equal length")
+    if output not in primals and not output.requires_grad:
+        raise RuntimeError(
+            "JVP requires a recorded operation graph; mark at least one contributing "
+            "primal requires_grad=True when constructing the graph"
+        )
     for index, (primal, tangent) in enumerate(zip(primals, tangents, strict=True)):
         if not isinstance(primal, Tensor) or not isinstance(tangent, Tensor):
             raise TypeError(f"primal and tangent {index} must be Tensors")
