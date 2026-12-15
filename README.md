@@ -115,7 +115,7 @@ Python is the research reference implementation. Rust and TypeScript currently p
 ## Explicit V2 limitations
 
 - One-shot per-task retention evaluation is supported in the relevant evaluation path.
-- The durable sequential SQLite API does **not** support per-task sequential retention in V2. It rejects per-task configurations before validation or reservation; it does not silently substitute aggregate retention. This limitation is intentional and the extension is deferred.
+- The durable sequential PostgreSQL API does **not** support per-task sequential retention in the current implementation. It rejects per-task configurations before validation or reservation; it does not silently substitute aggregate retention. This limitation is intentional and the extension is deferred.
 - The framework cannot independently establish the truth or provenance of caller-supplied evidence, the independence of data splits, or the validity of assumed statistical bounds.
 - The structural ridge adapter is a synthetic integration fixture, not a graph-neural-network adapter or evidence of transfer improvement.
 - GOOD-PCBA is retired and OGB MolHIV is not approved for V2 data use under the current source-rights policy. Neither is part of the V2 runtime distribution.

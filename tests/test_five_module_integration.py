@@ -12,10 +12,10 @@ from rid.core.evaluation import CandidateEvaluation
 from rid.engine import RIDFramework
 from rid.lkr import (
     KnowledgeStoreProtocol,
-    SQLiteKnowledgeStore,
     VersionedKnowledgeStore,
 )
 from rid.pipeline import RIDPipeline
+from tests.pg_helpers import PostgresTestStore
 from rid import KnowledgeStoreProtocol as RootKnowledgeStoreProtocol
 from rid.sdpe import Hypothesis, HypothesisRegistry
 from rid.sfs import Candidate, evaluate_candidate
@@ -32,13 +32,13 @@ def _evaluator(samples):
     }
 
 
-@pytest.fixture(params=("memory", "sqlite"))
+@pytest.fixture(params=("memory", "postgres"))
 def knowledge_store(request, tmp_path):
     initial = {"knowledge_revision": 0}
     if request.param == "memory":
         yield VersionedKnowledgeStore(initial)
     else:
-        with SQLiteKnowledgeStore(tmp_path / "five-module.sqlite3", initial) as store:
+        with PostgresTestStore(tmp_path / "five-module.postgres3", initial) as store:
             yield store
 
 
@@ -163,16 +163,16 @@ def test_ckee_rejects_non_real_or_non_finite_utility(value):
         ScenarioOutcome("invalid", "invalid utility", value)
 
 
-@pytest.mark.parametrize("backend", ("memory", "sqlite"))
+@pytest.mark.parametrize("backend", ("memory", "postgres"))
 def test_engine_rejects_stale_evaluation_after_concurrent_commit(backend, tmp_path):
     from concurrent.futures import ThreadPoolExecutor
     from threading import Event
 
-    path = tmp_path / "stale-engine.sqlite"
+    path = tmp_path / "stale-engine.postgres"
     if backend == "memory":
         shared_store = VersionedKnowledgeStore({"count": 0})
     else:
-        with SQLiteKnowledgeStore(path, {"count": 0}):
+        with PostgresTestStore(path, {"count": 0}):
             pass
         shared_store = None
 
@@ -190,13 +190,13 @@ def test_engine_rejects_stale_evaluation_after_concurrent_commit(backend, tmp_pa
         engine_store = (
             shared_store
             if backend == "memory"
-            else SQLiteKnowledgeStore(path)
+            else PostgresTestStore(path)
         )
         framework = RIDFramework({}, knowledge_store=engine_store, retention_budget=0.1)
         try:
             return framework.evaluate_and_apply([candidate], evaluator)
         finally:
-            if backend == "sqlite":
+            if backend == "postgres":
                 engine_store.close()
 
     with ThreadPoolExecutor(max_workers=1) as pool:
@@ -205,7 +205,7 @@ def test_engine_rejects_stale_evaluation_after_concurrent_commit(backend, tmp_pa
         concurrent_store = (
             shared_store
             if backend == "memory"
-            else SQLiteKnowledgeStore(path)
+            else PostgresTestStore(path)
         )
         try:
             concurrent = evaluate_candidate(
@@ -215,7 +215,7 @@ def test_engine_rejects_stale_evaluation_after_concurrent_commit(backend, tmp_pa
             )
             concurrent_store.apply(concurrent, {"count": 1}, expected_version=0)
         finally:
-            if backend == "sqlite":
+            if backend == "postgres":
                 concurrent_store.close()
         release.set()
         result = future.result(timeout=10)
@@ -224,7 +224,7 @@ def test_engine_rejects_stale_evaluation_after_concurrent_commit(backend, tmp_pa
         final_state = shared_store.current
         history = shared_store.history
     else:
-        with SQLiteKnowledgeStore(path) as final_store:
+        with PostgresTestStore(path) as final_store:
             final_state = final_store.current
             history = final_store.history
 

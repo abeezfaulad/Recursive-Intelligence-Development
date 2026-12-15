@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — PostgreSQL LKR storage replacement (2026-12-15)
+
+- Replace the SQLite persistent LKR adapter with PostgreSQL as the sole persistent backend; retain the in-memory store.
+- Add an optional `ridpy[postgres]` extra using Psycopg 3 and a read-only, one-time SQLite-to-PostgreSQL migration command that validates source checksums and target history/ledger records.
+- Add PostgreSQL integration tests and a PostgreSQL 16 GitHub Actions service workflow. The migration has not been released or merged to `main`.
+
 ## RIDPy 2.0.0 — release notes (unpublished; 2026-12-13)
 
 These notes describe the current RIDPy V2 software release candidate. Package, import, and citation metadata are aligned at 2.0.0, but no stable v2.0.0 tag, GitHub Release, or PyPI upload exists yet. RID remains an experimental research framework; software packaging does not imply scientific validation.
@@ -11,7 +17,7 @@ These notes describe the current RIDPy V2 software release candidate. Package, i
 - FLIS v2 canonical JSON/JCS result and error envelopes in Python, with finite-set kernel implementations and shared fixtures in Rust and TypeScript.
 - Exact finite-set FLIS analysis and a second-order gradient/Hessian approximation with deterministic remainder bounds only under the documented caller-supplied derivative-bound assumptions.
 - NumPy core and optional PyTorch MLP backends; PyTorch is not required for the core package import.
-- Checksummed SQLite WAL knowledge-store implementation with guarded state updates and rollback.
+- Checksummed versioned knowledge-store implementation with guarded state updates and rollback (the current persistent backend is PostgreSQL; SQLite belongs only to the legacy import path).
 - Backend-independent structural graph intervention executor and a deterministic ridge few-shot adapter for synthetic software integration.
 - Reproducibility manifests, preregistration helpers, bounded-inference utilities, and package CLI tools.
 - Retired GOOD-PCBA/OGB dataset adapters, loaders, tests, workflows, and entry points are not included in the V2 runtime distribution.

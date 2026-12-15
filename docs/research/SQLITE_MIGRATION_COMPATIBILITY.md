@@ -1,3 +1,5 @@
+> **Historical implementation note:** This document records the retired SQLite runtime adapter's internal schema migration behavior. SQLite is no longer a supported RID runtime backend. For current data transfer, use the read-only SQLite importer documented in [PostgreSQL LKR storage](../architecture/LKR_POSTGRESQL_STORAGE.md). Do not use the historical SQLite store or migration tests as current runtime instructions.
+
 # SQLite sequential-ledger migration compatibility
 
 ## Scope and guarantee boundary

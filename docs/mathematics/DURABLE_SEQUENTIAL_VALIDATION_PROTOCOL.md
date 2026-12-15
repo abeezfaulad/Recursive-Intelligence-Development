@@ -1,6 +1,6 @@
 # Durable sequential validation and atomic commit protocol
 
-**Status:** implemented for the local SQLite knowledge store; independent scientific assumptions remain caller-declared.  
+**Status:** implemented for the local PostgreSQL knowledge store; independent scientific assumptions remain caller-declared.  
 **API:** RIDFramework.evaluate_and_apply_sequential  
 **Date:** 2026-12-10
 
@@ -19,16 +19,16 @@ The implementation provides:
 - atomic commit of the knowledge version, consumed sampling IDs, and committed round status;
 - integrity checks linking committed rounds to the exact knowledge version they created.
 
-This is a local SQLite guarantee. It is not a distributed consensus protocol or a proof that caller-declared samples are scientifically independent.
+This is a PostgreSQL transaction guarantee for clients using the same store/schema and respecting its locking contract. It is not a distributed consensus protocol, a multi-primary protocol, or a proof that caller-declared samples are scientifically independent.
 
 ## 2. API and construction
 
-Use a persistent SQLiteKnowledgeStore, not the in-memory store, and bounded Hoeffding inference:
+Use a persistent PostgresKnowledgeStore, not the in-memory store, and bounded Hoeffding inference:
 
     import hashlib
-    from rid import Candidate, RIDFramework, SQLiteKnowledgeStore
+    from rid import Candidate, RIDFramework, PostgresKnowledgeStore
 
-    with SQLiteKnowledgeStore("rid-knowledge.sqlite", {"revision": 0}) as store:
+    with PostgresKnowledgeStore("rid-knowledge", {"revision": 0}) as store:
         rid = RIDFramework(
             {},
             knowledge_store=store,
@@ -91,7 +91,7 @@ A round follows this state machine:
     confidence gate fails       confidence gate passes
           |                          |
           v                          v
-    record abstention            atomic SQLite transaction
+    record abstention            atomic PostgreSQL transaction
                                      - consume unit IDs
                                      - append knowledge version
                                      - mark round committed
@@ -105,13 +105,13 @@ The alpha schedule is
 =\frac{3\delta}{\pi^2t^2}.
 \]
 
-The SQLite ledger allocates round_index under BEGIN IMMEDIATE, then stores the familywise and per-claim alpha values before calling the validation evaluator. The engine recomputes the bound from that durable index and uses the stored per-claim alpha in the candidate evaluation. The commit transaction verifies that the candidate digest, evaluator digest, confidence method, confidence alpha, and expected knowledge version match the reservation.
+The PostgreSQL ledger allocates round_index using its identity column. The reservation transaction locks the shared current-version metadata row with SELECT ... FOR UPDATE before checking the expected version and consuming the source and units; alpha allocation is persisted before calling the validation evaluator. The engine recomputes the bound from that durable index and uses the stored per-claim alpha in the candidate evaluation. The commit transaction verifies that the candidate digest, evaluator digest, confidence method, confidence alpha, and expected knowledge version match the reservation.
 
 A validation source and every declared sampling-unit ID are consumed in the same durable reservation transaction, before the callback is invoked. If the process exits or is interrupted while the round is reserved, neither the source nor any declared unit is recycled. The next attempt receives a new round index and must declare genuinely new units and a new source. This deliberately prefers abstention over accidentally reusing a holdout. The callback's returned IDs are checked against the pre-reserved manifest.
 
 ## 4. Atomicity and persistence
 
-The SQLite store uses WAL mode, synchronous=FULL, and BEGIN IMMEDIATE for reservation, alpha allocation, abstention, and commit operations. On successful commit, one transaction:
+PostgreSQL uses its normal transactional commit path. RID locks the shared current-version metadata row with SELECT ... FOR UPDATE for reservations and state-changing commits, and locks the sequential round row during finalization or abstention. Durability depends on the PostgreSQL server's fsync and synchronous_commit settings; synchronous replication and failover are deployment-specific. On successful commit, one transaction:
 
 1. checks the round is still reserved;
 2. checks candidate/evaluator digests and pre-validation alpha;
@@ -124,7 +124,7 @@ The SQLite store uses WAL mode, synchronous=FULL, and BEGIN IMMEDIATE for reserv
 
 If any operation fails, the commit transaction rolls back. The engine records the round as abstained; the source and unit IDs were already consumed at reservation and remain consumed. A process crash before finalization leaves a reserved round whose IDs remain unavailable. A concurrent knowledge update or retention-budget failure cannot silently commit the candidate.
 
-SQLiteKnowledgeStore.verify_integrity() also checks alpha-schedule consistency and that every committed sequential round points to a real version whose parent is the version recorded at reservation.
+PostgresKnowledgeStore.verify_integrity() also checks alpha-schedule consistency and that every committed sequential round points to a real version whose parent is the version recorded at reservation.
 
 ## 5. Fail-closed conditions
 
@@ -139,7 +139,7 @@ The API rejects or abstains when:
 - the candidate or evaluator digest does not match the reservation;
 - the knowledge version changed during validation;
 - the candidate fails future-gain, retention, or net-gain gates;
-- the commit transform, retention ledger, or SQLite transaction fails.
+- the commit transform, retention ledger, or PostgreSQL transaction fails.
 
 A failed validation consumes its round allocation. A failed or interrupted callback cannot retry against the same source ID.
 
@@ -149,16 +149,16 @@ The following remain explicit scientific/protocol obligations:
 
 1. **Independence:** unique strings do not prove independent sampling. The researcher must aggregate dependent observations to the correct task/scaffold/family cluster and supply those cluster IDs before validation is opened.
 2. **Freshness:** source IDs are only as meaningful as the source registry. The caller must ensure the validation source was not used for tuning, candidate generation, or earlier evaluation.
-3. **Evaluator digest correctness:** the ledger freezes one caller-supplied evaluator artifact digest across all rounds and verifies strict SHA-256 syntax. The engine separately computes a canonical configuration digest from its RID settings and inspectable callback code identities, then freezes that digest in SQLite. Neither digest can authenticate mutable closure contents, imported globals, remote evaluator behavior, or external services. The caller-supplied digest must cover those dependencies; it remains an identity assertion, not code authentication.
+3. **Evaluator digest correctness:** the ledger freezes one caller-supplied evaluator artifact digest across all rounds and verifies strict SHA-256 syntax. The engine separately computes a canonical configuration digest from its RID settings and inspectable callback code identities, then freezes that digest in PostgreSQL. Neither digest can authenticate mutable closure contents, imported globals, remote evaluator behavior, or external services. The caller-supplied digest must cover those dependencies; it remains an identity assertion, not code authentication.
 4. **Range validity:** observed values are checked against declared bounds, but the engine cannot prove that the population outcomes always lie in those ranges.
 5. **Target population:** the evaluator and caller must define the population to which the guarantee refers and justify that validation samples represent it.
-6. **External side effects:** callbacks and commit transforms must not perform irreversible external actions. SQLite can atomically commit local knowledge state, not remote services or filesystems.
-7. **Distributed deployment:** this implementation is a local SQLite ledger. Multi-host deployments require a transactional shared database with equivalent uniqueness, isolation, durability, and atomicity semantics; do not copy the local guarantee to a distributed deployment without a separate proof.
-8. **Legacy ledger migration:** a pre-existing sequential ledger without the computed engine-configuration identity fails integrity verification rather than being silently upgraded. Preserve it as an archive and start a new ledger after independently reconciling its prior rounds and sampling-unit history.
+6. **External side effects:** callbacks and commit transforms must not perform irreversible external actions. PostgreSQL can atomically commit records in its own database, not arbitrary remote services or filesystems.
+7. **Deployment and failover:** multiple RID processes can use the same PostgreSQL database as one transactional authority, provided they use this store's locking contract. High availability, synchronous replication, point-in-time recovery, failover fencing, and disaster recovery depend on the PostgreSQL deployment and are not configured or certified by this adapter.
+8. **Legacy SQLite ledger migration:** the one-time importer preserves version history, metadata, sequential rounds, and sampling-unit records into an empty PostgreSQL schema. It validates source checksums and target integrity. Import does not turn a legacy protocol-v0 round into protocol-v1 or fabricate missing decision-configuration evidence.
 
-Standard in-memory and SQLite commit boundaries also verify that accepted/rejected status and reported net gain are arithmetically consistent with the evaluation's reported bounds. The sequential SQLite path goes further by recomputing its decision from raw observations. Neither check authenticates the caller's data source or reported non-sequential bounds.
+Standard in-memory and PostgreSQL commit boundaries also verify that accepted/rejected status and reported net gain are arithmetically consistent with the evaluation's reported bounds. The sequential PostgreSQL path goes further by recomputing its decision from raw observations. Neither check authenticates the caller's data source or reported non-sequential bounds.
 
-The guarantee is therefore: conditional time-uniform statistical coverage under fresh independent bounded sampling, with durable local enforcement of round/source/unit non-reuse and atomic local commit. The ledger is not rollback-resistant against an attacker able to restore or rewrite the SQLite database and its metadata; no externally anchored append-only hash chain or signed checkpoint is provided. It is not an unconditional guarantee of scientific validity or autonomous self-improvement.
+The guarantee is therefore: conditional time-uniform statistical coverage under fresh independent bounded sampling, with durable PostgreSQL enforcement of round/source/unit non-reuse and atomic database commit. The ledger is not rollback-resistant against an attacker able to restore or rewrite the PostgreSQL database and its metadata; no externally anchored append-only hash chain or signed checkpoint is provided. It is not an unconditional guarantee of scientific validity or autonomous self-improvement.
 
 ## 7. Tests
 
@@ -169,7 +169,7 @@ tests/test_sequential_commit_protocol.py covers:
 - successful atomic commit and reopen;
 - failed validation and callback exceptions;
 - replay of source IDs and sampling-unit IDs;
-- injected SQLite commit failure and fail-closed abstention;
+- injected PostgreSQL commit failure and fail-closed abstention;
 - rejection of in-memory stores and malformed evaluator digests.
 
 The existing one-shot evaluate_and_apply and evaluate_and_apply_validated APIs remain available, but they do not inherit this all-round guarantee. Use the new sequential API when a repeated adaptive commit process requires time-uniform validation control.

@@ -50,15 +50,15 @@ def test_duplicate_candidate_cannot_be_committed_twice():
     assert store.current.state["value"] == 1
 
 
-def test_sqlite_concurrent_commits_against_same_version_fail_closed(tmp_path):
-    from rid.lkr.sqlite_store import SQLiteKnowledgeStore
+def test_postgres_concurrent_commits_against_same_version_fail_closed(tmp_path):
+    from tests.pg_helpers import PostgresTestStore
 
-    database = tmp_path / "concurrent.sqlite"
-    SQLiteKnowledgeStore(database, {"counter": 0}).close()
+    database = tmp_path / "concurrent-postgres"
+    PostgresTestStore(database, {"counter": 0}).close()
     barrier = Barrier(2)
 
     def commit(candidate_id):
-        store = SQLiteKnowledgeStore(database)
+        store = PostgresTestStore(database)
         try:
             barrier.wait()
             return store.apply_transaction(
@@ -70,7 +70,7 @@ def test_sqlite_concurrent_commits_against_same_version_fail_closed(tmp_path):
             store.close()
 
     with ThreadPoolExecutor(max_workers=2) as pool:
-        futures = [pool.submit(commit, "sqlite-a"), pool.submit(commit, "sqlite-b")]
+        futures = [pool.submit(commit, "postgres-a"), pool.submit(commit, "postgres-b")]
         outcomes = []
         for future in futures:
             try:
@@ -80,14 +80,14 @@ def test_sqlite_concurrent_commits_against_same_version_fail_closed(tmp_path):
 
     assert sum(not isinstance(item, Exception) for item in outcomes) == 1
     assert sum(isinstance(item, ConcurrentKnowledgeUpdate) for item in outcomes) == 1
-    final = SQLiteKnowledgeStore(database)
+    final = PostgresTestStore(database)
     try:
         assert final.current.version == 1
         assert final.current.state["counter"] == 1
         assert len(final.history) == 2
+        assert final.verify_integrity()
     finally:
         final.close()
-
 
 def test_committed_snapshot_cannot_mutate_in_memory_history():
     store = VersionedKnowledgeStore({"nested": {"value": 1}})

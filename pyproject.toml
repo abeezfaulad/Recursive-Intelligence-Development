@@ -33,6 +33,7 @@ structural = ["numpy>=1.26"]
 gnn = ["numpy>=1.26", "torch>=2.2", "torch-geometric>=2.5", "scikit-learn>=1.3"]
 nn = ["numpy>=1.26"]
 torch = ["numpy>=1.26", "torch>=2.2"]
+postgres = ["psycopg[binary]>=3.2,<4"]
 
 [project.scripts]
 rid-benchmark = "rid.benchmarks.synthetic:main"
@@ -42,6 +43,7 @@ rid-gnn-lab = "rid.benchmarks.gnn_lab.synthetic:main"
 rid-structural-transfer = "rid.benchmarks.structural_transfer:main"
 rid-flis-scaling = "rid.benchmarks.flis_scaling:main"
 rid-neural-benchmark-v2 = "rid.benchmarks.synthetic_v2_neural:main"
+rid-migrate-sqlite-to-postgres = "rid.lkr.migrate:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

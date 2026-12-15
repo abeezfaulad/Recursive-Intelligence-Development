@@ -34,10 +34,10 @@ class RIDFramework:
     evaluate_and_apply_validated API adds a one-run fresh validation pass but
     does not provide time-uniform control across repeated adaptive calls.
     For repeated adaptive commits, use evaluate_and_apply_sequential with a
-    SQLiteKnowledgeStore, frozen evaluator/configuration digest, unique source
-    ID, and unique independent sampling-unit IDs. The engine enforces local
-    non-reuse and atomicity; it cannot prove scientific independence, holdout
-    freshness, or range validity.
+    PostgresKnowledgeStore, frozen evaluator/configuration digest, unique source
+    ID, and unique independent sampling-unit IDs. The PostgreSQL ledger enforces
+    persistent source/unit non-reuse and atomicity; it cannot prove scientific
+    independence, holdout freshness, or range validity.
 
     confidence_method="hoeffding" requires caller-declared deterministic
     ranges for future gains and old-task damages. Its finite-sample guarantee
@@ -496,7 +496,7 @@ class RIDFramework:
     ):
         """Run one fail-closed, durably tracked alpha-spending validation round.
 
-        This API requires SQLiteKnowledgeStore. The caller must supply a SHA-256
+        This API requires PostgresKnowledgeStore. The caller must supply a SHA-256
         digest of the frozen evaluator/configuration and a unique validation
         source ID and a complete validation_unit_manifest before validation
         is opened. The manifest's unit IDs are durably consumed at reservation;
@@ -565,7 +565,7 @@ class RIDFramework:
             raise ValueError(
                 "sequential per-task retention is not yet supported: task IDs, "
                 "per-task observations, and task-specific bounds must be durably "
-                "reserved and recomputed at the SQLite commit boundary"
+                "reserved and recomputed at the PostgreSQL commit boundary"
             )
         if confidence_method != "hoeffding":
             raise ValueError("sequential commits require confidence_method='hoeffding'")
@@ -578,7 +578,7 @@ class RIDFramework:
             "apply_sequential_transaction",
         )
         if any(not callable(getattr(store, name, None)) for name in required_store_methods):
-            raise TypeError("sequential commits require a durable SQLiteKnowledgeStore")
+            raise TypeError("sequential commits require a durable PostgresKnowledgeStore")
         if not callable(discovery_evaluator) or not callable(validation_evaluator):
             raise TypeError("discovery_evaluator and validation_evaluator must be callable")
 

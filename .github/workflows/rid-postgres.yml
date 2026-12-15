@@ -1,0 +1,64 @@
+name: RID PostgreSQL LKR Integration
+
+on:
+  push:
+    branches: [research/rid-postgresql-storage-replacement]
+  pull_request:
+    paths:
+      - "src/rid/lkr/**"
+      - "src/rid/api.py"
+      - "src/rid/engine.py"
+      - "tests/test_lkr_postgres.py"
+      - "tests/test_lkr_migration.py"
+      - "tests/test_pipeline_postgres.py"
+      - "tests/test_sequential_commit_protocol.py"
+      - "tests/test_store_concurrency.py"
+      - "tests/test_five_module_integration.py"
+      - "tests/pg_helpers.py"
+      - "tests/conftest.py"
+      - "pyproject.toml"
+      - ".github/workflows/rid-postgres.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-lkr:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: rid_test
+          POSTGRES_USER: rid
+          POSTGRES_PASSWORD: rid
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U rid -d rid_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      RID_TEST_POSTGRES_DSN: postgresql://rid:rid@localhost:5432/rid_test
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.11"
+          cache: "pip"
+      - name: Install package, PostgreSQL driver, and test dependencies
+        run: python -m pip install --upgrade pip && python -m pip install -e ".[dev,postgres]"
+      - name: Run LKR, migration, sequential protocol, pipeline, and concurrency integration tests
+        run: >-
+          python -m pytest -q
+          tests/test_lkr_postgres.py
+          tests/test_lkr_migration.py
+          tests/test_pipeline_postgres.py
+          tests/test_sequential_commit_protocol.py
+          tests/test_store_concurrency.py
+          tests/test_five_module_integration.py

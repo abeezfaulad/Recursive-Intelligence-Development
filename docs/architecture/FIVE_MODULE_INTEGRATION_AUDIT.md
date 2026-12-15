@@ -5,6 +5,10 @@
 **Scope:** ASSE, SDPE, SFS, LKR, CKEE, their shared coordinator and conformance boundaries.  
 **Explicit exclusions:** FLIS mathematics and the S1 evaluation protocol are not changed.
 
+## Current storage backend supersession — 15 December 2026
+
+The SQLite persistent adapter described in this historical audit has been retired. Current persistent LKR storage is `PostgresKnowledgeStore`; the in-memory `VersionedKnowledgeStore` remains supported. The PostgreSQL adapter retains version history, rollback pointers, canonical JSON state, SHA-256 checksums, and the sequential-validation ledger under PostgreSQL transactions and row locks. Existing SQLite LKR databases are imported through the read-only `rid-migrate-sqlite-to-postgres` utility. The older SQLite-specific implementation and stress-test descriptions below are historical evidence, not current runtime instructions. See [PostgreSQL LKR storage](LKR_POSTGRESQL_STORAGE.md).
+
 ## 1. Executive assessment
 
 The repository already contains all five named packages and a working, evaluator-driven workflow. The implementation is not five empty placeholders. The principal integration gaps were inconsistent storage contracts, a mutable snapshot escaping from the in-memory knowledge store, an evidence registry that allowed post-review evidence mutation, and weakly documented module boundaries.

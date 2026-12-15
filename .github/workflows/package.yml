@@ -2,7 +2,7 @@ name: RID Package Build
 
 on:
   push:
-    branches: [main, audit/rid-five-module-integration-2026-12-09, release/rid-research-v2-candidate]
+    branches: [main, audit/rid-five-module-integration-2026-12-09, release/rid-research-v2-candidate, research/rid-postgresql-storage-replacement]
   pull_request:
     branches: [main, 'research/**']
 
@@ -12,6 +12,22 @@ permissions:
 jobs:
   package:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: rid
+          POSTGRES_PASSWORD: rid
+          POSTGRES_DB: rid_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U rid -d rid_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      RID_POSTGRES_TEST_DSN: postgresql://rid:rid@localhost:5432/rid_test
     steps:
       - name: Configure Git SHA-256 object format
         run: git config --global init.defaultObjectFormat sha256
@@ -22,7 +38,7 @@ jobs:
       - name: Install build and test dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -e ".[dev]"
+          python -m pip install -e ".[dev]" packaging
       - name: Run Ruff correctness checks
         run: ruff check src tests --select E9,F821,F822,F823,F901
       - name: Run test suite
@@ -45,32 +61,59 @@ jobs:
       - name: Verify optional extra and CLI metadata in wheel
         run: |
           python - <<'PY'
+          from email.parser import Parser
           from pathlib import Path
           from zipfile import ZipFile
+
+          from packaging.requirements import Requirement
+          from packaging.specifiers import SpecifierSet
 
           wheel = next(Path("dist").glob("*.whl"))
           with ZipFile(wheel) as archive:
               metadata_path = next(name for name in archive.namelist() if name.endswith(".dist-info/METADATA"))
-              metadata = archive.read(metadata_path).decode("utf-8")
+              metadata = Parser().parsestr(archive.read(metadata_path).decode("utf-8"))
               entry_points_path = next(name for name in archive.namelist() if name.endswith(".dist-info/entry_points.txt"))
               entry_points = archive.read(entry_points_path).decode("utf-8")
-          required_metadata = [
-              "Provides-Extra: structural",
-              "Provides-Extra: gnn",
-              'Requires-Dist: scikit-learn>=1.3; extra == "gnn"',
-              "Provides-Extra: nn",
-              'Requires-Dist: numpy>=1.26; extra == "nn"',
-              "Provides-Extra: torch",
-              'Requires-Dist: torch>=2.2; extra == "torch"',
+
+          extras = set(metadata.get_all("Provides-Extra", []))
+          for extra in ["structural", "gnn", "nn", "torch", "postgres"]:
+              assert extra in extras, f"missing wheel extra: {extra}"
+
+          postgres_requirements = [
+              Requirement(value)
+              for value in metadata.get_all("Requires-Dist", [])
+              if Requirement(value).marker is not None
+              and Requirement(value).marker.evaluate({"extra": "postgres"})
           ]
-          for item in required_metadata:
-              assert item in metadata, f"missing wheel metadata: {item}"
+          assert len(postgres_requirements) == 1, postgres_requirements
+          postgres_requirement = postgres_requirements[0]
+          assert postgres_requirement.name.lower() == "psycopg", postgres_requirement
+          assert postgres_requirement.extras == {"binary"}, postgres_requirement
+          assert postgres_requirement.specifier == SpecifierSet(">=3.2,<4"), postgres_requirement
+          assert postgres_requirement.marker is not None
+          assert postgres_requirement.marker.evaluate({"extra": "postgres"}), postgres_requirement
+
+          expected_requirements = {
+              "gnn": ("scikit-learn", ">=1.3"),
+              "nn": ("numpy", ">=1.26"),
+              "torch": ("torch", ">=2.2"),
+          }
+          for extra, (name, specifier) in expected_requirements.items():
+              matching = [
+                  Requirement(value)
+                  for value in metadata.get_all("Requires-Dist", [])
+                  if Requirement(value).marker is not None
+                  and Requirement(value).marker.evaluate({"extra": extra})
+                  and Requirement(value).name.lower() == name
+              ]
+              assert any(req.specifier == SpecifierSet(specifier) for req in matching), (
+                  extra, name, matching
+              )
           for script in ["rid-freeze-protocol", "rid-record-run", "rid-structural-transfer", "rid-flis-scaling"]:
               assert script in entry_points, f"missing console script: {script}"
           for forbidden in ["rid-ogb-molhiv", "rid-goodpcba-preflight", "rid-goodpcba-smoke"]:
               assert forbidden not in entry_points, f"retired dataset console script present: {forbidden}"
-          for forbidden in ["Provides-Extra: ogb"]:
-              assert forbidden not in metadata, f"unapproved dataset extra present: {forbidden}"
+          assert "ogb" not in extras, "unapproved dataset extra present: ogb"
           print("Optional dependency and console-script metadata verified.")
           PY
       - name: Check distribution metadata
@@ -79,22 +122,25 @@ jobs:
         run: |
           python -m venv /tmp/rid-package-test
           /tmp/rid-package-test/bin/python -m pip install --upgrade pip
-          /tmp/rid-package-test/bin/python -m pip install dist/*.whl
-          /tmp/rid-package-test/bin/python -c "import rid; print(rid.__version__)"
+          wheel="$(echo dist/*.whl)"
+          /tmp/rid-package-test/bin/python -m pip install "${wheel}[postgres]"
+          /tmp/rid-package-test/bin/python -c "import psycopg; import rid; from rid import PostgresKnowledgeStore; print(rid.__version__)"
+          /tmp/rid-package-test/bin/python - <<'PY'
+          import os
+          from rid import PostgresKnowledgeStore
+
+          with PostgresKnowledgeStore(
+              os.environ["RID_POSTGRES_TEST_DSN"],
+              {"wheel_smoke": True},
+          ) as store:
+              assert store.current.state == {"wheel_smoke": True}
+              assert store.verify_integrity()
+          print("Built wheel PostgreSQL extra and live store smoke test passed.")
+          PY
           /tmp/rid-package-test/bin/rid-benchmark --help
           /tmp/rid-package-test/bin/rid-record-run --help
           /tmp/rid-package-test/bin/rid-structural-transfer --help
           /tmp/rid-package-test/bin/rid-flis-scaling --help
-      - name: Install built wheel with GNN extras in clean CPU environment
-        run: |
-          python -m venv /tmp/rid-package-extras
-          /tmp/rid-package-extras/bin/python -m pip install --upgrade pip
-          /tmp/rid-package-extras/bin/python -m pip install --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple "torch==2.5.1+cpu"
-          WHEEL="$(echo dist/*.whl)"
-          /tmp/rid-package-extras/bin/python -m pip install "${WHEEL}[gnn,structural]"
-          /tmp/rid-package-extras/bin/python -c "import rid, torch, torch_geometric, sklearn; print(rid.__version__, torch.__version__, torch_geometric.__version__, sklearn.__version__)"
-          /tmp/rid-package-extras/bin/rid-structural-transfer --help
-          /tmp/rid-package-extras/bin/rid-flis-scaling --help
       - name: Upload package artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:

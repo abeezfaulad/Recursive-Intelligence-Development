@@ -1,10 +1,16 @@
 name: RID V3 Distribution Isolation
 
 on:
+  push:
+    branches: [research/rid-postgresql-storage-replacement]
   pull_request:
     paths:
       - "packages/rid-v3/**"
       - ".github/workflows/rid-v3-distribution.yml"
+      - ".github/workflows/tests.yml"
+      - ".github/workflows/package.yml"
+      - ".github/workflows/gnn-lab.yml"
+      - ".github/workflows/v2-optional-pytorch.yml"
   workflow_dispatch:
 
 permissions:

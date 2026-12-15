@@ -9,6 +9,10 @@ A host application supplies the evaluator, data partitions, and candidate
 representations. The five modules have callable interfaces and a guarded
 integration path, but their independent scientific validation is incomplete.
 
+## Persistent LKR storage
+
+The in-memory store is dependency-free. PostgreSQL is the only persistent runtime backend; install the optional `ridpy[postgres]` extra. Existing SQLite databases are imported using the [PostgreSQL LKR migration guide](LKR_POSTGRESQL_STORAGE.md). The adapter and its database-specific limits are described in [PostgreSQL LKR storage](LKR_POSTGRESQL_STORAGE.md).
+
 ## Research execution loop
 
 1. **SDPE — hypothesis registration.** Register a structural hypothesis with
@@ -21,7 +25,7 @@ integration path, but their independent scientific validation is incomplete.
 4. **Independent validation gate.** Evaluate the selected proposal on a separate
    validation set. A failed or inconclusive gate abstains.
 5. **LKR — guarded state commit.** Commit only accepted changes to a versioned
-   in-memory or SQLite store. Earlier versions remain available for rollback.
+   in-memory or PostgreSQL store. Earlier versions remain available for rollback.
 6. **CKEE — scenario comparison.** Compare measured or simulated scenarios as
    descriptive evidence; do not interpret the difference as causal without a
    valid causal design.
@@ -88,7 +92,7 @@ keep query labels out of proposal generation and tuning.
   historical one-seed/one-epoch OGB run was not confirmatory performance
   evidence; the OGB data workflow and package path have been removed from the
   V2 candidate, and OGB data use remains disabled pending a new rights decision.
-- SQLite has automated tests for concurrent writers, injected transaction
+- PostgreSQL has automated integration tests for concurrent writers, injected transaction
   failure, and process-exit recovery. Broader production operations,
   multi-process contention, disk/I/O failures, backup/restore drills, and
   external reliability review remain open.

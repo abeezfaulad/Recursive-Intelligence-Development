@@ -16,7 +16,7 @@ The five initial RID modules now have a single research-workflow coordinator,
 4. **Independent validation gate.** The selected candidate is evaluated once
    on caller-supplied validation episodes. A failed validation abstains.
 5. **LKR — guarded state commit.** Only a candidate passing both statistical
-   gates is committed to the configured version store (in-memory or SQLite).
+   gates is committed to the configured version store (in-memory or PostgreSQL).
 6. **CKEE — scenario comparison.** Available as an explicit descriptive
    comparison. Its output is not a causal effect estimate.
 
@@ -119,8 +119,8 @@ not a statistical certification. See
 [decision audit and retention](../research/DECISION_AUDIT_AND_RETENTION.md).
 
 
-## Sequentially controlled SQLite commits
+## Sequentially controlled PostgreSQL commits
 
-For repeated adaptive updates that require time-uniform validation, use RIDFramework.evaluate_and_apply_sequential with SQLiteKnowledgeStore and Hoeffding bounds. The API requires a strict evaluator/configuration digest, unique validation-source ID, and complete validation-unit manifest before the validation callback is opened. The source and all declared unit IDs are consumed atomically at reservation, and one familywise alpha/evaluator identity is frozen across rounds. The callback must return exactly the predeclared IDs. A passing evaluation is recomputed from raw observations at the commit boundary before the knowledge version and round status are atomically committed. Failed or interrupted rounds abstain and their source is not reusable. See [durable sequential validation protocol](../mathematics/DURABLE_SEQUENTIAL_VALIDATION_PROTOCOL.md).
+For repeated adaptive updates that require time-uniform validation, use RIDFramework.evaluate_and_apply_sequential with PostgresKnowledgeStore and Hoeffding bounds. The API requires a strict evaluator/configuration digest, unique validation-source ID, and complete validation-unit manifest before the validation callback is opened. The source and all declared unit IDs are consumed atomically at reservation, and one familywise alpha/evaluator identity is frozen across rounds. The callback must return exactly the predeclared IDs. A passing evaluation is recomputed from raw observations at the commit boundary before the knowledge version and round status are atomically committed. Failed or interrupted rounds abstain and their source is not reusable. See [durable sequential validation protocol](../mathematics/DURABLE_SEQUENTIAL_VALIDATION_PROTOCOL.md).
 
-This does not prove independence, holdout freshness, target-population validity, or correctness of the caller-supplied evaluator digest. It is a local SQLite enforcement mechanism, not a distributed guarantee.
+This does not prove independence, holdout freshness, target-population validity, or correctness of the caller-supplied evaluator digest. It is a PostgreSQL transactional enforcement mechanism, not a consensus or high-availability guarantee.

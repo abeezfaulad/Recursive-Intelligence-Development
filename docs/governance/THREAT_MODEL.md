@@ -33,7 +33,7 @@ governance.
 3. **Evaluation boundary:** evaluator callbacks are trusted application code.
    RID cannot prove that their samples are independent, unbiased, correctly
    measured, or free of query-label leakage.
-4. **Persistence boundary:** SQLite files and backups may be corrupted or
+4. **Persistence boundary:** PostgreSQL databases and backups may be corrupted or
    modified outside RID. SHA-256 checksums detect accidental changes but do
    not authenticate data against an attacker who can rewrite both data and
    checksums.
@@ -48,8 +48,8 @@ governance.
 | Candidate payload attempts code execution | Payload is treated as inert metadata; no eval, exec, or shell dispatch in the core commit path | Review every future plugin/adapter before adding execution |
 | Caller bypasses research review | RIDPipeline requires explicit SDPE review and discovery/validation; SDPE returns defensive copies | RIDFramework exposes an exploratory one-stage API; caller identity and authorization are external |
 | Evidence prompt injection | Core registry stores references only and does not parse evidence as instructions | Any future LLM evidence consumer needs a separate threat model |
-| SQLite accidental corruption | Per-version SHA-256 checksums, integrity verification, WAL, FULL synchronous commits, transactional apply/rollback | Checksums are not signatures or tamper-proof authentication |
-| Oversized state causes resource exhaustion | SQLite store defaults to a 64 MiB serialized-state limit per version; callers may explicitly configure or disable it | No global CPU, graph-size, memory, or request-rate quotas |
+| PostgreSQL accidental corruption | Per-version SHA-256 checksums, integrity verification, transactional apply/rollback; durability depends on PostgreSQL server fsync/synchronous_commit and replication settings | Checksums are not signatures or tamper-proof authentication |
+| Oversized state causes resource exhaustion | PostgreSQL store defaults to a 64 MiB serialized-state limit per version; callers may explicitly configure or disable it | No global CPU, graph-size, memory, or request-rate quotas |
 | Invalid JSON values or keys | Non-finite values and non-string mapping keys are rejected | Other semantic validation remains application-specific |
 | Backup overwrites live database | Backup destination must differ from the live database path | Backup encryption, access control, retention, and restore drills remain deployment duties |
 | Dataset split leakage | Preflight validates scaffold-group disjointness and writes discovery/validation indices; model loader excludes official OOD test file | Protocol cannot prove no prior label access or all forms of source leakage |
@@ -71,8 +71,8 @@ Before production or multi-user deployment, add and test:
 
 ## Security claims policy
 
-Passing tests means only that the tested cases passed. The SQLite adapter is
-local persistence with integrity checks, not a secure distributed store.
+Passing tests means only that the tested cases passed. The PostgreSQL adapter is
+transactional persistence with integrity checks, not a cryptographic tamper-proof ledger or consensus service.
 Human-review flags are workflow gates, not authentication. The architecture
 and this document do not certify RID as safe, secure, private, or production
 ready.
@@ -82,13 +82,13 @@ ready.
 
 The optional sequential commit API persists round allocation, candidate and
 evaluator digests, validation-source IDs, a predeclared sampling-unit manifest,
-and commit status in the local SQLite knowledge store. It consumes the source
+and commit status in the PostgreSQL knowledge store. It consumes the source
 and all declared unit IDs before the validation callback is opened, and
 recomputes the sequential decision from raw observations at commit. This does
 not make untrusted evaluator callbacks safe: the caller-supplied digest is
 frozen as an identity assertion but is not calculated from or authenticated
 against callback code, and identifiers do not establish sample independence
-or prevent holdout leakage outside the store. The SQLite ledger
+or prevent holdout leakage outside the store. The PostgreSQL ledger
 is not a multi-host distributed transaction service. Treat the statistical
 guarantee as conditional on the declared sampling design and evaluator
 provenance. See
