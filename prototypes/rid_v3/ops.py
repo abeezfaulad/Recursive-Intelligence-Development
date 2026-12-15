@@ -10,7 +10,7 @@ import math
 
 from prototypes.rid_v3.autograd import record_operation
 from prototypes.rid_v3.dtype import DType, accumulation_dtype, promote_types
-from prototypes.rid_v3.kernels import execute_binary, execute_unary
+from prototypes.rid_v3.kernels import (\n    execute_binary, execute_dot, execute_matmul, execute_reduce_sum, execute_unary,\n)
 from prototypes.rid_v3.tensor import (
     Tensor, TensorEngine, _Float64Workspace, _element_count, _normalize_shape,
 )
@@ -329,9 +329,8 @@ def _reduce(tensor: Tensor, axis: int | None, keepdims: bool, mean: bool) -> Ten
     if axis is None:
         if mean and tensor.numel == 0:
             raise ValueError("mean of an empty tensor is undefined")
-        total = 0.0 if mean or accumulation_dtype(tensor.dtype) is DType.FLOAT64 else 0
-        for index in range(tensor.numel):
-            total += tensor._read_flat(index)
+        totals = execute_reduce_sum(tensor, (range(tensor.numel),))
+        total = next(totals)
         result_values = [total / tensor.numel] if mean else [total]
         result_shape = (1,) * tensor.rank if keepdims else ()
         result = Tensor.from_flat(
@@ -376,17 +375,24 @@ def _reduce(tensor: Tensor, axis: int | None, keepdims: bool, mean: bool) -> Ten
     if mean and reduced_size == 0 and output_count > 0:
         raise ValueError("mean of an empty reduction is undefined")
 
-    def output_values():
+    def index_groups():
         for output_coordinate in _coordinates(result_shape):
             base = (
                 output_coordinate[:normalized_axis] + output_coordinate[normalized_axis + 1:]
                 if keepdims else output_coordinate
             )
-            total = 0.0 if mean or accumulation_dtype(tensor.dtype) is DType.FLOAT64 else 0
-            for reduced_index in range(reduced_size):
-                source = base[:normalized_axis] + (reduced_index,) + base[normalized_axis:]
-                total += tensor._read_flat(_flat_index(source, tensor.shape))
-            yield total / reduced_size if mean else total
+            yield (
+                _flat_index(
+                    base[:normalized_axis] + (reduced_index,) + base[normalized_axis:],
+                    tensor.shape,
+                )
+                for reduced_index in range(reduced_size)
+            )
+
+    def output_values():
+        totals = execute_reduce_sum(tensor, index_groups())
+        for total in totals:
+            yield total / reduced_size if mean and reduced_size else total
 
     result = Tensor.from_flat(
         output_values(),
@@ -467,9 +473,7 @@ def dot(left: Tensor, right: Tensor) -> Tensor:
     if left.shape != right.shape:
         raise ValueError("dot requires vectors with equal lengths")
     engine = _same_engine(left, right)
-    total = 0.0 if accumulation_dtype(promote_types(left.dtype, right.dtype)) is DType.FLOAT64 else 0
-    for index in range(left.numel):
-        total += left._read_flat(index) * right._read_flat(index)
+    total = execute_dot(left, right)
     result = Tensor.from_flat(
         [total],
         (),
@@ -520,15 +524,7 @@ def matmul(left: Tensor, right: Tensor) -> Tensor:
         )
     engine = _same_engine(left, right)
     def output_values():
-        for row in range(rows):
-            for column in range(columns):
-                total = 0.0 if accumulation_dtype(promote_types(left.dtype, right.dtype)) is DType.FLOAT64 else 0
-                for inner in range(inner_left):
-                    total += (
-                        left._read_flat(row * inner_left + inner)
-                        * right._read_flat(inner * columns + column)
-                    )
-                yield total
+        yield from execute_matmul(left, right, rows, inner_left, columns)
     result = Tensor.from_flat(
         output_values(),
         (rows, columns),
