@@ -1237,6 +1237,26 @@ class PostgresKnowledgeStore:
             "SELECT 1 FROM sequential_rounds LIMIT 1"
         ).fetchone() is not None:
             raise RuntimeError("sequential rounds have no immutable evaluator identity")
+        # Protocol-v1 rounds require exactly one record for each frozen
+        # sampling role. This check protects both newly written and migrated
+        # ledgers even if a legacy/import path bypassed the normal API.
+        for round_index, protocol_version in self._db.execute(
+            "SELECT round_index,protocol_version FROM sequential_rounds"
+        ):
+            if protocol_version == 1:
+                roles = [
+                    row[0]
+                    for row in self._db.execute(
+                        "SELECT role FROM sequential_units WHERE round_index=%s",
+                        (round_index,),
+                    )
+                ]
+                if sorted(roles) != ["future_gain", "old_task_damage"]:
+                    raise RuntimeError(
+                        f"sequential round {round_index} has an incomplete "
+                        "protocol-v1 sampling-unit manifest"
+                    )
+
         decision_metadata_keys = set()
         for round_index, expected_version, family_alpha, claim_alpha, status, committed_version, protocol_version in self._db.execute(
             """SELECT round_index,expected_version,familywise_alpha,per_claim_alpha,
