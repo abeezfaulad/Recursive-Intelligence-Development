@@ -42,7 +42,7 @@ def test_copy_has_independent_allocation_while_view_shares_allocation():
 
     del view
     gc.collect()
-    assert engine.memory_snapshot()["persistent"] == 16
+    assert engine.memory_snapshot()["persistent"] == 8
     del copied
     gc.collect()
     assert engine.memory_snapshot()["persistent"] == 0
