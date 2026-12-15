@@ -166,7 +166,7 @@ def test_contiguous_batched_views_with_storage_offsets_match_scalar_oracle(
     actual = matmul(left, right)
 
     assert actual.shape == expected_shape == (2, 2, 2)
-    assert actual.to_flat_list() == pytest.approx(expected, rel=1e-13, abs=1e-13)
+    assert actual.to_flat_list() == expected
 
 
 def test_zero_batch_dimension_broadcasts_against_singleton_batch():
