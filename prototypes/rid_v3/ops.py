@@ -9,6 +9,7 @@ from collections.abc import Iterator
 import math
 
 from prototypes.rid_v3.autograd import record_operation
+from prototypes.rid_v3.dtype import DType, accumulation_dtype, promote_types
 from prototypes.rid_v3.tensor import (
     Tensor, TensorEngine, _Float64Workspace, _element_count, _normalize_shape,
 )
@@ -83,6 +84,7 @@ def _binary(
     _require_tensor(right, "right")
     engine = _same_engine(left, right)
     output_shape = _broadcast_shape(left.shape, right.shape)
+    output_dtype = DType.FLOAT64 if operation == "divide" and left.dtype not in (DType.FLOAT32, DType.FLOAT64) and right.dtype not in (DType.FLOAT32, DType.FLOAT64) else promote_types(left.dtype, right.dtype)
     if left.shape != output_shape:
         left = broadcast_to_view(left, output_shape)
     if right.shape != output_shape:
@@ -95,6 +97,7 @@ def _binary(
         output_shape,
         requires_grad=left.requires_grad or right.requires_grad,
         engine=engine,
+        dtype=output_dtype,
     )
     if result.requires_grad:
         def binary_jvp(tangents):
@@ -215,6 +218,7 @@ def negate(tensor: Tensor) -> Tensor:
         tensor.shape,
         requires_grad=tensor.requires_grad,
         engine=tensor.engine,
+        dtype=DType.INT64 if tensor.dtype is DType.BOOL else tensor.dtype,
     )
     if result.requires_grad:
         record_operation(
@@ -287,6 +291,7 @@ def broadcast_to(tensor: Tensor, shape) -> Tensor:
         output_shape,
         requires_grad=tensor.requires_grad,
         engine=tensor.engine,
+        dtype=tensor.dtype,
     )
     if result.requires_grad:
         def broadcast_vjp(upstream):
@@ -336,6 +341,7 @@ def _reduce(tensor: Tensor, axis: int | None, keepdims: bool, mean: bool) -> Ten
             result_shape,
             requires_grad=tensor.requires_grad,
             engine=engine,
+            dtype=DType.FLOAT64 if mean else accumulation_dtype(tensor.dtype),
         )
         if result.requires_grad:
             divisor = tensor.numel if mean else 1
@@ -389,6 +395,7 @@ def _reduce(tensor: Tensor, axis: int | None, keepdims: bool, mean: bool) -> Ten
         result_shape,
         requires_grad=tensor.requires_grad,
         engine=engine,
+        dtype=DType.FLOAT64 if mean else accumulation_dtype(tensor.dtype),
     )
     if result.requires_grad:
         divisor = reduced_size if mean else 1
@@ -470,6 +477,7 @@ def dot(left: Tensor, right: Tensor) -> Tensor:
         (),
         requires_grad=left.requires_grad or right.requires_grad,
         engine=engine,
+        dtype=accumulation_dtype(promote_types(left.dtype, right.dtype)),
     )
     if result.requires_grad:
         def dot_tangent(tangents):
@@ -528,6 +536,7 @@ def matmul(left: Tensor, right: Tensor) -> Tensor:
         (rows, columns),
         requires_grad=left.requires_grad or right.requires_grad,
         engine=engine,
+        dtype=accumulation_dtype(promote_types(left.dtype, right.dtype)),
     )
     if result.requires_grad:
         def matmul_vjp(upstream):
@@ -628,6 +637,7 @@ def reshape(tensor: Tensor, shape) -> Tensor:
         normalized_shape,
         requires_grad=tensor.requires_grad,
         engine=tensor.engine,
+        dtype=tensor.dtype,
     )
     if result.requires_grad:
         record_operation(
@@ -683,6 +693,7 @@ def permute(tensor: Tensor, dims) -> Tensor:
         output_shape,
         requires_grad=tensor.requires_grad,
         engine=tensor.engine,
+        dtype=tensor.dtype,
     )
     if result.requires_grad:
         inverse = tuple(permutation.index(axis) for axis in range(tensor.rank))
@@ -752,6 +763,7 @@ def _unary(tensor: Tensor, operation: str, function, derivative) -> Tensor:
         tensor.shape,
         requires_grad=tensor.requires_grad,
         engine=tensor.engine,
+        dtype=tensor.dtype if tensor.dtype in (DType.FLOAT32, DType.FLOAT64) else DType.FLOAT64,
     )
     if result.requires_grad:
         def unary_vjp(upstream):
@@ -883,6 +895,7 @@ def slice_tensor(tensor: Tensor, key) -> Tensor:
         normalized_output_shape,
         requires_grad=tensor.requires_grad,
         engine=tensor.engine,
+        dtype=tensor.dtype,
     )
     if result.requires_grad:
         def slice_vjp(upstream):
@@ -952,6 +965,7 @@ def gather(tensor: Tensor, indices, axis: int = 0) -> Tensor:
         output_shape,
         requires_grad=tensor.requires_grad,
         engine=tensor.engine,
+        dtype=tensor.dtype,
     )
     if result.requires_grad:
         def gather_vjp(upstream):
