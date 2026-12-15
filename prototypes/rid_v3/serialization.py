@@ -23,7 +23,6 @@ from __future__ import annotations
 
 import struct
 import sys
-from collections.abc import Buffer
 from typing import TYPE_CHECKING
 
 from prototypes.rid_v3.tensor import MAX_TENSOR_BYTES, MAX_TENSOR_RANK, Tensor
