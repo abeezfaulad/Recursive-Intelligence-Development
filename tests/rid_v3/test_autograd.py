@@ -648,3 +648,162 @@ def test_forward_mode_jvp_for_axis_sum_and_mean_reductions():
     column_tangents = jvp(column_means, (x,), (dx,))
     assert column_tangents.shape == (2,)
     assert column_tangents.to_flat_list() == pytest.approx([0.2, 0.3])
+
+
+
+@pytest.mark.parametrize(
+    "operation_name",
+    [
+        "add", "subtract", "multiply", "divide", "negate",
+        "exp", "log", "sqrt", "sum_all", "sum_axis", "mean_all",
+        "mean_axis", "dot", "matmul", "copy", "reshape", "flatten",
+        "permute", "transpose", "squeeze", "unsqueeze",
+        "slice_copy", "gather_repeated", "broadcast_copy",
+        "permute_view", "slice_view_negative", "broadcast_view",
+    ],
+)
+def test_jvp_vjp_adjoint_identity_for_every_registered_primitive(operation_name):
+    """Compare the analytic JVP and VJP through their Euclidean adjoint identity."""
+    import math
+    import random
+
+    from prototypes.rid_v3.autograd import jvp
+    from prototypes.rid_v3.ops import (
+        broadcast_to,
+        broadcast_to_view,
+        exp,
+        flatten,
+        gather,
+        log,
+        permute,
+        permute_view,
+        reshape,
+        slice_tensor,
+        slice_view,
+        squeeze,
+        sqrt,
+        transpose,
+        unsqueeze,
+    )
+
+    rng = random.Random(20261215 + sum(map(ord, operation_name)))
+
+    def make(shape, *, positive=False):
+        count = math.prod(shape) if shape else 1
+        values = [
+            rng.uniform(0.5, 1.5) if positive else rng.uniform(-1.2, 1.2)
+            for _ in range(count)
+        ]
+        direction = [rng.uniform(-0.4, 0.4) for _ in range(count)]
+        return (
+            Tensor.from_flat(values, shape, requires_grad=True),
+            Tensor.from_flat(direction, shape),
+        )
+
+    if operation_name in {"add", "subtract", "multiply", "divide"}:
+        from prototypes.rid_v3.ops import add, divide, multiply, subtract
+        left, dleft = make((2, 1), positive=operation_name == "divide")
+        right, dright = make((1, 3), positive=operation_name == "divide")
+        operation = {
+            "add": add, "subtract": subtract,
+            "multiply": multiply, "divide": divide,
+        }[operation_name]
+        primals, directions = (left, right), (dleft, dright)
+        output = operation(left, right)
+    elif operation_name in {"negate", "exp", "log", "sqrt"}:
+        from prototypes.rid_v3.ops import negate
+        primal, direction = make((2, 3), positive=operation_name in {"exp", "log", "sqrt"})
+        operation = {
+            "negate": negate, "exp": exp, "log": log, "sqrt": sqrt,
+        }[operation_name]
+        primals, directions = (primal,), (direction,)
+        output = operation(primal)
+    elif operation_name in {"sum_all", "sum_axis", "mean_all", "mean_axis"}:
+        from prototypes.rid_v3.ops import sum, mean
+        primal, direction = make((2, 3, 2))
+        reduction = mean if operation_name.startswith("mean") else sum
+        if operation_name.endswith("all"):
+            output = reduction(primal)
+        else:
+            output = reduction(primal, axis=-2, keepdims=True)
+        primals, directions = (primal,), (direction,)
+    elif operation_name == "dot":
+        from prototypes.rid_v3.ops import dot
+        left, dleft = make((5,))
+        right, dright = make((5,))
+        primals, directions = (left, right), (dleft, dright)
+        output = dot(left, right)
+    elif operation_name == "matmul":
+        from prototypes.rid_v3.ops import matmul
+        left, dleft = make((2, 3))
+        right, dright = make((3, 4))
+        primals, directions = (left, right), (dleft, dright)
+        output = matmul(left, right)
+    else:
+        primal_shape = {
+            "copy": (2, 3),
+            "reshape": (2, 3),
+            "flatten": (2, 3, 2),
+            "permute": (2, 3, 4),
+            "transpose": (2, 3),
+            "squeeze": (2, 1, 3),
+            "unsqueeze": (2, 3),
+            "slice_copy": (3, 4),
+            "gather_repeated": (2, 4),
+            "broadcast_copy": (1, 3),
+            "permute_view": (2, 3, 4),
+            "slice_view_negative": (3, 4),
+            "broadcast_view": (1, 3),
+        }[operation_name]
+        primal, direction = make(primal_shape)
+        primals, directions = (primal,), (direction,)
+        if operation_name == "copy":
+            output = primal.copy()
+        elif operation_name == "reshape":
+            output = reshape(primal, (3, 2))
+        elif operation_name == "flatten":
+            output = flatten(primal, 1, 2)
+        elif operation_name == "permute":
+            output = permute(primal, (2, 0, 1))
+        elif operation_name == "transpose":
+            output = transpose(primal)
+        elif operation_name == "squeeze":
+            output = squeeze(primal, axis=1)
+        elif operation_name == "unsqueeze":
+            output = unsqueeze(primal, axis=1)
+        elif operation_name == "slice_copy":
+            output = slice_tensor(primal, (slice(None, None, -1), slice(1, None, 2)))
+        elif operation_name == "gather_repeated":
+            output = gather(primal, (3, 1, 3, 0), axis=1)
+        elif operation_name == "broadcast_copy":
+            output = broadcast_to(primal, (4, 3))
+        elif operation_name == "permute_view":
+            output = permute_view(primal, (2, 0, 1))
+        elif operation_name == "slice_view_negative":
+            output = slice_view(primal, (slice(None, None, -1), slice(1, None, 2)))
+        else:
+            output = broadcast_to_view(primal, (4, 3))
+
+    output_tangent = jvp(output, primals, directions)
+    output_cotangent = Tensor.from_flat(
+        [rng.uniform(-0.8, 0.8) for _ in range(output.numel)],
+        output.shape,
+    )
+    lhs = math.fsum(
+        cotangent * tangent
+        for cotangent, tangent in zip(
+            output_cotangent.to_flat_list(),
+            output_tangent.to_flat_list(),
+            strict=True,
+        )
+    )
+
+    output.backward(output_cotangent)
+    rhs = math.fsum(
+        gradient * delta
+        for primal, direction in zip(primals, directions, strict=True)
+        for gradient, delta in zip(
+            primal.grad.to_flat_list(), direction.to_flat_list(), strict=True
+        )
+    )
+    assert lhs == pytest.approx(rhs, rel=2e-10, abs=2e-10), operation_name
