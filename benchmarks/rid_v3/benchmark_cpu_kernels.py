@@ -7,8 +7,10 @@ Run: python -m benchmarks.rid_v3.benchmark_cpu_kernels --sizes 4096 65536
 from __future__ import annotations
 
 import argparse
+import cProfile
 import json
 import platform
+import pstats
 import statistics
 import sys
 import time
@@ -31,6 +33,28 @@ def _measure(function, *, warmups: int, repetitions: int) -> dict[str, float]:
         "median_seconds": statistics.median(samples),
         "min_seconds": min(samples),
         "max_seconds": max(samples),
+    }
+
+
+def _profile(function, *, iterations=25, limit=15):
+    profiler = cProfile.Profile()
+    profiler.enable()
+    for _ in range(iterations):
+        function()
+    profiler.disable()
+    stats = pstats.Stats(profiler).strip_dirs().sort_stats("cumulative")
+    entries = sorted(stats.stats.items(), key=lambda item: item[1][3], reverse=True)[:limit]
+    return {
+        "iterations": iterations,
+        "top_cumulative": [
+            {
+                "function": f"{key[0]}:{key[1]}({key[2]})",
+                "calls": value[1],
+                "total_seconds": value[2],
+                "cumulative_seconds": value[3],
+            }
+            for key, value in entries
+        ],
     }
 
 
@@ -86,7 +110,7 @@ def run(sizes=(4096, 65536), *, warmups=2, repetitions=7):
 
         def scalar_sum_reference():
             total = 0.0
-            for value in left_values:
+            for value in (left._read_flat(index) for index in range(size)):
                 total += value
             return total
 
@@ -98,7 +122,8 @@ def run(sizes=(4096, 65536), *, warmups=2, repetitions=7):
 
         def scalar_dot_reference():
             total = 0.0
-            for a, b in zip(left_values, right_values, strict=True):
+            for index in range(size):
+                a, b = left._read_flat(index), right._read_flat(index)
                 total += a * b
             return total
 
@@ -163,8 +188,8 @@ def run(sizes=(4096, 65536), *, warmups=2, repetitions=7):
                     total = 0.0
                     for inner in range(dimension):
                         total += (
-                            left_values[row * dimension + inner]
-                            * right_values[inner * dimension + column]
+                            left_matrix._read_flat(row * dimension + inner)
+                            * right_matrix._read_flat(inner * dimension + column)
                         )
                     output.append(total)
             return output
@@ -185,6 +210,40 @@ def run(sizes=(4096, 65536), *, warmups=2, repetitions=7):
                 scalar_matmul_reference, warmups=warmups, repetitions=repetitions
             ),
         })
+    # Profile the largest contraction separately; profiler overhead is not
+    # included in the benchmark medians above.
+    left_values = [
+        float((row * 7 + column * 3) % 19) / 11.0
+        for row in range(32) for column in range(32)
+    ]
+    right_values = [
+        float((row * 5 + column * 2) % 23) / 13.0
+        for row in range(32) for column in range(32)
+    ]
+    left_matrix = Tensor.from_flat(left_values, (32, 32), dtype=DType.FLOAT64)
+    right_matrix = Tensor.from_flat(right_values, (32, 32), dtype=DType.FLOAT64)
+
+    def dispatched_profile_target():
+        return matmul(left_matrix, right_matrix).to_flat_list()
+
+    def scalar_profile_target():
+        output = []
+        for row in range(32):
+            for column in range(32):
+                total = 0.0
+                for inner in range(32):
+                    total += (
+                        left_matrix._read_flat(row * 32 + inner)
+                        * right_matrix._read_flat(inner * 32 + column)
+                    )
+                output.append(total)
+        return output
+
+    report["profile"] = {
+        "target": "32x32 float64 matmul",
+        "dispatched": _profile(dispatched_profile_target),
+        "logical_scalar_reference": _profile(scalar_profile_target),
+    }
     return report
 
 
