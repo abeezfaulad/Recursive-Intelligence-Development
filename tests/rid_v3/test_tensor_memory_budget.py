@@ -926,3 +926,31 @@ def test_concurrent_jvp_and_backward_calls_share_engine_lock_safely():
     assert snapshot["temporary"] == 0
     assert snapshot["pending"] == 0
     assert snapshot["autodiff"] == 16
+
+
+
+def test_jvp_result_storage_is_released_when_tangent_tensor_is_collected():
+    import gc
+    import weakref
+
+    from prototypes.rid_v3.autograd import jvp
+
+    engine = TensorEngine(512)
+    primal = engine.tensor([2.0, 3.0], (2,), requires_grad=True)
+    direction = engine.tensor([0.25, -0.5], (2,))
+    output = multiply(primal, primal)
+    baseline = engine.memory_snapshot()["persistent"]
+
+    tangent_output = jvp(output, (primal,), (direction,))
+    tangent_reference = weakref.ref(tangent_output)
+    assert tangent_output.to_flat_list() == [1.0, -3.0]
+    assert engine.memory_snapshot()["persistent"] == baseline + 16
+    assert engine.memory_snapshot()["temporary"] == 0
+
+    del tangent_output
+    gc.collect()
+    assert tangent_reference() is None
+    snapshot = engine.memory_snapshot()
+    assert snapshot["persistent"] == baseline
+    assert snapshot["temporary"] == 0
+    assert snapshot["pending"] == 0
