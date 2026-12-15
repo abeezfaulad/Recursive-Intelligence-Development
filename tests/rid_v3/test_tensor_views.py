@@ -81,3 +81,13 @@ def test_empty_views_allow_safe_boundary_offsets_only():
     assert view.to_flat_list() == []
     with pytest.raises(ValueError, match="empty view storage offset"):
         Tensor._from_view(source, (0,), (1,), 1)
+
+
+def test_tensor_getitem_returns_read_only_basic_indexing_views():
+    source = Tensor.from_flat(range(1, 7), (2, 3))
+    row = source[1, :]
+    scalar = source[0, 1]
+    assert row.to_flat_list() == [4, 5, 6]
+    assert scalar.shape == ()
+    assert scalar.item() == 2
+    assert row._allocation is source._allocation
