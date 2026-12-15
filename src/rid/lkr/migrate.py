@@ -245,6 +245,12 @@ def migrate_sqlite_to_postgres(
         _allow_empty=True,
     ) as target:
         with target._db.transaction():
+            # Reserve the entire empty destination for the import. A concurrent
+            # application connection must not read or write half-imported rows.
+            target._db.execute(
+                "LOCK TABLE versions, metadata, sequential_rounds, sequential_units "
+                "IN ACCESS EXCLUSIVE MODE"
+            )
             counts = {
                 table: target._db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
                 for table in ("versions", "metadata", "sequential_rounds", "sequential_units")
@@ -283,12 +289,14 @@ def migrate_sqlite_to_postgres(
                 "VALUES(%s,%s,%s,%s)",
                 snapshot["units"],
             )
-            sequence_max = max(
+            sequence_next = max(
                 (item["round_index"] for item in snapshot["rounds"]), default=0
-            )
+            ) + 1
+            # ALTER TABLE ... RESTART is transactional (unlike setval), so a
+            # later row-verification failure cannot leave the identity sequence
+            # advanced after the imported rows have been rolled back.
             target._db.execute(
-                "SELECT setval(pg_get_serial_sequence('sequential_rounds','round_index'),%s,%s)",
-                (max(sequence_max, 1), bool(sequence_max)),
+                f"ALTER TABLE sequential_rounds ALTER COLUMN round_index RESTART WITH {sequence_next}"
             )
             target.verify_integrity()
 

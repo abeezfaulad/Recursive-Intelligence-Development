@@ -129,6 +129,9 @@ def test_migration_preserves_versions_metadata_and_sequential_history(tmp_path):
         assert target.current.version == 1
         assert target.current.state == {"knowledge": {"depth": 2}}
         assert [item.version for item in target.history] == [0, 1]
+        assert target._db.execute(
+            "SELECT nextval(pg_get_serial_sequence('sequential_rounds','round_index'))"
+        ).fetchone()[0] == 2
         assert target.sequential_rounds[0]["validation_source_id"] == "Validation-Source"
         assert {item["role"] for item in target.sequential_units} == {
             "future_gain", "old_task_damage"
@@ -299,6 +302,10 @@ def test_row_level_migration_mismatch_rolls_back_all_target_rows(tmp_path, monke
         assert target.current.version == 0
         assert target.current.state == {"after_rollback": True}
         assert len(target.history) == 1
+        # The sequence restart was part of the failed import transaction too.
+        assert target._db.execute(
+            "SELECT nextval(pg_get_serial_sequence('sequential_rounds','round_index'))"
+        ).fetchone()[0] == 1
         assert target.sequential_rounds == ()
         assert target.sequential_units == ()
         assert target.verify_integrity()
