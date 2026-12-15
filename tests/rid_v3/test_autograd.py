@@ -962,3 +962,21 @@ def test_jvp_output_allocation_failure_releases_all_tangent_workspaces():
     assert snapshot["temporary"] == 0
     assert snapshot["autodiff"] == 0
     assert snapshot["pending"] == 0
+
+
+
+def test_jvp_rejects_undefined_sqrt_derivative_at_zero():
+    from prototypes.rid_v3.autograd import jvp
+    from prototypes.rid_v3.tensor import TensorEngine
+    from prototypes.rid_v3.ops import sqrt
+
+    engine = TensorEngine(256)
+    primal = engine.tensor([0.0, 1.0], (2,), requires_grad=True)
+    direction = engine.tensor([1.0, 0.5], (2,))
+    output = sqrt(primal)
+
+    with pytest.raises(ValueError, match="sqrt derivative is undefined at zero"):
+        jvp(output, (primal,), (direction,))
+    snapshot = engine.memory_snapshot()
+    assert snapshot["temporary"] == 0
+    assert snapshot["pending"] == 0
