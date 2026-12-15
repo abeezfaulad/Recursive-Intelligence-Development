@@ -1,9 +1,13 @@
 """Independent conformance tests for reduction and contraction kernel dispatch."""
-import random\n\nimport pytest\nfrom builtins import sum as py_sum
+import random
+
+import pytest
+from builtins import sum as py_sum
 
 from prototypes.rid_v3.dtype import DType
 from prototypes.rid_v3.kernels import execute_contract, execute_dot, execute_matmul, execute_reduce_sum
-from prototypes.rid_v3.ops import dot, matmul, mean, permute_view, slice_view, sum as rid_sum\nfrom prototypes.rid_v3.linalg import matmul as batched_matmul
+from prototypes.rid_v3.ops import dot, matmul, mean, permute_view, slice_view, sum as rid_sum
+from prototypes.rid_v3.linalg import matmul as batched_matmul
 from prototypes.rid_v3.tensor import Tensor
 
 
