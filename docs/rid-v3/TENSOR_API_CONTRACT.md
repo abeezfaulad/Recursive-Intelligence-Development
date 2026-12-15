@@ -28,7 +28,7 @@ from prototypes.rid_v3.serialization import serialize_tensor, deserialize_tensor
 ```
 
 The two matrix multiplication functions intentionally have different shape
-contracts; see section 5.
+contracts; see sections 4 and 6.
 
 ## 2. Construction and basic inspection
 
