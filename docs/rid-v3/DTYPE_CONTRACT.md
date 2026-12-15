@@ -1,6 +1,6 @@
 # RID v3 scalar dtype contract
 
-**Status:** typed CPU storage and reference-operation integration implemented; validation is in progress.
+**Status:** typed CPU storage, reference operations and initial CPU kernel dispatch implemented; validation is in progress.
 
 ## Supported scalar types
 
@@ -52,3 +52,17 @@ RIDT v2 stores dtype-tagged, fixed-width little-endian payloads for all five dty
 ## Remaining validation boundary
 
 This is the typed CPU reference tensor layer, not yet a claim of a completed accelerated runtime. The independent conformance suite and all repository CI workflows must pass before this milestone is accepted. GPU/device kernels, vectorized execution, kernel fusion and performance tuning remain separate milestones. No external numerical or autodiff runtime is required.
+
+
+## CPU kernel execution boundary
+
+Elementwise operations dispatch through `prototypes.rid_v3.kernels`. The initial
+`rid-cpu-reference` backend is deterministic, dependency-free, supports all
+five RID scalar dtypes, and reads arbitrary validated tensor strides in logical
+element order. Kernel outputs still pass through the Tensor constructor, so
+dtype conversion, overflow checks, memory reservations and allocation limits
+remain enforced by the tensor owner. The backend contract is intentionally
+small: binary and unary scalar iteration plus explicit device capabilities.
+No accelerated backend is claimed or selected implicitly; unsupported devices
+fail closed. Reductions and contractions remain reference loops pending their
+own kernel entry points and independent conformance coverage.
