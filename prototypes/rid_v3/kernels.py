@@ -58,6 +58,17 @@ class ReferenceCPUBackend:
         if tensor.device != "cpu":
             raise ValueError("reference CPU backend only accepts CPU tensors")
 
+    @staticmethod
+    def _contiguous_values(tensor: Tensor) -> Iterator[Scalar]:
+        """Read a contiguous logical span without per-element coordinate decoding."""
+        storage = tensor._allocation.storage
+        values = storage._values
+        start = tensor.storage_offset
+        stop = start + tensor.numel
+        if tensor.dtype is DType.BOOL:
+            return (bool(values[index]) for index in range(start, stop))
+        return (values[index] for index in range(start, stop))
+
     def binary(self, left: Tensor, right: Tensor, function: BinaryScalar) -> Iterator[Scalar]:
         self._validate_tensor(left)
         self._validate_tensor(right)
@@ -65,10 +76,16 @@ class ReferenceCPUBackend:
             raise ValueError("binary kernel operands must have equal logical shapes")
         if left.engine is not right.engine:
             raise ValueError("binary kernel operands must share a TensorEngine")
+        if left.is_contiguous and right.is_contiguous:
+            left_values = self._contiguous_values(left)
+            right_values = self._contiguous_values(right)
+            return (function(a, b) for a, b in zip(left_values, right_values, strict=True))
         return (function(left._read_flat(i), right._read_flat(i)) for i in range(left.numel))
 
     def unary(self, tensor: Tensor, function: UnaryScalar) -> Iterator[Scalar]:
         self._validate_tensor(tensor)
+        if tensor.is_contiguous:
+            return (function(value) for value in self._contiguous_values(tensor))
         return (function(tensor._read_flat(i)) for i in range(tensor.numel))
 
     def reduce_sum(self, tensor: Tensor, index_groups: Iterable[Iterable[int]]) -> Iterator[Scalar]:
