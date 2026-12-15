@@ -1,6 +1,7 @@
-"""RID-owned CPU reference operations for contiguous float64 tensors.
+"""RID-owned CPU reference operations for float64 tensors.
 
-No broadcasting, views, mutation, fused kernels, or external numerical runtime.
+Supports right-aligned broadcasting and validated read-only strided views.
+No in-place mutation, fused kernels, or external numerical runtime is used.
 """
 from __future__ import annotations
 
@@ -8,7 +9,9 @@ from collections.abc import Iterator
 import math
 
 from prototypes.rid_v3.autograd import record_operation
-from prototypes.rid_v3.tensor import Tensor, TensorEngine, _Float64Workspace, _element_count
+from prototypes.rid_v3.tensor import (
+    Tensor, TensorEngine, _Float64Workspace, _element_count, _normalize_shape,
+)
 
 
 def _require_tensor(value: Tensor, argument_name: str) -> None:
@@ -57,30 +60,70 @@ def _same_shape(left: Tensor, right: Tensor, operation: str) -> None:
         )
 
 
+def _broadcast_shape(left: tuple[int, ...], right: tuple[int, ...]) -> tuple[int, ...]:
+    """Return the right-aligned broadcast shape or reject incompatible dimensions."""
+    rank = max(len(left), len(right))
+    padded_left = (1,) * (rank - len(left)) + left
+    padded_right = (1,) * (rank - len(right)) + right
+    result = []
+    for axis, (a, b) in enumerate(zip(padded_left, padded_right, strict=True)):
+        if a != b and a != 1 and b != 1:
+            raise ValueError(
+                f"shapes {left} and {right} are not broadcast-compatible "
+                f"(axis {axis}: {a} versus {b})"
+            )
+        result.append(b if a == 1 else a)
+    return tuple(result)
+
+
 def _binary(
     left: Tensor, right: Tensor, operation: str, function, vjp
 ) -> Tensor:
     _require_tensor(left, "left")
     _require_tensor(right, "right")
-    _same_shape(left, right, operation)
     engine = _same_engine(left, right)
+    output_shape = _broadcast_shape(left.shape, right.shape)
+    if left.shape != output_shape:
+        left = broadcast_to_view(left, output_shape)
+    if right.shape != output_shape:
+        right = broadcast_to_view(right, output_shape)
     result = Tensor.from_flat(
         (
             function(left._read_flat(index), right._read_flat(index))
             for index in range(left.numel)
         ),
-        left.shape,
+        output_shape,
         requires_grad=left.requires_grad or right.requires_grad,
         engine=engine,
     )
     if result.requires_grad:
+        def binary_jvp(tangents):
+            left_tangent, right_tangent = tangents
+            values = []
+            for index in range(_element_count(output_shape)):
+                a, b = left._read_flat(index), right._read_flat(index)
+                da = 0.0 if left_tangent is None else left_tangent[index]
+                db = 0.0 if right_tangent is None else right_tangent[index]
+                if operation == "add":
+                    value = da + db
+                elif operation == "subtract":
+                    value = da - db
+                elif operation == "multiply":
+                    value = da * b + a * db
+                elif operation == "divide":
+                    if b == 0.0:
+                        raise ZeroDivisionError("division JVP encountered a zero divisor")
+                    value = da / b + _division_denominator_gradient(db, a, b)
+                else:
+                    raise RuntimeError(f"missing binary JVP rule for {operation}")
+                values.append(value)
+            return _Float64Workspace.from_values(engine, _element_count(output_shape), values)
         record_operation(
-            result,
-            (left, right),
+            result, (left, right),
             lambda upstream: vjp(upstream, left, right),
+            binary_jvp,
         )
     return result
-
 
 def add(left: Tensor, right: Tensor) -> Tensor:
     """Elementwise addition; operands must have identical shapes."""
@@ -182,6 +225,11 @@ def negate(tensor: Tensor) -> Tensor:
                     tensor.engine, len(g), (-value for value in g)
                 ),
             ),
+            lambda tangents: _Float64Workspace.from_values(
+                tensor.engine, tensor.numel,
+                (0.0 if tangents[0] is None else -tangents[0][i]
+                 for i in range(tensor.numel)),
+            ),
         )
     return result
 
@@ -209,6 +257,56 @@ def _flat_index(coordinates: tuple[int, ...], shape: tuple[int, ...]) -> int:
     for index, size in zip(coordinates, shape, strict=True):
         offset = offset * size + index
     return offset
+
+
+def broadcast_to(tensor: Tensor, shape) -> Tensor:
+    """Materialize NumPy-style right-aligned broadcasting as independent storage."""
+    _require_tensor(tensor, "tensor")
+    output_shape = _normalize_shape(shape)
+    if len(output_shape) < tensor.rank:
+        raise ValueError("broadcast target rank cannot be smaller than input rank")
+    padded = (1,) * (len(output_shape) - tensor.rank) + tensor.shape
+    for axis, (source, target) in enumerate(zip(padded, output_shape, strict=True)):
+        if source != target and source != 1:
+            raise ValueError(
+                f"cannot broadcast input shape {tensor.shape} to {output_shape}: "
+                f"axis {axis} has size {source}, target {target}"
+            )
+    _element_count(output_shape)
+    def source_index(output_coordinate):
+        aligned = tuple(
+            0 if source_dimension == 1 else coordinate
+            for source_dimension, coordinate in zip(padded, output_coordinate, strict=True)
+        )
+        return _flat_index(aligned[len(padded) - tensor.rank:], tensor.shape)
+    result = Tensor.from_flat(
+        (
+            tensor._read_flat(source_index(coordinate))
+            for coordinate in _coordinates(output_shape)
+        ),
+        output_shape,
+        requires_grad=tensor.requires_grad,
+        engine=tensor.engine,
+    )
+    if result.requires_grad:
+        def broadcast_vjp(upstream):
+            gradient = _Float64Workspace.zeros(tensor.engine, tensor.numel)
+            try:
+                for coordinate, value in zip(_coordinates(output_shape), upstream, strict=True):
+                    gradient[source_index(coordinate)] += value
+                return (gradient,)
+            except BaseException:
+                gradient.release()
+                raise
+        def broadcast_jvp(tangents):
+            tangent = tangents[0]
+            return _Float64Workspace.from_values(
+                tensor.engine, _element_count(output_shape),
+                (0.0 if tangent is None else tangent[source_index(coordinate)]
+                 for coordinate in _coordinates(output_shape)),
+            )
+        record_operation(result, (tensor,), broadcast_vjp, broadcast_jvp)
+    return result
 
 
 def _normalize_axis(axis: int, rank: int) -> int:
@@ -241,15 +339,25 @@ def _reduce(tensor: Tensor, axis: int | None, keepdims: bool, mean: bool) -> Ten
         )
         if result.requires_grad:
             divisor = tensor.numel if mean else 1
+            def reduction_jvp(tangents):
+                tangent = tangents[0]
+                total = 0.0
+                if tangent is not None:
+                    for tangent_value in tangent:
+                        total += tangent_value
+                value = total / divisor
+                return _Float64Workspace.from_values(
+                    engine, _element_count(result_shape), (value for _ in range(_element_count(result_shape)))
+                )
             record_operation(
                 result, (tensor,),
                 lambda g: (
                     _Float64Workspace.from_values(
-                        engine,
-                        tensor.numel,
+                        engine, tensor.numel,
                         (g[0] / divisor for _ in range(tensor.numel)),
                     ),
                 ),
+                reduction_jvp,
             )
         return result
 
@@ -309,7 +417,29 @@ def _reduce(tensor: Tensor, axis: int | None, keepdims: bool, mean: bool) -> Ten
             except BaseException:
                 gradients.release()
                 raise
-        record_operation(result, (tensor,), reduction_vjp)
+        def reduction_jvp(tangents):
+            tangent = tangents[0]
+            def values():
+                for output_coordinate in _coordinates(result_shape):
+                    base = (
+                        output_coordinate[:normalized_axis]
+                        + output_coordinate[normalized_axis + 1:]
+                        if keepdims else output_coordinate
+                    )
+                    group = []
+                    for reduced_index in range(reduced_size):
+                        source = (
+                            base[:normalized_axis] + (reduced_index,)
+                            + base[normalized_axis:]
+                        )
+                        flat = _flat_index(source, tensor.shape)
+                        group.append(0.0 if tangent is None else tangent[flat])
+                    total = 0.0
+                    for tangent_value in group:
+                        total += tangent_value
+                    yield total / divisor if mean and divisor else total
+            return _Float64Workspace.from_values(engine, _element_count(result_shape), values())
+        record_operation(result, (tensor,), reduction_vjp, reduction_jvp)
     return result
 
 
@@ -342,6 +472,17 @@ def dot(left: Tensor, right: Tensor) -> Tensor:
         engine=engine,
     )
     if result.requires_grad:
+        def dot_tangent(tangents):
+            da, db = tangents
+            total = 0.0
+            for index in range(left.numel):
+                da_value = 0.0 if da is None else da[index]
+                db_value = 0.0 if db is None else db[index]
+                total += (
+                    da_value * right._read_flat(index)
+                    + left._read_flat(index) * db_value
+                )
+            return total
         record_operation(
             result, (left, right),
             lambda g: _workspace_pair(
@@ -350,6 +491,9 @@ def dot(left: Tensor, right: Tensor) -> Tensor:
                 right.numel,
                 (g[0] * right._read_flat(index) for index in range(right.numel)),
                 (g[0] * left._read_flat(index) for index in range(left.numel)),
+            ),
+            lambda tangents: _Float64Workspace.from_values(
+                engine, 1, (dot_tangent(tangents),),
             ),
         )
     return result
@@ -420,5 +564,593 @@ def matmul(left: Tensor, right: Tensor) -> Tensor:
                 if grad_b is not None:
                     grad_b.release()
                 raise
-        record_operation(result, (left, right), matmul_vjp)
+        def matmul_jvp(tangents):
+            da, db = tangents
+            values = []
+            for row in range(rows):
+                for column in range(columns):
+                    total = 0.0
+                    for inner in range(inner_left):
+                        a_index = row * inner_left + inner
+                        b_index = inner * columns + column
+                        da_value = 0.0 if da is None else da[a_index]
+                        db_value = 0.0 if db is None else db[b_index]
+                        total += (
+                            da_value * right._read_flat(b_index)
+                            + left._read_flat(a_index) * db_value
+                        )
+                    values.append(total)
+            return _Float64Workspace.from_values(engine, rows * columns, values)
+        record_operation(result, (left, right), matmul_vjp, matmul_jvp)
+    return result
+
+
+def _normalize_axis(axis: int, rank: int, argument_name: str = "axis") -> int:
+    if type(axis) is not int:
+        raise TypeError(f"{argument_name} must be an integer")
+    if axis < -rank or axis >= rank:
+        raise ValueError(f"{argument_name} {axis} is out of range for rank-{rank} tensor")
+    return axis % rank
+
+
+def _permuted_flat_values(values, input_shape: tuple[int, ...], permutation: tuple[int, ...]):
+    """Yield a copy in permuted row-major order without materializing coordinates."""
+    output_shape = tuple(input_shape[axis] for axis in permutation)
+    rank = len(input_shape)
+    output_count = _element_count(output_shape)
+    for output_flat in range(output_count):
+        remainder = output_flat
+        output_coordinates = [0] * rank
+        for axis in range(rank - 1, -1, -1):
+            dimension = output_shape[axis]
+            output_coordinates[axis] = remainder % dimension
+            remainder //= dimension
+        input_coordinates = [0] * rank
+        for output_axis, input_axis in enumerate(permutation):
+            input_coordinates[input_axis] = output_coordinates[output_axis]
+        input_flat = 0
+        for coordinate, dimension in zip(input_coordinates, input_shape, strict=True):
+            input_flat = input_flat * dimension + coordinate
+        yield values._read_flat(input_flat) if isinstance(values, Tensor) else values[input_flat]
+
+
+def reshape(tensor: Tensor, shape) -> Tensor:
+    """Return an independent row-major copy with a new shape and identical values."""
+    _require_tensor(tensor, "tensor")
+    normalized_shape = _normalize_shape(shape)
+    if _element_count(normalized_shape) != tensor.numel:
+        raise ValueError(
+            f"reshape cannot change element count from {tensor.numel} "
+            f"to {_element_count(normalized_shape)}"
+        )
+    result = Tensor.from_flat(
+        (tensor._read_flat(index) for index in range(tensor.numel)),
+        normalized_shape,
+        requires_grad=tensor.requires_grad,
+        engine=tensor.engine,
+    )
+    if result.requires_grad:
+        record_operation(
+            result, (tensor,), lambda upstream: (upstream.copy(),),
+            lambda tangents: (
+                _Float64Workspace.zeros(tensor.engine, tensor.numel)
+                if tangents[0] is None else tangents[0].copy()
+            ),
+        )
+    return result
+
+
+def flatten(tensor: Tensor, start_dim: int = 0, end_dim: int = -1) -> Tensor:
+    """Flatten an inclusive dimension range into one dimension; result owns a copy."""
+    _require_tensor(tensor, "tensor")
+    if type(start_dim) is not int or type(end_dim) is not int:
+        raise TypeError("flatten dimensions must be integers, not booleans")
+    if tensor.rank == 0:
+        if start_dim == 0 and end_dim == -1:
+            return reshape(tensor, (1,))
+        raise ValueError("flatten dimension range is invalid for a scalar tensor")
+    start = _normalize_axis(start_dim, tensor.rank, "start_dim")
+    end = _normalize_axis(end_dim, tensor.rank, "end_dim")
+    if start > end:
+        raise ValueError("flatten start_dim must not follow end_dim")
+    merged = 1
+    for dimension in tensor.shape[start : end + 1]:
+        merged *= dimension
+    shape = tensor.shape[:start] + (merged,) + tensor.shape[end + 1 :]
+    return reshape(tensor, shape)
+
+
+def permute(tensor: Tensor, dims) -> Tensor:
+    """Return an independent copy with dimensions reordered by a full permutation."""
+    _require_tensor(tensor, "tensor")
+    if isinstance(dims, (str, bytes)):
+        raise TypeError("dims must be an iterable of integer axes")
+    try:
+        permutation = tuple(dims)
+    except TypeError as exc:
+        raise TypeError("dims must be an iterable of integer axes") from exc
+    if len(permutation) != tensor.rank:
+        raise ValueError(
+            f"permute requires {tensor.rank} axes; received {len(permutation)}"
+        )
+    if any(type(axis) is not int for axis in permutation):
+        raise TypeError("permutation axes must be integers, not booleans")
+    if sorted(permutation) != list(range(tensor.rank)):
+        raise ValueError("dims must contain each tensor axis exactly once")
+    output_shape = tuple(tensor.shape[axis] for axis in permutation)
+    result = Tensor.from_flat(
+        _permuted_flat_values(tensor, tensor.shape, permutation),
+        output_shape,
+        requires_grad=tensor.requires_grad,
+        engine=tensor.engine,
+    )
+    if result.requires_grad:
+        inverse = tuple(permutation.index(axis) for axis in range(tensor.rank))
+
+        def permute_vjp(upstream):
+            return (
+                _Float64Workspace.from_values(
+                    tensor.engine,
+                    tensor.numel,
+                    _permuted_flat_values(upstream, output_shape, inverse),
+                ),
+            )
+
+        def permute_jvp(tangents):
+            tangent = tangents[0]
+            if tangent is None:
+                return _Float64Workspace.zeros(tensor.engine, _element_count(output_shape))
+            return _Float64Workspace.from_values(
+                tensor.engine, _element_count(output_shape),
+                _permuted_flat_values(tangent, tensor.shape, permutation),
+            )
+        record_operation(result, (tensor,), permute_vjp, permute_jvp)
+    return result
+
+
+def transpose(tensor: Tensor, dim0: int = 0, dim1: int = 1) -> Tensor:
+    """Swap two axes and return an independent copy."""
+    _require_tensor(tensor, "tensor")
+    if tensor.rank < 2:
+        raise ValueError("transpose requires a tensor of rank at least two")
+    first = _normalize_axis(dim0, tensor.rank, "dim0")
+    second = _normalize_axis(dim1, tensor.rank, "dim1")
+    permutation = list(range(tensor.rank))
+    permutation[first], permutation[second] = permutation[second], permutation[first]
+    return permute(tensor, permutation)
+
+
+def unsqueeze(tensor: Tensor, axis: int) -> Tensor:
+    """Insert a length-one dimension and return an independent copy."""
+    _require_tensor(tensor, "tensor")
+    if type(axis) is not int:
+        raise TypeError("axis must be an integer")
+    if axis < -(tensor.rank + 1) or axis > tensor.rank:
+        raise ValueError(f"axis {axis} is out of range for unsqueeze")
+    normalized = axis if axis >= 0 else axis + tensor.rank + 1
+    shape = tensor.shape[:normalized] + (1,) + tensor.shape[normalized:]
+    return reshape(tensor, shape)
+
+
+def squeeze(tensor: Tensor, axis: int | None = None) -> Tensor:
+    """Remove singleton dimensions; a selected non-singleton axis is an error."""
+    _require_tensor(tensor, "tensor")
+    if axis is None:
+        shape = tuple(dimension for dimension in tensor.shape if dimension != 1)
+        return reshape(tensor, shape)
+    normalized = _normalize_axis(axis, tensor.rank)
+    if tensor.shape[normalized] != 1:
+        raise ValueError(f"cannot squeeze axis {normalized} with size {tensor.shape[normalized]}")
+    shape = tensor.shape[:normalized] + tensor.shape[normalized + 1 :]
+    return reshape(tensor, shape)
+
+
+def _unary(tensor: Tensor, operation: str, function, derivative) -> Tensor:
+    _require_tensor(tensor, "tensor")
+    result = Tensor.from_flat(
+        (function(tensor._read_flat(index)) for index in range(tensor.numel)),
+        tensor.shape,
+        requires_grad=tensor.requires_grad,
+        engine=tensor.engine,
+    )
+    if result.requires_grad:
+        def unary_vjp(upstream):
+            return (
+                _Float64Workspace.from_values(
+                    tensor.engine,
+                    tensor.numel,
+                    (
+                        upstream[index] * derivative(
+                            tensor._read_flat(index), function(tensor._read_flat(index))
+                        )
+                        for index in range(tensor.numel)
+                    ),
+                ),
+            )
+        def unary_jvp(tangents):
+            tangent = tangents[0]
+            return _Float64Workspace.from_values(
+                tensor.engine, tensor.numel,
+                (0.0 if tangent is None else
+                 tangent[index] * derivative(
+                     tensor._read_flat(index), function(tensor._read_flat(index))
+                 ) for index in range(tensor.numel)),
+            )
+        record_operation(result, (tensor,), unary_vjp, unary_jvp)
+    return result
+
+
+def exp(tensor: Tensor) -> Tensor:
+    """Elementwise exponential; finite overflow follows IEEE-754 and yields +infinity."""
+    def exponential(value):
+        try:
+            return math.exp(value)
+        except OverflowError:
+            return math.inf
+    return _unary(tensor, "exp", exponential, lambda _x, y: y)
+
+
+def log(tensor: Tensor) -> Tensor:
+    """Elementwise natural logarithm; negative values and zero are domain errors."""
+    def logarithm(value):
+        if value <= 0.0:
+            raise ValueError("log is undefined for zero or negative tensor elements")
+        return math.log(value)
+    def logarithm_derivative(value, _result):
+        return 1.0 / value
+    return _unary(tensor, "log", logarithm, logarithm_derivative)
+
+
+def sqrt(tensor: Tensor) -> Tensor:
+    """Elementwise square root; negative values are domain errors.
+
+    The reverse-mode derivative at exactly zero is undefined and is rejected
+    during backward rather than silently assigning an arbitrary subgradient.
+    """
+    def square_root(value):
+        if value < 0.0:
+            raise ValueError("sqrt is undefined for negative tensor elements")
+        return math.sqrt(value)
+    def square_root_derivative(_value, result):
+        if result == 0.0:
+            raise ValueError("sqrt derivative is undefined at zero")
+        return 0.5 / result
+    return _unary(tensor, "sqrt", square_root, square_root_derivative)
+
+
+def slice_tensor(tensor: Tensor, key) -> Tensor:
+    """Materialize basic integer/slice indexing; negative steps are copy-only.
+
+    Exactly one ellipsis is accepted. New-axis indexing and advanced indexing
+    are intentionally handled by separate operations rather than guessed.
+    """
+    _require_tensor(tensor, "tensor")
+    if not isinstance(key, tuple):
+        key = (key,)
+    if key.count(Ellipsis) > 1:
+        raise IndexError("an index can only have one ellipsis")
+    if any(item is None for item in key):
+        raise IndexError("new-axis indexing is not supported; use unsqueeze")
+    consuming = len(key) - (1 if Ellipsis in key else 0)
+    if consuming > tensor.rank:
+        raise IndexError("too many indices for tensor")
+    if Ellipsis in key:
+        position = key.index(Ellipsis)
+        fill = tensor.rank - consuming
+        key = key[:position] + (slice(None),) * fill + key[position + 1:]
+    else:
+        key = key + (slice(None),) * (tensor.rank - len(key))
+
+    selectors = []
+    output_shape = []
+    for axis, (selector, dimension) in enumerate(zip(key, tensor.shape, strict=True)):
+        if type(selector) is int:
+            normalized = selector + dimension if selector < 0 else selector
+            if normalized < 0 or normalized >= dimension:
+                raise IndexError(
+                    f"index {selector} is out of bounds for axis {axis} with size {dimension}"
+                )
+            selectors.append(normalized)
+        elif isinstance(selector, slice):
+            try:
+                selected = tuple(range(*selector.indices(dimension)))
+            except (TypeError, ValueError) as exc:
+                raise TypeError(f"invalid slice for axis {axis}") from exc
+            selectors.append(selected)
+            output_shape.append(len(selected))
+        else:
+            raise IndexError("basic indexing accepts only integers, slices, and one ellipsis")
+
+    normalized_output_shape = tuple(output_shape)
+    _element_count(normalized_output_shape)
+
+    def source_flat(output_coordinate):
+        source_coordinate = []
+        output_axis = 0
+        for selector in selectors:
+            if isinstance(selector, int):
+                source_coordinate.append(selector)
+            else:
+                source_coordinate.append(selector[output_coordinate[output_axis]])
+                output_axis += 1
+        return _flat_index(tuple(source_coordinate), tensor.shape)
+
+    result = Tensor.from_flat(
+        (
+            tensor._read_flat(source_flat(coordinate))
+            for coordinate in _coordinates(normalized_output_shape)
+        ),
+        normalized_output_shape,
+        requires_grad=tensor.requires_grad,
+        engine=tensor.engine,
+    )
+    if result.requires_grad:
+        def slice_vjp(upstream):
+            gradient = _Float64Workspace.zeros(tensor.engine, tensor.numel)
+            try:
+                for coordinate, value in zip(
+                    _coordinates(normalized_output_shape), upstream, strict=True
+                ):
+                    gradient[source_flat(coordinate)] += value
+                return (gradient,)
+            except BaseException:
+                gradient.release()
+                raise
+        record_operation(
+            result, (tensor,), slice_vjp,
+            lambda tangents: _Float64Workspace.from_values(
+                tensor.engine, _element_count(normalized_output_shape),
+                (0.0 if tangents[0] is None else tangents[0][source_flat(coordinate)]
+                 for coordinate in _coordinates(normalized_output_shape)),
+            ),
+        )
+    return result
+
+
+def gather(tensor: Tensor, indices, axis: int = 0) -> Tensor:
+    """Gather integer positions along one axis; repeated indices accumulate in VJP."""
+    _require_tensor(tensor, "tensor")
+    normalized_axis = _normalize_axis(axis, tensor.rank)
+    if isinstance(indices, (str, bytes)):
+        raise TypeError("gather indices must be an iterable of integers")
+    try:
+        raw_indices = tuple(indices)
+    except TypeError as exc:
+        raise TypeError("gather indices must be an iterable of integers") from exc
+    normalized_indices = []
+    axis_size = tensor.shape[normalized_axis]
+    for position, index in enumerate(raw_indices):
+        if type(index) is not int:
+            raise TypeError(f"gather index at position {position} must be an integer")
+        normalized = index + axis_size if index < 0 else index
+        if normalized < 0 or normalized >= axis_size:
+            raise IndexError(
+                f"gather index {index} is out of bounds for axis {normalized_axis} "
+                f"with size {axis_size}"
+            )
+        normalized_indices.append(normalized)
+    output_shape = (
+        tensor.shape[:normalized_axis]
+        + (len(normalized_indices),)
+        + tensor.shape[normalized_axis + 1:]
+    )
+    _element_count(output_shape)
+
+    def source_flat(output_coordinate):
+        source_coordinate = (
+            output_coordinate[:normalized_axis]
+            + (normalized_indices[output_coordinate[normalized_axis]],)
+            + output_coordinate[normalized_axis + 1:]
+        )
+        return _flat_index(source_coordinate, tensor.shape)
+
+    result = Tensor.from_flat(
+        (
+            tensor._read_flat(source_flat(coordinate))
+            for coordinate in _coordinates(output_shape)
+        ),
+        output_shape,
+        requires_grad=tensor.requires_grad,
+        engine=tensor.engine,
+    )
+    if result.requires_grad:
+        def gather_vjp(upstream):
+            gradient = _Float64Workspace.zeros(tensor.engine, tensor.numel)
+            try:
+                for coordinate, value in zip(
+                    _coordinates(output_shape), upstream, strict=True
+                ):
+                    gradient[source_flat(coordinate)] += value
+                return (gradient,)
+            except BaseException:
+                gradient.release()
+                raise
+        record_operation(
+            result, (tensor,), gather_vjp,
+            lambda tangents: _Float64Workspace.from_values(
+                tensor.engine, _element_count(output_shape),
+                (0.0 if tangents[0] is None else tangents[0][source_flat(coordinate)]
+                 for coordinate in _coordinates(output_shape)),
+            ),
+        )
+    return result
+
+
+def permute_view(tensor: Tensor, dims) -> Tensor:
+    """Return a read-only strided alias; the allocation owner is retained."""
+    _require_tensor(tensor, "tensor")
+    if isinstance(dims, (str, bytes)):
+        raise TypeError("dims must be an iterable of integer axes")
+    try:
+        permutation = tuple(dims)
+    except TypeError as exc:
+        raise TypeError("dims must be an iterable of integer axes") from exc
+    if len(permutation) != tensor.rank:
+        raise ValueError("permutation rank must match tensor rank")
+    if any(type(axis) is not int for axis in permutation):
+        raise TypeError("permutation axes must be integers, not booleans")
+    if sorted(permutation) != list(range(tensor.rank)):
+        raise ValueError("dims must contain each tensor axis exactly once")
+    view_shape = tuple(tensor.shape[axis] for axis in permutation)
+    result = Tensor._from_view(
+        tensor, view_shape,
+        tuple(tensor.strides[axis] for axis in permutation),
+        tensor.storage_offset,
+    )
+    if result.requires_grad:
+        inverse = tuple(permutation.index(axis) for axis in range(tensor.rank))
+        def permute_view_jvp(tangents):
+            tangent = tangents[0]
+            if tangent is None:
+                return _Float64Workspace.zeros(tensor.engine, _element_count(view_shape))
+            return _Float64Workspace.from_values(
+                tensor.engine, _element_count(view_shape),
+                _permuted_flat_values(tangent, tensor.shape, permutation),
+            )
+        record_operation(
+            result, (tensor,),
+            lambda upstream: (
+                _Float64Workspace.from_values(
+                    tensor.engine, tensor.numel,
+                    _permuted_flat_values(upstream, view_shape, inverse),
+                ),
+            ),
+            permute_view_jvp,
+        )
+    return result
+
+
+def slice_view(tensor: Tensor, key) -> Tensor:
+    """Return a read-only basic slice view with checked signed-stride reachability."""
+    _require_tensor(tensor, "tensor")
+    if not isinstance(key, tuple):
+        key = (key,)
+    if key.count(Ellipsis) > 1:
+        raise IndexError("an index can only have one ellipsis")
+    if any(item is None for item in key):
+        raise IndexError("new-axis indexing is not supported; use unsqueeze")
+    consuming = len(key) - (1 if Ellipsis in key else 0)
+    if consuming > tensor.rank:
+        raise IndexError("too many indices for tensor")
+    if Ellipsis in key:
+        position = key.index(Ellipsis)
+        key = key[:position] + (slice(None),) * (tensor.rank - consuming) + key[position + 1:]
+    else:
+        key = key + (slice(None),) * (tensor.rank - len(key))
+
+    shape = []
+    strides = []
+    offset = tensor.storage_offset
+    selectors = []
+    for axis, (selector, dimension, stride) in enumerate(
+        zip(key, tensor.shape, tensor.strides, strict=True)
+    ):
+        if type(selector) is int:
+            normalized = selector + dimension if selector < 0 else selector
+            if normalized < 0 or normalized >= dimension:
+                raise IndexError(
+                    f"index {selector} is out of bounds for axis {axis} with size {dimension}"
+                )
+            offset += normalized * stride
+            selectors.append(normalized)
+        elif isinstance(selector, slice):
+            start, stop, step = selector.indices(dimension)
+            selected_length = len(range(start, stop, step))
+            offset += start * stride
+            shape.append(selected_length)
+            strides.append(stride * step)
+            selectors.append(tuple(range(start, stop, step)))
+        else:
+            raise IndexError("basic indexing accepts only integers, slices, and one ellipsis")
+
+    output_shape = tuple(shape)
+    if _element_count(output_shape) == 0:
+        storage_size = len(tensor._allocation.storage)
+        offset = min(max(offset, 0), storage_size)
+    result = Tensor._from_view(tensor, output_shape, tuple(strides), offset)
+
+    def source_flat(output_coordinate):
+        source_coordinate = []
+        output_axis = 0
+        for selector in selectors:
+            if type(selector) is int:
+                source_coordinate.append(selector)
+            else:
+                source_coordinate.append(selector[output_coordinate[output_axis]])
+                output_axis += 1
+        return _flat_index(tuple(source_coordinate), tensor.shape)
+
+    if result.requires_grad:
+        def slice_view_vjp(upstream):
+            gradient = _Float64Workspace.zeros(tensor.engine, tensor.numel)
+            try:
+                for coordinate, value in zip(
+                    _coordinates(output_shape), upstream, strict=True
+                ):
+                    gradient[source_flat(coordinate)] += value
+                return (gradient,)
+            except BaseException:
+                gradient.release()
+                raise
+        record_operation(
+            result, (tensor,), slice_view_vjp,
+            lambda tangents: _Float64Workspace.from_values(
+                tensor.engine, _element_count(output_shape),
+                (0.0 if tangents[0] is None else tangents[0][source_flat(coordinate)]
+                 for coordinate in _coordinates(output_shape)),
+            ),
+        )
+    return result
+
+
+def broadcast_to_view(tensor: Tensor, shape) -> Tensor:
+    """Return a read-only zero-stride broadcast alias with owner-span validation."""
+    _require_tensor(tensor, "tensor")
+    output_shape = _normalize_shape(shape)
+    if len(output_shape) < tensor.rank:
+        raise ValueError("broadcast target rank cannot be smaller than input rank")
+    padded_shape = (1,) * (len(output_shape) - tensor.rank) + tensor.shape
+    padded_strides = (0,) * (len(output_shape) - tensor.rank) + tensor.strides
+    output_strides = []
+    for axis, (source, target, stride) in enumerate(
+        zip(padded_shape, output_shape, padded_strides, strict=True)
+    ):
+        if source != target and source != 1:
+            raise ValueError(
+                f"cannot broadcast input shape {tensor.shape} to {output_shape}: "
+                f"axis {axis} has size {source}, target {target}"
+            )
+        output_strides.append(0 if source == 1 and target != 1 else stride)
+    result = Tensor._from_view(
+        tensor, output_shape, tuple(output_strides), tensor.storage_offset
+    )
+    if result.requires_grad:
+        def broadcast_view_vjp(upstream):
+            gradient = _Float64Workspace.zeros(tensor.engine, tensor.numel)
+            try:
+                padded = (1,) * (len(output_shape) - tensor.rank) + tensor.shape
+                for coordinate, value in zip(_coordinates(output_shape), upstream, strict=True):
+                    source_coordinate = tuple(
+                        0 if dimension == 1 else item
+                        for dimension, item in zip(padded, coordinate, strict=True)
+                    )
+                    gradient[_flat_index(source_coordinate[len(padded) - tensor.rank:], tensor.shape)] += value
+                return (gradient,)
+            except BaseException:
+                gradient.release()
+                raise
+        def broadcast_view_jvp(tangents):
+            tangent = tangents[0]
+            if tangent is None:
+                return _Float64Workspace.zeros(tensor.engine, _element_count(output_shape))
+            padded = (1,) * (len(output_shape) - tensor.rank) + tensor.shape
+            return _Float64Workspace.from_values(
+                tensor.engine, _element_count(output_shape),
+                (tangent[_flat_index(tuple(
+                    0 if dimension == 1 else item
+                    for dimension, item in zip(padded, coordinate, strict=True)
+                )[len(padded) - tensor.rank:], tensor.shape)]
+                 for coordinate in _coordinates(output_shape)),
+            )
+        record_operation(result, (tensor,), broadcast_view_vjp, broadcast_view_jvp)
     return result

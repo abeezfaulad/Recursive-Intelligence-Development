@@ -322,7 +322,7 @@ def test_gradient_allocation_failure_does_not_partially_commit(monkeypatch):
          [[0.3, -0.2]], lambda x: x.copy(), [0.7, -1.1]),
     ],
 )
-def test_primitive_vjps_satisfy_directional_adjoint_identity(
+def test_primitive_vjps_match_directional_finite_difference(
     name, inputs, directions, operation, seed
 ):
     import math
@@ -476,3 +476,507 @@ def test_degenerate_matmul_vjp_shapes(
     assert right.grad.shape == right_shape
     assert left.grad.to_flat_list() == pytest.approx(expected_left_grad)
     assert right.grad.to_flat_list() == pytest.approx(expected_right_grad)
+
+
+
+def test_forward_mode_jvp_matches_analytic_elementwise_chain_rule():
+    from prototypes.rid_v3.autograd import jvp
+
+    x = Tensor.from_flat([0.4, -1.2, 2.5], (3,), requires_grad=True)
+    y = Tensor.from_flat([1.3, 0.8, 1.7], (3,), requires_grad=True)
+    dx = Tensor.from_flat([0.2, -0.3, 0.7], (3,))
+    dy = Tensor.from_flat([-0.4, 0.5, 0.1], (3,))
+    output = sum(multiply(add(x, y), subtract(x, y)))
+    tangent = jvp(output, (x, y), (dx, dy))
+
+    expected = [
+        (dx._read_flat(i) + dy._read_flat(i)) * (x._read_flat(i) - y._read_flat(i))
+        + (x._read_flat(i) + y._read_flat(i)) * (dx._read_flat(i) - dy._read_flat(i))
+        for i in range(3)
+    ]
+    assert tangent.shape == ()
+    import math
+    assert tangent.item() == pytest.approx(math.fsum(expected), rel=1e-12, abs=1e-12)
+
+
+def test_forward_mode_jvp_matches_directional_finite_difference():
+    from prototypes.rid_v3.autograd import jvp
+
+    point = [0.4, -1.2, 2.5]
+    direction = [0.2, -0.3, 0.7]
+    primal = Tensor.from_flat(point, (3,), requires_grad=True)
+    tangent = Tensor.from_flat(direction, (3,))
+    output = sum(multiply(primal, primal))
+    analytic = jvp(output, (primal,), (tangent,)).item()
+
+    def objective(values):
+        value = Tensor.from_flat(values, (3,))
+        return sum(multiply(value, value)).item()
+
+    step = 1e-6
+    plus = [x + step * dx for x, dx in zip(point, direction, strict=True)]
+    minus = [x - step * dx for x, dx in zip(point, direction, strict=True)]
+    numerical = (objective(plus) - objective(minus)) / (2 * step)
+    assert analytic == pytest.approx(numerical, rel=2e-8, abs=2e-8)
+
+
+def test_forward_mode_jvp_supports_non_differentiable_constant_direction():
+    from prototypes.rid_v3.autograd import jvp
+
+    x = Tensor.from_flat([2.0, 3.0], (2,), requires_grad=True)
+    constant = Tensor.from_flat([5.0, 7.0], (2,))
+    dx = Tensor.from_flat([0.1, 0.2], (2,))
+    dc = Tensor.from_flat([0.3, -0.4], (2,))
+    output = sum(multiply(x, constant))
+    result = jvp(output, (x, constant), (dx, dc))
+    assert result.item() == pytest.approx(0.1 * 5.0 + 2.0 * 0.3 + 0.2 * 7.0 + 3.0 * -0.4)
+
+
+
+@pytest.mark.parametrize("operation_name", ["dot", "matmul"])
+def test_forward_mode_jvp_linear_algebra_directional_checks(operation_name):
+    import math
+    from prototypes.rid_v3.autograd import jvp
+
+    if operation_name == "dot":
+        a_values, b_values = [0.4, -1.2], [1.3, 0.8]
+        da_values, db_values = [0.2, -0.3], [-0.4, 0.5]
+        shape_a = shape_b = (2,)
+        operation = dot
+    else:
+        a_values = [0.4, -1.2, 2.5, 0.7]
+        b_values = [1.3, 0.8, -0.4, 1.7]
+        da_values = [0.2, -0.3, 0.7, 0.1]
+        db_values = [-0.4, 0.5, 0.1, -0.2]
+        shape_a = shape_b = (2, 2)
+        operation = matmul
+
+    a = Tensor.from_flat(a_values, shape_a, requires_grad=True)
+    b = Tensor.from_flat(b_values, shape_b, requires_grad=True)
+    da = Tensor.from_flat(da_values, shape_a)
+    db = Tensor.from_flat(db_values, shape_b)
+    output = operation(a, b)
+    analytic = jvp(output, (a, b), (da, db)).to_flat_list()
+
+    def evaluate(sign, step):
+        moved_a = [x + sign * step * dx for x, dx in zip(a_values, da_values, strict=True)]
+        moved_b = [x + sign * step * dx for x, dx in zip(b_values, db_values, strict=True)]
+        value = operation(
+            Tensor.from_flat(moved_a, shape_a),
+            Tensor.from_flat(moved_b, shape_b),
+        )
+        return value.to_flat_list()
+
+    step = 1e-6
+    plus, minus = evaluate(1.0, step), evaluate(-1.0, step)
+    numerical = [(x - y) / (2 * step) for x, y in zip(plus, minus, strict=True)]
+    assert analytic == pytest.approx(numerical, rel=2e-6, abs=2e-7)
+
+
+
+def test_forward_mode_jvp_for_reshape_permute_slice_and_gather():
+    from prototypes.rid_v3.autograd import jvp
+    from prototypes.rid_v3.ops import gather, permute, slice_tensor
+
+    x = Tensor.from_flat([1.0, 2.0, 3.0, 4.0, 5.0, 6.0], (2, 3), requires_grad=True)
+    dx = Tensor.from_flat([0.1, 0.2, 0.3, 0.4, 0.5, 0.6], (2, 3))
+
+    y = gather(slice_tensor(permute(x, (1, 0)), (slice(None), slice(0, 2))),
+               [1, 0], axis=0)
+    dy = jvp(y, (x,), (dx,))
+    assert dy.shape == y.shape
+    assert dy.to_flat_list() == pytest.approx([0.2, 0.5, 0.1, 0.4])
+
+
+def test_forward_mode_jvp_for_read_only_views_and_broadcast():
+    from prototypes.rid_v3.autograd import jvp
+    from prototypes.rid_v3.ops import broadcast_to_view, permute_view, slice_view
+
+    x = Tensor.from_flat([1.0, 2.0, 3.0, 4.0], (2, 2), requires_grad=True)
+    dx = Tensor.from_flat([0.1, 0.2, 0.3, 0.4], (2, 2))
+    view = broadcast_to_view(slice_view(permute_view(x, (1, 0)), (slice(None), 0)), (3, 2))
+    tangent = jvp(view, (x,), (dx,))
+    assert tangent.shape == (3, 2)
+    assert tangent.to_flat_list() == pytest.approx([0.1, 0.2, 0.1, 0.2, 0.1, 0.2])
+
+
+
+def test_forward_mode_jvp_for_elementary_functions():
+    import math
+    from prototypes.rid_v3.autograd import jvp
+    from prototypes.rid_v3.ops import exp, log, sqrt
+
+    x = Tensor.from_flat([0.7, 1.4, 2.2], (3,), requires_grad=True)
+    dx = Tensor.from_flat([0.2, -0.3, 0.5], (3,))
+    output = exp(log(sqrt(x)))
+    actual = jvp(output, (x,), (dx,)).to_flat_list()
+    expected = [
+        math.exp(math.log(math.sqrt(xv)))
+        * (0.5 / math.sqrt(xv)) / math.sqrt(xv) * dv
+        for xv, dv in zip(x.to_flat_list(), dx.to_flat_list(), strict=True)
+    ]
+    assert actual == pytest.approx(expected, rel=1e-12, abs=1e-12)
+
+
+
+def test_forward_mode_jvp_for_copy_and_broadcasted_binary_operation():
+    from prototypes.rid_v3.autograd import jvp
+    from prototypes.rid_v3.ops import broadcast_to
+
+    x = Tensor.from_flat([1.0, 2.0], (2,), requires_grad=True)
+    y = Tensor.from_flat([3.0], (1,), requires_grad=True)
+    dx = Tensor.from_flat([0.1, 0.2], (2,))
+    dy = Tensor.from_flat([0.3], (1,))
+    copied = x.copy()
+    output = multiply(copied, broadcast_to(y, (2,)))
+    result = jvp(output, (x, y), (dx, dy))
+    assert result.to_flat_list() == pytest.approx([0.6, 1.2])
+
+
+
+def test_forward_mode_jvp_for_axis_sum_and_mean_reductions():
+    from prototypes.rid_v3.autograd import jvp
+
+    x = Tensor.from_flat([1.0, 2.0, 3.0, 4.0], (2, 2), requires_grad=True)
+    dx = Tensor.from_flat([0.1, 0.2, 0.3, 0.4], (2, 2))
+    row_sums = sum(x, axis=1, keepdims=True)
+    row_tangents = jvp(row_sums, (x,), (dx,))
+    assert row_tangents.shape == (2, 1)
+    assert row_tangents.to_flat_list() == pytest.approx([0.3, 0.7])
+
+    column_means = mean(x, axis=0)
+    column_tangents = jvp(column_means, (x,), (dx,))
+    assert column_tangents.shape == (2,)
+    assert column_tangents.to_flat_list() == pytest.approx([0.2, 0.3])
+
+
+
+@pytest.mark.parametrize(
+    "operation_name",
+    [
+        "add", "subtract", "multiply", "divide", "negate",
+        "exp", "log", "sqrt", "sum_all", "sum_axis", "mean_all",
+        "mean_axis", "dot", "matmul", "copy", "reshape", "flatten",
+        "permute", "transpose", "squeeze", "unsqueeze",
+        "slice_copy", "gather_repeated", "broadcast_copy",
+        "permute_view", "slice_view_negative", "broadcast_view",
+    ],
+)
+def test_jvp_vjp_adjoint_identity_for_every_registered_primitive(operation_name):
+    """Compare the analytic JVP and VJP through their Euclidean adjoint identity."""
+    import math
+    import random
+
+    from prototypes.rid_v3.autograd import jvp
+    from prototypes.rid_v3.ops import (
+        broadcast_to,
+        broadcast_to_view,
+        exp,
+        flatten,
+        gather,
+        log,
+        permute,
+        permute_view,
+        reshape,
+        slice_tensor,
+        slice_view,
+        squeeze,
+        sqrt,
+        transpose,
+        unsqueeze,
+    )
+
+    rng = random.Random(20261215 + 97 * len(operation_name))
+
+    def make(shape, *, positive=False):
+        count = math.prod(shape) if shape else 1
+        values = [
+            rng.uniform(0.5, 1.5) if positive else rng.uniform(-1.2, 1.2)
+            for _ in range(count)
+        ]
+        direction = [rng.uniform(-0.4, 0.4) for _ in range(count)]
+        return (
+            Tensor.from_flat(values, shape, requires_grad=True),
+            Tensor.from_flat(direction, shape),
+        )
+
+    if operation_name in {"add", "subtract", "multiply", "divide"}:
+        from prototypes.rid_v3.ops import add, divide, multiply, subtract
+        left, dleft = make((2, 1), positive=operation_name == "divide")
+        right, dright = make((1, 3), positive=operation_name == "divide")
+        operation = {
+            "add": add, "subtract": subtract,
+            "multiply": multiply, "divide": divide,
+        }[operation_name]
+        primals, directions = (left, right), (dleft, dright)
+        output = operation(left, right)
+    elif operation_name in {"negate", "exp", "log", "sqrt"}:
+        from prototypes.rid_v3.ops import negate
+        primal, direction = make((2, 3), positive=operation_name in {"exp", "log", "sqrt"})
+        operation = {
+            "negate": negate, "exp": exp, "log": log, "sqrt": sqrt,
+        }[operation_name]
+        primals, directions = (primal,), (direction,)
+        output = operation(primal)
+    elif operation_name in {"sum_all", "sum_axis", "mean_all", "mean_axis"}:
+        from prototypes.rid_v3.ops import sum, mean
+        primal, direction = make((2, 3, 2))
+        reduction = mean if operation_name.startswith("mean") else sum
+        if operation_name.endswith("all"):
+            output = reduction(primal)
+        else:
+            output = reduction(primal, axis=-2, keepdims=True)
+        primals, directions = (primal,), (direction,)
+    elif operation_name == "dot":
+        from prototypes.rid_v3.ops import dot
+        left, dleft = make((5,))
+        right, dright = make((5,))
+        primals, directions = (left, right), (dleft, dright)
+        output = dot(left, right)
+    elif operation_name == "matmul":
+        from prototypes.rid_v3.ops import matmul
+        left, dleft = make((2, 3))
+        right, dright = make((3, 4))
+        primals, directions = (left, right), (dleft, dright)
+        output = matmul(left, right)
+    else:
+        primal_shape = {
+            "copy": (2, 3),
+            "reshape": (2, 3),
+            "flatten": (2, 3, 2),
+            "permute": (2, 3, 4),
+            "transpose": (2, 3),
+            "squeeze": (2, 1, 3),
+            "unsqueeze": (2, 3),
+            "slice_copy": (3, 4),
+            "gather_repeated": (2, 4),
+            "broadcast_copy": (1, 3),
+            "permute_view": (2, 3, 4),
+            "slice_view_negative": (3, 4),
+            "broadcast_view": (1, 3),
+        }[operation_name]
+        primal, direction = make(primal_shape)
+        primals, directions = (primal,), (direction,)
+        if operation_name == "copy":
+            output = primal.copy()
+        elif operation_name == "reshape":
+            output = reshape(primal, (3, 2))
+        elif operation_name == "flatten":
+            output = flatten(primal, 1, 2)
+        elif operation_name == "permute":
+            output = permute(primal, (2, 0, 1))
+        elif operation_name == "transpose":
+            output = transpose(primal)
+        elif operation_name == "squeeze":
+            output = squeeze(primal, axis=1)
+        elif operation_name == "unsqueeze":
+            output = unsqueeze(primal, axis=1)
+        elif operation_name == "slice_copy":
+            output = slice_tensor(primal, (slice(None, None, -1), slice(1, None, 2)))
+        elif operation_name == "gather_repeated":
+            output = gather(primal, (3, 1, 3, 0), axis=1)
+        elif operation_name == "broadcast_copy":
+            output = broadcast_to(primal, (4, 3))
+        elif operation_name == "permute_view":
+            output = permute_view(primal, (2, 0, 1))
+        elif operation_name == "slice_view_negative":
+            output = slice_view(primal, (slice(None, None, -1), slice(1, None, 2)))
+        else:
+            output = broadcast_to_view(primal, (4, 3))
+
+    output_tangent = jvp(output, primals, directions)
+    output_cotangent = Tensor.from_flat(
+        [rng.uniform(-0.8, 0.8) for _ in range(output.numel)],
+        output.shape,
+    )
+    lhs = math.fsum(
+        cotangent * tangent
+        for cotangent, tangent in zip(
+            output_cotangent.to_flat_list(),
+            output_tangent.to_flat_list(),
+            strict=True,
+        )
+    )
+
+    output.backward(output_cotangent)
+    rhs = math.fsum(
+        gradient * delta
+        for primal, direction in zip(primals, directions, strict=True)
+        for gradient, delta in zip(
+            primal.grad.to_flat_list(), direction.to_flat_list(), strict=True
+        )
+    )
+    assert lhs == pytest.approx(rhs, rel=2e-10, abs=2e-10), operation_name
+
+
+
+def _assert_jvp_vjp_adjoint(output, primals, directions, *, seed_values):
+    import math
+    from prototypes.rid_v3.autograd import jvp
+
+    tangent_output = jvp(output, primals, directions)
+    cotangent = Tensor.from_flat(seed_values, output.shape)
+    lhs = math.fsum(
+        a * b
+        for a, b in zip(
+            cotangent.to_flat_list(), tangent_output.to_flat_list(), strict=True
+        )
+    )
+    output.backward(cotangent)
+    rhs = math.fsum(
+        grad * direction
+        for primal, tangent in zip(primals, directions, strict=True)
+        for grad, direction in zip(
+            primal.grad.to_flat_list(), tangent.to_flat_list(), strict=True
+        )
+    )
+    assert lhs == pytest.approx(rhs, rel=5e-10, abs=5e-10)
+
+
+def test_randomized_broadcast_jvp_vjp_adjoint_identity():
+    import random
+    from prototypes.rid_v3.ops import add, multiply, subtract
+
+    for seed in range(24):
+        rng = random.Random(81000 + seed)
+        rows, columns = rng.randint(1, 4), rng.randint(1, 5)
+        left_values = [rng.uniform(-1.0, 1.0) for _ in range(rows)]
+        right_values = [rng.uniform(0.2, 1.5) for _ in range(columns)]
+        left_direction = [rng.uniform(-0.5, 0.5) for _ in range(rows)]
+        right_direction = [rng.uniform(-0.5, 0.5) for _ in range(columns)]
+        left = Tensor.from_flat(left_values, (rows, 1), requires_grad=True)
+        right = Tensor.from_flat(right_values, (1, columns), requires_grad=True)
+        dl = Tensor.from_flat(left_direction, (rows, 1))
+        dr = Tensor.from_flat(right_direction, (1, columns))
+        operation = (add, subtract, multiply)[seed % 3]
+        output = operation(left, right)
+        cotangent = [rng.uniform(-0.7, 0.7) for _ in range(rows * columns)]
+        _assert_jvp_vjp_adjoint(
+            output, (left, right), (dl, dr), seed_values=cotangent
+        )
+
+
+def test_randomized_view_slice_and_repeated_gather_jvp_vjp_adjoint_identity():
+    import random
+    from prototypes.rid_v3.ops import gather, permute_view, slice_view
+
+    for seed in range(20):
+        rng = random.Random(82000 + seed)
+        values = [rng.uniform(-2.0, 2.0) for _ in range(20)]
+        direction = [rng.uniform(-0.5, 0.5) for _ in range(20)]
+        primal = Tensor.from_flat(values, (4, 5), requires_grad=True)
+        tangent = Tensor.from_flat(direction, (4, 5))
+        view = permute_view(primal, (1, 0))
+        view = slice_view(view, (slice(None, None, -1), slice(0, None, 2)))
+        indices = [rng.randrange(5) for _ in range(4)]
+        output = gather(view, indices, axis=0)
+        cotangent = [rng.uniform(-1.0, 1.0) for _ in range(output.numel)]
+        _assert_jvp_vjp_adjoint(
+            output, (primal,), (tangent,), seed_values=cotangent
+        )
+
+
+@pytest.mark.parametrize("reduction", [sum, mean])
+def test_randomized_axis_reduction_jvp_vjp_adjoint_identity(reduction):
+    import random
+
+    for seed in range(24):
+        rng = random.Random(83000 + seed)
+        shape = (2, 3, 4)
+        values = [rng.uniform(-2.0, 2.0) for _ in range(24)]
+        direction = [rng.uniform(-0.5, 0.5) for _ in range(24)]
+        primal = Tensor.from_flat(values, shape, requires_grad=True)
+        tangent = Tensor.from_flat(direction, shape)
+        axis = (0, 1, 2, -1, -2, -3)[seed % 6]
+        keepdims = bool(seed % 2)
+        output = reduction(primal, axis=axis, keepdims=keepdims)
+        cotangent = [rng.uniform(-0.8, 0.8) for _ in range(output.numel)]
+        _assert_jvp_vjp_adjoint(
+            output, (primal,), (tangent,), seed_values=cotangent
+        )
+
+
+def test_empty_dimension_sum_and_zero_sized_broadcast_jvp_vjp_identity():
+    from prototypes.rid_v3.autograd import jvp
+    from prototypes.rid_v3.ops import broadcast_to_view
+
+    primal = Tensor.from_flat([], (2, 0, 3), requires_grad=True)
+    tangent = Tensor.from_flat([], (2, 0, 3))
+    reduced = sum(primal, axis=1)
+    reduced_tangent = jvp(reduced, (primal,), (tangent,))
+    seed = Tensor.from_flat([1.0] * reduced.numel, reduced.shape)
+    assert reduced_tangent.to_flat_list() == [0.0] * reduced.numel
+    reduced.backward(seed)
+    assert primal.grad.to_flat_list() == []
+
+    source = Tensor.from_flat([1.0, 2.0, 3.0], (1, 3), requires_grad=True)
+    source_tangent = Tensor.from_flat([0.2, -0.1, 0.4], (1, 3))
+    empty_view = broadcast_to_view(source, (0, 3))
+    empty_tangent = jvp(empty_view, (source,), (source_tangent,))
+    assert empty_tangent.shape == (0, 3)
+    assert empty_tangent.to_flat_list() == []
+    empty_view.backward(Tensor.from_flat([], (0, 3)))
+    assert source.grad.to_flat_list() == [0.0, 0.0, 0.0]
+
+
+
+def test_jvp_preserves_retained_graph_and_rejects_released_graph():
+    from prototypes.rid_v3.autograd import jvp
+    from prototypes.rid_v3.tensor import TensorEngine
+
+    engine = TensorEngine(512)
+    primal = engine.tensor([2.0], (), requires_grad=True)
+    direction = engine.tensor([0.5], ())
+    output = multiply(primal, primal)
+
+    first = jvp(output, (primal,), (direction,))
+    assert first.item() == pytest.approx(2.0)
+    output.backward(retain_graph=True)
+    second = jvp(output, (primal,), (direction,))
+    assert second.item() == pytest.approx(2.0)
+    output.backward()
+
+    with pytest.raises(RuntimeError, match="freed"):
+        jvp(output, (primal,), (direction,))
+    snapshot = engine.memory_snapshot()
+    assert snapshot["temporary"] == 0
+    assert snapshot["pending"] == 0
+
+
+def test_jvp_output_allocation_failure_releases_all_tangent_workspaces():
+    from prototypes.rid_v3.autograd import jvp
+    from prototypes.rid_v3.tensor import TensorEngine
+
+    # Inputs and primal output consume 24 bytes. The JVP's two 8-byte
+    # workspaces fit exactly; its 8-byte result tensor must fail to allocate.
+    engine = TensorEngine(40)
+    primal = engine.tensor([2.0], (), requires_grad=True)
+    direction = engine.tensor([0.5], ())
+    output = multiply(primal, primal)
+
+    with pytest.raises(MemoryError, match="budget exceeded"):
+        jvp(output, (primal,), (direction,))
+
+    snapshot = engine.memory_snapshot()
+    assert snapshot["persistent"] == 24
+    assert snapshot["temporary"] == 0
+    assert snapshot["autodiff"] == 0
+    assert snapshot["pending"] == 0
+
+
+
+def test_jvp_rejects_undefined_sqrt_derivative_at_zero():
+    from prototypes.rid_v3.autograd import jvp
+    from prototypes.rid_v3.tensor import TensorEngine
+    from prototypes.rid_v3.ops import sqrt
+
+    engine = TensorEngine(256)
+    primal = engine.tensor([0.0, 1.0], (2,), requires_grad=True)
+    direction = engine.tensor([1.0, 0.5], (2,))
+    output = sqrt(primal)
+
+    with pytest.raises(ValueError, match="sqrt derivative is undefined at zero"):
+        jvp(output, (primal,), (direction,))
+    snapshot = engine.memory_snapshot()
+    assert snapshot["temporary"] == 0
+    assert snapshot["pending"] == 0

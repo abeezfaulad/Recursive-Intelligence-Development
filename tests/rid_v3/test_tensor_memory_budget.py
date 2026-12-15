@@ -894,3 +894,63 @@ def test_graph_finalization_failure_does_not_publish_partial_gradients(monkeypat
     monkeypatch.undo()
     loss.backward()
     assert variable.grad.item() == 4.0
+
+
+
+def test_concurrent_jvp_and_backward_calls_share_engine_lock_safely():
+    from prototypes.rid_v3.autograd import jvp
+
+    engine = TensorEngine(8192)
+    variable = engine.tensor([2.0], (), requires_grad=True)
+    direction = engine.tensor([0.5], ())
+    output = multiply(variable, variable)
+    workers = 8
+    rounds = 6
+    barrier = Barrier(workers)
+
+    def execute(_):
+        barrier.wait()
+        observed = []
+        for _ in range(rounds):
+            tangent = jvp(output, (variable,), (direction,))
+            observed.append(tangent.item())
+            output.backward(retain_graph=True)
+        return observed
+
+    with ThreadPoolExecutor(max_workers=workers) as executor:
+        results = list(executor.map(execute, range(workers)))
+
+    assert all(values == [2.0] * rounds for values in results)
+    assert variable.grad.item() == pytest.approx(4.0 * workers * rounds)
+    snapshot = engine.memory_snapshot()
+    assert snapshot["temporary"] == 0
+    assert snapshot["pending"] == 0
+    assert snapshot["autodiff"] == 16
+
+
+
+def test_jvp_result_storage_is_released_when_tangent_tensor_is_collected():
+    import gc
+    import weakref
+
+    from prototypes.rid_v3.autograd import jvp
+
+    engine = TensorEngine(512)
+    primal = engine.tensor([2.0, 3.0], (2,), requires_grad=True)
+    direction = engine.tensor([0.25, -0.5], (2,))
+    output = multiply(primal, primal)
+    baseline = engine.memory_snapshot()["persistent"]
+
+    tangent_output = jvp(output, (primal,), (direction,))
+    tangent_reference = weakref.ref(tangent_output)
+    assert tangent_output.to_flat_list() == [1.0, -3.0]
+    assert engine.memory_snapshot()["persistent"] == baseline + 16
+    assert engine.memory_snapshot()["temporary"] == 0
+
+    del tangent_output
+    gc.collect()
+    assert tangent_reference() is None
+    snapshot = engine.memory_snapshot()
+    assert snapshot["persistent"] == baseline
+    assert snapshot["temporary"] == 0
+    assert snapshot["pending"] == 0

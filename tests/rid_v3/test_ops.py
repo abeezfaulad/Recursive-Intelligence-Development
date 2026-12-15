@@ -26,8 +26,10 @@ def test_elementwise_arithmetic_and_input_immutability():
 def test_elementwise_shape_and_type_validation(operation):
     a = Tensor.from_flat([1.0, 2.0], (2,))
     b = Tensor.from_flat([1.0, 2.0], (1, 2))
-    with pytest.raises(ValueError, match="equal shapes"):
-        operation(a, b)
+    result = operation(a, b)
+    assert result.shape == (1, 2)
+    with pytest.raises(ValueError, match="not broadcast-compatible"):
+        operation(a, Tensor.from_flat([1.0, 2.0, 3.0], (3,)))
     with pytest.raises(TypeError):
         operation(a, [1.0, 2.0])
 
