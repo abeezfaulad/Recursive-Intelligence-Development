@@ -331,7 +331,7 @@ def _reduce(tensor: Tensor, axis: int | None, keepdims: bool, mean: bool) -> Ten
     if axis is None:
         if mean and tensor.numel == 0:
             raise ValueError("mean of an empty tensor is undefined")
-        total = 0.0
+        total = 0.0 if mean or accumulation_dtype(tensor.dtype) is DType.FLOAT64 else 0
         for index in range(tensor.numel):
             total += tensor._read_flat(index)
         result_values = [total / tensor.numel] if mean else [total]
@@ -384,7 +384,7 @@ def _reduce(tensor: Tensor, axis: int | None, keepdims: bool, mean: bool) -> Ten
                 output_coordinate[:normalized_axis] + output_coordinate[normalized_axis + 1:]
                 if keepdims else output_coordinate
             )
-            total = 0.0
+            total = 0.0 if mean or accumulation_dtype(tensor.dtype) is DType.FLOAT64 else 0
             for reduced_index in range(reduced_size):
                 source = base[:normalized_axis] + (reduced_index,) + base[normalized_axis:]
                 total += tensor._read_flat(_flat_index(source, tensor.shape))
@@ -469,7 +469,7 @@ def dot(left: Tensor, right: Tensor) -> Tensor:
     if left.shape != right.shape:
         raise ValueError("dot requires vectors with equal lengths")
     engine = _same_engine(left, right)
-    total = 0.0
+    total = 0.0 if accumulation_dtype(promote_types(left.dtype, right.dtype)) is DType.FLOAT64 else 0
     for index in range(left.numel):
         total += left._read_flat(index) * right._read_flat(index)
     result = Tensor.from_flat(
@@ -524,7 +524,7 @@ def matmul(left: Tensor, right: Tensor) -> Tensor:
     def output_values():
         for row in range(rows):
             for column in range(columns):
-                total = 0.0
+                total = 0.0 if accumulation_dtype(promote_types(left.dtype, right.dtype)) is DType.FLOAT64 else 0
                 for inner in range(inner_left):
                     total += (
                         left._read_flat(row * inner_left + inner)
