@@ -1,0 +1,189 @@
+"""RID-owned batched matrix multiplication for the v3 float64 tensor prototype.
+
+The operation follows NumPy-style matmul rank promotion and right-aligned
+broadcasting, but all indexing, arithmetic, and differentiation are RID-owned.
+It accepts rank >= 1 operands; rank-zero scalar operands are invalid.
+"""
+from __future__ import annotations
+
+from itertools import product
+
+from prototypes.rid_v3.autograd import record_operation
+from prototypes.rid_v3.tensor import Tensor, _Float64Workspace, _element_count
+
+
+def _require_tensor(value: Tensor, name: str) -> None:
+    if not isinstance(value, Tensor):
+        raise TypeError(f"{name} must be a Tensor")
+
+
+def _same_engine(left: Tensor, right: Tensor):
+    if left.engine is not right.engine:
+        raise ValueError("tensor operands must belong to the same TensorEngine")
+    return left.engine
+
+
+def _broadcast_batch_shape(left: tuple[int, ...], right: tuple[int, ...]) -> tuple[int, ...]:
+    rank = max(len(left), len(right))
+    a = (1,) * (rank - len(left)) + left
+    b = (1,) * (rank - len(right)) + right
+    result = []
+    for axis, (x, y) in enumerate(zip(a, b, strict=True)):
+        if x != y and x != 1 and y != 1:
+            raise ValueError(
+                f"batch dimensions {left} and {right} are incompatible "
+                f"at aligned axis {axis}: {x} versus {y}"
+            )
+        result.append(y if x == 1 else x)
+    return tuple(result)
+
+
+def _coords(shape: tuple[int, ...]):
+    if not shape:
+        yield ()
+    elif not any(size == 0 for size in shape):
+        yield from product(*(range(size) for size in shape))
+
+
+def _flat(coords: tuple[int, ...], shape: tuple[int, ...]) -> int:
+    index = 0
+    for coordinate, size in zip(coords, shape, strict=True):
+        index = index * size + coordinate
+    return index
+
+
+def _batch_source(batch: tuple[int, ...], source_shape: tuple[int, ...]) -> tuple[int, ...]:
+    pad = len(batch) - len(source_shape)
+    aligned = (1,) * pad + source_shape
+    mapped = tuple(0 if size == 1 else coordinate
+                   for coordinate, size in zip(batch, aligned, strict=True))
+    return mapped[pad:]
+
+
+def _layout(left: Tensor, right: Tensor):
+    if left.rank == 0 or right.rank == 0:
+        raise ValueError("matmul does not accept rank-zero scalar operands")
+    left_vector = left.rank == 1
+    right_vector = right.rank == 1
+    lshape = (1, left.shape[0]) if left_vector else left.shape
+    rshape = (right.shape[0], 1) if right_vector else right.shape
+    if lshape[-1] != rshape[-2]:
+        raise ValueError(
+            f"matmul core dimensions must match; got {lshape[-1]} and {rshape[-2]}"
+        )
+    batch = _broadcast_batch_shape(lshape[:-2], rshape[:-2])
+    m, k, n = lshape[-2], lshape[-1], rshape[-1]
+    shape = batch + (() if left_vector else (m,)) + (() if right_vector else (n,))
+    _element_count(shape)
+    return left_vector, right_vector, lshape, rshape, batch, m, k, n, shape
+
+
+def _operand_coords(batch_coord, row, col, vector, original_shape, promoted_shape, is_left):
+    source_batch = _batch_source(batch_coord, promoted_shape[:-2])
+    if vector:
+        return (col if is_left else row,)
+    return source_batch + (row, col)
+
+
+def matmul(left: Tensor, right: Tensor) -> Tensor:
+    """Multiply vectors, matrices, or batches using right-aligned batch broadcasting.
+
+    Shape rules:
+      (K,) @ (K,)       -> ()
+      (K,) @ (...,K,N)  -> (...,N)
+      (...,M,K) @ (K,)  -> (...,M)
+      (...,M,K) @ (...,K,N) -> broadcast(...),M,N
+
+    The contraction dimension K must match. Batch dimensions follow NumPy
+    broadcasting. Scalar operands are rejected. Zero-sized batch, row, column,
+    and contraction dimensions are supported. Reads honor arbitrary Tensor
+    strides, including negative-stride and non-contiguous views.
+    """
+    _require_tensor(left, "left")
+    _require_tensor(right, "right")
+    engine = _same_engine(left, right)
+    (lv, rv, ls, rs, batch, m, k, n, out_shape) = _layout(left, right)
+
+    def source_flat(coords, shape):
+        return _flat(coords, shape)
+
+    def product_at(batch_coord, row, col):
+        total = 0.0
+        for inner in range(k):
+            lc = _operand_coords(batch_coord, row, inner, lv, left.shape, ls, True)
+            rc = _operand_coords(batch_coord, inner, col, rv, right.shape, rs, False)
+            total += left._read_flat(source_flat(lc, left.shape)) * right._read_flat(
+                source_flat(rc, right.shape)
+            )
+        return total
+
+    def output_values():
+        for bc in _coords(batch):
+            for row in range(m if not lv else 1):
+                for col in range(n if not rv else 1):
+                    yield product_at(bc, row, col)
+
+    requires_grad = left.requires_grad or right.requires_grad
+    result = Tensor.from_flat(
+        output_values(), out_shape, requires_grad=requires_grad, engine=engine
+    )
+    if not requires_grad:
+        return result
+
+    def upstream_index(batch_coord, row, col):
+        out_coords = batch_coord + (() if lv else (row,)) + (() if rv else (col,))
+        return _flat(out_coords, out_shape)
+
+    def vjp(upstream):
+        gl = _Float64Workspace.zeros(engine, left.numel) if left.requires_grad else None
+        try:
+            gr = _Float64Workspace.zeros(engine, right.numel) if right.requires_grad else None
+        except BaseException:
+            if gl is not None:
+                gl.release()
+            raise
+        try:
+            for bc in _coords(batch):
+                for row in range(m if not lv else 1):
+                    for col in range(n if not rv else 1):
+                        g = upstream[upstream_index(bc, row, col)]
+                        for inner in range(k):
+                            lc = _operand_coords(bc, row, inner, lv, left.shape, ls, True)
+                            rc = _operand_coords(bc, inner, col, rv, right.shape, rs, False)
+                            li = _flat(lc, left.shape)
+                            ri = _flat(rc, right.shape)
+                            if gl is not None:
+                                gl[li] += g * right._read_flat(ri)
+                            if gr is not None:
+                                gr[ri] += g * left._read_flat(li)
+            return gl, gr
+        except BaseException:
+            if gl is not None:
+                gl.release()
+            if gr is not None:
+                gr.release()
+            raise
+
+    def jvp(tangents):
+        tl, tr = tangents
+        values = []
+        for bc in _coords(batch):
+            for row in range(m if not lv else 1):
+                for col in range(n if not rv else 1):
+                    total = 0.0
+                    for inner in range(k):
+                        lc = _operand_coords(bc, row, inner, lv, left.shape, ls, True)
+                        rc = _operand_coords(bc, inner, col, rv, right.shape, rs, False)
+                        li, ri = _flat(lc, left.shape), _flat(rc, right.shape)
+                        a, b = left._read_flat(li), right._read_flat(ri)
+                        da = 0.0 if tl is None else tl[li]
+                        db = 0.0 if tr is None else tr[ri]
+                        total += da * b + a * db
+                    values.append(total)
+        return _Float64Workspace.from_values(engine, _element_count(out_shape), values)
+
+    record_operation(result, (left, right), vjp, jvp)
+    return result
+
+
+__all__ = ["matmul"]
