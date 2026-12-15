@@ -15,6 +15,7 @@ from prototypes.rid_v3.memory import AllocationCategory
 from prototypes.rid_v3.tensor import Tensor, _Float64Workspace
 
 VJP = Callable[[_Float64Workspace], tuple[_Float64Workspace | None, ...]]
+JVP = Callable[[tuple[_Float64Workspace | None, ...]], _Float64Workspace]
 
 _Key = TypeVar("_Key")
 _Value = TypeVar("_Value")
@@ -128,6 +129,7 @@ class _LockedWeakSet:
 class _Node:
     parents: tuple[Tensor, ...]
     vjp: VJP
+    jvp: JVP | None = None
 
 
 # The registry lock is shared with each weak-key removal callback, not just
@@ -145,8 +147,11 @@ def _engine_lock(tensor: Tensor):
     return engine._autograd_lock if engine is not None else _LEGACY_AUTOGRAD_LOCK
 
 
-def record_operation(output: Tensor, parents: tuple[Tensor, ...], vjp: VJP) -> None:
-    """Attach a local vector-Jacobian product to a differentiable result."""
+def record_operation(
+    output: Tensor, parents: tuple[Tensor, ...], vjp: VJP,
+    jvp: JVP | None = None,
+) -> None:
+    """Attach local reverse- and optional forward-mode derivative rules."""
     if not output.requires_grad:
         return
     if any(parent.engine is not output.engine for parent in parents):
@@ -155,7 +160,7 @@ def record_operation(output: Tensor, parents: tuple[Tensor, ...], vjp: VJP) -> N
         with _REGISTRY_LOCK:
             if any(parent in _FREED for parent in parents):
                 raise RuntimeError("cannot extend a graph whose backward state was freed")
-            _NODES[output] = _Node(tuple(parents), vjp)
+            _NODES[output] = _Node(tuple(parents), vjp, jvp)
 
 
 def gradient(tensor: Tensor) -> Tensor | None:
@@ -373,3 +378,88 @@ def _accumulate_backward(
             for contribution in contributions:
                 if isinstance(contribution, _Float64Workspace):
                     contribution.release()
+
+
+def jvp(
+    output: Tensor,
+    primals: tuple[Tensor, ...],
+    tangents: tuple[Tensor, ...],
+) -> Tensor:
+    """Evaluate a forward-mode Jacobian-vector product over a recorded graph.
+
+    Every primal must be an input to the graph and every tangent must match its
+    primal shape and engine. The graph must have been recorded by operations
+    whose output requires gradients. Derivative rules are analytic; this path
+    does not call reverse-mode VJPs or finite differences.
+    """
+    if not isinstance(output, Tensor):
+        raise TypeError("output must be a Tensor")
+    if not isinstance(primals, tuple) or not isinstance(tangents, tuple):
+        raise TypeError("primals and tangents must be tuples")
+    if len(primals) != len(tangents) or not primals:
+        raise ValueError("primals and tangents must be non-empty tuples of equal length")
+    for index, (primal, tangent) in enumerate(zip(primals, tangents, strict=True)):
+        if not isinstance(primal, Tensor) or not isinstance(tangent, Tensor):
+            raise TypeError(f"primal and tangent {index} must be Tensors")
+        if primal.shape != tangent.shape or primal.engine is not tangent.engine:
+            raise ValueError(f"tangent {index} must match its primal shape and engine")
+        if primal.engine is not output.engine:
+            raise ValueError("all primals must belong to the output TensorEngine")
+    with _engine_lock(output):
+        with _REGISTRY_LOCK:
+            if output in _FREED:
+                raise RuntimeError("cannot evaluate JVP on a graph whose state was freed")
+        tangent_values: dict[Tensor, _Float64Workspace] = {}
+        for primal, tangent in zip(primals, tangents, strict=True):
+            if primal in tangent_values:
+                raise ValueError("duplicate primal tensors are not supported")
+            tangent_values[primal] = _Float64Workspace.from_values(
+                output.engine, tangent.numel,
+                (tangent._read_flat(i) for i in range(tangent.numel)),
+            )
+        order: list[Tensor] = []
+        visited: set[Tensor] = set()
+        stack: list[tuple[Tensor, bool]] = [(output, False)]
+        try:
+            while stack:
+                current, expanded = stack.pop()
+                if expanded:
+                    order.append(current)
+                    continue
+                if current in visited:
+                    continue
+                visited.add(current)
+                stack.append((current, True))
+                with _REGISTRY_LOCK:
+                    node = _NODES.get(current)
+                if node is not None:
+                    for parent in reversed(node.parents):
+                        if parent not in visited:
+                            stack.append((parent, False))
+            for current in order:
+                with _REGISTRY_LOCK:
+                    node = _NODES.get(current)
+                if node is None:
+                    continue
+                parent_tangents = tuple(tangent_values.get(parent) for parent in node.parents)
+                if not any(value is not None for value in parent_tangents):
+                    continue
+                if node.jvp is None:
+                    raise RuntimeError("this operation has no forward-mode JVP rule")
+                result = node.jvp(parent_tangents)
+                if not isinstance(result, _Float64Workspace):
+                    raise RuntimeError("autograd JVP must return a packed workspace")
+                if result._engine is not current.engine or len(result) != current.numel:
+                    result.release()
+                    raise RuntimeError("autograd JVP returned an invalid tangent workspace")
+                previous = tangent_values.get(current)
+                if previous is not None:
+                    previous.release()
+                tangent_values[current] = result
+            final = tangent_values.get(output)
+            if final is None:
+                final = _Float64Workspace.zeros(output.engine, output.numel)
+            return Tensor.from_flat(final, output.shape, engine=output.engine)
+        finally:
+            for workspace in tangent_values.values():
+                workspace.release()
