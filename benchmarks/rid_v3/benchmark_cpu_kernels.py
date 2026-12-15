@@ -18,7 +18,7 @@ import tracemalloc
 import sys
 import time
 
-from prototypes.rid_v3.dtype import DType, coerce_scalar, dtype_info
+from prototypes.rid_v3.dtype import DType, _coerce_scalar_with_info, dtype_info
 from prototypes.rid_v3.kernels import execute_binary, execute_unary
 from prototypes.rid_v3.ops import dot, matmul, sum as tensor_sum
 from prototypes.rid_v3.tensor import Tensor
@@ -120,7 +120,8 @@ def _profile_matmul_stages(left, right, rows, inner, columns):
 def _profile_output_storage_strategies(count=65536, *, warmups=2, repetitions=7):
     """Compare construction strategies without changing Tensor ownership."""
     dtype = DType.FLOAT64
-    typecode = dtype_info(dtype).array_typecode
+    info = dtype_info(dtype)
+    typecode = info.array_typecode
 
     def source():
         return (float((index * 7) % 101) / 13.0 for index in range(count))
@@ -136,7 +137,7 @@ def _profile_output_storage_strategies(count=65536, *, warmups=2, repetitions=7)
         # Experimental raw buffer only: this is NOT adopted by Tensor/ArrayStorage.
         buffer = array.array(typecode, [0.0]) * count
         for index, value in enumerate(source()):
-            buffer[index] = coerce_scalar(value, dtype, index=index)
+            buffer[index] = _coerce_scalar_with_info(value, info, index=index)
         return buffer
 
     expected = production_generator_to_storage().to_list()
