@@ -69,7 +69,10 @@ Reverse-mode differentiation records vector-Jacobian products for add, subtract,
 - Backward computes all VJPs and allocates every replacement gradient tensor before committing the gradient registry. A VJP exception, malformed VJP result, or gradient allocation failure must leave gradient buffers and graph lifecycle state unchanged.
 - Reusing a graph after it has been released raises `RuntimeError`.
 - Tensors are immutable in this prototype, so in-place mutation/version counters are not yet part of the supported API.
-- Higher-order derivatives, forward-mode AD, custom VJPs, sparse gradients, and gradient checkpointing are unsupported.
+- Forward-mode JVP is implemented as a separate analytic graph traversal for the currently supported elementwise, elementary, reduction, dot/matmul, shape-transform, broadcast, indexing, gather, copy, and read-only-view operations. It does not reuse VJPs or finite differences.
+- `jvp(output, primals, tangents)` accepts equal-length tuples of primal and tangent tensors. Each tangent must match its primal shape and engine. The operation graph must have been recorded through at least one contributing primal with `requires_grad=True`; tangents may also be supplied for non-differentiable constants in that recorded graph. An unrecorded operation graph is rejected.
+- JVP results are returned as a new tensor and do not mutate gradients or consume the reverse-mode graph. The graph's existing reverse-mode lifecycle rules still apply.
+- Higher-order derivatives, custom VJPs, sparse gradients, and gradient checkpointing are unsupported.
 
 The implementation is an initial research prototype. Analytic fixtures and finite-difference checks are required before treating each derivative rule as validated.
 
@@ -110,4 +113,4 @@ Comparison operations and a boolean tensor dtype are not yet implemented. The fl
 
 ## 10. Current explicit limitations
 
-The reference tensor engine remains CPU-only and float64-only. It has no writable views or in-place mutation, arbitrary advanced indexing, comparison/boolean dtype, batch matrix multiplication, convolution, normalization, fused kernels, device backends, or forward-mode JVP. These are tracked as separate capabilities and must not be represented as implemented by the current prototype.
+The reference tensor engine remains CPU-only and float64-only. It has no writable views or in-place mutation, arbitrary advanced indexing, comparison/boolean dtype, batch matrix multiplication, convolution, normalization, fused kernels, device backends, or higher-order AD. Forward-mode JVP is now present for the operation set enumerated in Section 6; unsupported or unrecorded operations must still be treated as unavailable.
