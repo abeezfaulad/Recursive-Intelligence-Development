@@ -3,7 +3,7 @@
 import random
 
 from prototypes.rid_v3.ops import (
-    add, broadcast_to_view, permute, permute_view, slice_tensor, slice_view,
+    add, broadcast_to, broadcast_to_view, permute, permute_view, slice_tensor, slice_view,
 )
 from prototypes.rid_v3.tensor import Tensor
 
@@ -56,9 +56,7 @@ def test_randomized_broadcast_views_match_materialized_reference():
             count *= dimension
         values = [generator.uniform(-2.0, 2.0) for _ in range(count)]
         source = Tensor.from_flat(values, source_shape)
-        materialized = __import__(
-            "prototypes.rid_v3.ops", fromlist=["broadcast_to"]
-        ).broadcast_to(source, target_shape)
+        materialized = broadcast_to(source, target_shape)
         viewed = broadcast_to_view(source, target_shape)
         assert materialized.to_flat_list() == viewed.to_flat_list()
 
