@@ -978,9 +978,9 @@ def permute_view(tensor: Tensor, dims) -> Tensor:
         raise TypeError("permutation axes must be integers, not booleans")
     if sorted(permutation) != list(range(tensor.rank)):
         raise ValueError("dims must contain each tensor axis exactly once")
+    view_shape = tuple(tensor.shape[axis] for axis in permutation)
     result = Tensor._from_view(
-        tensor,
-        tuple(tensor.shape[axis] for axis in permutation),
+        tensor, view_shape,
         tuple(tensor.strides[axis] for axis in permutation),
         tensor.storage_offset,
     )
@@ -989,9 +989,9 @@ def permute_view(tensor: Tensor, dims) -> Tensor:
         def permute_view_jvp(tangents):
             tangent = tangents[0]
             if tangent is None:
-                return _Float64Workspace.zeros(tensor.engine, result.numel)
+                return _Float64Workspace.zeros(tensor.engine, _element_count(view_shape))
             return _Float64Workspace.from_values(
-                tensor.engine, _element_count(output_shape),
+                tensor.engine, _element_count(view_shape),
                 _permuted_flat_values(tangent, tensor.shape, permutation),
             )
         record_operation(
@@ -999,7 +999,7 @@ def permute_view(tensor: Tensor, dims) -> Tensor:
             lambda upstream: (
                 _Float64Workspace.from_values(
                     tensor.engine, tensor.numel,
-                    _permuted_flat_values(upstream, result.shape, inverse),
+                    _permuted_flat_values(upstream, view_shape, inverse),
                 ),
             ),
             permute_view_jvp,
@@ -1080,9 +1080,9 @@ def slice_view(tensor: Tensor, key) -> Tensor:
                 gradient.release()
                 raise
         record_operation(
-            result, (tensor,), gather_vjp,
+            result, (tensor,), slice_view_vjp,
             lambda tangents: _Float64Workspace.from_values(
-                tensor.engine, result.numel,
+                tensor.engine, _element_count(output_shape),
                 (0.0 if tangents[0] is None else tangents[0][source_flat(coordinate)]
                  for coordinate in _coordinates(output_shape)),
             ),
@@ -1129,7 +1129,7 @@ def broadcast_to_view(tensor: Tensor, shape) -> Tensor:
         def broadcast_view_jvp(tangents):
             tangent = tangents[0]
             if tangent is None:
-                return _Float64Workspace.zeros(tensor.engine, result.numel)
+                return _Float64Workspace.zeros(tensor.engine, _element_count(output_shape))
             padded = (1,) * (len(output_shape) - tensor.rank) + tensor.shape
             return _Float64Workspace.from_values(
                 tensor.engine, _element_count(output_shape),
