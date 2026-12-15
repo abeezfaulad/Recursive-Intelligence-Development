@@ -260,6 +260,50 @@ def test_migration_reads_committed_sqlite_wal_snapshot_without_mutating_source(t
         writer.close()
 
 
+
+
+def test_row_level_migration_mismatch_rolls_back_all_target_rows(tmp_path, monkeypatch):
+    import importlib
+
+    source = tmp_path / "row-mismatch.sqlite3"
+    _make_source(source)
+    schema = schema_for_test_key(tmp_path / "row-mismatch-target")
+    register_test_schema(schema)
+
+    migration_module = importlib.import_module("rid.lkr.migrate")
+    original_executemany = migration_module._executemany
+
+    def tamper_after_version_copy(connection, query, parameters):
+        original_executemany(connection, query, parameters)
+        if query.startswith("INSERT INTO versions"):
+            # A non-empty change_id remains semantically valid, so only the
+            # exact row-for-row import comparison catches this alteration.
+            connection.execute(
+                "UPDATE versions SET change_id=%s WHERE version=0",
+                ("tampered-root",),
+            )
+
+    monkeypatch.setattr(
+        migration_module, "_executemany", tamper_after_version_copy
+    )
+    with pytest.raises(RuntimeError, match="row-level mismatch"):
+        migrate_sqlite_to_postgres(
+            source, postgres_test_dsn(), schema=schema
+        )
+
+    # The exact comparison is inside the import transaction. On failure all
+    # data writes must roll back, leaving the schema empty and reusable.
+    with PostgresKnowledgeStore(
+        postgres_test_dsn(), {"after_rollback": True}, schema=schema
+    ) as target:
+        assert target.current.version == 0
+        assert target.current.state == {"after_rollback": True}
+        assert len(target.history) == 1
+        assert target.sequential_rounds == ()
+        assert target.sequential_units == ()
+        assert target.verify_integrity()
+
+
 def test_migration_rejects_nonempty_target_without_overwriting_it(tmp_path):
     source = tmp_path / "legacy-nonempty-target.sqlite3"
     _make_source(source)

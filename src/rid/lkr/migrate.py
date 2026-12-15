@@ -229,6 +229,12 @@ def migrate_sqlite_to_postgres(
     are rejected rather than merged or overwritten. The target is integrity-
     checked before commit and rechecked after commit.
     """
+    if max_state_bytes is not None and (
+        isinstance(max_state_bytes, bool)
+        or not isinstance(max_state_bytes, int)
+        or max_state_bytes < 1
+    ):
+        raise ValueError("max_state_bytes must be a positive integer or None")
     source_path = Path(source)
     snapshot = _read_snapshot(source_path, max_state_bytes=max_state_bytes)
 
@@ -286,50 +292,52 @@ def migrate_sqlite_to_postgres(
             )
             target.verify_integrity()
 
+            # Exact row comparison catches omissions, accidental coercions, and
+            # altered metadata beyond the higher-level semantic integrity checks.
+            target_versions = [
+                tuple(row) for row in target._db.execute(
+                    "SELECT version,parent_version,change_id,state_json,checksum FROM versions ORDER BY version"
+                )
+            ]
+            target_metadata = [
+                tuple(row) for row in target._db.execute(
+                    "SELECT key,value FROM metadata ORDER BY key"
+                )
+            ]
+            target_rounds = [
+                tuple(row) for row in target._db.execute(
+                    """SELECT round_index,candidate_digest,evaluator_digest,validation_source_id,
+                              validation_source_key,expected_version,familywise_alpha,per_claim_alpha,
+                              committed_version,protocol_version,status
+                       FROM sequential_rounds ORDER BY round_index"""
+                )
+            ]
+            target_units = [
+                tuple(row) for row in target._db.execute(
+                    "SELECT unit_id,unit_key,round_index,role FROM sequential_units ORDER BY round_index,unit_id"
+                )
+            ]
+            expected_rounds = [
+                tuple(item[name] for name in (
+                    "round_index","candidate_digest","evaluator_digest","validation_source_id",
+                    "validation_source_key","expected_version","familywise_alpha","per_claim_alpha",
+                    "committed_version","protocol_version","status"
+                ))
+                for item in snapshot["rounds"]
+            ]
+            expected_rounds.sort(key=lambda row: row[0])
+            if (
+                target_versions != snapshot["versions"]
+                or target_metadata != snapshot["metadata"]
+                or target_rounds != expected_rounds
+                or target_units != snapshot["units"]
+            ):
+                raise RuntimeError("PostgreSQL migration verification found a row-level mismatch")
+
         if not target.verify_integrity():
             raise RuntimeError("PostgreSQL destination integrity verification failed")
 
-        # Exact row comparison catches omissions, accidental coercions, and
-        # altered metadata beyond the higher-level semantic integrity checks.
-        target_versions = [
-            tuple(row) for row in target._db.execute(
-                "SELECT version,parent_version,change_id,state_json,checksum FROM versions ORDER BY version"
-            )
-        ]
-        target_metadata = [
-            tuple(row) for row in target._db.execute(
-                "SELECT key,value FROM metadata ORDER BY key"
-            )
-        ]
-        target_rounds = [
-            tuple(row) for row in target._db.execute(
-                """SELECT round_index,candidate_digest,evaluator_digest,validation_source_id,
-                          validation_source_key,expected_version,familywise_alpha,per_claim_alpha,
-                          committed_version,protocol_version,status
-                   FROM sequential_rounds ORDER BY round_index"""
-            )
-        ]
-        target_units = [
-            tuple(row) for row in target._db.execute(
-                "SELECT unit_id,unit_key,round_index,role FROM sequential_units ORDER BY round_index,unit_id"
-            )
-        ]
-        expected_rounds = [
-            tuple(item[name] for name in (
-                "round_index","candidate_digest","evaluator_digest","validation_source_id",
-                "validation_source_key","expected_version","familywise_alpha","per_claim_alpha",
-                "committed_version","protocol_version","status"
-            ))
-            for item in snapshot["rounds"]
-        ]
-        expected_rounds.sort(key=lambda row: row[0])
-        if (
-            target_versions != snapshot["versions"]
-            or target_metadata != snapshot["metadata"]
-            or target_rounds != expected_rounds
-            or target_units != snapshot["units"]
-        ):
-            raise RuntimeError("PostgreSQL migration verification found a row-level mismatch")
+
 
         return {
             "source": str(source_path),
