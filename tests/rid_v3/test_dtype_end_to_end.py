@@ -43,7 +43,7 @@ def test_float32_rounding_and_mixed_precision_promotion():
     b = tensor([1 / 3, 2.0], (2,), DType.FLOAT32)
     result = add(a, b)
     assert result.dtype is DType.FLOAT32
-    assert result.at(0) == tensor([2 / 3], (1,), DType.FLOAT32).item()
+    assert result.at(0) == tensor([2 / 3], (), DType.FLOAT32).item()
     integer = tensor([1, 2], (2,), DType.INT32)
     assert add(a, integer).dtype is DType.FLOAT64
 
