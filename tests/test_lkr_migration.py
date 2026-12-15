@@ -420,10 +420,10 @@ def test_protocol_v1_migration_rejects_missing_sequential_units_table(tmp_path):
     [
         ["future_gain"],
         ["old_task_damage"],
-        ["future_gain", "future_gain", "old_task_damage"],
+        ["future_gain", "old_task_damage", "unexpected"],
     ],
 )
-def test_protocol_v1_migration_rejects_incomplete_or_duplicate_sampling_roles(
+def test_protocol_v1_migration_rejects_incomplete_or_unexpected_sampling_roles(
     tmp_path, roles
 ):
     source = tmp_path / ("protocol-v1-bad-roles-" + str(len(roles)) + ".sqlite3")
@@ -442,6 +442,34 @@ def test_protocol_v1_migration_rejects_incomplete_or_duplicate_sampling_roles(
     register_test_schema(schema)
     with pytest.raises(RuntimeError, match="incomplete or invalid sampling-unit manifest"):
         migrate_sqlite_to_postgres(source, postgres_test_dsn(), schema=schema)
+
+
+def test_protocol_v1_migration_accepts_multiple_units_per_sampling_role(tmp_path):
+    source = tmp_path / "protocol-v1-multiple-units-per-role.sqlite3"
+    _make_source(source)
+    connection = sqlite3.connect(source)
+    _promote_fixture_round_to_protocol_v1(connection)
+    connection.executemany(
+        "INSERT INTO sequential_units(unit_id,round_index,role) VALUES(?,1,?)",
+        [
+            ("future-gain-2", 1, "future_gain"),
+            ("old-task-damage-2", 1, "old_task_damage"),
+        ],
+    )
+    connection.commit()
+    connection.close()
+
+    schema = schema_for_test_key(tmp_path / "protocol-v1-multiple-units-target")
+    register_test_schema(schema)
+    result = migrate_sqlite_to_postgres(source, postgres_test_dsn(), schema=schema)
+    assert result["sequential_units"] == 4
+
+    with PostgresKnowledgeStore(postgres_test_dsn(), schema=schema) as target:
+        assert {
+            role: sum(unit["role"] == role for unit in target.sequential_units)
+            for role in ("future_gain", "old_task_damage")
+        } == {"future_gain": 2, "old_task_damage": 2}
+        assert target.verify_integrity()
 
 
 def test_postgres_integrity_rejects_protocol_v1_round_without_sampling_manifest(tmp_path):
