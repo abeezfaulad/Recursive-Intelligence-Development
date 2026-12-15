@@ -806,6 +806,15 @@ class PostgresKnowledgeStore:
         per_claim_alpha = round_alpha / 2.0
         self._db.execute("BEGIN")
         try:
+            # Familywise alpha is immutable across every round in this store.
+            # Lock the same version-head row used by reservations/commits so
+            # allocations for distinct rounds cannot race to insert the first
+            # familywise-alpha metadata record.
+            current_row = self._db.execute(
+                "SELECT value FROM metadata WHERE key='current_version' FOR UPDATE"
+            ).fetchone()
+            if current_row is None:
+                raise RuntimeError("current version metadata is missing")
             family_row = self._db.execute(
                 "SELECT value FROM metadata WHERE key='sequential_familywise_alpha'"
             ).fetchone()

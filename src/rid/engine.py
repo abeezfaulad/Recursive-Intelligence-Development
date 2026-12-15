@@ -35,9 +35,9 @@ class RIDFramework:
     does not provide time-uniform control across repeated adaptive calls.
     For repeated adaptive commits, use evaluate_and_apply_sequential with a
     PostgresKnowledgeStore, frozen evaluator/configuration digest, unique source
-    ID, and unique independent sampling-unit IDs. The engine enforces local
-    non-reuse and atomicity; it cannot prove scientific independence, holdout
-    freshness, or range validity.
+    ID, and unique independent sampling-unit IDs. The PostgreSQL ledger enforces
+    persistent source/unit non-reuse and atomicity; it cannot prove scientific
+    independence, holdout freshness, or range validity.
 
     confidence_method="hoeffding" requires caller-declared deterministic
     ranges for future gains and old-task damages. Its finite-sample guarantee

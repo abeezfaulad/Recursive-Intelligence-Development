@@ -28,7 +28,7 @@ Use a persistent PostgresKnowledgeStore, not the in-memory store, and bounded Ho
     import hashlib
     from rid import Candidate, RIDFramework, PostgresKnowledgeStore
 
-    with PostgresKnowledgeStore("rid-knowledge.sqlite", {"revision": 0}) as store:
+    with PostgresKnowledgeStore("rid-knowledge", {"revision": 0}) as store:
         rid = RIDFramework(
             {},
             knowledge_store=store,

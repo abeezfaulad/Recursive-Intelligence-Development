@@ -34,9 +34,9 @@ The following are not covered by the 1.x compatibility guarantee unless they are
 - Specialist module internals and implementation details.
 - GCN/GAT, OGB, GOOD-PCBA, and other benchmark adapters.
 - Protocol-specific experiment runners, result schemas, and research-only helper functions.
-- The internal PostgreSQL schema and serialized state representation.
+- The internal persistent-store schema and serialized state representation.
 
-Users should back up persisted state before upgrading. The PostgreSQL schema is not a cross-major-version interchange format, and automatic migration of arbitrary historical databases is not promised.
+Users should back up persisted state before upgrading. The persistence schema is not a cross-major-version interchange format, and automatic migration of arbitrary historical databases is not promised.
 
 ## 4. Research claims that remain unvalidated
 

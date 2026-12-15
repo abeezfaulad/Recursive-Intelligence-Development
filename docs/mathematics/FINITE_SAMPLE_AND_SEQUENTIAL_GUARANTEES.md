@@ -205,7 +205,7 @@ This theorem is a mathematical design, not a claim that the current RID evaluato
 
 The repository now includes RIDFramework.evaluate_and_apply_sequential for a persistent PostgresKnowledgeStore. It durably reserves a round and unique validation source, records the alpha allocation before opening the validation callback, checks candidate/evaluator digests and sampling-unit identifiers, and atomically commits the knowledge version with the consumed-unit ledger. Failed validation and failed commits abstain; reserved rounds are never recycled. See [the implementation protocol](DURABLE_SEQUENTIAL_VALIDATION_PROTOCOL.md) and tests/test_sequential_commit_protocol.py.
 
-This closes the local engineering integration gap, not the scientific assumptions. Unit IDs do not prove independence, source IDs do not prove that a holdout was never exposed, caller-supplied evaluator digests are not independently inspected, and PostgreSQL is not a distributed transaction service. The guarantee remains conditional on fresh independent bounded sampling and a frozen, correctly identified evaluator.
+This closes the persistent engineering integration gap, not the scientific assumptions. Unit IDs do not prove independence, source IDs do not prove that a holdout was never exposed, and caller-supplied evaluator digests are not independently inspected. The adapter provides one PostgreSQL transactional authority; replication, failover fencing, and multi-primary consistency are deployment concerns, not guarantees supplied by RID. The guarantee remains conditional on fresh independent bounded sampling and a frozen, correctly identified evaluator.
 
 
 ## 4. Distribution-drift adjustment

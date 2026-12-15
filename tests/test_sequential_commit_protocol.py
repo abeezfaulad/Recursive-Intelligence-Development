@@ -1,5 +1,7 @@
 import hashlib
 import json
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 
 import pytest
 
@@ -83,6 +85,48 @@ def test_sequential_round_commits_state_and_validation_ledger_atomically(tmp_pat
         assert reopened.sequential_rounds[0]["status"] == "committed"
         assert len(reopened.sequential_units) == 60
         assert reopened.verify_integrity()
+
+
+def test_concurrent_alpha_allocations_share_one_immutable_family_alpha(tmp_path):
+    with PostgresTestStore(tmp_path / "alpha-family-race", {}) as store:
+        evaluator_digest = hashlib.sha256(b"alpha-race-evaluator").hexdigest()
+        engine_config_digest = hashlib.sha256(b"alpha-race-engine").hexdigest()
+        decision_config = _decision_config()
+        rounds = []
+        for index in range(2):
+            candidate = Candidate(f"alpha-race-{index}", "reserve alpha family")
+            rounds.append(
+                store.reserve_sequential_round(
+                    candidate_digest=RIDFramework._candidate_digest(candidate),
+                    evaluator_digest=evaluator_digest,
+                    engine_config_digest=engine_config_digest,
+                    validation_source_id=f"alpha-race-source-{index}",
+                    expected_version=0,
+                    sample_units=(
+                        (f"alpha-race-future-{index}", "future_gain"),
+                        (f"alpha-race-old-{index}", "old_task_damage"),
+                    ),
+                    decision_config=decision_config,
+                )["round_index"]
+            )
+
+        barrier = Barrier(2)
+
+        def allocate(round_index):
+            barrier.wait(timeout=10)
+            return store.record_sequential_alpha(
+                round_index, familywise_alpha=0.05
+            )
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            allocations = list(pool.map(allocate, rounds))
+
+        assert {item["round_index"] for item in allocations} == set(rounds)
+        assert all(item["familywise_alpha"] == pytest.approx(0.05) for item in allocations)
+        assert [item["familywise_alpha"] for item in store.sequential_rounds] == [
+            pytest.approx(0.05), pytest.approx(0.05)
+        ]
+        assert store.verify_integrity()
 
 
 def test_alpha_allocation_is_durable_before_validation_callback(tmp_path):

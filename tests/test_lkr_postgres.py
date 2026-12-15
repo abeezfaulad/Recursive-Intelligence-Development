@@ -85,9 +85,9 @@ def test_postgres_expected_version_allows_only_one_racing_writer(tmp_path):
 
 
 def test_postgres_transaction_rolls_back_partial_version_insert(tmp_path):
-    import psycopg
-
     with PostgresTestStore(tmp_path / "fault", {"items": 1}) as store:
+        import psycopg
+
         store._db.execute(
             """
             CREATE OR REPLACE FUNCTION rid_test_reject_version_insert()
