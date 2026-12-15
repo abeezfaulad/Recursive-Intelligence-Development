@@ -60,3 +60,14 @@ def test_float32_cached_conversion_preserves_overflow_and_nonfinite_values():
     assert values[1] == -math.inf
     assert math.isnan(values[2])
     assert values[3] == math.inf
+
+
+
+def test_float64_native_float_fast_path_preserves_signed_zero_and_nonfinite_values():
+    values = [-0.0, math.inf, -math.inf, math.nan]
+    storage = ArrayStorage(values, dtype=DType.FLOAT64)
+    result = storage.to_list()
+    assert math.copysign(1.0, result[0]) == -1.0
+    assert result[1] == math.inf
+    assert result[2] == -math.inf
+    assert math.isnan(result[3])
