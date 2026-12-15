@@ -89,7 +89,7 @@ def test_shape_operations_preserve_engine_ownership_and_gradient_contract():
     assert result.engine is engine
     assert result.requires_grad
     result.backward(engine.tensor([1, 2, 3, 4, 5, 6], (2, 3)))
-    assert source.grad.to_flat_list() == [1, 2, 3, 4, 5, 6]
+    assert source.grad.to_flat_list() == [1, 4, 2, 5, 3, 6]
 
 
 def test_permute_vjp_is_inverse_permutation_for_asymmetric_shape():
