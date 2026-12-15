@@ -75,8 +75,10 @@ def test_contiguous_fast_path_matches_independent_oracle_for_multi_axis_broadcas
     ],
 )
 def test_zero_sized_core_and_batch_dimensions(a_shape, b_shape, expected_shape, expected_values):
-    a = tensor([], a_shape)
-    b = tensor([], b_shape)
+    a_values = [float(i + 1) for i in range(math.prod(a_shape))]
+    b_values = [float(i + 1) for i in range(math.prod(b_shape))]
+    a = tensor(a_values, a_shape)
+    b = tensor(b_values, b_shape)
     result = matmul(a, b)
     assert result.shape == expected_shape
     assert result.to_flat_list() == expected_values
@@ -121,9 +123,9 @@ def test_multiaxis_broadcast_jvp_vjp_adjoint_identity():
 
 def test_noncontiguous_and_negative_stride_operands_use_logical_values():
     base_a = tensor([1, 2, 3, 4, 5, 6], (2, 3))
-    base_b = tensor([1, 2, 3, 4, 5, 6], (3, 2))
+    base_b = tensor([1, 2, 3, 4, 5, 6, 7, 8], (2, 4))
     transposed_a = Tensor._from_view(base_a, (3, 2), (1, 3), 0)
-    reversed_b = Tensor._from_view(base_b, (3, 2), (2, -1), 1)
+    reversed_b = Tensor._from_view(base_b, (2, 4), (4, -1), 3)
     expected_shape, expected = scalar_reference(
         transposed_a.to_flat_list(), transposed_a.shape,
         reversed_b.to_flat_list(), reversed_b.shape,
