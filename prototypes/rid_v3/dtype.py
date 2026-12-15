@@ -59,7 +59,7 @@ def promote_types(left: DType | str, right: DType | str) -> DType:
     """Precision-conscious common arithmetic dtype."""
     a, b = dtype_info(left).dtype, dtype_info(right).dtype
     if a is b:
-        return a
+        return DType.INT64 if a is DType.BOOL else a
     if DType.FLOAT64 in (a, b):
         return DType.FLOAT64
     if DType.FLOAT32 in (a, b):
