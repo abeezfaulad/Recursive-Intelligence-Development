@@ -105,3 +105,18 @@ Benchmark numbers are machine- and interpreter-dependent. No speedup claim is
 made until measurements are collected on a named target environment. This
 optimization is a Python-level contiguous fast path, not SIMD or native-code
 vectorization.
+
+
+## Reduction and dot-product fast paths
+
+Contiguous full reductions and contiguous last-axis reductions pass ascending
+logical index ranges to the CPU backend. The backend reads those ranges directly
+from packed storage at the tensor's storage offset. Contiguous dot products use
+the same direct-span strategy. Accumulation remains explicitly left-to-right;
+these paths do not use pairwise, compensated, or parallel summation. Arbitrary
+strides and non-contiguous views continue through the logical-index fallback.
+
+The benchmark harness also measures full reduction and dot-product dispatch
+against scalar loops and verifies exact result parity before timing. It does
+not imply that the reference backend is SIMD-accelerated or that all shapes
+benefit equally.
