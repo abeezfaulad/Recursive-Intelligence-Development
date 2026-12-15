@@ -1,7 +1,7 @@
 # RID v3 Automatic Differentiation — Mathematical Contract
 
 **Status:** Formal reference specification for the first-order CPU prototype  
-**Scope:** Real-valued, finite-dimensional tensors; dense float64; reverse mode; first derivatives  
+**Scope:** Real-valued, finite-dimensional tensors; dense float64; forward- and reverse-mode; first derivatives  
 **Implementation:** `prototypes/rid_v3/autograd.py` and `prototypes/rid_v3/ops.py`
 
 This document defines the mathematical obligations of the implementation. It does not claim a novel differentiation algorithm or establish correctness merely by being written. Each primitive must be tested against analytic identities and independent numerical checks.
@@ -131,7 +131,7 @@ The graph engine must satisfy these invariants:
 5. Existing leaf gradients accumulate across separate backward calls until explicitly cleared.
 6. Non-differentiable parents receive no gradient.
 7. A released graph cannot be traversed again; retained graphs may be reused and extended under the documented lifecycle.
-8. First-order only: gradient seeds cannot themselves require gradients, and VJP results are not recorded as a higher-order graph.
+8. First-order only: gradient seeds cannot themselves require gradients, and derivative results are not recorded as a higher-order graph.
 
 The backward transaction has a strong failure guarantee at the registry boundary: compute all VJPs, validate them, allocate all replacement gradient tensors, construct a replacement weak gradient registry, then commit by one reference assignment. A failure before that assignment must preserve the prior registry and graph lifecycle. Graph release occurs only after the gradient commit succeeds.
 
@@ -146,7 +146,7 @@ The formulas describe derivatives over real arithmetic at points where the primi
 - The derivative of division is undefined at zero divisors, which the forward operation rejects.
 - Finite-difference tests are diagnostics, not proofs; step-size cancellation and truncation error must be considered.
 - Comparisons should use scale-aware absolute and relative tolerances.
-- Non-smooth functions, complex differentiation, sparse tensors, broadcasting, views, in-place mutation, forward-mode AD, higher-order AD, custom derivative registration, and checkpointing are outside this prototype.
+- Non-smooth functions, complex differentiation, sparse tensors, broadcasting, views, in-place mutation, higher-order AD, custom derivative registration, and checkpointing are outside this prototype.
 
 ## 6. Verification obligations
 
@@ -163,3 +163,75 @@ Randomized testing must use fixed recorded seeds, avoid singular points (notably
 The prototype currently has analytic fixtures for each implemented operation, central finite-difference tests for selected scalar and randomized composed graphs, deterministic randomized dot/sum checks against Python `Fraction` references, deep-graph traversal, shared-intermediate fan-in, graph-retention, malformed-VJP, VJP-failure, invalid-seed, and injected gradient-allocation-failure tests.
 
 The suite now includes directional adjoint-identity checks for each implemented primitive and an axis-reduction VJP matrix spanning every positive/negative axis, both `keepdims` settings, and both sum and mean on a three-dimensional tensor. This is still not exhaustive over all possible shapes, empty-dimension combinations, property-based generation, fuzzing, higher-order derivatives, or independent code review. This document therefore specifies the verification target; it does not mark the target complete.
+
+
+## 8. Forward-mode JVP contract
+
+For a differentiable primitive (f:X\to Y), the Jacobian-vector product is the differential applied to an input tangent:
+
+\[
+\operatorname{JVP}_f(x,v)=Df(x)v.
+\]
+
+It propagates tangent vectors from graph leaves toward the output. For a composition (z=f(y)), (y=g(x)):
+
+\[
+\operatorname{JVP}_{f\circ g}(x,v)
+= Df(g(x))\left(Dg(x)v\right).
+\]
+
+The local JVP and VJP must satisfy the same adjoint identity:
+
+\[
+\langle u,\operatorname{JVP}_f(x,v)\rangle
+=
+\langle \operatorname{VJP}_f(x,u),v\rangle.
+\]
+
+This identity is a cross-check between two independently implemented derivative paths; the JVP implementation must not be defined by calling the VJP or by finite differences.
+
+### 8.1 Primitive tangent rules
+
+Let (\dot x,\dot y) denote input tangents. Elementwise formulas are coordinate-wise:
+
+| Primitive | JVP |
+|---|---|
+| Add | (\dot x+\dot y) |
+| Subtract | (\dot x-\dot y) |
+| Multiply | (\dot x\odot y+x\odot\dot y) |
+| Divide | (\dot x/y-x\odot\dot y/y^2), where (y\ne0) |
+| Negate | (-\dot x) |
+| Exp | (\exp(x)\odot\dot x) |
+| Log | (\dot x/x), where (x>0) |
+| Sqrt | (\dot x/(2\sqrt{x})), where (x>0) |
+
+Sum and mean apply the same linear reduction to the input tangent as the primal operation applies to the input values. Dot and matrix multiplication use:
+
+\[
+\operatorname{JVP}_{\mathrm{dot}}(x,y,\dot x,\dot y)
+=\dot x^Ty+x^T\dot y,
+\]
+
+\[
+\operatorname{JVP}_{\mathrm{matmul}}(A,B,\dot A,\dot B)
+=\dot A B+A\dot B.
+\]
+
+Copy, reshape, flatten, permutation, transpose, squeeze, unsqueeze, slicing, gather, and read-only view transformations apply their corresponding value-index mapping to the tangent. Broadcasting expands tangent values using the same source-coordinate map as the primal broadcast. Its reverse-mode adjoint reduces expanded cotangents back to the source shape.
+
+### 8.2 API and graph constraints
+
+The research prototype entry point is `jvp(output, primals, tangents)` in `prototypes.rid_v3.autograd`.
+
+- `primals` and `tangents` are non-empty tuples of equal length.
+- Every tangent has the corresponding primal's shape and TensorEngine.
+- Primal tensors must be graph leaves and ancestors of the requested output.
+- The operation graph is recorded through the existing `requires_grad=True` mechanism; at least one contributing primal must therefore require gradients. Tangents may also be supplied for non-differentiable constants that participate in the recorded graph.
+- Tangents cannot require gradients. Higher-order differentiation is not implemented.
+- JVP returns a new tensor. It does not publish reverse-mode gradients or consume/release the recorded graph.
+
+### 8.3 Verification obligations
+
+JVP rules require analytic fixtures and directional finite-difference checks on smooth functions. Where both JVP and VJP are implemented, tests should additionally verify the adjoint identity using independent tangent and cotangent vectors. Shape/index/view transformations require exact tangent-index mapping tests, including negative slices, repeated gather indices, zero-stride broadcasts, and empty dimensions. CI passing is software-test evidence, not a proof or independent mathematical review.
+
+The current prototype includes analytic and directional finite-difference checks for elementwise chains, dot, and matrix multiplication, plus propagation tests for shape transforms, indexing, gather, materialized broadcasting, and read-only views. The exact supported set and any unsupported graph path must remain explicit in the implementation and numerical-semantics documentation.
