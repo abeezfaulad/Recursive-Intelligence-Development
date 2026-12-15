@@ -112,7 +112,7 @@ def _binary(
                 elif operation == "divide":
                     if b == 0.0:
                         raise ZeroDivisionError("division JVP encountered a zero divisor")
-                    value = (da - (a / b) * db) / b
+                    value = da / b + _division_denominator_gradient(db, a, b)
                 else:
                     raise RuntimeError(f"missing binary JVP rule for {operation}")
                 values.append(value)
