@@ -77,7 +77,7 @@ def test_broadcast_materialization_matches_coordinate_definition(shape):
 def test_read_only_view_alias_retains_allocation_after_owner_collection():
     engine = TensorEngine(4096)
     owner = engine.tensor([float(i) for i in range(12)], (3, 4))
-    allocation = owner._allocation
+    allocation_id = id(owner._allocation)
     view = permute_view(owner, (1, 0))
     owner_ref = weakref.ref(owner)
     before = engine.memory_snapshot()["persistent"]
@@ -85,7 +85,7 @@ def test_read_only_view_alias_retains_allocation_after_owner_collection():
     del owner
     gc.collect()
     assert owner_ref() is None
-    assert view._allocation is allocation
+    assert id(view._allocation) == allocation_id
     assert view.shape == (4, 3)
     assert view.to_flat_list() == [0.0, 4.0, 8.0, 1.0, 5.0, 9.0,
                                    2.0, 6.0, 10.0, 3.0, 7.0, 11.0]
@@ -145,7 +145,7 @@ def test_gather_repeated_indices_and_negative_slice_have_python_sequence_semanti
     source = Tensor.from_flat([2, 3, 5, 7, 11, 13], (2, 3))
     selected = gather(source, [2, 0, 2], axis=1)
     assert selected.shape == (2, 3)
-    assert selected.to_flat_list() == [5, 2, 5, 13, 11, 13]
+    assert selected.to_flat_list() == [5, 2, 5, 13, 7, 13]
     sliced = slice_tensor(source, (slice(None), slice(None, None, -1)))
     assert sliced.to_flat_list() == [5, 3, 2, 13, 11, 7]
     view = slice_view(source, (slice(None), slice(None, None, -1)))
