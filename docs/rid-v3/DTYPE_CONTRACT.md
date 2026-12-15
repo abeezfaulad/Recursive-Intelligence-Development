@@ -61,11 +61,10 @@ Elementwise operations dispatch through `prototypes.rid_v3.kernels`. The initial
 five RID scalar dtypes, and reads arbitrary validated tensor strides in logical
 element order. Kernel outputs still pass through the Tensor constructor, so
 dtype conversion, overflow checks, memory reservations and allocation limits
-remain enforced by the tensor owner. The backend contract is intentionally
-small: binary and unary scalar iteration plus explicit device capabilities.
-No accelerated backend is claimed or selected implicitly; unsupported devices
-fail closed. Reductions and contractions remain reference loops pending their
-own kernel entry points and independent conformance coverage.
+remain enforced by the tensor owner. The backend contract is intentionally small and exposes binary/unary scalar
+iteration, grouped sum reduction, ordered contractions, dot, and rank-two
+matmul, together with explicit device capabilities. No accelerated backend is
+claimed or selected implicitly; unsupported devices fail closed.
 
 
 ## Reduction and contraction kernel boundary
@@ -116,7 +115,8 @@ the same direct-span strategy. Accumulation remains explicitly left-to-right;
 these paths do not use pairwise, compensated, or parallel summation. Arbitrary
 strides and non-contiguous views continue through the logical-index fallback.
 
-The benchmark harness also measures full reduction and dot-product dispatch
-against scalar loops and verifies exact result parity before timing. It does
-not imply that the reference backend is SIMD-accelerated or that all shapes
-benefit equally.
+The benchmark harness measures full reduction, dot-product, and small square
+rank-two matmul dispatch against independent scalar loops and verifies exact
+result parity before timing. Matrix cases use 8x8, 16x16, and 32x32 inputs.
+It does not imply that the reference backend is SIMD-accelerated or that all
+shapes benefit equally.
