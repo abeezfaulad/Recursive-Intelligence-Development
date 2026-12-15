@@ -98,7 +98,8 @@ def test_float32_elementwise_overflow_materializes_as_positive_infinity():
     result = add(large, large)
 
     assert result.dtype is DType.FLOAT32
-    assert math.isinf(result.item()) and result.item() > 0
+    value = result.to_flat_list()[0]
+    assert math.isinf(value) and value > 0
 
 
 @pytest.mark.parametrize(
