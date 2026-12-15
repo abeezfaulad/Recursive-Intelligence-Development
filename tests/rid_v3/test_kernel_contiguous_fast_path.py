@@ -23,10 +23,8 @@ def test_contiguous_bool_fast_path_restores_boolean_scalars():
 
 def test_noncontiguous_view_still_uses_correct_logical_order():
     values = Tensor.from_flat([1, 2, 3, 4, 5, 6], (2, 3), dtype=DType.INT32)
-    transposed = values.permute((1, 0)) if hasattr(values, "permute") else None
-    if transposed is None:
-        from prototypes.rid_v3.ops import permute_view
-        transposed = permute_view(values, (1, 0))
+    from prototypes.rid_v3.ops import permute_view
+    transposed = permute_view(values, (1, 0))
     assert not transposed.is_contiguous
     assert list(execute_unary(transposed, lambda value: value + 10)) == [
         11, 14, 12, 15, 13, 16
