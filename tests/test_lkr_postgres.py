@@ -308,10 +308,11 @@ def test_postgres_backup_is_atomic_and_keeps_prior_backup_on_failure(
 
 
 def test_postgres_backup_rejects_inline_sslpassword(tmp_path, monkeypatch):
-    import psycopg.conninfo
     from rid.lkr import postgres_store as postgres_store_module
 
     with PostgresTestStore(tmp_path / "sslpassword-backup", {"items": 1}) as store:
+        import psycopg.conninfo
+
         destination = tmp_path / "must-not-be-created.dump"
 
         monkeypatch.setattr(
