@@ -420,17 +420,17 @@ def jvp(
             if output in _FREED:
                 raise RuntimeError("cannot evaluate JVP on a graph whose state was freed")
         tangent_values: dict[Tensor, _Float64Workspace] = {}
-        for primal, tangent in zip(primals, tangents, strict=True):
-            if primal in tangent_values:
-                raise ValueError("duplicate primal tensors are not supported")
-            tangent_values[primal] = _Float64Workspace.from_values(
-                output.engine, tangent.numel,
-                (tangent._read_flat(i) for i in range(tangent.numel)),
-            )
-        order: list[Tensor] = []
-        visited: set[Tensor] = set()
-        stack: list[tuple[Tensor, bool]] = [(output, False)]
         try:
+            for primal, tangent in zip(primals, tangents, strict=True):
+                if primal in tangent_values:
+                    raise ValueError("duplicate primal tensors are not supported")
+                tangent_values[primal] = _Float64Workspace.from_values(
+                    output.engine, tangent.numel,
+                    (tangent._read_flat(i) for i in range(tangent.numel)),
+                )
+            order: list[Tensor] = []
+            visited: set[Tensor] = set()
+            stack: list[tuple[Tensor, bool]] = [(output, False)]
             while stack:
                 current, expanded = stack.pop()
                 if expanded:
