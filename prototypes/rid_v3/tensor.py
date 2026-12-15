@@ -1,7 +1,9 @@
-"""Initial immutable RID v3 CPU tensor descriptor prototype.
+"""RID v3 CPU tensor descriptors and engine-managed storage ownership.
 
 Research-only: this module is not part of the RIDPy 2.0.0 public API.
-Owning CPU tensors support the RID scalar dtypes. Elementwise execution is\nprovided by a RID-owned scalar CPU reference backend.
+Owning tensors retain their typed CPU allocation; read-only views retain that
+same allocation through validated shape, stride, and storage-offset metadata.
+Elementwise execution is provided by a RID-owned scalar CPU reference backend.
 """
 
 from __future__ import annotations
