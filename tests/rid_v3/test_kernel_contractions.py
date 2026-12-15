@@ -89,7 +89,7 @@ def test_dot_and_matmul_keep_autograd_primal_and_gradients():
 
     left = Tensor.from_flat([1.0, 2.0, 3.0, 4.0], (2, 2), requires_grad=True)
     right = Tensor.from_flat([5.0, 6.0, 7.0, 8.0], (2, 2), requires_grad=True)
-    matmul(left, right).sum().backward()
+    rid_sum(matmul(left, right)).backward()
     assert left.grad.to_flat_list() == [11.0, 15.0, 11.0, 15.0]
     assert right.grad.to_flat_list() == [4.0, 4.0, 6.0, 6.0]
 
