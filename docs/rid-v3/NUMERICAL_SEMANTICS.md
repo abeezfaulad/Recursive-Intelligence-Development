@@ -82,7 +82,7 @@ Tests use hand-derived fixtures and Python-standard-library exact rational refer
 
 The CPU reference prototype provides `reshape`, `flatten`, `permute`, `transpose`, `squeeze`, and `unsqueeze`. These return independent owning tensors and preserve logical row-major value order. Their reverse-mode rules reshape or inverse-permute upstream gradients.
 
-Basic integer/slice indexing is exposed as `slice_tensor(tensor, key)`. It supports integer indices, Python slices (including negative steps), omitted trailing axes, and one ellipsis. It rejects new-axis and advanced indexing. `gather(tensor, indices, axis)` selects explicit integer positions along one axis; repeated indices are supported and their reverse-mode contributions are scatter-added.
+Basic integer/slice indexing is exposed through `tensor[key]` and the explicit `slice_tensor(tensor, key)` operation. It supports integer indices, Python slices (including negative steps), omitted trailing axes, and one ellipsis. It rejects new-axis and advanced indexing. `gather(tensor, indices, axis)` selects explicit integer positions along one axis; repeated indices are supported and their reverse-mode contributions are scatter-added.
 
 `broadcast_to` materializes a right-aligned broadcast as an independent tensor. Elementwise binary operations use the same broadcast rules automatically. Reverse-mode differentiation sums expanded contributions back into each original operand shape.
 
@@ -90,7 +90,7 @@ Basic integer/slice indexing is exposed as `slice_tensor(tensor, key)`. It suppo
 
 `Tensor._from_view` is an internal descriptor constructor. It retains the exact `_TensorAllocation` object that owns the backing storage, validates shape/stride rank and integer types, and proves the minimum and maximum reachable storage offsets are within the retained allocation. Empty views use a bounded boundary offset. Signed strides and zero strides are permitted for read-only descriptors.
 
-Public prototype operations `permute_view`, `slice_view`, and `broadcast_to_view` create read-only aliases. They do not expose writable storage or in-place mutation. A view remains valid after the original Tensor descriptor is collected because it retains the allocation owner directly. `Tensor._read_flat`, `at`, `item`, `to_flat_list`, and `copy` operate in logical row-major order, independent of physical strides and storage offset.
+Public prototype operations `permute_view`, `slice_view`, and `broadcast_to_view` create read-only aliases. They do not expose writable storage or in-place mutation. A view remains valid after the original Tensor descriptor is collected because it retains the allocation owner directly. `Tensor._read_flat`, `at`, `item`, `to_flat_list`, and `copy` operate in logical row-major order, independent of physical strides and storage offset. The `is_contiguous` property reports whether a descriptor is logically contiguous; empty tensors are treated as contiguous.
 
 All view-producing operations record VJPs back to the source tensor. Slice and gather VJPs scatter-add into source positions; broadcast VJPs sum over expanded axes; permutation VJPs apply the inverse permutation.
 
