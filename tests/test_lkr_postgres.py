@@ -311,12 +311,12 @@ def test_postgres_backup_rejects_inline_sslpassword(tmp_path, monkeypatch):
     from rid.lkr import postgres_store as postgres_store_module
 
     with PostgresTestStore(tmp_path / "sslpassword-backup", {"items": 1}) as store:
-        import psycopg.conninfo
+        psycopg_conninfo = pytest.importorskip("psycopg.conninfo")
 
         destination = tmp_path / "must-not-be-created.dump"
 
         monkeypatch.setattr(
-            psycopg.conninfo,
+            psycopg_conninfo,
             "conninfo_to_dict",
             lambda _conninfo: {
                 "host": "localhost",
