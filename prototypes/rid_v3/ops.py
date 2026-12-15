@@ -707,7 +707,7 @@ def slice_tensor(tensor: Tensor, key) -> Tensor:
     _require_tensor(tensor, "tensor")
     if not isinstance(key, tuple):
         key = (key,)
-    if sum(item is Ellipsis for item in key) > 1:
+    if key.count(Ellipsis) > 1:
         raise IndexError("an index can only have one ellipsis")
     if any(item is None for item in key):
         raise IndexError("new-axis indexing is not supported; use unsqueeze")
