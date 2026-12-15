@@ -22,6 +22,7 @@ from prototypes.rid_v3 import (
     broadcast_to, slice_tensor, gather,
     permute_view, slice_view, broadcast_to_view,
     jvp, serialize_tensor, deserialize_tensor,
+    SerializationError, UnsupportedFormatError,
 )
 ```
 
