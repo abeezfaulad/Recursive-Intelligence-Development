@@ -104,6 +104,32 @@ def _make_source(path, *, corrupt=False, canonical_collision=False):
     connection.close()
 
 
+
+def _promote_fixture_round_to_protocol_v1(connection):
+    from rid.lkr import PostgresKnowledgeStore
+
+    configuration = {
+        "confidence_method": "hoeffding",
+        "confidence_z": 1.96,
+        "retention_weight": 1.0,
+        "retention_budget": 0.0,
+        "future_gain_bounds": (0.0, 1.0),
+        "old_task_damage_bounds": (0.0, 1.0),
+    }
+    digest, payload = PostgresKnowledgeStore._sequential_decision_config_fingerprint(
+        configuration
+    )
+    connection.execute(
+        "UPDATE sequential_rounds SET protocol_version=1 WHERE round_index=1"
+    )
+    connection.executemany(
+        "INSERT INTO metadata(key,value) VALUES(?,?)",
+        [
+            ("sequential_decision_config:1", digest),
+            ("sequential_decision_config_payload:1", payload),
+        ],
+    )
+
 def test_migration_preserves_versions_metadata_and_sequential_history(tmp_path):
     source = tmp_path / "legacy.sqlite3"
     _make_source(source)
@@ -403,9 +429,7 @@ def test_protocol_v1_migration_rejects_incomplete_or_duplicate_sampling_roles(
     source = tmp_path / ("protocol-v1-bad-roles-" + str(len(roles)) + ".sqlite3")
     _make_source(source)
     connection = sqlite3.connect(source)
-    connection.execute(
-        "UPDATE sequential_rounds SET protocol_version=1 WHERE round_index=1"
-    )
+    _promote_fixture_round_to_protocol_v1(connection)
     connection.execute("DELETE FROM sequential_units")
     connection.executemany(
         "INSERT INTO sequential_units(unit_id,round_index,role) VALUES(?,1,?)",
@@ -424,9 +448,7 @@ def test_postgres_integrity_rejects_protocol_v1_round_without_sampling_manifest(
     source = tmp_path / "protocol-v1-integrity.sqlite3"
     _make_source(source)
     connection = sqlite3.connect(source)
-    connection.execute(
-        "UPDATE sequential_rounds SET protocol_version=1 WHERE round_index=1"
-    )
+    _promote_fixture_round_to_protocol_v1(connection)
     # This fixture intentionally contains a complete manifest, then the
     # target is tampered with after migration to exercise destination audit.
     connection.commit()
