@@ -1,6 +1,6 @@
 """Conformance tests for contiguous reduction and dot-product fast paths."""
 from prototypes.rid_v3.dtype import DType
-from prototypes.rid_v3.ops import dot, permute_view, sum as tensor_sum
+from prototypes.rid_v3.ops import dot, matmul, permute_view, sum as tensor_sum
 from prototypes.rid_v3.tensor import Tensor
 
 
@@ -40,3 +40,9 @@ def test_contiguous_dot_fast_path_supports_boolean_and_integer_inputs():
     left = Tensor.from_flat([True, False, True], (3,), dtype=DType.BOOL)
     right = Tensor.from_flat([3, 5, 7], (3,), dtype=DType.INT32)
     assert dot(left, right).item() == 10
+
+
+def test_contiguous_rank_two_matmul_fast_path_matches_reference_result():
+    left = Tensor.from_flat([1, 2, 3, 4, 5, 6], (2, 3), dtype=DType.FLOAT64)
+    right = Tensor.from_flat([7, 8, 9, 10, 11, 12], (3, 2), dtype=DType.FLOAT64)
+    assert matmul(left, right).to_flat_list() == [58.0, 64.0, 139.0, 154.0]
