@@ -51,8 +51,8 @@ def test_dot_dispatch_matches_scalar_reference_for_typed_strided_views(dtype):
     a = tensor([1, 2, 3, 4, 5, 6], (2, 3), dtype)
     b = tensor([2, 3, 4, 5, 6, 7], (2, 3), dtype)
     av, bv = permute_view(a, (1, 0)), permute_view(b, (1, 0))
-    left = av[:, 0]
-    right = bv[:, 0]
+    left = slice_view(av, (slice(None), 0))
+    right = slice_view(bv, (slice(None), 0))
     expected = left.to_flat_list()[0] * right.to_flat_list()[0] + left.to_flat_list()[1] * right.to_flat_list()[1]
     assert execute_dot(left, right) == expected
     assert dot(left, right).to_flat_list()[0] == expected
