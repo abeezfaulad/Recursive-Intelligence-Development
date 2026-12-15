@@ -136,6 +136,89 @@ def test_migration_preserves_versions_metadata_and_sequential_history(tmp_path):
         assert target.verify_integrity()
 
 
+def test_migration_accepts_legacy_sequential_schema_without_new_columns(tmp_path):
+    source = tmp_path / "legacy-pre-alpha.sqlite3"
+    connection = sqlite3.connect(source)
+    connection.execute("PRAGMA foreign_keys=ON")
+    initial = '{"legacy":true}'
+    connection.executescript(
+        """
+        CREATE TABLE versions(
+            version INTEGER PRIMARY KEY,
+            parent_version INTEGER,
+            change_id TEXT NOT NULL,
+            state_json TEXT NOT NULL,
+            checksum TEXT NOT NULL,
+            FOREIGN KEY(parent_version) REFERENCES versions(version)
+        );
+        CREATE TABLE metadata(key TEXT PRIMARY KEY,value TEXT NOT NULL);
+        CREATE TABLE sequential_rounds(
+            round_index INTEGER PRIMARY KEY AUTOINCREMENT,
+            candidate_digest TEXT NOT NULL,
+            evaluator_digest TEXT NOT NULL,
+            validation_source_id TEXT NOT NULL UNIQUE,
+            expected_version INTEGER NOT NULL,
+            status TEXT NOT NULL CHECK(status IN ('reserved','committed','abstained'))
+        );
+        CREATE TABLE sequential_units(
+            unit_id TEXT PRIMARY KEY,
+            round_index INTEGER NOT NULL,
+            role TEXT NOT NULL CHECK(role IN ('future_gain','old_task_damage')),
+            FOREIGN KEY(round_index) REFERENCES sequential_rounds(round_index)
+        );
+        """
+    )
+    evaluator_digest = _digest("legacy-evaluator")
+    engine_digest = _digest("legacy-engine")
+    connection.execute(
+        "INSERT INTO versions VALUES(0,NULL,'initial',?,?)",
+        (initial, _digest(initial)),
+    )
+    connection.executemany(
+        "INSERT INTO metadata(key,value) VALUES(?,?)",
+        [
+            ("current_version", "0"),
+            ("sequential_evaluator_digest", evaluator_digest),
+            ("sequential_engine_config_digest", engine_digest),
+        ],
+    )
+    connection.execute(
+        """INSERT INTO sequential_rounds(
+               candidate_digest,evaluator_digest,validation_source_id,
+               expected_version,status
+           ) VALUES(?,?,?,?, 'reserved')""",
+        (_digest("legacy-candidate"), evaluator_digest, "Legacy-Source", 0),
+    )
+    connection.executemany(
+        "INSERT INTO sequential_units(unit_id,round_index,role) VALUES(?,1,?)",
+        [
+            ("Legacy-Future-Unit", "future_gain"),
+            ("Legacy-Old-Unit", "old_task_damage"),
+        ],
+    )
+    connection.commit()
+    connection.close()
+
+    schema = schema_for_test_key(tmp_path / "legacy-schema-target")
+    register_test_schema(schema)
+    result = migrate_sqlite_to_postgres(
+        source, postgres_test_dsn(), schema=schema
+    )
+    assert result["versions"] == 1
+    assert result["sequential_rounds"] == 1
+    assert result["sequential_units"] == 2
+
+    with PostgresKnowledgeStore(postgres_test_dsn(), schema=schema) as target:
+        assert target.sequential_rounds[0]["validation_source_id"] == "Legacy-Source"
+        assert target.sequential_rounds[0]["status"] == "reserved"
+        assert target.sequential_units[0]["unit_id"] == "Legacy-Future-Unit"
+        assert target.verify_integrity()
+        protocol_version = target._db.execute(
+            "SELECT protocol_version FROM sequential_rounds WHERE round_index=1"
+        ).fetchone()[0]
+        assert protocol_version == 0
+
+
 def test_migration_rejects_nonempty_target_without_overwriting_it(tmp_path):
     source = tmp_path / "legacy-nonempty-target.sqlite3"
     _make_source(source)

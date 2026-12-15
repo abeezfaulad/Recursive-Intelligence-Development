@@ -234,3 +234,51 @@ def test_postgres_integrity_audit_uses_one_snapshot_during_concurrent_commit(
 
         assert verifier.current.version == 1
         assert verifier.verify_integrity()
+
+
+def test_postgres_backup_is_atomic_and_keeps_prior_backup_on_failure(
+    tmp_path, monkeypatch
+):
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    from rid.lkr import postgres_store as postgres_store_module
+
+    with PostgresTestStore(tmp_path / "backup-store", {"items": 1}) as store:
+        from psycopg.conninfo import conninfo_to_dict
+
+        destination = tmp_path / "rid-backup.dump"
+        destination.write_bytes(b"previous-valid-backup")
+        captured = {}
+        password = conninfo_to_dict(store.conninfo).get("password")
+
+        def successful_dump(command, **kwargs):
+            target = Path(command[command.index("--file") + 1])
+            assert target != destination
+            target.write_bytes(b"new-valid-backup")
+            captured["command"] = command
+            captured["env"] = kwargs["env"]
+            return SimpleNamespace(returncode=0)
+
+        monkeypatch.setattr(postgres_store_module.subprocess, "run", successful_dump)
+        store.backup(destination)
+        assert destination.read_bytes() == b"new-valid-backup"
+        assert "--password" not in captured["command"]
+        if password is not None:
+            assert captured["env"].get("PGPASSWORD") == password
+            assert "password=" not in captured["command"][-1]
+
+        destination.write_bytes(b"keep-this-backup")
+
+        def failed_dump(command, **kwargs):
+            target = Path(command[command.index("--file") + 1])
+            target.write_bytes(b"partial-dump")
+            return SimpleNamespace(returncode=1)
+
+        monkeypatch.setattr(postgres_store_module.subprocess, "run", failed_dump)
+        with pytest.raises(RuntimeError, match="pg_dump failed"):
+            store.backup(destination)
+        assert destination.read_bytes() == b"keep-this-backup"
+        assert list(tmp_path.glob(".rid-backup.dump.*.pgdump.tmp")) == []
+
+

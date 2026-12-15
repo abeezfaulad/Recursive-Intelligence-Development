@@ -123,7 +123,13 @@ def _read_snapshot(source: Path, *, max_state_bytes: int | None) -> dict[str, An
                 ("protocol_version", 0),
                 ("status", None),
             ):
-                selected_rounds.append(name if name in round_columns else f"{default!r} AS {name}")
+                if name in round_columns:
+                    selected_rounds.append(name)
+                else:
+                    # SQL uses NULL, not Python's "None" token, for
+                    # pre-alpha/pre-protocol legacy schemas.
+                    sql_default = "NULL" if default is None else str(default)
+                    selected_rounds.append(f"{sql_default} AS {name}")
             rounds = [
                 tuple(row)
                 for row in db.execute(

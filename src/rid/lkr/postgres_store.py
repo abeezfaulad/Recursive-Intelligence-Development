@@ -962,6 +962,14 @@ class PostgresKnowledgeStore:
             raise ValueError("round_index must be a positive integer")
         self._db.execute("BEGIN")
         try:
+            # Use one lock order throughout all multi-row writers:
+            # current-version metadata first, then a sequential-round row.
+            # Alpha allocation follows the same order.
+            current_row = self._db.execute(
+                "SELECT value FROM metadata WHERE key='current_version' FOR UPDATE"
+            ).fetchone()
+            if current_row is None:
+                raise RuntimeError("current version metadata is missing")
             round_row = self._db.execute(
                 """SELECT candidate_digest,expected_version,status,per_claim_alpha,evaluator_digest
                    FROM sequential_rounds WHERE round_index=%s FOR UPDATE""",
@@ -1043,10 +1051,7 @@ class PostgresKnowledgeStore:
                     "CandidateEvaluation does not match recomputed validation evidence"
                 )
             expected_version = int(round_row[1])
-            current_row = self._db.execute(
-                "SELECT value FROM metadata WHERE key='current_version' FOR UPDATE"
-            ).fetchone()
-            if current_row is None or int(current_row[0]) != expected_version:
+            if int(current_row[0]) != expected_version:
                 raise ConcurrentKnowledgeUpdate("knowledge changed during sequential validation")
             candidate_id = evaluation.candidate.candidate_id
             duplicate = self._db.execute(
@@ -1294,10 +1299,12 @@ class PostgresKnowledgeStore:
     def backup(self, destination: str | Path):
         """Create a PostgreSQL custom-format backup with pg_dump.
 
-        The password is passed through the child process environment rather
-        than command-line arguments. Install the PostgreSQL client tools and
-        keep the destination on encrypted storage.
+        The dump is written to a private temporary file in the destination
+        directory and atomically moved into place only after pg_dump succeeds.
+        An existing backup is never removed on a failed dump. Credentials are
+        excluded from command-line arguments.
         """
+        import tempfile
         from psycopg.conninfo import conninfo_to_dict, make_conninfo
 
         destination = Path(destination)
@@ -1308,20 +1315,33 @@ class PostgresKnowledgeStore:
         if password is not None:
             env["PGPASSWORD"] = password
         safe_conninfo = make_conninfo(**parameters)
+
+        descriptor, temporary_name = tempfile.mkstemp(
+            prefix=f".{destination.name}.",
+            suffix=".pgdump.tmp",
+            dir=destination.parent,
+        )
+        os.close(descriptor)
+        temporary = Path(temporary_name)
         command = [
             "pg_dump", "--format=custom", "--no-owner", "--no-privileges",
-            "--file", str(destination), "--dbname", safe_conninfo,
+            "--file", str(temporary), "--dbname", safe_conninfo,
         ]
         if self.schema is not None:
             command.extend(["--schema", self.schema])
-        result = subprocess.run(
-            command, capture_output=True, text=True, check=False, env=env,
-        )
-        if result.returncode != 0:
-            destination.unlink(missing_ok=True)
-            raise RuntimeError(
-                "pg_dump failed; verify PostgreSQL client tools, privileges, and connection"
+        try:
+            result = subprocess.run(
+                command, capture_output=True, text=True, check=False, env=env,
             )
+            if result.returncode != 0:
+                raise RuntimeError(
+                    "pg_dump failed; verify PostgreSQL client tools, privileges, and connection"
+                )
+            if not temporary.is_file() or temporary.stat().st_size == 0:
+                raise RuntimeError("pg_dump reported success but produced an empty backup")
+            os.replace(temporary, destination)
+        finally:
+            temporary.unlink(missing_ok=True)
         return destination
 
     def close(self):
