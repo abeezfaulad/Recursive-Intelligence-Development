@@ -88,9 +88,8 @@ def gradient_dtype(dtype: DType | str) -> DType:
     return DType.FLOAT64
 
 
-def coerce_scalar(value: object, dtype: DType | str, *, index: int = 0):
-    """Checked scalar conversion: discrete casts never wrap; bool is never numeric."""
-    info = dtype_info(dtype)
+def _coerce_scalar_with_info(value: object, info: DTypeInfo, *, index: int = 0):
+    """Convert using pre-resolved dtype metadata for hot storage-construction loops."""
     if info.kind == "bool":
         if type(value) is not bool:
             raise TypeError(f"bool value at flat index {index} must be bool")
@@ -115,6 +114,11 @@ def coerce_scalar(value: object, dtype: DType | str, *, index: int = 0):
         return struct.unpack("=f", struct.pack("=f", number))[0]
     except OverflowError:
         return math.copysign(math.inf, number)
+
+
+def coerce_scalar(value: object, dtype: DType | str, *, index: int = 0):
+    """Checked scalar conversion: discrete casts never wrap; bool is never numeric."""
+    return _coerce_scalar_with_info(value, dtype_info(dtype), index=index)
 
 
 __all__ = [
