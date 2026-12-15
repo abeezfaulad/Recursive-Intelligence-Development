@@ -876,7 +876,14 @@ def slice_tensor(tensor: Tensor, key) -> Tensor:
             except BaseException:
                 gradient.release()
                 raise
-        record_operation(result, (tensor,), slice_vjp)
+        record_operation(
+            result, (tensor,), slice_vjp,
+            lambda tangents: _Float64Workspace.from_values(
+                tensor.engine, result.numel,
+                (0.0 if tangents[0] is None else tangents[0][source_flat(coordinate)]
+                 for coordinate in _coordinates(normalized_output_shape)),
+            ),
+        )
     return result
 
 
@@ -938,7 +945,14 @@ def gather(tensor: Tensor, indices, axis: int = 0) -> Tensor:
             except BaseException:
                 gradient.release()
                 raise
-        record_operation(result, (tensor,), gather_vjp)
+        record_operation(
+            result, (tensor,), gather_vjp,
+            lambda tangents: _Float64Workspace.from_values(
+                tensor.engine, result.numel,
+                (0.0 if tangents[0] is None else tangents[0][source_flat(coordinate)]
+                 for coordinate in _coordinates(output_shape)),
+            ),
+        )
     return result
 
 
@@ -1051,7 +1065,14 @@ def slice_view(tensor: Tensor, key) -> Tensor:
             except BaseException:
                 gradient.release()
                 raise
-        record_operation(result, (tensor,), slice_view_vjp)
+        record_operation(
+            result, (tensor,), gather_vjp,
+            lambda tangents: _Float64Workspace.from_values(
+                tensor.engine, result.numel,
+                (0.0 if tangents[0] is None else tangents[0][source_flat(coordinate)]
+                 for coordinate in _coordinates(output_shape)),
+            ),
+        )
     return result
 
 
