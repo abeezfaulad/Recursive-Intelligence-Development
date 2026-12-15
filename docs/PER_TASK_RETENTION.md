@@ -62,7 +62,7 @@ finite-sample distribution-free guarantee.
 ## Sequential validation limitation
 
 Per-task retention is deliberately rejected by the sequential commit API for
-now. Its durable SQLite reservation and commit-boundary recomputation currently
+now. Its durable PostgreSQL reservation and commit-boundary recomputation currently
 bind a single aggregate old-task observation vector. Supporting per-task
 sequential guarantees requires persisting task identities, per-task unit
 manifests, task-specific ranges and the full task-to-observation mapping, then
