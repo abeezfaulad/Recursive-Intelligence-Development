@@ -485,6 +485,20 @@ class Tensor:
     def storage_offset(self) -> int:
         return self._storage_offset
 
+    @property
+    def is_contiguous(self) -> bool:
+        """Whether logical row-major iteration matches a contiguous storage span."""
+        if self._numel == 0:
+            return True
+        expected = 1
+        for dimension, stride in zip(
+            reversed(self._shape), reversed(self._strides), strict=True
+        ):
+            if dimension > 1 and stride != expected:
+                return False
+            expected *= dimension
+        return True
+
     def _read_flat(self, index: int) -> float:
         """Read one checked contiguous payload element for RID internal kernels."""
         if type(index) is not int:
