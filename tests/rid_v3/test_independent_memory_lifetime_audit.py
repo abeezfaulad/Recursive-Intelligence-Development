@@ -180,3 +180,30 @@ def test_successful_backward_releases_temporary_scratch_but_retains_gradients():
     assert snapshot["autodiff"] > 0
     assert left.grad.to_flat_list() == [5.0, 7.0]
     assert right.grad.to_flat_list() == [2.0, 3.0]
+
+
+def test_zero_grad_and_weak_gradient_registry_release_autodiff_allocations():
+    engine = TensorEngine(256)
+    variable = engine.tensor([1.0, 2.0], (2,), requires_grad=True)
+    output = multiply(variable, variable)
+    output_ref = weakref.ref(output)
+
+    output.backward()
+    snapshot = engine.memory_snapshot()
+    assert snapshot["autodiff"] > 0
+    assert variable.grad.to_flat_list() == [2.0, 4.0]
+
+    variable.zero_grad()
+    after_zero = engine.memory_snapshot()
+    assert after_zero["autodiff"] < snapshot["autodiff"]
+    assert variable.grad is None
+    assert output.grad is not None
+
+    del output
+    gc.collect()
+
+    assert output_ref() is None
+    after_collection = engine.memory_snapshot()
+    assert after_collection["autodiff"] == 0
+    assert after_collection["pending"] == 0
+    assert after_collection["temporary"] == 0
