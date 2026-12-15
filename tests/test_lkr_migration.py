@@ -337,3 +337,35 @@ def test_migration_rejects_canonical_unit_collisions(tmp_path):
     schema = schema_for_test_key(tmp_path / "colliding-destination")
     with pytest.raises(RuntimeError, match="colliding canonical"):
         migrate_sqlite_to_postgres(source, postgres_test_dsn(), schema=schema)
+
+
+def test_migrated_reserved_round_uses_canonical_unit_keys(tmp_path):
+    source = tmp_path / "legacy-mixed-case-units.sqlite3"
+    _make_source(source)
+    connection = sqlite3.connect(source)
+    connection.execute(
+        "UPDATE sequential_units SET unit_id='Future-Gain-Unit' WHERE unit_id='1'"
+    )
+    connection.execute(
+        "UPDATE sequential_units SET unit_id='Old-Task-Unit' WHERE unit_id='2'"
+    )
+    connection.commit()
+    connection.close()
+
+    schema = schema_for_test_key(tmp_path / "mixed-case-unit-target")
+    register_test_schema(schema)
+    migrate_sqlite_to_postgres(source, postgres_test_dsn(), schema=schema)
+
+    with PostgresKnowledgeStore(postgres_test_dsn(), schema=schema) as target:
+        # Keep original IDs for auditability, but compare replay identity using
+        # the canonical key stored alongside each original ID.
+        assert {item["unit_id"] for item in target.sequential_units} == {
+            "Future-Gain-Unit", "Old-Task-Unit"
+        }
+        assert target._verify_reserved_units(
+            1,
+            [
+                ("Future-Gain-Unit", "future_gain"),
+                ("Old-Task-Unit", "old_task_damage"),
+            ],
+        ) == {"future_gain": 1, "old_task_damage": 1}
