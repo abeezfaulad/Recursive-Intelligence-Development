@@ -1,47 +1,44 @@
 """Portable, bounded binary serialization for RID v3 typed tensors.
 
-Format RIDT v2 (all offsets are from the beginning of the stream):
-  0..3   magic             4 bytes, ASCII "RIDT"
-  4..5   format version    unsigned 16-bit, big-endian (currently 1)
-  6..7   dtype identifier  unsigned 16-bit, big-endian (1=float64, 2=bool,\n                           3=int32, 4=int64, 5=float32)
-  8..9   rank              unsigned 16-bit, big-endian (0..64)
-  10..11 flags/reserved    unsigned 16-bit, big-endian (must be zero)
-  12..19 payload length    unsigned 64-bit, big-endian, bytes
-  20..   dimensions        rank unsigned 64-bit values, big-endian
-  ...    payload           row-major logical values, IEEE-754 binary64,
-                           each encoded little-endian
-
-The payload is canonicalized to logical C/row-major order. Strides, storage
-offsets, device, autograd graph, and requires_grad are intentionally not stored.
-Unknown versions, dtype IDs, flags, malformed lengths, and resource-limit
-violations are rejected. No executable object format or pickle is used.
-
-Future dtype IDs are reserved by the format namespace; only ID 1 is implemented.
+RIDT v2 stores fixed-width scalar payloads in canonical little-endian order.
+RIDT v1 float64 streams remain readable for backwards compatibility.
+The format is data-only: shapes and logical row-major values are stored, while
+strides, storage offsets, device, and autograd state are intentionally omitted.
 """
-
 from __future__ import annotations
 
 import struct
 import sys
 from typing import TYPE_CHECKING
 
-from prototypes.rid_v3.dtype import DType, dtype_info\nfrom prototypes.rid_v3.tensor import MAX_TENSOR_BYTES, MAX_TENSOR_RANK, Tensor
+from prototypes.rid_v3.dtype import DType
+from prototypes.rid_v3.tensor import MAX_TENSOR_BYTES, MAX_TENSOR_RANK, Tensor
 
 if TYPE_CHECKING:
     from prototypes.rid_v3.tensor import TensorEngine
 
-
 MAGIC = b"RIDT"
-FORMAT_VERSION = 1
-DTYPE_FLOAT64 = 1
+LEGACY_FORMAT_VERSION = 1
+FORMAT_VERSION = 2
 HEADER = struct.Struct(">4sHHHHQ")
 U64 = struct.Struct(">Q")
-_DTYPE_STRUCTS = {\n    DType.FLOAT64: struct.Struct("<d"),\n    DType.BOOL: struct.Struct("<?"),\n    DType.INT32: struct.Struct("<i"),\n    DType.INT64: struct.Struct("<q"),\n    DType.FLOAT32: struct.Struct("<f"),\n}\n_DTYPE_IDS = {DType.FLOAT64: 1, DType.BOOL: 2, DType.INT32: 3, DType.INT64: 4, DType.FLOAT32: 5}\n_ID_TO_DTYPE = {value: key for key, value in _DTYPE_IDS.items()}\n_LEGACY_FLOAT64 = struct.Struct("<d")
 
-# The tensor prototype currently supports only float64. Keep the identifier
-# table explicit so future dtypes can be added deliberately and versioned.
-_DTYPE_IDS = {"float64": DTYPE_FLOAT64}
-_ID_TO_DTYPE = {DTYPE_FLOAT64: "float64"}
+_DTYPE_IDS = {
+    DType.FLOAT64: 1,
+    DType.BOOL: 2,
+    DType.INT32: 3,
+    DType.INT64: 4,
+    DType.FLOAT32: 5,
+}
+_ID_TO_DTYPE = {value: key for key, value in _DTYPE_IDS.items()}
+_DTYPE_STRUCTS = {
+    DType.FLOAT64: struct.Struct("<d"),
+    DType.BOOL: struct.Struct("<B"),
+    DType.INT32: struct.Struct("<i"),
+    DType.INT64: struct.Struct("<q"),
+    DType.FLOAT32: struct.Struct("<f"),
+}
+_LEGACY_FLOAT64 = struct.Struct("<d")
 
 MAX_SERIALIZED_RANK = min(MAX_TENSOR_RANK, 64)
 MAX_SERIALIZED_PAYLOAD_BYTES = MAX_TENSOR_BYTES
@@ -75,37 +72,31 @@ def _checked_numel(shape: tuple[int, ...], itemsize: int) -> int:
 
 
 def serialize_tensor(tensor: Tensor) -> bytes:
-    """Encode a Tensor as RIDT v2, independent of host byte order.
-
-    Views are serialized by logical row-major value order, not by exposing
-    their backing storage. Serialization is data-only; autograd state is not
-    persisted.
-    """
+    """Encode a typed Tensor as RIDT v2, independent of host byte order."""
     if not isinstance(tensor, Tensor):
         raise TypeError("tensor must be a RID v3 Tensor")
-    dtype_name = tensor.dtype.value
-    dtype_id = _DTYPE_IDS.get(dtype_name)
-    if dtype_id is None:
-        raise UnsupportedFormatError(f"unsupported tensor dtype: {dtype_name!r}")
-
+    dtype = tensor.dtype
+    dtype_id = _DTYPE_IDS[dtype]
+    element = _DTYPE_STRUCTS[dtype]
     shape = tuple(tensor.shape)
-    count = _checked_numel(shape)
-    payload_length = count * FLOAT64_LE.size
+    count = _checked_numel(shape, element.size)
+    payload_length = count * element.size
     total_length = HEADER.size + 8 * len(shape) + payload_length
     if total_length > MAX_SERIALIZED_BYTES:
         raise SerializationError("serialized tensor exceeds the total size limit")
 
     output = bytearray(total_length)
-    HEADER.pack_into(
-        output, 0, MAGIC, FORMAT_VERSION, dtype_id, len(shape), 0, payload_length
-    )
+    HEADER.pack_into(output, 0, MAGIC, FORMAT_VERSION, dtype_id, len(shape), 0, payload_length)
     offset = HEADER.size
     for dim in shape:
         U64.pack_into(output, offset, dim)
         offset += U64.size
     for index in range(count):
-        FLOAT64_LE.pack_into(output, offset, tensor._read_flat(index))
-        offset += FLOAT64_LE.size
+        value = tensor._read_flat(index)
+        if dtype is DType.BOOL:
+            value = 1 if value else 0
+        element.pack_into(output, offset, value)
+        offset += element.size
     return bytes(output)
 
 
@@ -114,11 +105,7 @@ def deserialize_tensor(
     *,
     engine: TensorEngine | None = None,
 ) -> Tensor:
-    """Decode a bounded RIDT stream into an owning typed Tensor.
-
-    All header fields, dimensions, computed sizes, and exact stream length are
-    validated before Tensor.from_flat performs its payload allocation.
-    """
+    """Decode a bounded RIDT v1 or v2 stream into an owning typed Tensor."""
     if not isinstance(data, (bytes, bytearray, memoryview)):
         raise TypeError("data must be bytes, bytearray, or memoryview")
     try:
@@ -135,10 +122,18 @@ def deserialize_tensor(
     magic, version, dtype_id, rank, flags, payload_length = HEADER.unpack_from(view)
     if magic != MAGIC:
         raise SerializationError("invalid RIDT magic")
-    if version != FORMAT_VERSION:
+    if version not in (LEGACY_FORMAT_VERSION, FORMAT_VERSION):
         raise UnsupportedFormatError(f"unsupported RIDT format version: {version}")
-    if dtype_id not in _ID_TO_DTYPE:
-        raise UnsupportedFormatError(f"unsupported RIDT dtype identifier: {dtype_id}")
+    if version == LEGACY_FORMAT_VERSION:
+        if dtype_id != 1:
+            raise UnsupportedFormatError(f"unsupported RIDT v1 dtype identifier: {dtype_id}")
+        dtype = DType.FLOAT64
+        element = _LEGACY_FLOAT64
+    else:
+        if dtype_id not in _ID_TO_DTYPE:
+            raise UnsupportedFormatError(f"unsupported RIDT dtype identifier: {dtype_id}")
+        dtype = _ID_TO_DTYPE[dtype_id]
+        element = _DTYPE_STRUCTS[dtype]
     if rank > MAX_SERIALIZED_RANK:
         raise SerializationError("tensor rank exceeds the serialization limit")
     if flags != 0:
@@ -148,8 +143,8 @@ def deserialize_tensor(
     if actual_length < dimensions_end:
         raise SerializationError("truncated RIDT dimensions")
     shape = tuple(U64.unpack_from(view, HEADER.size + i * U64.size)[0] for i in range(rank))
-    count = _checked_numel(shape)
-    expected_payload_length = count * FLOAT64_LE.size
+    count = _checked_numel(shape, element.size)
+    expected_payload_length = count * element.size
     if payload_length != expected_payload_length:
         raise SerializationError("payload length does not match the declared shape")
     expected_total_length = dimensions_end + expected_payload_length
@@ -161,8 +156,14 @@ def deserialize_tensor(
         raise SerializationError("unexpected trailing bytes after RIDT payload")
 
     payload = view[dimensions_end:expected_total_length]
-    values = (item[0] for item in struct.iter_unpack("<d", payload))
+    if dtype is DType.BOOL:
+        raw = bytes(payload)
+        if any(value not in (0, 1) for value in raw):
+            raise SerializationError("bool payload bytes must be canonical 0 or 1")
+        values = (bool(value) for value in raw)
+    else:
+        values = (item[0] for item in struct.iter_unpack(element.format, payload))
     try:
-        return Tensor.from_flat(values, shape, engine=engine)
+        return Tensor.from_flat(values, shape, engine=engine, dtype=dtype)
     except (MemoryError, OverflowError, ValueError, TypeError) as exc:
         raise SerializationError(f"RIDT tensor allocation or payload rejected: {exc}") from exc
