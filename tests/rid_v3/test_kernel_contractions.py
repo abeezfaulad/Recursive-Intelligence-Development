@@ -3,8 +3,8 @@ import pytest
 from builtins import sum as py_sum
 
 from prototypes.rid_v3.dtype import DType
-from prototypes.rid_v3.kernels import execute_dot, execute_matmul, execute_reduce_sum
-from prototypes.rid_v3.ops import dot, matmul, mean, permute_view, slice_view, sum as rid_sum
+from prototypes.rid_v3.kernels import execute_contract, execute_dot, execute_matmul, execute_reduce_sum
+from prototypes.rid_v3.ops import dot, matmul, mean, permute_view, slice_view, sum as rid_sum\nfrom prototypes.rid_v3.linalg import matmul as batched_matmul
 from prototypes.rid_v3.tensor import Tensor
 
 
@@ -89,3 +89,16 @@ def test_dot_and_matmul_keep_autograd_primal_and_gradients():
     matmul(left, right).sum().backward()
     assert left.grad.to_flat_list() == [11.0, 15.0, 11.0, 15.0]
     assert right.grad.to_flat_list() == [4.0, 4.0, 6.0, 6.0]
+
+
+def test_batched_matmul_uses_generic_contraction_kernel_with_batch_broadcast():
+    left = tensor([1, 2, 3, 4, 5, 6, 7, 8], (2, 2, 2), DType.INT32)
+    right = tensor([2, 0, 0, 3], (2, 2), DType.INT32)
+    result = batched_matmul(left, right)
+    assert result.shape == (2, 2, 2)
+    assert result.to_flat_list() == [2, 6, 6, 12, 10, 18, 14, 24]
+
+    # Explicit generic backend contract: each group is one output contraction.
+    a = tensor([1, 2, 3], (3,), DType.INT32)
+    b = tensor([4, 5, 6], (3,), DType.INT32)
+    assert list(execute_contract(a, b, (((0, 0), (1, 1)), ((2, 2),)))) == [14, 18]
