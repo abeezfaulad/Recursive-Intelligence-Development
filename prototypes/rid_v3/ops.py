@@ -83,9 +83,9 @@ def _binary(
     engine = _same_engine(left, right)
     output_shape = _broadcast_shape(left.shape, right.shape)
     if left.shape != output_shape:
-        left = broadcast_to(left, output_shape)
+        left = broadcast_to_view(left, output_shape)
     if right.shape != output_shape:
-        right = broadcast_to(right, output_shape)
+        right = broadcast_to_view(right, output_shape)
     result = Tensor.from_flat(
         (
             function(left._read_flat(index), right._read_flat(index))
