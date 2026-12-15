@@ -20,6 +20,7 @@ if TYPE_CHECKING:
 MAGIC = b"RIDT"
 LEGACY_FORMAT_VERSION = 1
 FORMAT_VERSION = 2
+DTYPE_FLOAT64 = 1
 HEADER = struct.Struct(">4sHHHHQ")
 U64 = struct.Struct(">Q")
 
