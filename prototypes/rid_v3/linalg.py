@@ -8,7 +8,8 @@ from __future__ import annotations
 
 from itertools import product
 
-from prototypes.rid_v3.autograd import record_operation\nfrom prototypes.rid_v3.kernels import execute_contract
+from prototypes.rid_v3.autograd import record_operation
+from prototypes.rid_v3.kernels import execute_contract
 from prototypes.rid_v3.dtype import accumulation_dtype, promote_types
 from prototypes.rid_v3.tensor import Tensor, _Float64Workspace, _element_count
 
@@ -95,7 +96,8 @@ def matmul(left: Tensor, right: Tensor) -> Tensor:
       (...,M,K) @ (K,)  -> (...,M)
       (...,M,K) @ (...,K,N) -> broadcast(...),M,N
 
-    Accumulation follows RID dtype promotion and checked result conversion.\n    The contraction dimension K must match. Batch dimensions follow NumPy
+    Accumulation follows RID dtype promotion and checked result conversion.
+    The contraction dimension K must match. Batch dimensions follow NumPy
     broadcasting. Scalar operands are rejected. Zero-sized batch, row, column,
     and contraction dimensions are supported. Reads honor arbitrary Tensor
     strides, including negative-stride and non-contiguous views.
