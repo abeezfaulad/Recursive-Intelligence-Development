@@ -79,7 +79,8 @@ def test_public_add_dtype_promotion_is_complete_and_order_independent(
 def test_public_sum_uses_widened_accumulation_dtype(dtype, values, expected):
     result = sum(Tensor.from_flat(values, (len(values),), dtype=dtype))
 
-    assert result.dtype is DType.FLOAT64 if dtype in (DType.FLOAT32, DType.FLOAT64) else result.dtype is DType.INT64
+    expected_dtype = DType.FLOAT64 if dtype in (DType.FLOAT32, DType.FLOAT64) else DType.INT64
+    assert result.dtype is expected_dtype
     assert result.item() == expected
 
 
