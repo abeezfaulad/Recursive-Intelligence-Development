@@ -441,6 +441,12 @@ def jvp(
                     for parent in reversed(node.parents):
                         if parent not in visited:
                             stack.append((parent, False))
+            with _REGISTRY_LOCK:
+                for primal in primals:
+                    if primal not in visited:
+                        raise ValueError("every primal must be an ancestor of the JVP output")
+                    if _NODES.get(primal) is not None:
+                        raise ValueError("JVP primals must be graph leaves, not intermediate results")
             for current in order:
                 with _REGISTRY_LOCK:
                     node = _NODES.get(current)
