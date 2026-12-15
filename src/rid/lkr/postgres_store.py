@@ -892,7 +892,7 @@ class PostgresKnowledgeStore:
         actual = {
             (row[0], row[1])
             for row in self._db.execute(
-                "SELECT unit_id,role FROM sequential_units WHERE round_index=%s",
+                "SELECT unit_key,role FROM sequential_units WHERE round_index=%s",
                 (round_index,),
             )
         }
