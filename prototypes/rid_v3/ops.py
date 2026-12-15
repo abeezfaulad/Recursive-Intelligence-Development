@@ -10,7 +10,9 @@ import math
 
 from prototypes.rid_v3.autograd import record_operation
 from prototypes.rid_v3.dtype import DType, accumulation_dtype, promote_types
-from prototypes.rid_v3.kernels import (\n    execute_binary, execute_dot, execute_matmul, execute_reduce_sum, execute_unary,\n)
+from prototypes.rid_v3.kernels import (
+    execute_binary, execute_dot, execute_matmul, execute_reduce_sum, execute_unary,
+)
 from prototypes.rid_v3.tensor import (
     Tensor, TensorEngine, _Float64Workspace, _element_count, _normalize_shape,
 )
