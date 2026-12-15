@@ -1,5 +1,6 @@
 """Independent RIDT serialization conformance for the typed tensor API."""
 
+import math
 import struct
 
 import pytest
@@ -35,7 +36,7 @@ def test_ridt_v2_round_trip_preserves_all_scalar_dtypes(dtype, values):
     actual = restored.to_flat_list()
     if dtype in (DType.FLOAT32, DType.FLOAT64):
         assert actual[0] == 0.0
-        assert struct.unpack("=d", struct.pack("=d", actual[0]))[0] == 0.0
+        assert math.copysign(1.0, actual[0]) == -1.0
         assert actual[1:] == values[1:]
     else:
         assert actual == values
