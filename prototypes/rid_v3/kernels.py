@@ -95,10 +95,20 @@ class ReferenceCPUBackend:
         def values():
             for group in index_groups:
                 total = zero
-                for index in group:
-                    if type(index) is not int or index < 0 or index >= tensor.numel:
-                        raise IndexError(f"reduction kernel index {index!r} is out of range")
-                    total += tensor._read_flat(index)
+                if isinstance(group, range) and group.step == 1 and tensor.is_contiguous:
+                    if group.start < 0 or group.stop > tensor.numel:
+                        raise IndexError("reduction kernel range is out of bounds")
+                    storage_values = tensor._allocation.storage._values
+                    start = tensor.storage_offset + group.start
+                    stop = tensor.storage_offset + group.stop
+                    for storage_index in range(start, stop):
+                        value = storage_values[storage_index]
+                        total += bool(value) if tensor.dtype is DType.BOOL else value
+                else:
+                    for index in group:
+                        if type(index) is not int or index < 0 or index >= tensor.numel:
+                            raise IndexError(f"reduction kernel index {index!r} is out of range")
+                        total += tensor._read_flat(index)
                 yield total
         return values()
 
@@ -131,6 +141,14 @@ class ReferenceCPUBackend:
         self._validate_tensor(right)
         if left.rank != 1 or right.rank != 1 or left.shape != right.shape:
             raise ValueError("dot kernel requires equal-length rank-one tensors")
+        if left.is_contiguous and right.is_contiguous:
+            left_values = self._contiguous_values(left)
+            right_values = self._contiguous_values(right)
+            accumulator = accumulation_dtype(promote_types(left.dtype, right.dtype))
+            total: Scalar = 0.0 if accumulator is DType.FLOAT64 else 0
+            for a, b in zip(left_values, right_values, strict=True):
+                total += a * b
+            return total
         return next(self.contract(left, right, (
             ((index, index) for index in range(left.numel)),
         )))
