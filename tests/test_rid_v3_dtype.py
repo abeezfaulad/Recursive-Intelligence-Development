@@ -135,7 +135,9 @@ def test_float32_and_int64_payload_accounting():
     from prototypes.rid_v3.tensor import Tensor, TensorEngine
 
     engine = TensorEngine(64)
-    Tensor.from_flat([0.5, 1.5], (2,), dtype=DType.FLOAT32, engine=engine)
+    floats = Tensor.from_flat([0.5, 1.5], (2,), dtype=DType.FLOAT32, engine=engine)
+    assert floats.dtype is DType.FLOAT32
     assert engine.memory_snapshot()["persistent"] == 8
-    Tensor.from_flat([1, 2], (2,), dtype=DType.INT64, engine=engine)
+    integers = Tensor.from_flat([1, 2], (2,), dtype=DType.INT64, engine=engine)
+    assert integers.dtype is DType.INT64
     assert engine.memory_snapshot()["persistent"] == 24
