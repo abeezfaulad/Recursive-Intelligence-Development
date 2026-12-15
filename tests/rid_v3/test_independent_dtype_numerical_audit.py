@@ -90,3 +90,17 @@ def test_nan_and_infinity_survive_dtype_storage_round_trip(dtype):
     assert restored[2] == -math.inf
     assert restored[3] == 0.0
     assert math.copysign(1.0, restored[3]) == -1.0
+
+def test_independent_audit_uses_the_same_objects_as_public_tensor_facade():
+    from prototypes.rid_v3 import (
+        DType as PublicDType,
+        Tensor as PublicTensor,
+        add as public_add,
+    )
+
+    from prototypes.rid_v3.ops import add as module_add
+    from prototypes.rid_v3.tensor import Tensor as ModuleTensor
+
+    assert PublicDType is DType
+    assert PublicTensor is Tensor is ModuleTensor
+    assert public_add is add is module_add
