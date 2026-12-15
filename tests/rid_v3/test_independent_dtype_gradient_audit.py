@@ -43,9 +43,9 @@ def test_float32_binary_result_is_rounded_to_binary32():
 
     result = add(left, right)
 
-    expected = struct.unpack("=f", struct.pack("=f", left.item() + right.item()))[0]
+    expected = struct.unpack("=f", struct.pack("=f", left.to_flat_list()[0] + right.to_flat_list()[0]))[0]
     assert result.dtype is DType.FLOAT32
-    assert result.item() == expected
+    assert result.to_flat_list()[0] == expected
 
 
 def test_float32_reduction_accumulates_in_float64():
