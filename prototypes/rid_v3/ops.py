@@ -696,3 +696,85 @@ def sqrt(tensor: Tensor) -> Tensor:
             raise ValueError("sqrt derivative is undefined at zero")
         return 0.5 / result
     return _unary(tensor, "sqrt", square_root, square_root_derivative)
+
+
+def slice_tensor(tensor: Tensor, key) -> Tensor:
+    """Materialize basic integer/slice indexing; negative steps are copy-only.
+
+    Exactly one ellipsis is accepted. New-axis indexing and advanced indexing
+    are intentionally handled by separate operations rather than guessed.
+    """
+    _require_tensor(tensor, "tensor")
+    if not isinstance(key, tuple):
+        key = (key,)
+    if sum(item is Ellipsis for item in key) > 1:
+        raise IndexError("an index can only have one ellipsis")
+    if any(item is None for item in key):
+        raise IndexError("new-axis indexing is not supported; use unsqueeze")
+    consuming = len(key) - (1 if Ellipsis in key else 0)
+    if consuming > tensor.rank:
+        raise IndexError("too many indices for tensor")
+    if Ellipsis in key:
+        position = key.index(Ellipsis)
+        fill = tensor.rank - consuming
+        key = key[:position] + (slice(None),) * fill + key[position + 1:]
+    else:
+        key = key + (slice(None),) * (tensor.rank - len(key))
+
+    selectors = []
+    output_shape = []
+    for axis, (selector, dimension) in enumerate(zip(key, tensor.shape, strict=True)):
+        if type(selector) is int:
+            normalized = selector + dimension if selector < 0 else selector
+            if normalized < 0 or normalized >= dimension:
+                raise IndexError(
+                    f"index {selector} is out of bounds for axis {axis} with size {dimension}"
+                )
+            selectors.append(normalized)
+        elif isinstance(selector, slice):
+            try:
+                selected = tuple(range(*selector.indices(dimension)))
+            except (TypeError, ValueError) as exc:
+                raise TypeError(f"invalid slice for axis {axis}") from exc
+            selectors.append(selected)
+            output_shape.append(len(selected))
+        else:
+            raise IndexError("basic indexing accepts only integers, slices, and one ellipsis")
+
+    normalized_output_shape = tuple(output_shape)
+    _element_count(normalized_output_shape)
+
+    def source_flat(output_coordinate):
+        source_coordinate = []
+        output_axis = 0
+        for selector in selectors:
+            if isinstance(selector, int):
+                source_coordinate.append(selector)
+            else:
+                source_coordinate.append(selector[output_coordinate[output_axis]])
+                output_axis += 1
+        return _flat_index(tuple(source_coordinate), tensor.shape)
+
+    result = Tensor.from_flat(
+        (
+            tensor._read_flat(source_flat(coordinate))
+            for coordinate in _coordinates(normalized_output_shape)
+        ),
+        normalized_output_shape,
+        requires_grad=tensor.requires_grad,
+        engine=tensor.engine,
+    )
+    if result.requires_grad:
+        def slice_vjp(upstream):
+            gradient = _Float64Workspace.zeros(tensor.engine, tensor.numel)
+            try:
+                for coordinate, value in zip(
+                    _coordinates(normalized_output_shape), upstream, strict=True
+                ):
+                    gradient[source_flat(coordinate)] += value
+                return (gradient,)
+            except BaseException:
+                gradient.release()
+                raise
+        record_operation(result, (tensor,), slice_vjp)
+    return result
