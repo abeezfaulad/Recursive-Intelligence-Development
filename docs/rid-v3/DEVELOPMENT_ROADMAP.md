@@ -478,7 +478,7 @@ This entry supersedes the older Phase 1–4 capability snapshot in Section 14 fo
 
 ### Exact test evidence
 
-For test commit `6970a3da91d217e4a301175360f2a90519c6bba2c9fcf48ec7e8dfedeadd7fd3`, the four core compatibility jobs passed with **1,205 passed, 11 skipped** on each of Python 3.10, 3.11, 3.12, and 3.13. RID Benchmark and Tests and Standard-library storage comparison also passed. At the time this entry was written, package build/isolated-install and optional GCN/GAT smoke jobs were still running; do not report them as passed until their exact run results are inspected.
+For test commit `610750a47ed77e44337a766cb6dd3c5ec656c35a5ef8b581c5c76619dc0dda2a`, the four core compatibility jobs passed with **1,207 passed, 11 skipped** on each of Python 3.10, 3.11, 3.12, and 3.13. RID Benchmark and Tests, Standard-library storage comparison, package build (including isolated wheel installation and CPU GNN-extra installation), and optional GCN/GAT smoke all passed on that same test commit. The latest PR head after documentation-only follow-ups is `bb0275439f03a5d8c9f7da82467d7c87499054b7e26d3529001fc4ed8124f004`; no runtime implementation changed after the tested code head.
 
 Documentation and implementation comments were reconciled: the operations module no longer describes broadcasting and views as unsupported, and the mathematical contract now distinguishes supported read-only views/broadcasting from unsupported writable aliases and mutation.
 
