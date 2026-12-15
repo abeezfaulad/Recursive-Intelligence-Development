@@ -461,3 +461,29 @@ The current implementation covers:
 The public prototype entry point is `prototypes.rid_v3.autograd.jvp(output, primals, tangents)`. It returns a new tangent tensor and leaves reverse-mode gradients and graph lifecycle unchanged. The current graph recorder still records differentiable operation graphs through `requires_grad=True`; JVP primals must be graph leaves and ancestors of the requested output. Tangent tensors cannot require gradients because higher-order AD remains unsupported.
 
 Verification includes analytic chain-rule fixtures, directional finite-difference checks for smooth elementwise and linear-algebra cases, and shape/index/view propagation tests. An initial CI run found a weak-reference retention regression caused by a JVP callback retaining its output; the callback captures were corrected. That earlier run had two memory-budget failures and is not a passing result. The latest exact-head CI must complete successfully before this follow-up can be considered verified. This does not close Phase 4 or authorize NN/transformer work.
+
+
+## 16. JVP–VJP verification and stress-test follow-up — 2026-12-15
+
+This entry supersedes the older Phase 1–4 capability snapshot in Section 14 for the tensor-shape/JVP work on PR #246. It does not claim that the full RID v3 phases are closed.
+
+### Added verification
+
+- A direct JVP–VJP adjoint-identity matrix now covers 27 operation cases: elementwise arithmetic (including broadcasted operands), negate, exp/log/sqrt, full and axis sum/mean, dot, rectangular matmul, copy, reshape/flatten/permute/transpose/squeeze/unsqueeze, materialized broadcast, basic slicing, repeated-index gather, and read-only permutation/slice/broadcast views.
+- Deterministic randomized adjoint checks cover 24 broadcast cases, 20 composed view/indexing cases, and 24 reduction cases for each of sum and mean.
+- Empty-dimension sum and zero-sized broadcast paths have explicit JVP/VJP checks.
+- Graph lifecycle tests verify JVP leaves retained graphs reusable and rejects graph state after release.
+- A constrained-budget failure test verifies JVP temporary workspaces are released when result-tensor allocation fails.
+- A same-engine concurrency test interleaves JVP and retained backward calls across eight workers and checks gradient accumulation and memory accounting.
+
+### Exact test evidence
+
+For test commit `6970a3da91d217e4a301175360f2a90519c6bba2c9fcf48ec7e8dfedeadd7fd3`, the four core compatibility jobs passed with **1,205 passed, 11 skipped** on each of Python 3.10, 3.11, 3.12, and 3.13. RID Benchmark and Tests and Standard-library storage comparison also passed. At the time this entry was written, package build/isolated-install and optional GCN/GAT smoke jobs were still running; do not report them as passed until their exact run results are inspected.
+
+Documentation and implementation comments were reconciled: the operations module no longer describes broadcasting and views as unsupported, and the mathematical contract now distinguishes supported read-only views/broadcasting from unsupported writable aliases and mutation.
+
+### Review status and remaining boundaries
+
+The GitHub PR #246 review, inline-comment, and issue-comment endpoints returned no submitted reviews or comments at this audit. There are therefore no external reviewer findings to close yet. The internal documentation inconsistencies identified during this pass have been corrected. Independent review remains outstanding.
+
+This verification is not a proof of derivative correctness and does not close Phase 4. Unsupported capabilities remain: higher-order differentiation, custom derivative registration, sparse gradients, writable views, in-place mutation, arbitrary advanced indexing, boolean/comparison dtype, batch matmul, convolution, normalization, fused kernels, and non-CPU device backends. JVP continues to require a recorded graph with graph-leaf primals; tangents cannot require gradients.
