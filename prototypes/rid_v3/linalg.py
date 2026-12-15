@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from itertools import product
 
-from prototypes.rid_v3.autograd import record_operation
+from prototypes.rid_v3.autograd import record_operation\nfrom prototypes.rid_v3.kernels import execute_contract
 from prototypes.rid_v3.dtype import accumulation_dtype, promote_types
 from prototypes.rid_v3.tensor import Tensor, _Float64Workspace, _element_count
 
@@ -118,11 +118,20 @@ def matmul(left: Tensor, right: Tensor) -> Tensor:
             )
         return total
 
-    def output_values():
+    def contraction_groups():
         for bc in _coords(batch):
             for row in range(m if not lv else 1):
                 for col in range(n if not rv else 1):
-                    yield product_at(bc, row, col)
+                    yield (
+                        (
+                            _flat(_operand_coords(bc, row, inner, lv, left.shape, ls, True), left.shape),
+                            _flat(_operand_coords(bc, inner, col, rv, right.shape, rs, False), right.shape),
+                        )
+                        for inner in range(k)
+                    )
+
+    def output_values():
+        yield from execute_contract(left, right, contraction_groups())
 
     requires_grad = left.requires_grad or right.requires_grad
     result = Tensor.from_flat(
