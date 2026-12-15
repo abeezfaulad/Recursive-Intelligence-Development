@@ -199,10 +199,10 @@ def _read_snapshot(source: Path, *, max_state_bytes: int | None) -> dict[str, An
         else:
             units = []
 
-        # Protocol-v1 rounds freeze a two-role sampling manifest. Reject
-        # missing, duplicated, or unexpected roles rather than importing an
-        # incomplete replay ledger. Protocol-v0 remains compatible with
-        # genuinely older schemas and does not require this manifest.
+        # Protocol-v1 rounds freeze a two-role sampling manifest. Require at least
+        # one unit for each role, while allowing multiple independent units
+        # per role. Protocol-v0 remains compatible with genuinely older
+        # schemas and does not require this manifest.
         units_by_round: dict[int, list[str]] = {}
         for _raw, _key, round_index, role in units:
             units_by_round.setdefault(round_index, []).append(role)
