@@ -71,13 +71,15 @@ class _LockedWeakKeyDictionary(Generic[_Key, _Value]):
 
     def __len__(self) -> int:
         with self._lock:
-            return sum(key_ref() is not None for key_ref in self._data)
+            snapshot = self._data.copy()
+            return sum(key_ref() is not None for key_ref in snapshot)
 
     def items(self):
         with self._lock:
+            snapshot = self._data.copy()
             return [
                 (key, value)
-                for key_ref, value in self._data.items()
+                for key_ref, value in snapshot.items()
                 if (key := key_ref()) is not None
             ]
 
@@ -90,7 +92,8 @@ class _LockedWeakKeyDictionary(Generic[_Key, _Value]):
     def copy(self):
         clone = type(self)(self._lock)
         with self._lock:
-            for key_ref, value in self._data.items():
+            snapshot = self._data.copy()
+            for key_ref, value in snapshot.items():
                 key = key_ref()
                 if key is not None:
                     clone[key] = value
