@@ -219,6 +219,47 @@ def test_migration_accepts_legacy_sequential_schema_without_new_columns(tmp_path
         assert protocol_version == 0
 
 
+
+
+def test_migration_reads_committed_sqlite_wal_snapshot_without_mutating_source(tmp_path):
+    source = tmp_path / "legacy-wal.sqlite3"
+    _make_source(source)
+    writer = sqlite3.connect(source)
+    try:
+        assert writer.execute("PRAGMA journal_mode=WAL").fetchone()[0].lower() == "wal"
+        state = '{"knowledge":{"depth":3}}'
+        writer.execute(
+            "INSERT INTO versions VALUES(2,1,'wal-commit',?,?)",
+            (state, _digest(state)),
+        )
+        writer.execute(
+            "UPDATE metadata SET value='2' WHERE key='current_version'"
+        )
+        writer.commit()
+
+        main_file_before = hashlib.sha256(source.read_bytes()).hexdigest()
+        schema = schema_for_test_key(tmp_path / "wal-migration-target")
+        register_test_schema(schema)
+        result = migrate_sqlite_to_postgres(
+            source, postgres_test_dsn(), schema=schema
+        )
+
+        assert result["versions"] == 3
+        assert result["current_version"] == 2
+        assert hashlib.sha256(source.read_bytes()).hexdigest() == main_file_before
+        assert writer.execute(
+            "SELECT value FROM metadata WHERE key='current_version'"
+        ).fetchone()[0] == "2"
+
+        with PostgresKnowledgeStore(postgres_test_dsn(), schema=schema) as target:
+            assert target.current.version == 2
+            assert target.current.state == {"knowledge": {"depth": 3}}
+            assert [item.version for item in target.history] == [0, 1, 2]
+            assert target.verify_integrity()
+    finally:
+        writer.close()
+
+
 def test_migration_rejects_nonempty_target_without_overwriting_it(tmp_path):
     source = tmp_path / "legacy-nonempty-target.sqlite3"
     _make_source(source)
