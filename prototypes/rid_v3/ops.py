@@ -840,3 +840,156 @@ def gather(tensor: Tensor, indices, axis: int = 0) -> Tensor:
                 raise
         record_operation(result, (tensor,), gather_vjp)
     return result
+
+
+def permute_view(tensor: Tensor, dims) -> Tensor:
+    """Return a read-only strided alias; the allocation owner is retained."""
+    _require_tensor(tensor, "tensor")
+    if isinstance(dims, (str, bytes)):
+        raise TypeError("dims must be an iterable of integer axes")
+    try:
+        permutation = tuple(dims)
+    except TypeError as exc:
+        raise TypeError("dims must be an iterable of integer axes") from exc
+    if len(permutation) != tensor.rank:
+        raise ValueError("permutation rank must match tensor rank")
+    if any(type(axis) is not int for axis in permutation):
+        raise TypeError("permutation axes must be integers, not booleans")
+    if sorted(permutation) != list(range(tensor.rank)):
+        raise ValueError("dims must contain each tensor axis exactly once")
+    result = Tensor._from_view(
+        tensor,
+        tuple(tensor.shape[axis] for axis in permutation),
+        tuple(tensor.strides[axis] for axis in permutation),
+        tensor.storage_offset,
+    )
+    if result.requires_grad:
+        inverse = tuple(permutation.index(axis) for axis in range(tensor.rank))
+        record_operation(
+            result,
+            (tensor,),
+            lambda upstream: (
+                _Float64Workspace.from_values(
+                    tensor.engine,
+                    tensor.numel,
+                    _permuted_flat_values(upstream, result.shape, inverse),
+                ),
+            ),
+        )
+    return result
+
+
+def slice_view(tensor: Tensor, key) -> Tensor:
+    """Return a read-only basic slice view with checked signed-stride reachability."""
+    _require_tensor(tensor, "tensor")
+    if not isinstance(key, tuple):
+        key = (key,)
+    if key.count(Ellipsis) > 1:
+        raise IndexError("an index can only have one ellipsis")
+    if any(item is None for item in key):
+        raise IndexError("new-axis indexing is not supported; use unsqueeze")
+    consuming = len(key) - (1 if Ellipsis in key else 0)
+    if consuming > tensor.rank:
+        raise IndexError("too many indices for tensor")
+    if Ellipsis in key:
+        position = key.index(Ellipsis)
+        key = key[:position] + (slice(None),) * (tensor.rank - consuming) + key[position + 1:]
+    else:
+        key = key + (slice(None),) * (tensor.rank - len(key))
+
+    shape = []
+    strides = []
+    offset = tensor.storage_offset
+    selectors = []
+    for axis, (selector, dimension, stride) in enumerate(
+        zip(key, tensor.shape, tensor.strides, strict=True)
+    ):
+        if type(selector) is int:
+            normalized = selector + dimension if selector < 0 else selector
+            if normalized < 0 or normalized >= dimension:
+                raise IndexError(
+                    f"index {selector} is out of bounds for axis {axis} with size {dimension}"
+                )
+            offset += normalized * stride
+            selectors.append(normalized)
+        elif isinstance(selector, slice):
+            start, stop, step = selector.indices(dimension)
+            selected_length = len(range(start, stop, step))
+            offset += start * stride
+            shape.append(selected_length)
+            strides.append(stride * step)
+            selectors.append(tuple(range(start, stop, step)))
+        else:
+            raise IndexError("basic indexing accepts only integers, slices, and one ellipsis")
+
+    output_shape = tuple(shape)
+    if _element_count(output_shape) == 0:
+        storage_size = len(tensor._allocation.storage)
+        offset = min(max(offset, 0), storage_size)
+    result = Tensor._from_view(tensor, output_shape, tuple(strides), offset)
+
+    def source_flat(output_coordinate):
+        source_coordinate = []
+        output_axis = 0
+        for selector in selectors:
+            if type(selector) is int:
+                source_coordinate.append(selector)
+            else:
+                source_coordinate.append(selector[output_coordinate[output_axis]])
+                output_axis += 1
+        return _flat_index(tuple(source_coordinate), tensor.shape)
+
+    if result.requires_grad:
+        def slice_view_vjp(upstream):
+            gradient = _Float64Workspace.zeros(tensor.engine, tensor.numel)
+            try:
+                for coordinate, value in zip(
+                    _coordinates(output_shape), upstream, strict=True
+                ):
+                    gradient[source_flat(coordinate)] += value
+                return (gradient,)
+            except BaseException:
+                gradient.release()
+                raise
+        record_operation(result, (tensor,), slice_view_vjp)
+    return result
+
+
+def broadcast_to_view(tensor: Tensor, shape) -> Tensor:
+    """Return a read-only zero-stride broadcast alias with owner-span validation."""
+    _require_tensor(tensor, "tensor")
+    output_shape = _normalize_shape(shape)
+    if len(output_shape) < tensor.rank:
+        raise ValueError("broadcast target rank cannot be smaller than input rank")
+    padded_shape = (1,) * (len(output_shape) - tensor.rank) + tensor.shape
+    padded_strides = (0,) * (len(output_shape) - tensor.rank) + tensor.strides
+    output_strides = []
+    for axis, (source, target, stride) in enumerate(
+        zip(padded_shape, output_shape, padded_strides, strict=True)
+    ):
+        if source != target and source != 1:
+            raise ValueError(
+                f"cannot broadcast input shape {tensor.shape} to {output_shape}: "
+                f"axis {axis} has size {source}, target {target}"
+            )
+        output_strides.append(0 if source == 1 and target != 1 else stride)
+    result = Tensor._from_view(
+        tensor, output_shape, tuple(output_strides), tensor.storage_offset
+    )
+    if result.requires_grad:
+        def broadcast_view_vjp(upstream):
+            gradient = _Float64Workspace.zeros(tensor.engine, tensor.numel)
+            try:
+                padded = (1,) * (len(output_shape) - tensor.rank) + tensor.shape
+                for coordinate, value in zip(_coordinates(output_shape), upstream, strict=True):
+                    source_coordinate = tuple(
+                        0 if dimension == 1 else item
+                        for dimension, item in zip(padded, coordinate, strict=True)
+                    )
+                    gradient[_flat_index(source_coordinate[len(padded) - tensor.rank:], tensor.shape)] += value
+                return (gradient,)
+            except BaseException:
+                gradient.release()
+                raise
+        record_operation(result, (tensor,), broadcast_view_vjp)
+    return result
