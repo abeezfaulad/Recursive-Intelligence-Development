@@ -48,9 +48,9 @@ def test_batched_broadcasting_and_zero_dimensions():
 def test_vector_promotions_and_invalid_shapes():
     assert matmul(t([1, 2], (2,)), t([3, 4], (2,))).shape == ()
     with pytest.raises(ValueError):
-        matmul(t([1], (1,)), t([1], (1, 1)))
+        matmul(t([1, 2], (2,)), t([1], (1, 1)))
     with pytest.raises(ValueError):
-        matmul(t([1], (1,)), t([1], (1,)))
+        matmul(t([1], (1,)), t([1, 2], (2,)))
     with pytest.raises(ValueError):
         matmul(t([1], (1,)), t([1], ()))
 
@@ -82,7 +82,7 @@ def test_forward_mode_matches_directional_formula():
     out = matmul(a, b)
     da, db = t([1, 0, 0, 1], (2, 2)), t([0, 1, 1, 0], (2, 2))
     tangent = jvp(out, (a, b), (da, db))
-    assert tangent.to_flat_list() == [8.0, 10.0, 12.0, 14.0]
+    assert tangent.to_flat_list() == [7.0, 7.0, 11.0, 11.0]
 
 
 def test_broadcast_gradient_reduction():
