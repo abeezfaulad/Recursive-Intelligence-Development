@@ -92,7 +92,6 @@ class PostgresKnowledgeStore:
 
         try:
             import psycopg
-            from psycopg.conninfo import make_conninfo
         except ImportError as exc:
             raise ImportError(
                 "PostgreSQL storage requires the optional dependency; "
@@ -104,15 +103,18 @@ class PostgresKnowledgeStore:
         self.max_state_bytes = max_state_bytes
         self._db = None
         try:
-            if schema is not None:
-                with psycopg.connect(conninfo, autocommit=True) as admin:
-                    admin.execute(f'CREATE SCHEMA IF NOT EXISTS "{schema}"')
-                conninfo = make_conninfo(conninfo, options=f"-c search_path={schema}")
+            # Acquire the session advisory lock before opening the repeatable-
+            # read schema transaction. A transaction-scoped lock acquired as
+            # the first SELECT would pin its snapshot before waiting, allowing
+            # a second initializer to wake with stale catalog visibility.
             self.conninfo = conninfo
             self._db = psycopg.connect(conninfo, autocommit=True)
+            self._db.execute("SELECT pg_advisory_lock(%s)", (self._SCHEMA_LOCK_ID,))
+            if schema is not None:
+                self._db.execute(f'CREATE SCHEMA IF NOT EXISTS "{schema}"')
+                self._db.execute(f'SET search_path TO "{schema}"')
             with self._db.transaction():
                 self._db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
-                self._db.execute("SELECT pg_advisory_xact_lock(%s)", (self._SCHEMA_LOCK_ID,))
                 for statement in (
                     """CREATE TABLE IF NOT EXISTS versions(
                         version BIGINT PRIMARY KEY CHECK(version >= 0),
@@ -187,6 +189,9 @@ class PostgresKnowledgeStore:
 
                 if count > 0 or initial_state is not None:
                     self.verify_integrity()
+            self._db.execute(
+                "SELECT pg_advisory_unlock(%s)", (self._SCHEMA_LOCK_ID,)
+            )
         except BaseException:
             if self._db is not None:
                 try:

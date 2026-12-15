@@ -88,7 +88,8 @@ def test_sequential_round_commits_state_and_validation_ledger_atomically(tmp_pat
 
 
 def test_concurrent_alpha_allocations_share_one_immutable_family_alpha(tmp_path):
-    with PostgresTestStore(tmp_path / "alpha-family-race", {}) as store:
+    key = tmp_path / "alpha-family-race"
+    with PostgresTestStore(key, {}) as setup_store:
         evaluator_digest = hashlib.sha256(b"alpha-race-evaluator").hexdigest()
         engine_config_digest = hashlib.sha256(b"alpha-race-engine").hexdigest()
         decision_config = _decision_config()
@@ -96,7 +97,7 @@ def test_concurrent_alpha_allocations_share_one_immutable_family_alpha(tmp_path)
         for index in range(2):
             candidate = Candidate(f"alpha-race-{index}", "reserve alpha family")
             rounds.append(
-                store.reserve_sequential_round(
+                setup_store.reserve_sequential_round(
                     candidate_digest=RIDFramework._candidate_digest(candidate),
                     evaluator_digest=evaluator_digest,
                     engine_config_digest=engine_config_digest,
@@ -110,23 +111,28 @@ def test_concurrent_alpha_allocations_share_one_immutable_family_alpha(tmp_path)
                 )["round_index"]
             )
 
-        barrier = Barrier(2)
+    barrier = Barrier(2)
 
-        def allocate(round_index):
+    def allocate(round_index):
+        # Separate PostgreSQL connections are essential here: sharing one
+        # psycopg connection would serialize both calls inside one session and
+        # would not exercise PostgreSQL's cross-client row locking.
+        with PostgresTestStore(key) as worker_store:
             barrier.wait(timeout=10)
-            return store.record_sequential_alpha(
+            return worker_store.record_sequential_alpha(
                 round_index, familywise_alpha=0.05
             )
 
-        with ThreadPoolExecutor(max_workers=2) as pool:
-            allocations = list(pool.map(allocate, rounds))
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        allocations = list(pool.map(allocate, rounds))
 
+    with PostgresTestStore(key) as final_store:
         assert {item["round_index"] for item in allocations} == set(rounds)
         assert all(item["familywise_alpha"] == pytest.approx(0.05) for item in allocations)
-        assert [item["familywise_alpha"] for item in store.sequential_rounds] == [
+        assert [item["familywise_alpha"] for item in final_store.sequential_rounds] == [
             pytest.approx(0.05), pytest.approx(0.05)
         ]
-        assert store.verify_integrity()
+        assert final_store.verify_integrity()
 
 
 def test_alpha_allocation_is_durable_before_validation_callback(tmp_path):

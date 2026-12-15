@@ -51,6 +51,29 @@ def test_postgres_store_rejects_unsafe_and_noncanonical_state(tmp_path):
         assert store.current.version == 0
 
 
+
+
+def test_simultaneous_postgres_initialization_is_serialized(tmp_path):
+    workers = 4
+    key = tmp_path / "simultaneous-initialization"
+    barrier = Barrier(workers)
+
+    def initialize(_index):
+        barrier.wait(timeout=10)
+        with PostgresTestStore(key, {"initialized": True}) as store:
+            assert store.verify_integrity()
+            return store.current.state
+
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        states = list(pool.map(initialize, range(workers)))
+
+    assert states == [{"initialized": True}] * workers
+    with PostgresTestStore(key) as reopened:
+        assert reopened.current.version == 0
+        assert reopened.current.state == {"initialized": True}
+        assert reopened.verify_integrity()
+
+
 def test_postgres_expected_version_allows_only_one_racing_writer(tmp_path):
     key = tmp_path / "concurrent"
     with PostgresTestStore(key, {"counter": 0}):
