@@ -1,6 +1,8 @@
 name: RID V3 Distribution Isolation
 
 on:
+  push:
+    branches: [research/rid-postgresql-storage-replacement]
   pull_request:
     paths:
       - "packages/rid-v3/**"

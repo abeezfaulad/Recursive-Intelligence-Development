@@ -2,7 +2,7 @@ name: RID Python compatibility
 
 on:
   push:
-    branches: [main, audit/rid-five-module-integration-2026-12-09]
+    branches: [main, audit/rid-five-module-integration-2026-12-09, research/rid-postgresql-storage-replacement]
   pull_request:
     branches: [main, 'research/**']
 
