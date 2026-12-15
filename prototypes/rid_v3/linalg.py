@@ -9,8 +9,8 @@ from __future__ import annotations
 from itertools import product
 
 from prototypes.rid_v3.autograd import record_operation
-from prototypes.rid_v3.kernels import execute_contract
-from prototypes.rid_v3.dtype import accumulation_dtype, promote_types
+from prototypes.rid_v3.kernels import _MATMUL_COLUMN_TILE, execute_contract
+from prototypes.rid_v3.dtype import DType, accumulation_dtype, promote_types
 from prototypes.rid_v3.tensor import Tensor, _Float64Workspace, _element_count
 
 
@@ -120,6 +120,53 @@ def matmul(left: Tensor, right: Tensor) -> Tensor:
                     )
 
     def output_values():
+        if left.is_contiguous and right.is_contiguous:
+            # Bypass per-element logical-index decoding and generic pair
+            # generators for contiguous operands. Offsets are still relative
+            # to each view's retained storage owner.
+            left_values = left._allocation.storage._values
+            right_values = right._allocation.storage._values
+            left_batch_shape = ls[:-2]
+            right_batch_shape = rs[:-2]
+            left_matrix_size = m * k
+            right_matrix_size = k * n
+            left_rows = m if not lv else 1
+            right_columns = n if not rv else 1
+            accumulator = accumulation_dtype(promote_types(left.dtype, right.dtype))
+            zero = 0.0 if accumulator is DType.FLOAT64 else 0
+
+            for bc in _coords(batch):
+                left_source = _batch_source(bc, left_batch_shape)
+                right_source = _batch_source(bc, right_batch_shape)
+                left_base = (
+                    left.storage_offset
+                    + _flat(left_source, left_batch_shape) * left_matrix_size
+                )
+                right_base = (
+                    right.storage_offset
+                    + _flat(right_source, right_batch_shape) * right_matrix_size
+                )
+
+                for row in range(left_rows):
+                    left_row_base = left_base + (row * k if not lv else 0)
+                    for tile_start in range(0, right_columns, _MATMUL_COLUMN_TILE):
+                        tile_width = min(
+                            _MATMUL_COLUMN_TILE, right_columns - tile_start
+                        )
+                        row_totals = [zero] * tile_width
+                        for inner in range(k):
+                            left_value = left_values[left_row_base + inner]
+                            right_row_base = right_base + inner * n
+                            for tile_column in range(tile_width):
+                                column = tile_start + tile_column
+                                right_column = column if not rv else 0
+                                row_totals[tile_column] += (
+                                    left_value
+                                    * right_values[right_row_base + right_column]
+                                )
+                        yield from row_totals
+            return
+
         yield from execute_contract(left, right, contraction_groups())
 
     requires_grad = left.requires_grad or right.requires_grad
