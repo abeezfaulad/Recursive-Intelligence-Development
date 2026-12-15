@@ -60,8 +60,8 @@ def test_mixed_int64_float32_addition_promotes_to_float64_with_expected_precisio
 
     result = add(integer, floating)
     assert result.dtype is DType.FLOAT64
-    assert result.item() == float((1 << 53) + 1)
-    assert result.item() == float(1 << 53)
+    assert result.to_flat_list()[0] == float((1 << 53) + 1)
+    assert result.to_flat_list()[0] == float(1 << 53)
 
 
 def test_division_gradient_handles_denominator_square_overflow():
@@ -69,11 +69,11 @@ def test_division_gradient_handles_denominator_square_overflow():
     denominator = make([1.0e-200], (1,), DType.FLOAT64, requires_grad=True)
 
     output = divide(numerator, denominator)
-    assert output.item() == 1.0e200
+    assert output.to_flat_list()[0] == 1.0e200
     tensor_sum(output).backward()
 
-    assert numerator.grad.item() == 1.0e200
-    assert denominator.grad.item() == -math.inf
+    assert numerator.grad.to_flat_list() == [1.0e200]
+    assert denominator.grad.to_flat_list() == [-math.inf]
 
 
 @pytest.mark.parametrize("zero", [0.0, -0.0])
