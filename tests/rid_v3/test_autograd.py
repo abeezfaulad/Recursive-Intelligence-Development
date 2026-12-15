@@ -602,6 +602,7 @@ def test_forward_mode_jvp_for_read_only_views_and_broadcast():
 
 
 def test_forward_mode_jvp_for_elementary_functions():
+    import math
     from prototypes.rid_v3.autograd import jvp
     from prototypes.rid_v3.ops import exp, log, sqrt
 
