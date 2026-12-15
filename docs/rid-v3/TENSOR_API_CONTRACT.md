@@ -1,27 +1,37 @@
 # RID v3 tensor API contract (prototype)
 
-**Status:** documented prototype API; not yet a stable public package API.
+**Status:** candidate package-level research API; not a stable public API.
 
 This document records the behavior implemented by the current RID v3 CPU tensor
-prototype. It is a contract for the module-level interfaces listed below, not
-a promise of compatibility across released versions. The package initializer
-`prototypes.rid_v3` does not re-export these symbols. RID v3 is research code
-and is separate from the RIDPy package API.
+prototype and the candidate package facade introduced in companion PR #254.
+The facade exposes a curated import surface, but neither this prototype nor its
+imports carry a compatibility guarantee across released versions. This
+contract describes the combined state intended after the facade PR is
+integrated; the documentation branch is still based directly on the dtype
+foundation and does not itself contain the facade commit. RID v3 is research
+code and is separate from the RIDPy package API.
 
 ## 1. Supported imports
 
-Use explicit module imports:
+The proposed preferred imports are from the package facade:
 
 ```python
-from prototypes.rid_v3.dtype import DType
-from prototypes.rid_v3.tensor import Tensor, TensorEngine
-from prototypes.rid_v3.ops import (
+from prototypes.rid_v3 import (
+    DType, Tensor, TensorEngine,
     add, subtract, multiply, divide, negate,
-    exp, log, sqrt, sum, mean, dot, matmul,
+    exp, log, sqrt, sum, mean, dot, matmul, batched_matmul,
     reshape, flatten, permute, transpose, squeeze, unsqueeze,
     broadcast_to, slice_tensor, gather,
     permute_view, slice_view, broadcast_to_view,
+    jvp, serialize_tensor, deserialize_tensor,
 )
+```
+
+`matmul` is the rank-two operator from `ops`; `batched_matmul` is the
+rank-generalized vector/batched operator from `linalg`. The module-level
+implementation imports remain available for internal and explicit use:
+
+```python
 from prototypes.rid_v3.linalg import matmul as batched_matmul
 from prototypes.rid_v3.autograd import jvp
 from prototypes.rid_v3.serialization import serialize_tensor, deserialize_tensor
@@ -196,13 +206,15 @@ reverse-mode differentiation.
 
 ## 6. Batched matrix multiplication
 
-Import the generalized operator separately:
+Use the distinct facade name for the generalized operator:
 
 ```python
-from prototypes.rid_v3.linalg import matmul
+from prototypes.rid_v3 import batched_matmul
 
-result = matmul(left, right)
+result = batched_matmul(left, right)
 ```
+
+Its implementation remains `prototypes.rid_v3.linalg.matmul`.
 
 This operator accepts rank-one and higher operands, but rejects rank-zero
 scalars. It applies vector/matrix rank promotion and right-aligned batch
@@ -244,8 +256,9 @@ gradients; pass `retain_graph=True` when the same operation graph must be
 used for another backward pass. By default the graph is freed after backward.
 `zero_grad()` clears only the selected tensor's stored gradient.
 
-Forward mode is available through `jvp(output, primals, tangents)` in
-`prototypes.rid_v3.autograd`. Primals and tangents must be non-empty tuples of
+Forward mode is available through the facade export `jvp(output, primals,
+tangents)` (implemented in `prototypes.rid_v3.autograd`). Primals and tangents
+must be non-empty tuples of
 equal length. Each tangent must match its primal's shape and engine and must
 not require gradients. The primals must be graph leaves and ancestors of the
 requested output. JVP requires a recorded graph whose state has not been
@@ -266,7 +279,9 @@ oversized inputs, and trailing bytes are rejected with serialization errors.
 
 ## 9. Deliberately unsupported or not yet stable
 
-- No consolidated `prototypes.rid_v3` package-level exports are defined.
+- The package facade is proposed in companion PR #254; it is not present in
+  this documentation branch's dtype-foundation base until that PR is
+  integrated.
 - No compatibility guarantee or stable release version is assigned to this API.
 - CPU only; no GPU device or native SIMD/vectorized backend is claimed.
 - No in-place tensor mutation, operator overloads, advanced indexing, or
@@ -277,7 +292,8 @@ oversized inputs, and trailing bytes are rejected with serialization errors.
 - Timing and memory observations are environment-dependent. The CI benchmark
   is not a substitute for measurements on a target developer machine.
 
-Before calling this a stable public API, RID v3 still needs a deliberate
-package-export surface, compatibility policy, independently reviewed semantic
-contract, and final documentation/API tests. This document should be updated
-alongside any approved API changes.
+Before calling this a stable public API, RID v3 still needs an accepted
+package-export surface, compatibility and deprecation policy, independently
+reviewed semantic contract, cross-version import verification, and final
+documentation/API tests. This document should be updated alongside any
+approved API changes.
