@@ -146,7 +146,7 @@ The formulas describe derivatives over real arithmetic at points where the primi
 - The derivative of division is undefined at zero divisors, which the forward operation rejects.
 - Finite-difference tests are diagnostics, not proofs; step-size cancellation and truncation error must be considered.
 - Comparisons should use scale-aware absolute and relative tolerances.
-- Non-smooth functions, complex differentiation, sparse tensors, broadcasting, views, in-place mutation, higher-order AD, custom derivative registration, and checkpointing are outside this prototype.
+- Non-smooth functions, complex differentiation, sparse tensors, writable views, in-place mutation, higher-order AD, custom derivative registration, and checkpointing are outside this prototype. Right-aligned broadcasting and read-only views are supported and their JVP/VJP rules are covered by adjoint-identity tests.
 
 ## 6. Verification obligations
 
@@ -162,7 +162,7 @@ Randomized testing must use fixed recorded seeds, avoid singular points (notably
 
 The prototype currently has analytic fixtures for each implemented operation, central finite-difference tests for selected scalar and randomized composed graphs, deterministic randomized dot/sum checks against Python `Fraction` references, deep-graph traversal, shared-intermediate fan-in, graph-retention, malformed-VJP, VJP-failure, invalid-seed, and injected gradient-allocation-failure tests.
 
-The suite now includes directional adjoint-identity checks for each implemented primitive and an axis-reduction VJP matrix spanning every positive/negative axis, both `keepdims` settings, and both sum and mean on a three-dimensional tensor. This is still not exhaustive over all possible shapes, empty-dimension combinations, property-based generation, fuzzing, higher-order derivatives, or independent code review. This document therefore specifies the verification target; it does not mark the target complete.
+The suite includes reverse-mode directional finite-difference checks and an axis-reduction VJP matrix spanning every positive/negative axis, both `keepdims` settings, and both sum and mean on a three-dimensional tensor. A separate JVP–VJP adjoint test now exercises every registered primitive family, including broadcasted binary operands, materialized broadcast, copy-based shape transforms, negative slicing, repeated gather indices, and read-only permutation/slice/broadcast views. Deterministic randomized adjoint checks add coverage for broadcast shapes, composed views/indexing, and reductions. These tests are strong regression evidence, not proof; remaining limits include exhaustive shape coverage, broad fuzzing, higher-order derivatives, and independent external review. Do not mark the verification target complete until exact-head CI passes.
 
 
 ## 8. Forward-mode JVP contract
