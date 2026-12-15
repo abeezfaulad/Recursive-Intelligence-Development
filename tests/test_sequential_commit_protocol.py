@@ -324,9 +324,9 @@ def test_callback_failure_consumes_reserved_round_and_source(tmp_path):
 
 
 def test_failed_postgres_commit_abstains_and_keeps_validation_units_consumed(tmp_path):
-    import psycopg
-
     with PostgresTestStore(tmp_path / "atomic-failure", {}) as store:
+        import psycopg
+
         store._db.execute(
             """
             CREATE OR REPLACE FUNCTION rid_test_fail_sequential_commit()

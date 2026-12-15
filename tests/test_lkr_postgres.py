@@ -1,6 +1,6 @@
 """PostgreSQL LKR persistence and transaction integration tests."""
 from concurrent.futures import ThreadPoolExecutor
-from threading import Barrier
+from threading import Barrier, Event
 
 import pytest
 
@@ -168,3 +168,69 @@ def test_postgres_store_rejects_invalid_expected_versions(tmp_path, bad_version)
                 lambda state, _version: state,
                 expected_version=bad_version,
             )
+
+
+def test_postgres_integrity_audit_uses_one_snapshot_during_concurrent_commit(tmp_path, monkeypatch):
+    key = tmp_path / "integrity-snapshot"
+    with PostgresTestStore(key, {"count": 0}) as verifier:
+        writer = PostgresTestStore(key)
+        read_started = Event()
+        resume_read = Event()
+        original_check_size = verifier._check_payload_size
+        first = {"value": True}
+
+        def pause_after_versions_snapshot(payload):
+            original_check_size(payload)
+            if first["value"]:
+                first["value"] = False
+                read_started.set()
+                assert resume_read.wait(timeout=10)
+
+        monkeypatch.setattr(verifier, "_check_payload_size", pause_after_versions_snapshot)
+        try:
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                audit = pool.submit(verifier.verify_integrity)
+                assert read_started.wait(timeout=10)
+                writer.apply(_accepted("concurrent-audit"), {"count": 1})
+                resume_read.set()
+                assert audit.result(timeout=10) is True
+        finally:
+            resume_read.set()
+            writer.close()
+
+        assert verifier.current.version == 1
+        assert verifier.verify_integrity()
+
+
+def test_postgres_integrity_audit_uses_one_snapshot_during_concurrent_commit(
+    tmp_path, monkeypatch
+):
+    key = tmp_path / "integrity-snapshot"
+    with PostgresTestStore(key, {"count": 0}) as verifier:
+        writer = PostgresTestStore(key)
+        read_started = Event()
+        resume_read = Event()
+        original_check_size = verifier._check_payload_size
+        first = {"value": True}
+
+        def pause_after_versions_snapshot(payload):
+            original_check_size(payload)
+            if first["value"]:
+                first["value"] = False
+                read_started.set()
+                assert resume_read.wait(timeout=10)
+
+        monkeypatch.setattr(verifier, "_check_payload_size", pause_after_versions_snapshot)
+        try:
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                audit = pool.submit(verifier.verify_integrity)
+                assert read_started.wait(timeout=10)
+                writer.apply(_accepted("concurrent-audit"), {"count": 1})
+                resume_read.set()
+                assert audit.result(timeout=10) is True
+        finally:
+            resume_read.set()
+            writer.close()
+
+        assert verifier.current.version == 1
+        assert verifier.verify_integrity()

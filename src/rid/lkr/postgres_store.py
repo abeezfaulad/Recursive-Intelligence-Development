@@ -99,6 +99,7 @@ class PostgresKnowledgeStore:
                 "install it with: pip install 'ridpy[postgres]'"
             ) from exc
 
+        self._psycopg = psycopg
         self.schema = schema
         self.max_state_bytes = max_state_bytes
         self._db = None
@@ -110,6 +111,7 @@ class PostgresKnowledgeStore:
             self.conninfo = conninfo
             self._db = psycopg.connect(conninfo, autocommit=True)
             with self._db.transaction():
+                self._db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
                 self._db.execute("SELECT pg_advisory_xact_lock(%s)", (self._SCHEMA_LOCK_ID,))
                 for statement in (
                     """CREATE TABLE IF NOT EXISTS versions(
@@ -1133,7 +1135,25 @@ class PostgresKnowledgeStore:
             raise
         return self.current
 
-    def verify_integrity(self)->bool:
+    def verify_integrity(self) -> bool:
+        """Verify one transactionally consistent database snapshot.
+
+        When called outside an existing transaction, use a read-only
+        REPEATABLE READ transaction so concurrent commits cannot make this
+        multi-query audit observe a mixed database state.
+        """
+        if (
+            self._db.info.transaction_status
+            == self._psycopg.pq.TransactionStatus.IDLE
+        ):
+            with self._db.transaction():
+                self._db.execute(
+                    "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"
+                )
+                return self._verify_integrity_snapshot()
+        return self._verify_integrity_snapshot()
+
+    def _verify_integrity_snapshot(self) -> bool:
         self._verify_sequential_identifier_indexes()
         self._verify_sequential_identifier_keys()
         rows=self._db.execute("SELECT version,parent_version,change_id,state_json,checksum FROM versions ORDER BY version").fetchall()
