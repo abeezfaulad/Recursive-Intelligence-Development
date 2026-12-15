@@ -5,6 +5,7 @@ on:
     paths:
       - "prototypes/rid_v3/**"
       - "tests/rid_v3/**"
+      - "tests/test_rid_v3_batched_matmul_conformance.py"
       - "benchmarks/rid_v3_memory_budget.py"
       - "benchmarks/rid_v3/**"
       - "benchmarks/__init__.py"
@@ -37,7 +38,7 @@ jobs:
         run: ruff check prototypes/rid_v3 tests/rid_v3 --select E9,F821,F822,F823,F901
 
       - name: Run RID v3 prototype correctness tests
-        run: python -m pytest -q tests/rid_v3
+        run: python -m pytest -q tests/rid_v3 tests/test_rid_v3_batched_matmul_conformance.py
 
       - name: Run reproducible storage comparison
         run: >-
