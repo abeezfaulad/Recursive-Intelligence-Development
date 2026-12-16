@@ -9,8 +9,9 @@ import weakref
 
 import pytest
 
+from prototypes.rid_v3.memory import AllocationCategory
 from prototypes.rid_v3.ops import multiply, permute_view, slice_view, sum
-from prototypes.rid_v3.tensor import Tensor, TensorEngine, _Float64Workspace
+from prototypes.rid_v3.tensor import Tensor, TensorEngine, _Float64Workspace, _TensorAllocation
 
 
 def _assert_empty_scratch(snapshot):
@@ -266,3 +267,29 @@ def test_concurrent_backward_calls_on_one_engine_serialize_and_accumulate():
     assert snapshot["pending"] == 0
     assert snapshot["temporary"] == 0
     assert snapshot["autodiff"] > 0
+
+
+def test_tensor_payload_is_destroyed_before_persistent_budget_is_released():
+    engine = TensorEngine(64)
+    reservation = engine.memory_budget.reserve(8)
+    reservation.commit(AllocationCategory.PERSISTENT)
+    observed_persistent_bytes = []
+
+    class PayloadProbe:
+        def __del__(self):
+            observed_persistent_bytes.append(
+                engine.memory_snapshot()["persistent"]
+            )
+
+    allocation = _TensorAllocation(PayloadProbe(), engine, reservation)
+    assert engine.memory_snapshot()["persistent"] == 8
+
+    del allocation
+    gc.collect()
+
+    # The payload's finalizer runs while its reservation is still charged.
+    assert observed_persistent_bytes == [8]
+    snapshot = engine.memory_snapshot()
+    assert snapshot["persistent"] == 0
+    assert snapshot["pending"] == 0
+    assert snapshot["total"] == 0
