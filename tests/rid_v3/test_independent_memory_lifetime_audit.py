@@ -5,6 +5,9 @@ behavior, including the ordering of payload destruction and budget release.
 """
 import gc
 import weakref
+from types import SimpleNamespace
+
+import prototypes.rid_v3.tensor as tensor_module
 
 import pytest
 
@@ -53,6 +56,33 @@ def test_tensor_length_mismatch_rolls_back_persistent_reservation(values):
     assert snapshot["available"] == 128
 
 
+def test_tensor_payload_dies_before_length_error_releases_pending_budget(monkeypatch):
+    engine = TensorEngine(64)
+    observed_pending_bytes = []
+    original_storage = tensor_module.ArrayStorage
+
+    class StorageProbe:
+        def __init__(self, values, *, dtype):
+            self.inner = original_storage(values, dtype=dtype)
+
+        def __len__(self):
+            return len(self.inner)
+
+        def __del__(self):
+            observed_pending_bytes.append(engine.memory_snapshot()["pending"])
+
+    monkeypatch.setattr(tensor_module, "ArrayStorage", StorageProbe)
+
+    with pytest.raises(ValueError, match="at least one extra"):
+        engine.tensor([1.0, 2.0], (1,))
+
+    # The fully built payload is destroyed while its reservation is still pending.
+    assert observed_pending_bytes == [8]
+    snapshot = engine.memory_snapshot()
+    assert snapshot["pending"] == 0
+    assert snapshot["total"] == 0
+
+
 def test_failed_budget_admission_does_not_charge_or_leak_pending_bytes():
     engine = TensorEngine(15)
 
@@ -87,6 +117,44 @@ def test_workspace_length_mismatch_rolls_back_temporary_reservation(values):
     with pytest.raises(ValueError, match="requires"):
         _Float64Workspace.from_values(engine, 3, values)
 
+    snapshot = engine.memory_snapshot()
+    _assert_empty_scratch(snapshot)
+    assert snapshot["total"] == 0
+
+
+def test_workspace_payload_dies_before_length_error_releases_temporary_budget(monkeypatch):
+    engine = TensorEngine(64)
+    observed_temporary_bytes = []
+
+    class ArrayProbe:
+        def __init__(self, typecode, values=()):
+            self.values = list(values)
+            self.itemsize = 8
+
+        def __len__(self):
+            return len(self.values)
+
+        def __iter__(self):
+            return iter(self.values)
+
+        def __getitem__(self, index):
+            return self.values[index]
+
+        def __setitem__(self, index, value):
+            self.values[index] = value
+
+        def __del__(self):
+            if self.values:
+                observed_temporary_bytes.append(
+                    engine.memory_snapshot()["temporary"]
+                )
+
+    monkeypatch.setattr(tensor_module, "array", SimpleNamespace(array=ArrayProbe))
+
+    with pytest.raises(ValueError, match="at least one extra"):
+        _Float64Workspace.from_values(engine, 1, [1.0, 2.0])
+
+    assert observed_temporary_bytes == [8]
     snapshot = engine.memory_snapshot()
     _assert_empty_scratch(snapshot)
     assert snapshot["total"] == 0
