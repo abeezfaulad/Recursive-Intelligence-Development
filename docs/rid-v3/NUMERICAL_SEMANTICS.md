@@ -55,7 +55,7 @@ Out-of-range axes raise `ValueError`; non-integer axes raise `TypeError`.
 
 `dot(left, right)` accepts equal-length rank-one tensors and returns a rank-zero scalar. An empty vector dot product is `0.0`. Products are rounded before sequential accumulation.
 
-`matmul(left, right)` accepts rank-two tensors only and requires matching inner dimensions. It returns shape `(rows, columns)`. An inner dimension of zero produces an all-zero output. No vector promotion, batch dimensions, broadcasting, or fused kernels are supported.
+`ops.matmul(left, right)` accepts rank-two tensors only and requires matching inner dimensions. It returns shape `(rows, columns)`; a zero contraction dimension produces an all-zero output. The separate `linalg.matmul` entry point (exported as `batched_matmul` by the package facade) accepts vectors, matrices, and batches with NumPy-style right-aligned broadcasting of batch dimensions. Its shape rules are `(K,) @ (K,) -> ()`, `(K,) @ (..., K, N) -> (..., N)`, `(..., M, K) @ (K,) -> (..., M)`, and `(..., M, K) @ (..., K, N) -> broadcast(...), M, N`. Scalar operands are rejected; contraction dimensions must match. Zero-sized batch, row, column, and contraction dimensions are supported. Both paths preserve logical tensor indexing for non-contiguous and negative-stride views; the generalized path uses checked result conversion under RID dtype promotion.
 
 ## 6. Autograd contract in the initial prototype
 
