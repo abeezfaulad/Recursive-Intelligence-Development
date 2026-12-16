@@ -1,8 +1,7 @@
 """Independent failure-atomicity and allocation-lifetime audit for RID v3.
 
 The checks inspect public engine accounting and observable tensor/autograd
-behavior. They intentionally add tests only; production implementation stays
-untouched.
+behavior, including the ordering of payload destruction and budget release.
 """
 import gc
 import weakref
