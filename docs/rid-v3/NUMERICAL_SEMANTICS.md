@@ -32,7 +32,7 @@ The accumulation rule is intentionally simple and reproducible, not maximally ac
 
 `negate` accepts one tensor and allocates a new result with the same shape.
 
-Division by either positive or negative zero raises `ZeroDivisionError`. This is an intentional RID API rule rather than propagation of an infinity or NaN result for a zero divisor. Other non-finite inputs follow binary64 arithmetic.
+Division by either positive or negative zero raises `ZeroDivisionError`. This is an intentional RID API rule rather than propagation of an infinity or NaN result for a zero divisor. Other non-finite inputs follow the scalar arithmetic used by the operation; results are then converted to the selected output dtype.
 
 Shape mismatch raises `ValueError`; a non-tensor argument raises `TypeError`.
 
@@ -46,7 +46,7 @@ Shape mismatch raises `ValueError`; a non-tensor argument raises `TypeError`.
 - Empty sum groups return the additive identity: integer `0` for boolean/integer accumulation and floating `0.0` for floating accumulation.
 - Mean of an empty group raises `ValueError`.
 - If the output itself has zero elements, the empty output is valid because there are no reduction groups to evaluate.
-- Accumulation is sequential left-to-right binary64; mean divides the accumulated result by the group's element count.
+- Accumulation is sequential and left-to-right: integer and boolean inputs use Python integer accumulation before checked `INT64` materialization, while floating inputs accumulate in Python binary64. Mean divides the accumulated result by the group's element count and returns `FLOAT64`.
 
 Out-of-range axes raise `ValueError`; non-integer axes raise `TypeError`.
 
@@ -102,11 +102,11 @@ Writable views, in-place mutation, overlapping writable storage, alias version c
 
 The initial elementary set includes `exp`, `log`, and `sqrt`.
 
-- `exp` evaluates using Python binary64 scalar semantics; finite positive overflow is converted to positive infinity by the RID operation.
+- `exp`, `log`, and `sqrt` evaluate through Python's binary64 `math` functions, then convert to the selected output dtype (`FLOAT32` remains `FLOAT32`; discrete inputs produce `FLOAT64`). Finite positive `exp` overflow is converted to positive infinity by the RID operation.
 - `log` rejects zero and negative values with `ValueError`.
 - `sqrt` rejects negative values with `ValueError`.
 - The derivative of `sqrt` at exactly zero is undefined. Both JVP and VJP evaluation raise `ValueError` when a tangent or cotangent is propagated through that point; reverse-mode backward remains atomic if that VJP fails.
-- NaN and infinity behavior follows the corresponding Python binary64 elementary function where defined.
+- NaN and infinity behavior follows the corresponding Python binary64 elementary function where defined, followed by the selected output dtype's storage conversion.
 
 Comparison operations are not yet implemented. The `BOOL` tensor dtype is supported for construction, storage, serialization, and the documented boolean/integer arithmetic promotion rules.
 
