@@ -124,7 +124,7 @@ def test_workspace_length_mismatch_rolls_back_temporary_reservation(values):
 
 def test_workspace_payload_dies_before_length_error_releases_temporary_budget(monkeypatch):
     engine = TensorEngine(64)
-    observed_temporary_bytes = []
+    observed_pending_bytes = []
 
     class ArrayProbe:
         def __init__(self, typecode, values=()):
@@ -146,7 +146,7 @@ def test_workspace_payload_dies_before_length_error_releases_temporary_budget(mo
         def __del__(self):
             if self.values:
                 observed_temporary_bytes.append(
-                    engine.memory_snapshot()["temporary"]
+                    engine.memory_snapshot()["pending"]
                 )
 
     monkeypatch.setattr(tensor_module, "array", SimpleNamespace(array=ArrayProbe))
@@ -154,7 +154,7 @@ def test_workspace_payload_dies_before_length_error_releases_temporary_budget(mo
     with pytest.raises(ValueError, match="at least one extra"):
         _Float64Workspace.from_values(engine, 1, [1.0, 2.0])
 
-    assert observed_temporary_bytes == [8]
+    assert observed_pending_bytes == [8]
     snapshot = engine.memory_snapshot()
     _assert_empty_scratch(snapshot)
     assert snapshot["total"] == 0
