@@ -142,6 +142,8 @@ class ReferenceCPUBackend:
         self._validate_tensor(right)
         if left.rank != 1 or right.rank != 1 or left.shape != right.shape:
             raise ValueError("dot kernel requires equal-length rank-one tensors")
+        if left.engine is not right.engine:
+            raise ValueError("contraction operands must share a TensorEngine")
         if left.is_contiguous and right.is_contiguous:
             left_values = self._contiguous_values(left)
             right_values = self._contiguous_values(right)
