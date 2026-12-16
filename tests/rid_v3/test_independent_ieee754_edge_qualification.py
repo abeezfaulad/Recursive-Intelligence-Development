@@ -38,7 +38,7 @@ def test_float64_multiply_overflow_materializes_as_infinity():
 def test_exponential_finite_overflow_materializes_as_positive_infinity():
     result = exp(Tensor.from_flat([1000.0], (1,), dtype=DType.FLOAT64))
 
-    assert result.item() == math.inf
+    assert result.to_flat_list() == [math.inf]
 
 
 def test_sum_preserves_documented_left_to_right_cancellation():
@@ -46,7 +46,7 @@ def test_sum_preserves_documented_left_to_right_cancellation():
 
     result = sum(values)
 
-    assert result.to_flat_list() == [0.0]
+    assert result.item() == 0.0
 
 
 def test_matrix_contraction_preserves_left_to_right_cancellation():
@@ -56,7 +56,7 @@ def test_matrix_contraction_preserves_left_to_right_cancellation():
     result = matmul(left, right)
 
     assert result.shape == (1, 1)
-    assert result.item() == 0.0
+    assert result.to_flat_list() == [0.0]
 
 
 def test_matrix_contraction_propagates_invalid_infinity_zero_product():
