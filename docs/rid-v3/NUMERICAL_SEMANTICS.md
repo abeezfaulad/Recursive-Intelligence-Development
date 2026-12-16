@@ -43,7 +43,7 @@ Shape mismatch raises `ValueError`; a non-tensor argument raises `TypeError`.
 - With `axis=None`, `sum` returns a scalar; `mean` returns a scalar.
 - With one axis, that axis is removed unless `keepdims=True`, in which case its output dimension is one.
 - `keepdims` must be an actual boolean.
-- Empty sum groups return the additive identity `0.0`.
+- Empty sum groups return the additive identity: integer `0` for boolean/integer accumulation and floating `0.0` for floating accumulation.
 - Mean of an empty group raises `ValueError`.
 - If the output itself has zero elements, the empty output is valid because there are no reduction groups to evaluate.
 - Accumulation is sequential left-to-right binary64; mean divides the accumulated result by the group's element count.
@@ -108,7 +108,7 @@ The initial elementary set includes `exp`, `log`, and `sqrt`.
 - The derivative of `sqrt` at exactly zero is undefined. Both JVP and VJP evaluation raise `ValueError` when a tangent or cotangent is propagated through that point; reverse-mode backward remains atomic if that VJP fails.
 - NaN and infinity behavior follows the corresponding Python binary64 elementary function where defined.
 
-Comparison operations and a boolean tensor dtype are not yet implemented. The float64 dtype is not used to disguise boolean results.
+Comparison operations are not yet implemented. The `BOOL` tensor dtype is supported for construction, storage, serialization, and the documented boolean/integer arithmetic promotion rules.
 
 ## 10. Current explicit limitations
 
