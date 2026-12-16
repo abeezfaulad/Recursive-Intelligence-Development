@@ -145,7 +145,7 @@ def test_workspace_payload_dies_before_length_error_releases_temporary_budget(mo
 
         def __del__(self):
             if self.values:
-                observed_temporary_bytes.append(
+                observed_pending_bytes.append(
                     engine.memory_snapshot()["pending"]
                 )
 
