@@ -132,6 +132,14 @@ def test_dot_empty_vectors_and_shape_validation(backend):
         backend.dot(tensor([1.0], (1,)), tensor([1.0, 2.0], (2,)))
 
 
+def test_dot_rejects_contiguous_operands_from_different_engines(backend):
+    first_engine, second_engine = TensorEngine(128), TensorEngine(128)
+    first = first_engine.tensor([1.0, 2.0], (2,))
+    second = second_engine.tensor([3.0, 4.0], (2,))
+    with pytest.raises(ValueError, match="share a TensorEngine"):
+        backend.dot(first, second)
+
+
 @pytest.mark.parametrize(
     "dtype",
     [DType.BOOL, DType.INT32, DType.INT64, DType.FLOAT32, DType.FLOAT64],
