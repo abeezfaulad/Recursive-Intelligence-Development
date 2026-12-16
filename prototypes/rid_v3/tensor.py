@@ -281,6 +281,9 @@ class _TensorAllocation:
         object.__setattr__(self, name, value)
 
     def __del__(self) -> None:
+        # Drop the payload before making its budget available to another thread.
+        # No Tensor can still reference this allocation once its owner is finalizing.
+        object.__setattr__(self, "storage", None)
         reservation = getattr(self, "reservation", None)
         if reservation is not None:
             reservation.release()
