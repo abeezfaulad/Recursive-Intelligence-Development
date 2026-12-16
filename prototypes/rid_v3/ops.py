@@ -147,7 +147,7 @@ def subtract(left: Tensor, right: Tensor) -> Tensor:
 
 
 def multiply(left: Tensor, right: Tensor) -> Tensor:
-    """Elementwise multiplication; operands must have identical shapes."""
+    """Elementwise multiplication with right-aligned shape broadcasting."""
     return _binary(
         left, right, "multiply", lambda a, b: a * b,
         lambda g, a, b: _workspace_pair(
