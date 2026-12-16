@@ -1,31 +1,30 @@
-# RID v3 Numerical Semantics — CPU float64 Reference Contract
+# RID v3 Numerical Semantics — Typed CPU Reference Contract
 
-**Status:** Implemented prototype contract; subject to review and CI evidence  
-**Scope:** CPU float64 owning tensors plus validated read-only strided views using verified IEEE-754 binary64 storage  
-**Applies to:** `prototypes/rid_v3/tensor.py` and `prototypes/rid_v3/ops.py`
+**Status:** Implemented research-prototype contract; subject to review and CI evidence  
+**Scope:** CPU tensors using RID-owned `BOOL`, `INT32`, `INT64`, `FLOAT32`, and `FLOAT64` storage, plus validated read-only strided views.  
+**Applies to:** `prototypes/rid_v3/tensor.py`, `dtype.py`, `kernels.py`, `ops.py`, and `linalg.py`
 
 ## 1. Supported values and conversion
 
-- The only current dtype is RID `float64`, backed by an 8-byte `array('d')` after runtime verification of binary64 parameters.
-- Tensor construction accepts exact built-in Python `int` and `float` values only.
-- `bool`, strings, bytes, complex values, Decimal-like values, and arbitrary user-defined numeric coercion are rejected.
-- An integer that cannot convert to a finite Python binary64 value raises `OverflowError`.
-- NaN and positive/negative infinity are accepted and preserved as values.
-- The prototype caps rank at 64 and a single tensor allocation at 256 MiB (33,554,432 float64 elements). Exceeding either limit fails before consuming the value iterable. This is an explicit prototype policy, not a process-wide memory guarantee.
+- `BOOL` stores exact Python `bool` values; integer and floating dtypes reject booleans rather than treating them as numbers.
+- `INT32` and `INT64` accept exact Python integers and reject values outside their signed storage ranges with `OverflowError`.
+- `FLOAT32` and `FLOAT64` accept exact Python integers or floats. Float32 values are rounded to binary32 on storage; float64 values use Python binary64 scalars.
+- Float32 conversion follows binary32 rounding, including overflow to signed infinity and underflow to zero or subnormal values. Float64 arithmetic follows Python's binary64 behavior.
+- NaN and positive/negative infinity are accepted by floating dtypes and preserved through storage conversion; NaN payload-bit preservation is not promised.
+- The prototype caps rank at 64 and a single tensor allocation at 256 MiB. Exceeding either limit fails before consuming the value iterable. This is an explicit prototype policy, not a process-wide memory guarantee.
 
 ## 2. Arithmetic and rounding
 
-All current operations use Python binary64 scalar arithmetic and store each result as float64. The reference implementation is deterministic for a fixed input sequence and execution environment.
+Elementwise results use the dtype selected by RID's promotion rules. Identical floating dtypes are preserved for elementwise operations; mixed integer/floating operations promote according to `promote_types`. In particular, `INT32` with `FLOAT32` promotes to `FLOAT64` to avoid silently narrowing the integer operand.
 
-- Each multiplication is rounded to binary64 before a subsequent addition.
+Reductions, dot products, and matrix contractions use `accumulation_dtype`: boolean and integer inputs accumulate into checked `INT64`; floating inputs accumulate into `FLOAT64`. Integer results outside the destination range raise `OverflowError` rather than wrapping. Float32 storage conversion rounds to binary32; float64 accumulation uses Python binary64 arithmetic.
+
 - Reductions, dot products, and matrix products accumulate in deterministic left-to-right order.
-- No compensated summation, parallel reduction, reassociation, or fused multiply-add is performed.
-- Overflow during floating-point arithmetic follows binary64 non-finite result behavior; it is not silently clamped.
-- Underflow follows binary64 rounding, including subnormal values where supported.
-- NaN and infinity propagate according to the host's verified binary64 arithmetic behavior.
-- This contract does not promise preservation of NaN payload bits.
+- No compensated summation, parallel reduction, reassociation, or fused multiply-add is promised by the reference backend.
+- Floating-point overflow and underflow follow the applicable binary32 or binary64 conversion/arithmetic behavior, including infinities, signed zero, and subnormal values where representable.
+- NaN and infinity propagate according to the corresponding scalar arithmetic behavior; NaN payload-bit preservation is not promised.
 
-The accumulation rule is intentionally simple and reproducible, not maximally accurate. For example, left-to-right accumulation of `[1e16, 1.0, -1e16]` produces `0.0`; it is not replaced by a compensated or exact sum.
+The accumulation rule is intentionally simple and reproducible, not maximally accurate. For example, left-to-right float64 accumulation of `[1e16, 1.0, -1e16]` produces `0.0`; it is not replaced by a compensated or exact sum.
 
 ## 3. Elementwise operations
 
@@ -53,9 +52,9 @@ Out-of-range axes raise `ValueError`; non-integer axes raise `TypeError`.
 
 ## 5. Vector dot and matrix multiplication
 
-`dot(left, right)` accepts equal-length rank-one tensors and returns a rank-zero scalar. An empty vector dot product is `0.0`. Products are rounded before sequential accumulation.
+`dot(left, right)` accepts equal-length rank-one tensors and returns a rank-zero scalar. An empty vector dot product is zero in its accumulation dtype. Products are accumulated sequentially using RID's dtype-specific accumulation rules.
 
-`ops.matmul(left, right)` accepts rank-two tensors only and requires matching inner dimensions. It returns shape `(rows, columns)`; a zero contraction dimension produces an all-zero output. The separate `linalg.matmul` entry point (exported as `batched_matmul` by the package facade) accepts vectors, matrices, and batches with NumPy-style right-aligned broadcasting of batch dimensions. Its shape rules are `(K,) @ (K,) -> ()`, `(K,) @ (..., K, N) -> (..., N)`, `(..., M, K) @ (K,) -> (..., M)`, and `(..., M, K) @ (..., K, N) -> broadcast(...), M, N`. Scalar operands are rejected; contraction dimensions must match. Zero-sized batch, row, column, and contraction dimensions are supported. Both paths preserve logical tensor indexing for non-contiguous and negative-stride views; the generalized path uses checked result conversion under RID dtype promotion.
+`ops.matmul(left, right)` accepts rank-two tensors only and requires matching inner dimensions. It returns shape `(rows, columns)`; a zero contraction dimension produces an all-zero output. The separate `linalg.matmul` entry point (exported as `batched_matmul` by the package facade) accepts vectors, matrices, and batches with NumPy-style right-aligned broadcasting of batch dimensions. Its shape rules are `(K,) @ (K,) -> ()`, `(K,) @ (..., K, N) -> (..., N)`, `(..., M, K) @ (K,) -> (..., M)`, and `(..., M, K) @ (..., K, N) -> broadcast(...), M, N`. Scalar operands are rejected; contraction dimensions must match. Zero-sized batch, row, column, and contraction dimensions are supported. Both paths preserve logical tensor indexing for non-contiguous and negative-stride views. Both use checked output conversion; floating contractions accumulate into `FLOAT64`, while boolean and integer contractions accumulate into checked `INT64`.
 
 ## 6. Autograd contract in the initial prototype
 
@@ -103,7 +102,7 @@ Writable views, in-place mutation, overlapping writable storage, alias version c
 
 The initial elementary set includes `exp`, `log`, and `sqrt`.
 
-- `exp` follows binary64 behavior; positive overflow produces positive infinity.
+- `exp` evaluates using Python binary64 scalar semantics; finite positive overflow is converted to positive infinity by the RID operation.
 - `log` rejects zero and negative values with `ValueError`.
 - `sqrt` rejects negative values with `ValueError`.
 - The derivative of `sqrt` at exactly zero is undefined. Both JVP and VJP evaluation raise `ValueError` when a tangent or cotangent is propagated through that point; reverse-mode backward remains atomic if that VJP fails.
@@ -113,4 +112,4 @@ Comparison operations and a boolean tensor dtype are not yet implemented. The fl
 
 ## 10. Current explicit limitations
 
-The reference tensor engine remains CPU-only and float64-only. It has no writable views or in-place mutation, arbitrary advanced indexing, comparison/boolean dtype, batch matrix multiplication, convolution, normalization, fused kernels, device backends, or higher-order AD. Forward-mode JVP is now present for the operation set enumerated in Section 6; unsupported or unrecorded operations must still be treated as unavailable.
+The reference tensor engine remains CPU-only and supports the five dtypes listed in Section 1. It has no writable views or in-place mutation, arbitrary advanced indexing, comparison operations, convolution, normalization, fused kernels, non-CPU device backends, or higher-order AD. Rank-generalized batched matrix multiplication is implemented by `linalg.matmul` as described in Section 5. Forward-mode JVP is present for the operation set enumerated in Section 6; unsupported or unrecorded operations must still be treated as unavailable.
