@@ -73,7 +73,9 @@ fail closed.
 ## Reduction and contraction kernel boundary
 
 The reference CPU backend also exposes deterministic entry points for grouped
-sum reductions, vector dot products, and rank-two matrix multiplication.
+sum reductions, vector dot products, and rank-two matrix multiplication. The
+separate `linalg.matmul` operation generalizes matrix multiplication to vector
+promotion and broadcasted batch dimensions.
 Reduction groups are sequences of logical flat indices; the backend preserves
 the supplied group and element order and validates every index. Dot and matrix
 kernels read through the tensor's logical flat accessor, so non-contiguous
