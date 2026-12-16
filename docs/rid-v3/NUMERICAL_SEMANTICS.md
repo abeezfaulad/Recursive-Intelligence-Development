@@ -21,7 +21,7 @@ Reductions, dot products, and matrix contractions use `accumulation_dtype`: bool
 
 - Reductions, dot products, and matrix products accumulate in deterministic left-to-right order.
 - No compensated summation, parallel reduction, reassociation, or fused multiply-add is promised by the reference backend.
-- Floating-point overflow and underflow follow the applicable binary32 or binary64 conversion/arithmetic behavior, including infinities, signed zero, and subnormal values where representable.
+- Floating operations are evaluated with Python binary64 scalar arithmetic (and Python binary64 `math` functions for elementary operations); the result is then converted to the selected output dtype. `FLOAT32` therefore specifies binary32 storage and result conversion, not a promise of per-intermediate hardware binary32 rounding. Overflow, underflow, signed zero, and subnormal behavior follow that evaluation-plus-conversion sequence.
 - NaN and infinity propagate according to the corresponding scalar arithmetic behavior; NaN payload-bit preservation is not promised.
 
 The accumulation rule is intentionally simple and reproducible, not maximally accurate. For example, left-to-right float64 accumulation of `[1e16, 1.0, -1e16]` produces `0.0`; it is not replaced by a compensated or exact sum.
