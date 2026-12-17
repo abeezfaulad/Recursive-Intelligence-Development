@@ -374,6 +374,7 @@ def test_repeated_alias_lifetimes_remain_safe_under_concurrent_budget_contention
     engine = TensorEngine(workers * owner_bytes)
     aliases_ready = Barrier(workers + 1)
     contention_checked = Barrier(workers + 1)
+    release_aliases = Barrier(workers + 1)
     aliases_released = Barrier(workers + 1)
 
     def worker():
@@ -386,6 +387,9 @@ def test_repeated_alias_lifetimes_remain_safe_under_concurrent_budget_contention
             with pytest.raises(MemoryError, match="budget exceeded"):
                 engine.tensor([99.0], ())
             contention_checked.wait(timeout=10)
+            # Keep every alias alive until the main thread has inspected the
+            # post-contention snapshot for this cycle.
+            release_aliases.wait(timeout=10)
 
             del alias
             gc.collect()
@@ -406,6 +410,7 @@ def test_repeated_alias_lifetimes_remain_safe_under_concurrent_budget_contention
             assert after_contention["temporary"] == 0
             assert after_contention["pending"] == 0
 
+            release_aliases.wait(timeout=10)
             aliases_released.wait(timeout=10)
             gc.collect()
             released = engine.memory_snapshot()
