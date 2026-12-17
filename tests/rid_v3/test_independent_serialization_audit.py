@@ -103,21 +103,23 @@ def test_ridt_rejects_trailing_bytes(suffix):
 
 
 @pytest.mark.parametrize(
-    ("shape", "values"),
+    "shape",
     [
-        ((), [2.5]),
-        ((0,), []),
-        ((0, 33_554_433), []),
-        ((33_554_433, 0), []),
-        ((2, 0, 33_554_433), []),
-        ((2, 33_554_433, 0), []),
-        ((0, 2, 3), []),
-        ((2, 0, 3), []),
-        ((2, 3, 0), []),
+        (),
+        (0,),
+        (0, 33_554_433),
+        (33_554_433, 0),
+        (2, 0, 33_554_433),
+        (2, 33_554_433, 0),
+        (0, 2, 3),
+        (2, 0, 3),
+        (2, 3, 0),
     ],
 )
 @pytest.mark.parametrize("dtype", [case[0] for case in _CASES])
-def test_ridt_round_trip_scalar_and_empty_shapes_for_every_dtype(dtype, shape, values):
+def test_ridt_round_trip_scalar_and_empty_shapes_for_every_dtype(dtype, shape):
+    scalar_values = {case_dtype: case_values[0] for case_dtype, case_values in _CASES}
+    values = [scalar_values[dtype]] if shape == () else []
     source = Tensor.from_flat(values, shape, dtype=dtype)
 
     encoded = serialize_tensor(source)
