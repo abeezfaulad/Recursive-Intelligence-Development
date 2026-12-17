@@ -165,6 +165,7 @@ class _Float64Workspace:
         self._released = False
         reservation = engine.memory_budget.reserve(size * _FLOAT64_BYTES) if engine else None
         object.__setattr__(self, "_reservation", reservation)
+        packed = None
         try:
             if values is None:
                 if type(fill) not in (int, float):
@@ -199,6 +200,10 @@ class _Float64Workspace:
                 reservation.commit(AllocationCategory.TEMPORARY)
             object.__setattr__(self, "_values", packed)
         except BaseException:
+            # A length mismatch may be detected after the packed payload is
+            # built. Drop both references before releasing its reservation.
+            object.__setattr__(self, "_values", None)
+            packed = None
             if reservation is not None:
                 reservation.release()
             object.__setattr__(self, "_reservation", None)
@@ -281,6 +286,9 @@ class _TensorAllocation:
         object.__setattr__(self, name, value)
 
     def __del__(self) -> None:
+        # Drop the payload before making its budget available to another thread.
+        # No Tensor can still reference this allocation once its owner is finalizing.
+        object.__setattr__(self, "storage", None)
         reservation = getattr(self, "reservation", None)
         if reservation is not None:
             reservation.release()
@@ -349,6 +357,9 @@ class Tensor:
             if engine is not None
             else None
         )
+        storage = None
+        allocation = None
+        tensor = None
         try:
             try:
                 iterator = iter(values)
@@ -382,6 +393,14 @@ class Tensor:
             object.__setattr__(tensor, "_allocation", allocation)
             return tensor
         except BaseException:
+            # Roll back payload ownership before making the reservation
+            # available to another thread. Length validation can fail after
+            # ArrayStorage has already allocated the complete payload.
+            if tensor is not None:
+                object.__setattr__(tensor, "_allocation", None)
+            if allocation is not None:
+                object.__setattr__(allocation, "storage", None)
+            storage = None
             if reservation is not None:
                 reservation.release()
             raise

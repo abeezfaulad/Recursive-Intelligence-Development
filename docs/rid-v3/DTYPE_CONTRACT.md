@@ -63,14 +63,19 @@ element order. Kernel outputs still pass through the Tensor constructor, so
 dtype conversion, overflow checks, memory reservations and allocation limits
 remain enforced by the tensor owner. The backend contract is intentionally small and exposes binary/unary scalar
 iteration, grouped sum reduction, ordered contractions, dot, and rank-two
-matmul, together with explicit device capabilities. No accelerated backend is
-claimed or selected implicitly; unsupported devices fail closed.
+matmul, together with explicit device capabilities. The separate generalized
+`linalg.matmul` path implements vector promotion and right-aligned batch
+broadcasting while using RID-owned contraction and tensor semantics. No
+accelerated backend is claimed or selected implicitly; unsupported devices
+fail closed.
 
 
 ## Reduction and contraction kernel boundary
 
 The reference CPU backend also exposes deterministic entry points for grouped
-sum reductions, vector dot products, and rank-two matrix multiplication.
+sum reductions, vector dot products, and rank-two matrix multiplication. The
+separate `linalg.matmul` operation generalizes matrix multiplication to vector
+promotion and broadcasted batch dimensions.
 Reduction groups are sequences of logical flat indices; the backend preserves
 the supplied group and element order and validates every index. Dot and matrix
 kernels read through the tensor's logical flat accessor, so non-contiguous
