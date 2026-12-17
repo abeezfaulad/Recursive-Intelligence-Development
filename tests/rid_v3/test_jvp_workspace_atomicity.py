@@ -5,7 +5,7 @@ import pytest
 from prototypes.rid_v3.autograd import jvp
 from prototypes.rid_v3.linalg import matmul
 from prototypes.rid_v3.ops import add
-from prototypes.rid_v3.tensor import TensorEngine
+from prototypes.rid_v3.tensor import TensorEngine, _Float64Workspace
 
 
 def test_jvp_releases_earlier_tangent_when_later_workspace_admission_fails():
@@ -73,3 +73,62 @@ def test_batched_matmul_jvp_writes_directly_into_budgeted_workspace():
     assert snapshot["temporary"] == 0
     assert snapshot["pending"] == 0
     assert snapshot["total"] == snapshot["persistent"]
+
+
+
+def test_multinode_jvp_releases_earlier_intermediate_when_later_rule_fails(monkeypatch):
+    engine = TensorEngine(1024)
+    left = engine.tensor([2.0, 3.0], (1, 2), requires_grad=True)
+    right = engine.tensor([5.0, 7.0], (2, 1), requires_grad=True)
+    bias = engine.tensor([11.0], (1, 1), requires_grad=True)
+    left_tangent = engine.tensor([1.0, 2.0], (1, 2))
+    right_tangent = engine.tensor([3.0, 4.0], (2, 1))
+    bias_tangent = engine.tensor([5.0], (1, 1))
+    product = matmul(left, right)
+    output = add(product, bias)
+
+    before = engine.memory_snapshot()
+    original_from_values = _Float64Workspace.from_values.__func__
+    calls = 0
+
+    def fail_late_workspace(cls, owner, size, values):
+        nonlocal calls
+        calls += 1
+        # Three calls copy the input tangents. The fourth is the final add
+        # node's JVP, after the preceding matmul node has allocated its output.
+        if calls == 4:
+            raise MemoryError("injected later-node JVP failure")
+        return original_from_values(cls, owner, size, values)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            _Float64Workspace,
+            "from_values",
+            classmethod(fail_late_workspace),
+        )
+        with pytest.raises(MemoryError, match="later-node"):
+            jvp(
+                output,
+                (left, right, bias),
+                (left_tangent, right_tangent, bias_tangent),
+            )
+
+    assert calls == 4
+    after_failure = engine.memory_snapshot()
+    assert after_failure["persistent"] == before["persistent"]
+    assert after_failure["temporary"] == 0
+    assert after_failure["pending"] == 0
+    assert after_failure["total"] == after_failure["persistent"]
+
+    # A fresh traversal must still work after the failed multi-node JVP.
+    tangent = jvp(
+        output,
+        (left, right, bias),
+        (left_tangent, right_tangent, bias_tangent),
+    )
+    assert tangent.shape == (1, 1)
+    assert tangent.to_flat_list() == [42.0]
+    after_success = engine.memory_snapshot()
+    assert after_success["temporary"] == 0
+    assert after_success["pending"] == 0
+    assert after_success["total"] == after_success["persistent"]

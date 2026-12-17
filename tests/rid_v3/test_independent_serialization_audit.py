@@ -9,6 +9,7 @@ from prototypes.rid_v3 import (
     DType,
     SerializationError,
     Tensor,
+    TensorEngine,
     UnsupportedFormatError,
     deserialize_tensor,
     serialize_tensor,
@@ -98,3 +99,98 @@ def test_ridt_rejects_trailing_bytes(suffix):
 
     with pytest.raises(SerializationError, match="trailing bytes"):
         deserialize_tensor(encoded + suffix)
+
+
+
+@pytest.mark.parametrize(
+    "shape",
+    [
+        (),
+        (0,),
+        (0, 33_554_433),
+        (33_554_433, 0),
+        (18_446_744_073_709_551_615, 0),
+        (2, 0, 33_554_433),
+        (2, 33_554_433, 0),
+        (0, 2, 3),
+        (2, 0, 3),
+        (2, 3, 0),
+    ],
+)
+@pytest.mark.parametrize("dtype", [case[0] for case in _CASES])
+def test_ridt_round_trip_scalar_and_empty_shapes_for_every_dtype(dtype, shape):
+    scalar_values = {case_dtype: case_values[0] for case_dtype, case_values in _CASES}
+    values = [scalar_values[dtype]] if shape == () else []
+    source = Tensor.from_flat(values, shape, dtype=dtype)
+
+    encoded = serialize_tensor(source)
+    restored = deserialize_tensor(encoded)
+
+    assert restored.dtype is dtype
+    assert restored.shape == shape
+    assert restored.numel == len(values)
+    assert restored.to_flat_list() == values
+    assert len(encoded) == 20 + 8 * len(shape) + len(values) * {
+        DType.BOOL: 1,
+        DType.INT32: 4,
+        DType.INT64: 8,
+        DType.FLOAT32: 4,
+        DType.FLOAT64: 8,
+    }[dtype]
+
+
+@pytest.mark.parametrize(
+    ("shape", "values"),
+    [
+        ((), [3.5]),
+        ((0,), []),
+        ((2, 0), []),
+        ((0, 2), []),
+        ((2, 0, 3), []),
+    ],
+)
+def test_legacy_ridt_v1_supports_scalar_and_empty_shapes(shape, values):
+    header = struct.Struct(">4sHHHHQ")
+    dimensions = b"".join(struct.pack(">Q", dim) for dim in shape)
+    payload = b"".join(struct.pack("<d", value) for value in values)
+    encoded = header.pack(b"RIDT", 1, 1, len(shape), 0, len(payload))
+    encoded += dimensions + payload
+
+    restored = deserialize_tensor(encoded)
+
+    assert restored.dtype is DType.FLOAT64
+    assert restored.shape == shape
+    assert restored.to_flat_list() == values
+
+
+def test_ridt_deserialization_budget_rejection_releases_all_accounting():
+    source = Tensor.from_flat([1.25], (1,), dtype=DType.FLOAT64)
+    encoded = serialize_tensor(source)
+    engine = TensorEngine(7)
+
+    with pytest.raises(SerializationError, match="allocation or payload rejected"):
+        deserialize_tensor(encoded, engine=engine)
+
+    snapshot = engine.memory_snapshot()
+    assert snapshot["persistent"] == 0
+    assert snapshot["temporary"] == 0
+    assert snapshot["pending"] == 0
+    assert snapshot["total"] == 0
+
+
+
+def test_ridt_rejects_rank_above_serialization_limit():
+    header = struct.Struct(">4sHHHHQ")
+    encoded = header.pack(b"RIDT", 2, 1, 65, 0, 0)
+
+    with pytest.raises(SerializationError, match="rank exceeds"):
+        deserialize_tensor(encoded)
+
+
+def test_ridt_rejects_nonempty_shape_product_over_platform_limit():
+    header = struct.Struct(">4sHHHHQ")
+    dimensions = struct.pack(">QQ", 1 << 63, 2)
+    encoded = header.pack(b"RIDT", 2, 1, 2, 0, 0) + dimensions
+
+    with pytest.raises(SerializationError, match="element count overflows"):
+        deserialize_tensor(encoded)

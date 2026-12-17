@@ -57,17 +57,24 @@ class UnsupportedFormatError(SerializationError):
 def _checked_numel(shape: tuple[int, ...], itemsize: int) -> int:
     if len(shape) > MAX_SERIALIZED_RANK:
         raise SerializationError("tensor rank exceeds the serialization limit")
-    count = 1
+
+    # Validate the complete shape before computing its product. A zero-sized
+    # axis makes the logical payload empty regardless of where it appears;
+    # multiplying preceding dimensions first could otherwise reject a valid
+    # empty tensor because of an irrelevant intermediate product.
     for dim in shape:
         if type(dim) is not int or dim < 0 or dim > 0xFFFFFFFFFFFFFFFF:
             raise SerializationError("invalid tensor dimension")
-        if dim == 0:
-            count = 0
-        elif count:
-            if count > sys.maxsize // dim:
-                raise SerializationError("tensor element count overflows the platform limit")
-            count *= dim
-        if count > MAX_SERIALIZED_PAYLOAD_BYTES // itemsize:
+    if any(dim == 0 for dim in shape):
+        return 0
+
+    count = 1
+    max_elements = MAX_SERIALIZED_PAYLOAD_BYTES // itemsize
+    for dim in shape:
+        if count > sys.maxsize // dim:
+            raise SerializationError("tensor element count overflows the platform limit")
+        count *= dim
+        if count > max_elements:
             raise SerializationError("tensor payload exceeds the serialization limit")
     return count
 
