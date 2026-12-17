@@ -360,3 +360,58 @@ def test_tensor_payload_is_destroyed_before_persistent_budget_is_released():
     assert snapshot["persistent"] == 0
     assert snapshot["pending"] == 0
     assert snapshot["total"] == 0
+
+
+
+def test_repeated_alias_lifetimes_remain_safe_under_concurrent_budget_contention():
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    workers = 4
+    cycles = 5
+    owner_elements = 8
+    owner_bytes = owner_elements * 8
+    engine = TensorEngine(workers * owner_bytes)
+    aliases_ready = Barrier(workers + 1)
+    contention_checked = Barrier(workers + 1)
+    aliases_released = Barrier(workers + 1)
+
+    def worker():
+        for _ in range(cycles):
+            owner = engine.tensor(range(owner_elements), (owner_elements,))
+            alias = slice_view(owner, (slice(None, None, 2),))
+            del owner
+
+            aliases_ready.wait(timeout=10)
+            with pytest.raises(MemoryError, match="budget exceeded"):
+                engine.tensor([99.0], ())
+            contention_checked.wait(timeout=10)
+
+            del alias
+            gc.collect()
+            aliases_released.wait(timeout=10)
+
+    with ThreadPoolExecutor(max_workers=workers) as executor:
+        futures = [executor.submit(worker) for _ in range(workers)]
+        for _ in range(cycles):
+            aliases_ready.wait(timeout=10)
+            held = engine.memory_snapshot()
+            assert held["persistent"] == workers * owner_bytes
+            assert held["available"] == 0
+            assert held["pending"] == 0
+
+            contention_checked.wait(timeout=10)
+            after_contention = engine.memory_snapshot()
+            assert after_contention["persistent"] == workers * owner_bytes
+            assert after_contention["temporary"] == 0
+            assert after_contention["pending"] == 0
+
+            aliases_released.wait(timeout=10)
+            gc.collect()
+            released = engine.memory_snapshot()
+            assert released["persistent"] == 0
+            assert released["total"] == 0
+            assert released["pending"] == 0
+
+        for future in futures:
+            future.result()
