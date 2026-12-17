@@ -3,6 +3,7 @@
 The checks inspect public engine accounting and observable tensor/autograd
 behavior, including the ordering of payload destruction and budget release.
 """
+import builtins
 import gc
 import weakref
 from types import SimpleNamespace
@@ -422,6 +423,9 @@ def test_concurrent_view_ownership_survives_owner_release():
 
     assert engine.memory_snapshot()["persistent"] == workers * 64 * 8
     del views
+    # Future objects retain their return values; release them before checking
+    # that the final view aliases have relinquished their owner allocations.
+    del futures
     gc.collect()
     snapshot = engine.memory_snapshot()
     assert snapshot["persistent"] == 0
@@ -467,7 +471,10 @@ def test_concurrent_budget_contention_admits_only_capacity_and_releases_all():
         release.wait(timeout=10)
         outcomes = [future.result(timeout=30) for future in results]
 
-    assert sum(admitted for admitted, _ in outcomes) == capacity
+    assert builtins.sum(admitted for admitted, _ in outcomes) == capacity
+    # The outcomes and Future objects retain successful tensors until released.
+    del outcomes
+    del futures
     gc.collect()
     final = engine.memory_snapshot()
     assert final["persistent"] == 0
