@@ -376,6 +376,7 @@ def test_repeated_alias_lifetimes_remain_safe_under_concurrent_budget_contention
     contention_checked = Barrier(workers + 1)
     release_aliases = Barrier(workers + 1)
     aliases_released = Barrier(workers + 1)
+    cycle_complete = Barrier(workers + 1)
 
     def worker():
         for _ in range(cycles):
@@ -394,6 +395,9 @@ def test_repeated_alias_lifetimes_remain_safe_under_concurrent_budget_contention
             del alias
             gc.collect()
             aliases_released.wait(timeout=10)
+            # Do not allocate for the next cycle until the main thread has
+            # verified that this cycle returned the engine to zero usage.
+            cycle_complete.wait(timeout=10)
 
     with ThreadPoolExecutor(max_workers=workers) as executor:
         futures = [executor.submit(worker) for _ in range(workers)]
@@ -417,6 +421,7 @@ def test_repeated_alias_lifetimes_remain_safe_under_concurrent_budget_contention
             assert released["persistent"] == 0
             assert released["total"] == 0
             assert released["pending"] == 0
+            cycle_complete.wait(timeout=10)
 
         for future in futures:
             future.result()
