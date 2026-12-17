@@ -11,6 +11,7 @@ import pytest
 from prototypes.rid_v3.autograd import jvp
 from prototypes.rid_v3.dtype import DType
 from prototypes.rid_v3.linalg import matmul
+from prototypes.rid_v3.ops import sum as tensor_sum
 from prototypes.rid_v3.tensor import Tensor, TensorEngine
 
 
@@ -191,9 +192,7 @@ def _assert_matmul_gradients_match_finite_differences(
     engine = TensorEngine(1 << 20)
     a = tensor(a_values, a_shape, grad=True, engine=engine)
     b = tensor(b_values, b_shape, grad=True, engine=engine)
-    loss = __import__(
-        "prototypes.rid_v3.ops", fromlist=["sum"]
-    ).sum(matmul(a, b))
+    loss = tensor_sum(matmul(a, b))
     loss.backward()
 
     assert a.grad is not None
@@ -250,7 +249,7 @@ def test_broadcasted_matmul_gradients_match_deterministic_finite_differences(
 
 
 def test_matmul_gradients_through_chained_views_match_finite_differences():
-    from prototypes.rid_v3.ops import permute_view, slice_view, sum as tensor_sum
+    from prototypes.rid_v3.ops import permute_view, slice_view
 
     a_shape = (2, 3)
     b_shape = (2, 4)
