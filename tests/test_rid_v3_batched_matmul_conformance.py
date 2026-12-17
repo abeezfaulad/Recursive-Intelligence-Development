@@ -177,3 +177,134 @@ def test_zero_batch_dimension_broadcasts_against_singleton_batch():
 
     assert result.shape == (0, 2, 4)
     assert result.to_flat_list() == []
+
+
+
+def _finite_difference_objective(a_values, a_shape, b_values, b_shape):
+    _, values = scalar_reference(a_values, a_shape, b_values, b_shape)
+    return math.fsum(values)
+
+
+def _assert_matmul_gradients_match_finite_differences(
+    a_values, a_shape, b_values, b_shape, *, step=1e-6
+):
+    engine = TensorEngine(1 << 20)
+    a = tensor(a_values, a_shape, grad=True, engine=engine)
+    b = tensor(b_values, b_shape, grad=True, engine=engine)
+    loss = __import__(
+        "prototypes.rid_v3.ops", fromlist=["sum"]
+    ).sum(matmul(a, b))
+    loss.backward()
+
+    assert a.grad is not None
+    assert b.grad is not None
+
+    def numerical_gradient(values, shape, vary_left):
+        result = []
+        for index in range(len(values)):
+            plus = list(values)
+            minus = list(values)
+            plus[index] += step
+            minus[index] -= step
+            if vary_left:
+                high = _finite_difference_objective(plus, shape, b_values, b_shape)
+                low = _finite_difference_objective(minus, shape, b_values, b_shape)
+            else:
+                high = _finite_difference_objective(a_values, a_shape, plus, shape)
+                low = _finite_difference_objective(a_values, a_shape, minus, shape)
+            result.append((high - low) / (2.0 * step))
+        return result
+
+    expected_a = numerical_gradient(a_values, a_shape, True)
+    expected_b = numerical_gradient(b_values, b_shape, False)
+    assert a.grad.to_flat_list() == pytest.approx(expected_a, rel=2e-7, abs=2e-8)
+    assert b.grad.to_flat_list() == pytest.approx(expected_b, rel=2e-7, abs=2e-8)
+
+
+@pytest.mark.parametrize(
+    ("seed", "a_shape", "b_shape"),
+    [
+        (3, (1, 3, 2), (4, 2, 3)),
+        (11, (1, 3, 2), (4, 2, 3)),
+        (29, (1, 3, 2), (4, 2, 3)),
+        (5, (4, 3, 2), (1, 2, 3)),
+        (17, (4, 3, 2), (1, 2, 3)),
+        (31, (4, 3, 2), (1, 2, 3)),
+        (7, (2, 1, 3, 2, 2), (1, 4, 1, 2, 3)),
+        (19, (2, 1, 3, 2, 2), (1, 4, 1, 2, 3)),
+        (37, (2, 1, 3, 2, 2), (1, 4, 1, 2, 3)),
+    ],
+)
+def test_broadcasted_matmul_gradients_match_deterministic_finite_differences(
+    seed, a_shape, b_shape
+):
+    import random
+
+    rng = random.Random(seed)
+    a_values = [rng.uniform(-0.7, 0.7) for _ in range(math.prod(a_shape))]
+    b_values = [rng.uniform(-0.7, 0.7) for _ in range(math.prod(b_shape))]
+
+    _assert_matmul_gradients_match_finite_differences(
+        a_values, a_shape, b_values, b_shape
+    )
+
+
+def test_matmul_gradients_through_chained_views_match_finite_differences():
+    from prototypes.rid_v3.ops import permute_view, slice_view, sum as tensor_sum
+
+    a_shape = (2, 3)
+    b_shape = (2, 4)
+    a_values = [0.17, -0.31, 0.43, 0.59, -0.67, 0.73]
+    b_values = [-0.23, 0.37, 0.41, -0.53, 0.61, -0.71, 0.79, 0.29]
+
+    engine = TensorEngine(1 << 16)
+    a_owner = tensor(a_values, a_shape, grad=True, engine=engine)
+    b_owner = tensor(b_values, b_shape, grad=True, engine=engine)
+    a_view = slice_view(
+        permute_view(a_owner, (1, 0)),
+        (slice(None, None, -1), slice(None)),
+    )
+    b_view = slice_view(b_owner, (slice(None), slice(0, 4, 2)))
+    loss = tensor_sum(matmul(a_view, b_view))
+    loss.backward()
+
+    def view_objective(a_owner_values, b_owner_values):
+        a_source = tensor(a_owner_values, a_shape)
+        b_source = tensor(b_owner_values, b_shape)
+        a_logical = slice_view(
+            permute_view(a_source, (1, 0)),
+            (slice(None, None, -1), slice(None)),
+        ).to_flat_list()
+        b_logical = slice_view(
+            b_source, (slice(None), slice(0, 4, 2))
+        ).to_flat_list()
+        return _finite_difference_objective(
+            a_logical, (3, 2), b_logical, (2, 2)
+        )
+
+    step = 1e-6
+    expected_a = []
+    for index in range(len(a_values)):
+        plus, minus = list(a_values), list(a_values)
+        plus[index] += step
+        minus[index] -= step
+        expected_a.append(
+            (view_objective(plus, b_values) - view_objective(minus, b_values))
+            / (2.0 * step)
+        )
+    expected_b = []
+    for index in range(len(b_values)):
+        plus, minus = list(b_values), list(b_values)
+        plus[index] += step
+        minus[index] -= step
+        expected_b.append(
+            (view_objective(a_values, plus) - view_objective(a_values, minus))
+            / (2.0 * step)
+        )
+
+    assert a_owner.grad.to_flat_list() == pytest.approx(
+        expected_a, rel=2e-7, abs=2e-8
+    )
+    assert b_owner.grad.to_flat_list() == pytest.approx(
+        expected_b, rel=2e-7, abs=2e-8
+    )
