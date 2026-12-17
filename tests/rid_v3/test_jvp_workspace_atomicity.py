@@ -1,4 +1,4 @@
-""""Failure-atomicity tests for JVP tangent workspace setup."""
+"""Failure-atomicity tests for JVP tangent workspace setup."""
 
 import pytest
 
