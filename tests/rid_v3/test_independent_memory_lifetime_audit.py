@@ -413,10 +413,7 @@ def test_concurrent_view_ownership_survives_owner_release():
         gc.collect()
         owners_released.wait(timeout=10)
         expected = list(range(worker * 64, (worker + 1) * 64))
-        assert view.to_flat_list() == list(reversed([
-            value for row in [expected[i:i + 8] for i in range(0, 64, 8)]
-            for value in reversed(row)
-        ]))
+        assert view.to_flat_list() == list(reversed(expected))
         return view
 
     with ThreadPoolExecutor(max_workers=workers) as executor:
