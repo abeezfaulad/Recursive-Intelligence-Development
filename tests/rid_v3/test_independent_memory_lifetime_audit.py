@@ -474,6 +474,8 @@ def test_concurrent_budget_contention_admits_only_capacity_and_releases_all():
     assert builtins.sum(admitted for admitted, _ in outcomes) == capacity
     # The outcomes and Future objects retain successful tensors until released.
     del outcomes
+    # results aliases the Future objects and their return values.
+    del results
     del futures
     gc.collect()
     final = engine.memory_snapshot()
