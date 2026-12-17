@@ -212,22 +212,31 @@ def matmul(left: Tensor, right: Tensor) -> Tensor:
             raise
 
     def jvp(tangents):
+        # Reserve the complete output workspace before computing any tangent
+        # values. Write directly into its packed buffer rather than building an
+        # unaccounted Python list that temporarily duplicates the output.
         tl, tr = tangents
-        values = []
-        for bc in _coords(batch):
-            for row in range(m if not lv else 1):
-                for col in range(n if not rv else 1):
-                    total = 0.0
-                    for inner in range(k):
-                        lc = _operand_coords(bc, row, inner, lv, left.shape, ls, True)
-                        rc = _operand_coords(bc, inner, col, rv, right.shape, rs, False)
-                        li, ri = _flat(lc, left.shape), _flat(rc, right.shape)
-                        a, b = left._read_flat(li), right._read_flat(ri)
-                        da = 0.0 if tl is None else tl[li]
-                        db = 0.0 if tr is None else tr[ri]
-                        total += da * b + a * db
-                    values.append(total)
-        return _Float64Workspace.from_values(engine, _element_count(out_shape), values)
+        workspace = _Float64Workspace.zeros(engine, _element_count(out_shape))
+        output_index = 0
+        try:
+            for bc in _coords(batch):
+                for row in range(m if not lv else 1):
+                    for col in range(n if not rv else 1):
+                        total = 0.0
+                        for inner in range(k):
+                            lc = _operand_coords(bc, row, inner, lv, left.shape, ls, True)
+                            rc = _operand_coords(bc, inner, col, rv, right.shape, rs, False)
+                            li, ri = _flat(lc, left.shape), _flat(rc, right.shape)
+                            a, b = left._read_flat(li), right._read_flat(ri)
+                            da = 0.0 if tl is None else tl[li]
+                            db = 0.0 if tr is None else tr[ri]
+                            total += da * b + a * db
+                        workspace[output_index] = total
+                        output_index += 1
+            return workspace
+        except BaseException:
+            workspace.release()
+            raise
 
     record_operation(result, (left, right), vjp, jvp)
     return result
