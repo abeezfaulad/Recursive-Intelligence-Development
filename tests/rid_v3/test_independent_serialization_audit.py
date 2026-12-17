@@ -109,6 +109,7 @@ def test_ridt_rejects_trailing_bytes(suffix):
         (0,),
         (0, 33_554_433),
         (33_554_433, 0),
+        (18_446_744_073_709_551_615, 0),
         (2, 0, 33_554_433),
         (2, 33_554_433, 0),
         (0, 2, 3),
@@ -175,3 +176,21 @@ def test_ridt_deserialization_budget_rejection_releases_all_accounting():
     assert snapshot["temporary"] == 0
     assert snapshot["pending"] == 0
     assert snapshot["total"] == 0
+
+
+
+def test_ridt_rejects_rank_above_serialization_limit():
+    header = struct.Struct(">4sHHHHQ")
+    encoded = header.pack(b"RIDT", 2, 1, 65, 0, 0)
+
+    with pytest.raises(SerializationError, match="rank exceeds"):
+        deserialize_tensor(encoded)
+
+
+def test_ridt_rejects_nonempty_shape_product_over_platform_limit():
+    header = struct.Struct(">4sHHHHQ")
+    dimensions = struct.pack(">QQ", 1 << 63, 2)
+    encoded = header.pack(b"RIDT", 2, 1, 2, 0, 0) + dimensions
+
+    with pytest.raises(SerializationError, match="element count overflows"):
+        deserialize_tensor(encoded)
