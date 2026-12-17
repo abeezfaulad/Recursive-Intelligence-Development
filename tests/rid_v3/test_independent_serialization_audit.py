@@ -98,3 +98,81 @@ def test_ridt_rejects_trailing_bytes(suffix):
 
     with pytest.raises(SerializationError, match="trailing bytes"):
         deserialize_tensor(encoded + suffix)
+
+
+
+@pytest.mark.parametrize(("dtype", "values"), _CASES)
+@pytest.mark.parametrize(
+    "view_kind",
+    ["transpose", "positive_slice", "negative_slice", "chained_views"],
+)
+def test_ridt_round_trip_preserves_dtype_across_strided_view_kinds(
+    dtype, values, view_kind
+):
+    from prototypes.rid_v3.ops import permute_view, slice_view
+
+    source_values = (values * 8)[:24]
+    source = Tensor.from_flat(source_values, (2, 3, 4), dtype=dtype)
+    if view_kind == "transpose":
+        view = permute_view(source, (1, 0, 2))
+    elif view_kind == "positive_slice":
+        view = slice_view(source, (slice(None), slice(None), slice(0, 4, 2)))
+    elif view_kind == "negative_slice":
+        view = slice_view(source, (slice(None), slice(None), slice(None, None, -1)))
+    else:
+        view = slice_view(
+            permute_view(source, (1, 0, 2)),
+            (slice(None, None, -1), slice(None), slice(1, 4, 2)),
+        )
+
+    restored = deserialize_tensor(serialize_tensor(view))
+
+    assert restored.dtype is dtype
+    assert restored.shape == view.shape
+    actual = restored.to_flat_list()
+    expected = view.to_flat_list()
+    if dtype in (DType.FLOAT32, DType.FLOAT64):
+        for got, want in zip(actual, expected, strict=True):
+            if math.isnan(want):
+                assert math.isnan(got)
+            else:
+                assert got == want
+                if want == 0.0:
+                    assert math.copysign(1.0, got) == math.copysign(1.0, want)
+    else:
+        assert actual == expected
+    assert restored._allocation is not source._allocation
+
+
+@pytest.mark.parametrize(
+    ("shape", "values"),
+    [
+        ((), [3.25]),
+        ((0,), []),
+        ((2, 0, 3), []),
+        ((0, 2, 3), []),
+    ],
+)
+def test_ridt_round_trip_preserves_scalar_and_empty_shapes(shape, values):
+    source = Tensor.from_flat(values, shape, dtype=DType.FLOAT64)
+
+    restored = deserialize_tensor(serialize_tensor(source))
+
+    assert restored.dtype is DType.FLOAT64
+    assert restored.shape == shape
+    assert restored.to_flat_list() == values
+
+
+@pytest.mark.parametrize("dtype", [DType.FLOAT32, DType.FLOAT64])
+def test_ridt_round_trip_preserves_ieee_float_edge_values(dtype):
+    values = [-0.0, 0.0, float("inf"), float("-inf"), float("nan")]
+    source = Tensor.from_flat(values, (5,), dtype=dtype)
+
+    restored = deserialize_tensor(serialize_tensor(source))
+    actual = restored.to_flat_list()
+
+    assert math.copysign(1.0, actual[0]) == -1.0
+    assert math.copysign(1.0, actual[1]) == 1.0
+    assert actual[2] == float("inf")
+    assert actual[3] == float("-inf")
+    assert math.isnan(actual[4])

@@ -3,6 +3,7 @@
 The checks inspect public engine accounting and observable tensor/autograd
 behavior, including the ordering of payload destruction and budget release.
 """
+import builtins
 import gc
 import weakref
 from types import SimpleNamespace
@@ -360,3 +361,125 @@ def test_tensor_payload_is_destroyed_before_persistent_budget_is_released():
     assert snapshot["persistent"] == 0
     assert snapshot["pending"] == 0
     assert snapshot["total"] == 0
+
+
+
+def test_concurrent_allocation_release_stress_returns_shared_budget_to_zero():
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    workers = 8
+    iterations = 100
+    engine = TensorEngine(8 * 64 * 8)
+    start = Barrier(workers)
+
+    def allocate_and_release(worker):
+        start.wait(timeout=10)
+        for iteration in range(iterations):
+            values = [float(worker), float(iteration)] * 4
+            tensor = engine.tensor(values, (8,))
+            assert tensor.to_flat_list() == values
+            del tensor
+
+    with ThreadPoolExecutor(max_workers=workers) as executor:
+        futures = [
+            executor.submit(allocate_and_release, worker)
+            for worker in range(workers)
+        ]
+        for future in futures:
+            future.result(timeout=30)
+
+    gc.collect()
+    snapshot = engine.memory_snapshot()
+    assert snapshot["persistent"] == 0
+    assert snapshot["temporary"] == 0
+    assert snapshot["pending"] == 0
+    assert snapshot["total"] == 0
+
+
+def test_concurrent_view_ownership_survives_owner_release():
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    workers = 8
+    engine = TensorEngine(workers * 64 * 8)
+    owners_created = Barrier(workers)
+    owners_released = Barrier(workers)
+
+    def retain_view(worker):
+        owner = engine.tensor(range(worker * 64, (worker + 1) * 64), (8, 8))
+        view = owner[::-1, ::-1]
+        owners_created.wait(timeout=10)
+        del owner
+        gc.collect()
+        owners_released.wait(timeout=10)
+        expected = list(range(worker * 64, (worker + 1) * 64))
+        assert view.to_flat_list() == list(reversed(expected))
+        return view
+
+    with ThreadPoolExecutor(max_workers=workers) as executor:
+        futures = [executor.submit(retain_view, worker) for worker in range(workers)]
+        views = [future.result(timeout=30) for future in futures]
+
+    assert engine.memory_snapshot()["persistent"] == workers * 64 * 8
+    del views
+    # Future objects retain their return values; release them before checking
+    # that the final view aliases have relinquished their owner allocations.
+    del futures
+    gc.collect()
+    snapshot = engine.memory_snapshot()
+    assert snapshot["persistent"] == 0
+    assert snapshot["pending"] == 0
+    assert snapshot["temporary"] == 0
+    assert snapshot["total"] == 0
+
+
+def test_concurrent_budget_contention_admits_only_capacity_and_releases_all():
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    workers = 8
+    payload_count = 8
+    payload_bytes = payload_count * 8
+    capacity = 4
+    engine = TensorEngine(capacity * payload_bytes)
+    start = Barrier(workers + 1)
+    attempted = Barrier(workers + 1)
+    release = Barrier(workers + 1)
+
+    def contend():
+        start.wait(timeout=10)
+        tensor = None
+        admitted = False
+        try:
+            tensor = engine.tensor(range(payload_count), (payload_count,))
+            admitted = True
+        except MemoryError:
+            pass
+        attempted.wait(timeout=10)
+        release.wait(timeout=10)
+        return admitted, tensor
+
+    with ThreadPoolExecutor(max_workers=workers) as executor:
+        futures = [executor.submit(contend) for _ in range(workers)]
+        start.wait(timeout=10)
+        attempted.wait(timeout=10)
+        snapshot = engine.memory_snapshot()
+        results = [future for future in futures]
+        assert snapshot["persistent"] == capacity * payload_bytes
+        assert snapshot["total"] == engine.memory_snapshot()["limit"]
+        release.wait(timeout=10)
+        outcomes = [future.result(timeout=30) for future in results]
+
+    assert builtins.sum(admitted for admitted, _ in outcomes) == capacity
+    # The outcomes and Future objects retain successful tensors until released.
+    del outcomes
+    # results aliases the Future objects and their return values.
+    del results
+    del futures
+    gc.collect()
+    final = engine.memory_snapshot()
+    assert final["persistent"] == 0
+    assert final["temporary"] == 0
+    assert final["pending"] == 0
+    assert final["total"] == 0
