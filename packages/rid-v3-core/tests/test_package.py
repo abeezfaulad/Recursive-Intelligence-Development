@@ -15,7 +15,7 @@ def test_reverse_mode_and_forward_mode_autodiff():
     engine=TensorEngine(4096)
     x=engine.tensor([2.0,3.0],(2,),requires_grad=True)
     y=add(x,x)
-    sum(y).backward()
+    sum(y).backward(retain_graph=True)
     assert x.grad.to_flat_list()==[2.0,2.0]
     tangent=engine.tensor([5.0,7.0],(2,))
     result=jvp(y,(x,),(tangent,))
