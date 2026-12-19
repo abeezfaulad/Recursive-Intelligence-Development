@@ -11,7 +11,7 @@
 
 ## Verified remote evidence
 
-The current pull-request head has a successful dedicated package-qualification workflow. All five matrix jobs (Python 3.10, 3.11, 3.12, 3.13, and 3.14) completed successfully. Each job completed source parity, dependency/import auditing, package tests, wheel and sdist builds, artifact-boundary checks, SBOM/license inventory generation, clean artifact installation, isolation checks, the adapted 750-test V3 qualification suite against the installed wheel, and the memory benchmark.
+The current pull-request head has a successful dedicated package-qualification workflow. All five matrix jobs (Python 3.10, 3.11, 3.12, 3.13, and 3.14) completed successfully. Each job completed source parity, dependency/import auditing, package tests, wheel and sdist builds, artifact-boundary checks, SBOM/license inventory generation, clean artifact installation, isolation checks, the adapted 783-test V3 qualification suite against the installed wheel, and the memory benchmark.
 
 The workflow also passed the repository's existing RID Python compatibility workflow for the same pull-request head.
 
@@ -28,7 +28,7 @@ A read-only review was performed against the remote package source and automatio
 - `serialization.py`: RIDT v1/v2 parsing, bounds checks, canonical bool payloads, and dtype-specific decoding.
 - Package metadata, source manifest, dependency audit, SBOM generation/verification, and CI workflow.
 
-No confirmed source-level correctness defect was established by this read-only pass. This is not a substitute for an independent numerical/code review or for executing new adversarial tests.
+The adversarial suite now exercises JVP/VJP adjoint identities across 13 operation families, dtype promotion and integer/IEEE-754 boundaries, concurrent retained backward calls, view ownership and graph cleanup, and malformed RIDT inputs plus v1/v2 compatibility. The installed-wheel matrix passed all 783 tests on each of Python 3.10–3.14 (3,915 test executions). The only initial failure was a test-harness misuse of scalar-only `Tensor.item()` on a rank-one tensor; the assertion was corrected to use `to_flat_list()[0]`. No implementation defect was confirmed or source fix claimed. This evidence still does not replace independent review.
 
 ## Open release gates
 
@@ -74,6 +74,7 @@ Keep version `0.1.0` research-stage. Do not publish to PyPI, add publishing cred
 
 1. Compare the locally reported bootstrap commit with the remote reconstruction.
 2. Obtain and resolve independent review findings.
-3. Add focused adversarial tests for any uncovered numerical, concurrency, and lifetime cases.
-4. Re-run the complete installed-wheel matrix after changes.
-5. Reassess package readiness separately from the broader RID v3 runtime roadmap.
+3. Obtain independent numerical/code review of the adversarially tested contracts.
+4. Add focused regression tests and source fixes for any independently confirmed defects.
+5. Reconcile local bootstrap and rerun the installed-wheel matrix after any changes.
+6. Reassess package readiness separately from the broader RID v3 runtime roadmap.
