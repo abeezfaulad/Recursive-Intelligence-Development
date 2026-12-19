@@ -109,7 +109,7 @@ jobs:
         run: |
           test_root="$(mktemp -d)"
           mkdir -p "$test_root/tests"
-          cp -R tests/rid_v3 "$test_root/tests/rid_v3"
+          cp -R tests/rid_v3 "$test_root/tests/qualification_tests"
           cp tests/test_rid_v3_*.py "$test_root/tests/"
           find "$test_root/tests" -type f -name '*.py' -exec sed -i 's/prototypes\.rid_v3/rid_v3/g' {} +
           cd "$test_root"
