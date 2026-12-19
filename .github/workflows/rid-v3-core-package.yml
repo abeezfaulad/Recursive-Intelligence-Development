@@ -148,6 +148,21 @@ jobs:
           "${GITHUB_WORKSPACE}/packages/rid-v3-core/.venv/bin/python" -m pip install --disable-pip-version-check pytest==9.2.0
           "${GITHUB_WORKSPACE}/packages/rid-v3-core/.venv/bin/python" -m pytest -q tests
           "${GITHUB_WORKSPACE}/packages/rid-v3-core/.venv/bin/python" -m benchmarks.rid_v3_memory_budget --elements 100000 --iterations 5 --memory-limit-mib 32 --output "${GITHUB_WORKSPACE}/packages/rid-v3-core/memory-benchmark.json"
+          "${GITHUB_WORKSPACE}/packages/rid-v3-core/.venv/bin/python" - "${GITHUB_WORKSPACE}/packages/rid-v3-core/memory-benchmark.json" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+          report = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+          limit = report["configuration"]["memory_limit_bytes"]
+          assert report["configuration"]["elements"] == 100_000
+          assert report["configuration"]["iterations"] == 5
+          for name, result in report["results"].items():
+              assert 0 < result["peak_reserved_bytes_min"] <= result["peak_reserved_bytes_median"] <= result["peak_reserved_bytes_max"] <= limit, name
+              assert result["final_temporary_bytes"] == 0, name
+              assert result["final_pending_bytes"] == 0, name
+          assert report["results"]["forward_and_backward"]["final_autodiff_bytes"] > 0
+          print("memory benchmark invariants passed")
+          PY
       - name: Upload package qualification evidence
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
