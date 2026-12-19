@@ -1,0 +1,117 @@
+name: RID V3 Core Package Qualification
+
+on:
+  pull_request:
+    paths:
+      - "packages/rid-v3-core/**"
+      - "prototypes/rid_v3/**"
+      - "tests/rid_v3/**"
+      - "tests/test_rid_v3_*.py"
+      - ".github/workflows/rid-v3-core-package.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package-qualification:
+    name: Package qualification (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - name: Install isolated build and test tooling
+        working-directory: packages/rid-v3-core
+        run: |
+          python -m pip install --disable-pip-version-check -r tools/requirements.txt
+          python -m pip freeze --all > build-dependencies.txt
+      - name: Verify frozen source parity
+        run: python packages/rid-v3-core/tools/check_source_parity.py
+      - name: Audit runtime imports and package dependencies
+        run: python packages/rid-v3-core/tools/audit_dependencies.py
+      - name: Run package boundary tests
+        working-directory: packages/rid-v3-core
+        run: python -m pytest -q tests
+      - name: Build wheel and source distribution
+        working-directory: packages/rid-v3-core
+        run: python -m build
+      - name: Audit wheel and sdist contents
+        working-directory: packages/rid-v3-core
+        run: python tools/audit_artifacts.py dist
+      - name: Generate license inventory and CycloneDX SBOM
+        working-directory: packages/rid-v3-core
+        run: |
+          python tools/build_license_inventory.py
+          python tools/build_sbom.py dist
+          python tools/verify_sbom.py dist
+      - name: Install wheel in a clean environment and verify isolation
+        working-directory: packages/rid-v3-core
+        shell: bash
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install --no-deps dist/*.whl
+          .venv/bin/python -m pip check
+          .venv/bin/python -I - <<'PY'
+          import builtins
+          import importlib.abc
+          import importlib.metadata
+          import sys
+
+          forbidden = {"rid", "numpy", "torch", "tensorflow", "jax", "scipy", "sklearn", "keras", "autograd", "torch_geometric"}
+          class Guard(importlib.abc.MetaPathFinder):
+              def find_spec(self, fullname, path=None, target=None):
+                  if fullname.split(".", 1)[0] in forbidden:
+                      raise AssertionError("forbidden import attempted: " + fullname)
+                  return None
+          original_import = builtins.__import__
+          def guarded_import(name, *args, **kwargs):
+              level = args[3] if len(args) > 3 else kwargs.get("level", 0)
+              if level == 0 and name.split(".", 1)[0] in forbidden:
+                  raise AssertionError("forbidden import attempted: " + name)
+              return original_import(name, *args, **kwargs)
+          builtins.__import__ = guarded_import
+          sys.meta_path.insert(0, Guard())
+
+          import rid_v3
+          from rid_v3 import DType, TensorEngine, add, batched_matmul, sum
+          assert importlib.metadata.version("rid-v3-core") == "0.1.0"
+          assert not ({"rid", "numpy", "torch", "tensorflow", "jax", "scipy"} & set(sys.modules))
+          engine = TensorEngine(4096)
+          left = engine.tensor([1.0, 2.0, 3.0, 4.0], (2, 2), dtype=DType.FLOAT64)
+          right = engine.tensor([5.0, 6.0, 7.0, 8.0], (2, 2), dtype=DType.FLOAT64)
+          assert batched_matmul(left, right).to_flat_list() == [19.0, 22.0, 43.0, 50.0]
+          variable = engine.tensor([2.0], (), requires_grad=True)
+          sum(add(variable, variable)).backward()
+          assert variable.grad.item() == 2.0
+          print("clean installed-wheel import, V2/framework guard, matmul and autodiff checks passed")
+          PY
+      - name: Run complete V3 qualification suite against installed wheel
+        shell: bash
+        run: |
+          test_root="$(mktemp -d)"
+          mkdir -p "$test_root/tests"
+          cp -R tests/rid_v3 "$test_root/tests/rid_v3"
+          cp tests/test_rid_v3_*.py "$test_root/tests/"
+          find "$test_root/tests" -type f -name '*.py' -exec sed -i 's/prototypes\.rid_v3/rid_v3/g' {} +
+          cd "$test_root"
+          "${GITHUB_WORKSPACE}/packages/rid-v3-core/.venv/bin/python" -m pytest -q tests
+      - name: Upload package qualification evidence
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: rid-v3-core-package-evidence-py${{ matrix.python-version }}
+          path: |
+            packages/rid-v3-core/dist/*
+            packages/rid-v3-core/build-dependencies.txt
+            packages/rid-v3-core/license-inventory.json
+          if-no-files-found: error
+          retention-days: 30
