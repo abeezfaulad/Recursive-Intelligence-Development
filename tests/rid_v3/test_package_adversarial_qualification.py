@@ -153,7 +153,7 @@ def test_view_chain_retains_owner_until_last_view_is_released():
     owner = engine.tensor(range(12), (3, 4), dtype=DType.INT32)
     owner_ref = weakref.ref(owner)
     view = slice_view(permute_view(owner, (1, 0)), (slice(None, None, -1), slice(1, 3)))
-    assert view.to_flat_list() == [9, 5, 1, 10, 6, 2, 11, 7, 3]
+    assert view.to_flat_list() == [7, 11, 6, 10, 5, 9, 4, 8]
     assert engine.memory_snapshot()["persistent"] == 48
     del owner
     gc.collect()
