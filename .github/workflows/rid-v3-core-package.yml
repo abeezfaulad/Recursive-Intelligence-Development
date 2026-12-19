@@ -115,6 +115,17 @@ jobs:
           sed 's/prototypes\.rid_v3/rid_v3/g' benchmarks/rid_v3_memory_budget.py > "$test_root/benchmarks/rid_v3_memory_budget.py"
           touch "$test_root/benchmarks/__init__.py"
           find "$test_root/tests" -type f -name '*.py' -exec sed -i 's/prototypes\.rid_v3/rid_v3/g' {} +
+          python - "$test_root/tests/qualification_tests/test_no_external_ml_runtime.py" <<'PY'
+          from pathlib import Path
+          import sys
+          path = Path(sys.argv[1])
+          source = path.read_text(encoding="utf-8")
+          old = 'V3_SOURCE = Path(__file__).parents[2] / "prototypes" / "rid_v3"'
+          new = 'import rid_v3\nV3_SOURCE = Path(rid_v3.__file__).parent'
+          if old not in source:
+              raise SystemExit("expected prototype source-path assertion was not found")
+          path.write_text(source.replace(old, new), encoding="utf-8")
+          PY
           cd "$test_root"
           "${GITHUB_WORKSPACE}/packages/rid-v3-core/.venv/bin/python" -m pip install --disable-pip-version-check pytest==9.2.0
           "${GITHUB_WORKSPACE}/packages/rid-v3-core/.venv/bin/python" -m pytest -q tests
