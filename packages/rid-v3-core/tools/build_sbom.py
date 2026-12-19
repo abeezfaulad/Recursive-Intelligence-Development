@@ -25,5 +25,5 @@ for line in freeze.read_text(encoding="utf-8").splitlines():
         name, version = line.split("==", 1)
         components.append({"type":"library","name":name.lower().replace("_","-"),"version":version,"scope":"excluded","properties":[{"name":"rid:dependency-scope","value":"build-environment-only"}]})
 bom={"bomFormat":"CycloneDX","specVersion":"1.5","version":1,"metadata":{"component":{"type":"library","name":"rid-v3-core","version":"0.1.0","purl":"pkg:pypi/rid-v3-core@0.1.0"},"properties":[{"name":"rid:runtime-dependencies","value":"none"},{"name":"rid:optional-dependencies","value":"none"}]},"components":components,"dependencies":[{"ref":"pkg:pypi/rid-v3-core@0.1.0","dependsOn":[]}]}
-(dist / "rid-v3-core.cdx.json").write_text(json.dumps(bom,indent=2,sort_keys=True)+"\\n",encoding="utf-8")
+(dist / "rid-v3-core.cdx.json").write_text(json.dumps(bom,indent=2,sort_keys=True)+"\n",encoding="utf-8")
 print(f"wrote CycloneDX SBOM for {len(artifacts)} distributions and {len(components)} components")
