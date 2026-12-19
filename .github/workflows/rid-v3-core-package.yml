@@ -147,6 +147,7 @@ jobs:
           cd "$test_root"
           "${GITHUB_WORKSPACE}/packages/rid-v3-core/.venv/bin/python" -m pip install --disable-pip-version-check pytest==9.2.0
           "${GITHUB_WORKSPACE}/packages/rid-v3-core/.venv/bin/python" -m pytest -q tests
+          "${GITHUB_WORKSPACE}/packages/rid-v3-core/.venv/bin/python" -m benchmarks.rid_v3_memory_budget --elements 100000 --iterations 5 --memory-limit-mib 32 --output "${GITHUB_WORKSPACE}/packages/rid-v3-core/memory-benchmark.json"
       - name: Upload package qualification evidence
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -155,5 +156,6 @@ jobs:
             packages/rid-v3-core/dist/*
             packages/rid-v3-core/build-dependencies.txt
             packages/rid-v3-core/license-inventory.json
+            packages/rid-v3-core/memory-benchmark.json
           if-no-files-found: error
           retention-days: 30
