@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "Research-stage RID v3 native CPU tensor and first-order autodiff core"
 readme = "README.md"
 requires-python = ">=3.10"
-license = "Apache-2.0"
+license = { file = "LICENSE" }
 classifiers = [
   "Development Status :: 2 - Pre-Alpha",
   "Programming Language :: Python :: 3",
@@ -23,7 +23,6 @@ classifiers = [
 [tool.setuptools]
 package-dir = {"" = "src"}
 include-package-data = false
-license-files = ["LICENSE"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
