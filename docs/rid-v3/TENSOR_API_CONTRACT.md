@@ -203,12 +203,12 @@ reverse-mode differentiation.
 Use the distinct facade name for the generalized operator:
 
 ```python
-from prototypes.rid_v3 import batched_matmul
+from rid_v3 import batched_matmul
 
 result = batched_matmul(left, right)
 ```
 
-Its implementation remains `prototypes.rid_v3.linalg.matmul`.
+Its implementation remains `rid_v3.linalg.matmul`.
 
 This operator accepts rank-one and higher operands, but rejects rank-zero
 scalars. It applies vector/matrix rank promotion and right-aligned batch
