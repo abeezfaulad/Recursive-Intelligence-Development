@@ -16,7 +16,7 @@ def main() -> None:
             errors.append(f"missing source or package file: {source} / {target}")
             continue
         raw = source.read_bytes()
-        digest = hashlib.sha256(b"blob " + str(len(raw)).encode("ascii") + b"\\0" + raw).hexdigest()
+        digest = hashlib.sha256(b"blob " + str(len(raw)).encode("ascii") + b"\0" + raw).hexdigest()
         if digest != item["source_git_blob_sha256"]:
             errors.append(f"prototype source changed since manifest freeze: {item['source']}")
             continue
