@@ -116,7 +116,7 @@ def test_float32_rounding_and_float64_subnormal_and_signed_zero():
 def test_float32_overflow_is_ieee_infinity_not_integer_wraparound():
     value = Tensor.from_flat([3.4e38], (1,), dtype=DType.FLOAT32)
     result = multiply(value, Tensor.from_flat([2.0], (1,), dtype=DType.FLOAT32))
-    assert math.isinf(result.item())
+    assert math.isinf(result.to_flat_list()[0])
 
 
 def test_division_zero_and_domain_errors_are_explicit():
