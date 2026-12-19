@@ -2,6 +2,28 @@
 
 This subproject builds a separately installable experimental Python distribution named rid-v3-core, imported as rid_v3. It is deliberately separate from RIDPy V2 (distribution ridpy, import namespace rid). The root V2 manifest, namespace, optional PyTorch support, and publication workflow are not part of this package.
 
+## Install from a repository checkout
+
+This research distribution is not published to PyPI. From the repository root, install it locally with:
+
+```bash
+python -m pip install ./packages/rid-v3-core
+```
+
+Then import the isolated namespace:
+
+```python
+from rid_v3 import DType, TensorEngine, add, sum
+
+engine = TensorEngine(memory_limit_bytes=1024 * 1024)
+x = engine.tensor([1.0, 2.0], (2,), dtype=DType.FLOAT64, requires_grad=True)
+loss = sum(add(x, x))
+loss.backward()
+print(x.grad.to_flat_list())
+```
+
+The [tensor API contract](../../docs/rid-v3/TENSOR_API_CONTRACT.md) documents the current research API and its limitations. It is not a stability or compatibility promise.
+
 ## Included research scope
 
 - RID-owned CPU tensor storage and typed scalar semantics.
