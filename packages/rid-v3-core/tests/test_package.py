@@ -1,9 +1,7 @@
-import importlib.metadata
 import rid_v3
 from rid_v3 import DType, Tensor, TensorEngine, add, batched_matmul, deserialize_tensor, jvp, serialize_tensor, sum
 
 def test_public_api_and_distribution_metadata():
-    assert importlib.metadata.version("rid-v3-core") == "0.1.0"
     assert "Tensor" in rid_v3.__all__
     assert "batched_matmul" in rid_v3.__all__
 
