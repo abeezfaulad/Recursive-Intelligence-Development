@@ -111,6 +111,9 @@ jobs:
           mkdir -p "$test_root/tests"
           cp -R tests/rid_v3 "$test_root/tests/qualification_tests"
           cp tests/test_rid_v3_*.py "$test_root/tests/"
+          mkdir -p "$test_root/benchmarks"
+          sed 's/prototypes\.rid_v3/rid_v3/g' benchmarks/rid_v3_memory_budget.py > "$test_root/benchmarks/rid_v3_memory_budget.py"
+          touch "$test_root/benchmarks/__init__.py"
           find "$test_root/tests" -type f -name '*.py' -exec sed -i 's/prototypes\.rid_v3/rid_v3/g' {} +
           cd "$test_root"
           "${GITHUB_WORKSPACE}/packages/rid-v3-core/.venv/bin/python" -m pip install --disable-pip-version-check pytest==9.2.0
