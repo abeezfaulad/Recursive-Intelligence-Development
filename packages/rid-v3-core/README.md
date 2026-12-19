@@ -20,7 +20,7 @@ The intended runtime dependency set is empty. The package must use only the Pyth
 From this directory:
 
 ```bash
-python -m pip install --disable-pip-version-check build==1.2.2.post1 setuptools==75.8.0 pytest==8.3.5 tomli==2.2.1
+python -m pip install --disable-pip-version-check build==1.2.2.post1 setuptools==75.8.0 pytest==9.2.0 tomli==2.2.1
 python tools/check_source_parity.py
 python tools/audit_dependencies.py
 python -m build
