@@ -55,7 +55,7 @@ The separate package project includes its own build metadata, README, Apache-2.0
 
 The dedicated workflow builds wheel and sdist artifacts on every supported Python version, installs each artifact in a clean environment, checks import isolation, and runs the complete existing V3 qualification suite against the installed wheel. The temporary test-harness namespace adaptation does not modify repository prototype tests.
 
-The package branch has reported successful qualification evidence of 750 tests per Python version (3,750 executions across the five-version matrix). A later workflow revision additionally added clean sdist installation and a CycloneDX root-reference check; that latest exact-head workflow must pass before this evidence is treated as final.
+The package branch has passed the five-version matrix with 750 installed-wheel V3 qualification tests per Python version (3,750 executions), six package-level tests, clean wheel and sdist installations, and CycloneDX artifact/member hash plus root-reference verification. The workflow also captures five-repeat, 100,000-element managed-memory benchmark reports for persistent storage, forward operations, and forward-plus-backward workloads. The newest benchmark-enabled workflow run must pass before its measurements are accepted as final evidence.
 
 The package is not published to PyPI, and no release credentials or publishing workflow are configured.
 
