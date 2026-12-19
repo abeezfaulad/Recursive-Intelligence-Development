@@ -1,6 +1,15 @@
 name: RID V3 Core Package Qualification
 
 on:
+  push:
+    branches:
+      - "rid-v3/core-package-qualification-remote"
+    paths:
+      - "packages/rid-v3-core/**"
+      - "prototypes/rid_v3/**"
+      - "tests/rid_v3/**"
+      - "tests/test_rid_v3_*.py"
+      - ".github/workflows/rid-v3-core-package.yml"
   pull_request:
     paths:
       - "packages/rid-v3-core/**"
