@@ -10,61 +10,61 @@
     {
       "source": "prototypes/rid_v3/__init__.py",
       "destination": "packages/rid-v3-core/src/rid_v3/__init__.py",
-      "source_sha256": "1808ee7eb3db602dff221a9bb2a677021fe6b94e7272cbfb71684877a3f5af0e",
+      "source_git_blob_sha256": "1808ee7eb3db602dff221a9bb2a677021fe6b94e7272cbfb71684877a3f5af0e",
       "transformation": "replace all prototypes.rid_v3 import prefixes with rid_v3"
     },
     {
       "source": "prototypes/rid_v3/autograd.py",
       "destination": "packages/rid-v3-core/src/rid_v3/autograd.py",
-      "source_sha256": "19e7fbbbdec7d75978163e0bbf42f49c1807af621c0563dbc6e38d06b7c08c01",
+      "source_git_blob_sha256": "19e7fbbbdec7d75978163e0bbf42f49c1807af621c0563dbc6e38d06b7c08c01",
       "transformation": "replace all prototypes.rid_v3 import prefixes with rid_v3"
     },
     {
       "source": "prototypes/rid_v3/dtype.py",
       "destination": "packages/rid-v3-core/src/rid_v3/dtype.py",
-      "source_sha256": "c805189c977022c155b95245bcd465bcb1805b87e941456d586b1b91cc88b61c",
+      "source_git_blob_sha256": "c805189c977022c155b95245bcd465bcb1805b87e941456d586b1b91cc88b61c",
       "transformation": "replace all prototypes.rid_v3 import prefixes with rid_v3"
     },
     {
       "source": "prototypes/rid_v3/kernels.py",
       "destination": "packages/rid-v3-core/src/rid_v3/kernels.py",
-      "source_sha256": "32535047b88dfcfcd1f6299a18ea9a13ae0956d1d8bebdd00f8985e939a2937a",
+      "source_git_blob_sha256": "32535047b88dfcfcd1f6299a18ea9a13ae0956d1d8bebdd00f8985e939a2937a",
       "transformation": "replace all prototypes.rid_v3 import prefixes with rid_v3"
     },
     {
       "source": "prototypes/rid_v3/linalg.py",
       "destination": "packages/rid-v3-core/src/rid_v3/linalg.py",
-      "source_sha256": "6bd09ec8766b520df821a5f71a1d64c057e7c874be44cfe819ef9673337daefc",
+      "source_git_blob_sha256": "6bd09ec8766b520df821a5f71a1d64c057e7c874be44cfe819ef9673337daefc",
       "transformation": "replace all prototypes.rid_v3 import prefixes with rid_v3"
     },
     {
       "source": "prototypes/rid_v3/memory.py",
       "destination": "packages/rid-v3-core/src/rid_v3/memory.py",
-      "source_sha256": "565aebbd72c229c076b767fb4d338861ed0540bb9ef4ef8638acabecf6848781",
+      "source_git_blob_sha256": "565aebbd72c229c076b767fb4d338861ed0540bb9ef4ef8638acabecf6848781",
       "transformation": "replace all prototypes.rid_v3 import prefixes with rid_v3"
     },
     {
       "source": "prototypes/rid_v3/ops.py",
       "destination": "packages/rid-v3-core/src/rid_v3/ops.py",
-      "source_sha256": "1fd4cdf6e9cabfb6423c8d76a85410045a914bbdecd876a70ce1c158aaad7782",
+      "source_git_blob_sha256": "1fd4cdf6e9cabfb6423c8d76a85410045a914bbdecd876a70ce1c158aaad7782",
       "transformation": "replace all prototypes.rid_v3 import prefixes with rid_v3"
     },
     {
       "source": "prototypes/rid_v3/serialization.py",
       "destination": "packages/rid-v3-core/src/rid_v3/serialization.py",
-      "source_sha256": "d4d442d329e2dbdde5de3dcd8466ca178a1844d0c502d70d20615206131fa94a",
+      "source_git_blob_sha256": "d4d442d329e2dbdde5de3dcd8466ca178a1844d0c502d70d20615206131fa94a",
       "transformation": "replace all prototypes.rid_v3 import prefixes with rid_v3"
     },
     {
       "source": "prototypes/rid_v3/storage_comparison.py",
       "destination": "packages/rid-v3-core/src/rid_v3/storage_comparison.py",
-      "source_sha256": "ef891eb8ff24b034f5b416cc85a6f9254c4b1ef676369ef7c274adf28a153060",
+      "source_git_blob_sha256": "ef891eb8ff24b034f5b416cc85a6f9254c4b1ef676369ef7c274adf28a153060",
       "transformation": "replace all prototypes.rid_v3 import prefixes with rid_v3"
     },
     {
       "source": "prototypes/rid_v3/tensor.py",
       "destination": "packages/rid-v3-core/src/rid_v3/tensor.py",
-      "source_sha256": "80b5a18e4a2d20c22d50078d693173e24a1570c9ccb5826d7a00fd3097b113d6",
+      "source_git_blob_sha256": "80b5a18e4a2d20c22d50078d693173e24a1570c9ccb5826d7a00fd3097b113d6",
       "transformation": "replace all prototypes.rid_v3 import prefixes with rid_v3"
     }
   ]
