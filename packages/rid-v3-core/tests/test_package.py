@@ -32,3 +32,17 @@ def test_batched_matmul_and_serialization():
 def test_no_external_framework_is_loaded_by_importing_package():
     import sys
     assert not ({"numpy","torch","tensorflow","jax","scipy"} & set(sys.modules))
+
+def test_public_api_exports_complete_contract():
+    expected = {
+        "DType", "Tensor", "TensorEngine",
+        "add", "subtract", "multiply", "divide", "negate",
+        "exp", "log", "sqrt", "sum", "mean", "dot", "matmul",
+        "batched_matmul", "reshape", "flatten", "permute", "transpose",
+        "squeeze", "unsqueeze", "broadcast_to", "slice_tensor", "gather",
+        "permute_view", "slice_view", "broadcast_to_view", "jvp",
+        "serialize_tensor", "deserialize_tensor",
+        "SerializationError", "UnsupportedFormatError",
+    }
+    assert set(rid_v3.__all__) == expected
+    assert all(hasattr(rid_v3, name) for name in expected)
