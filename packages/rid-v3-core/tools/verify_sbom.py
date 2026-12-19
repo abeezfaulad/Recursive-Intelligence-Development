@@ -20,5 +20,8 @@ with zipfile.ZipFile(wheel) as archive:
     if set(member_map)!=names: raise SystemExit("SBOM wheel-member inventory mismatch")
     for name in names:
         if member_map[name]["hashes"][0]["content"]!=hashlib.sha256(archive.read(name)).hexdigest(): raise SystemExit(f"wheel member hash mismatch: {name}")
-if bom["dependencies"] != [{"ref":"pkg:pypi/rid-v3-core@0.1.0","dependsOn":[]}]: raise SystemExit("unexpected runtime dependency graph")
+root = bom.get("metadata", {}).get("component", {})
+root_ref = "pkg:pypi/rid-v3-core@0.1.0"
+if root.get("bom-ref") != root_ref or root.get("purl") != root_ref: raise SystemExit("CycloneDX root component reference is missing or inconsistent")
+if bom.get("dependencies") != [{"ref":root_ref,"dependsOn":[]}]: raise SystemExit("unexpected runtime dependency graph")
 print("CycloneDX SBOM hashes and empty runtime dependency graph verified")
