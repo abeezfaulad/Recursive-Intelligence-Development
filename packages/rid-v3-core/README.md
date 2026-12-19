@@ -1,0 +1,38 @@
+# RID V3 Core — isolated research distribution
+
+This subproject builds a separately installable experimental Python distribution named rid-v3-core, imported as rid_v3. It is deliberately separate from RIDPy V2 (distribution ridpy, import namespace rid). The root V2 manifest, namespace, optional PyTorch support, and publication workflow are not part of this package.
+
+## Included research scope
+
+- RID-owned CPU tensor storage and typed scalar semantics.
+- Native elementwise operations, reductions, views, indexing, and batched linear algebra.
+- RID-owned first-order reverse-mode autodiff and forward-mode JVP support.
+- Portable tensor serialization and engine-managed logical memory accounting.
+
+This is a research-stage core, not a complete RID V3 AI runtime or a stable public API. It does not claim neural-network layers, transformer execution, training/inference orchestration, higher-order autodiff, accelerator backends, or production release readiness.
+
+## Runtime dependency boundary
+
+The intended runtime dependency set is empty. The package must use only the Python standard library and must not import RIDPy V2, NumPy, PyTorch, TensorFlow, JAX, SciPy, or other external numerical/autodiff runtimes. Build tooling is isolated from runtime dependencies and pinned in CI.
+
+## Local qualification
+
+From this directory:
+
+```bash
+python -m pip install --disable-pip-version-check build==1.2.2.post1 setuptools==75.8.0 pytest==8.3.5 tomli==2.2.1
+python tools/check_source_parity.py
+python tools/audit_dependencies.py
+python -m build
+python tools/audit_artifacts.py dist
+python tools/build_sbom.py dist
+python tools/verify_sbom.py dist
+```
+
+CI builds wheel and sdist on Python 3.10–3.14, installs the wheel into a clean environment, runs direct package checks and the existing V3 qualification suite against the installed rid_v3 namespace, and emits an artifact-hash-bound CycloneDX SBOM and license inventory. Source parity is checked against the frozen manifest.
+
+## Memory accounting limitation
+
+Engine accounting measures logical RID-owned payload reservations. It does not measure process RSS, Python object/graph overhead, allocator capacity or metadata, or interpreter memory. The no-engine construction path is not covered by engine budgets. These limitations must remain explicit in any release documentation.
+
+No publishing workflow or release credentials are configured by this subproject.
