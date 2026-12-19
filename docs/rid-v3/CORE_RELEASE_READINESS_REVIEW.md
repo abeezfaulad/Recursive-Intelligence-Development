@@ -1,0 +1,79 @@
+# RID v3 Core — Release Readiness Review
+
+**Review status:** remote evidence review complete; independent human review and local-bootstrap reconciliation remain open.  
+**Package:** `rid-v3-core==0.1.0` (`rid_v3`)  
+**Review branch:** `rid-v3/core-package-qualification-remote`  
+**Baseline prototype:** `8f02bbf34eec2aacf1374f616431dff061cd266d266880bf803a8ca9280c592b`
+
+## Executive decision
+
+**Do not merge or publish yet.** The remote package qualification evidence is strong enough to continue release-readiness work, but it does not establish a stable public API or complete RID v3 runtime. Keep this as a research-stage package until the blockers below are closed.
+
+## Verified remote evidence
+
+The current pull-request head has a successful dedicated package-qualification workflow. All five matrix jobs (Python 3.10, 3.11, 3.12, 3.13, and 3.14) completed successfully. Each job completed source parity, dependency/import auditing, package tests, wheel and sdist builds, artifact-boundary checks, SBOM/license inventory generation, clean artifact installation, isolation checks, the adapted 750-test V3 qualification suite against the installed wheel, and the memory benchmark.
+
+The workflow also passed the repository's existing RID Python compatibility workflow for the same pull-request head.
+
+The benchmark reports engine-managed logical payload measurements for 100,000 float64 elements. The reported peaks are 800,000 bytes for persistent storage, 3,200,008 bytes for forward operations, and 4,800,024 bytes for forward plus backward. These figures are not process RSS measurements and must not be presented as such.
+
+## Source review performed
+
+A read-only review was performed against the remote package source and automation, including:
+
+- `tensor.py`: tensor shape/storage model, engine ownership, workspaces, and tensor construction.
+- `dtype.py`: scalar conversion, dtype promotion, accumulation and gradient dtype policy.
+- `memory.py`: reservation lifecycle, locking, accounting categories, and release semantics.
+- `autograd.py`: first-order graph registry, VJP accumulation, gradient publication, and graph finalization.
+- `serialization.py`: RIDT v1/v2 parsing, bounds checks, canonical bool payloads, and dtype-specific decoding.
+- Package metadata, source manifest, dependency audit, SBOM generation/verification, and CI workflow.
+
+No confirmed source-level correctness defect was established by this read-only pass. This is not a substitute for an independent numerical/code review or for executing new adversarial tests.
+
+## Open release gates
+
+### 1. Reconcile the local package bootstrap
+
+The earlier user-reported commit `17cf00da...` on `rid-v3/core-package-bootstrap` was not available in the remote repository during this work. This qualification branch is a reconstruction from the remote prototype baseline, not a verified continuation of that local commit.
+
+Before selecting a canonical package branch, compare the local bootstrap tree and commit with this branch. Preserve both until the comparison is complete. Do not merge or delete either branch as part of this review.
+
+### 2. Obtain independent review
+
+The pull request currently has no submitted reviews or inline review threads. Request a reviewer who did not author the package migration to inspect:
+
+- numerical semantics and dtype promotion/overflow behaviour;
+- JVP/VJP rules and adjoint identities;
+- view/indexing alias and lifetime behaviour;
+- concurrency and memory reservation lifecycle;
+- serialization compatibility and malformed-input handling;
+- public API completeness and documentation accuracy.
+
+A green CI matrix is necessary evidence, not independent approval.
+
+### 3. Keep memory claims precise
+
+The memory budget covers logical RID-managed payload reservations only. It does not cap or measure Python object overhead, graph metadata, allocator arenas, interpreter memory, or process RSS. Unmanaged tensors do not participate in an engine budget. Keep these limitations explicit in API docs, benchmarks, and any future release notes.
+
+### 4. Preserve the research-stage scope
+
+The current package is a CPU tensor and first-order autodiff core. It does not yet provide the complete RID v3 AI runtime. Do not describe it as having a completed neural-network, transformer, training, inference, higher-order autodiff, or accelerator stack.
+
+### 5. Release and compatibility policy
+
+Keep version `0.1.0` research-stage. Do not publish to PyPI, add publishing credentials, or promise stable compatibility until the API and numerical/resource contracts have been independently reviewed and the local bootstrap has been reconciled.
+
+## Isolation requirements retained
+
+- Keep RIDPy V2 (`ridpy`, import namespace `rid`) unchanged, including optional PyTorch support.
+- Keep V3 independent of V2 and external numerical/autodiff runtimes.
+- Keep prototype source and historical branches intact during review.
+- Do not merge this draft PR or publish a package as part of this readiness review.
+
+## Next actions
+
+1. Compare the locally reported bootstrap commit with the remote reconstruction.
+2. Obtain and resolve independent review findings.
+3. Add focused adversarial tests for any uncovered numerical, concurrency, and lifetime cases.
+4. Re-run the complete installed-wheel matrix after changes.
+5. Reassess package readiness separately from the broader RID v3 runtime roadmap.
