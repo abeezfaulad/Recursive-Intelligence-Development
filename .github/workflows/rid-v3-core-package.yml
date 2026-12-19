@@ -113,6 +113,7 @@ jobs:
           cp tests/test_rid_v3_*.py "$test_root/tests/"
           find "$test_root/tests" -type f -name '*.py' -exec sed -i 's/prototypes\.rid_v3/rid_v3/g' {} +
           cd "$test_root"
+          "${GITHUB_WORKSPACE}/packages/rid-v3-core/.venv/bin/python" -m pip install --disable-pip-version-check pytest==9.2.0
           "${GITHUB_WORKSPACE}/packages/rid-v3-core/.venv/bin/python" -m pytest -q tests
       - name: Upload package qualification evidence
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
