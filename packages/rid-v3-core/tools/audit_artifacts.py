@@ -23,6 +23,8 @@ def main():
             raise SystemExit("wheel declares runtime dependencies")
         if not any(name == f"{info}/RECORD" for name in names):
             raise SystemExit("wheel RECORD missing")
+        if not any(name.endswith("/licenses/LICENSE") or name.endswith("/LICENSE") for name in names):
+            raise SystemExit("wheel missing Apache-2.0 license text")
         if any("prototypes/" in name or name.startswith("rid/") for name in names):
             raise SystemExit("prototype or V2 files leaked into wheel")
     with tarfile.open(sdists[0], "r:gz") as archive:
