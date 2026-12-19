@@ -6,7 +6,7 @@ This document records the behavior implemented by the RID v3 CPU tensor core and
 
 ## 1. Supported imports
 
-The proposed preferred imports are from the package facade:
+The preferred imports are from the package facade:
 
 ```python
 from rid_v3 import (
@@ -84,7 +84,7 @@ The implemented inspection surface is:
 | `rank` | Number of dimensions |
 | `numel` | Number of logical elements |
 | `dtype` | One of the five `DType` values |
-| `device` | Always `"cpu"` in this prototype |
+| `device` | Always `"cpu"` in this research implementation |
 | `requires_grad` | Whether this tensor participates in differentiation |
 | `engine` | Owning `TensorEngine`, or `None` for unmanaged tensors |
 | `grad` | Accumulated gradient tensor, or `None` |
@@ -97,7 +97,7 @@ The implemented inspection surface is:
 | `backward(...)` | Run reverse-mode differentiation |
 | `zero_grad()` | Clear this tensor's accumulated gradient |
 
-Tensor metadata is immutable. The prototype does not implement in-place
+Tensor metadata is immutable. The package core does not implement in-place
 element assignment or arithmetic operator overloads such as `+` and `*`.
 `Tensor.__getitem__` is supported and returns a read-only basic-indexing view;
 use `at()` to obtain a Python scalar.
@@ -122,7 +122,7 @@ object; mixing different engines raises `ValueError`. Two unmanaged tensors
 This is logical accounting for RID-managed payloads. It is not a process RSS
 limit and does not include Python object headers, allocator arenas, unrelated
 objects, or memory outside the engine. A single tensor is also subject to the
-prototype's 256 MiB payload ceiling and rank-64 ceiling.
+current implementation's 256 MiB per-tensor payload ceiling and rank-64 ceiling.
 
 ## 4. Elementwise and reduction operations
 
@@ -170,7 +170,7 @@ a conventional matrix product and checks matching inner dimensions. Use
 
 ## 5. Shape transformations, indexing, and views
 
-The prototype distinguishes copying operations from zero-copy aliases:
+The implementation distinguishes copying operations from zero-copy aliases:
 
 | Function | Storage behavior |
 |---|---|
@@ -273,7 +273,7 @@ oversized inputs, and trailing bytes are rejected with serialization errors.
 
 ## 9. Deliberately unsupported or not yet stable
 
-- No compatibility guarantee or stable release version is assigned to this API.
+- Version `0.1.0` is research-stage only; no stable compatibility guarantee is assigned to this API.
 - CPU only; no GPU device or native SIMD/vectorized backend is claimed.
 - No in-place tensor mutation, operator overloads, advanced indexing, or
   new-axis indexing.
