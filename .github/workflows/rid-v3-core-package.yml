@@ -104,6 +104,24 @@ jobs:
           assert variable.grad.item() == 2.0
           print("clean installed-wheel import, V2/framework guard, matmul and autodiff checks passed")
           PY
+      - name: Install and smoke-test source distribution in a clean environment
+        working-directory: packages/rid-v3-core
+        shell: bash
+        run: |
+          python -m venv .sdist-venv
+          .sdist-venv/bin/python -m pip install --disable-pip-version-check --no-deps dist/*.tar.gz
+          .sdist-venv/bin/python -m pip check
+          .sdist-venv/bin/python -I - <<'PY'
+          import importlib.metadata
+          import rid_v3
+          from rid_v3 import DType, TensorEngine, add, sum
+          assert importlib.metadata.version("rid-v3-core") == "0.1.0"
+          engine = TensorEngine(4096)
+          value = engine.tensor([2.0], (), requires_grad=True, dtype=DType.FLOAT64)
+          sum(add(value, value)).backward()
+          assert value.grad.item() == 2.0
+          print("clean source-distribution install and autodiff smoke test passed")
+          PY
       - name: Run complete V3 qualification suite against installed wheel
         shell: bash
         run: |
