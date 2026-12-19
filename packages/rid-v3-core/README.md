@@ -51,7 +51,7 @@ python tools/build_sbom.py dist
 python tools/verify_sbom.py dist
 ```
 
-CI builds wheel and sdist on Python 3.10–3.14, installs the wheel into a clean environment, runs direct package checks and the existing V3 qualification suite against the installed rid_v3 namespace, and emits an artifact-hash-bound CycloneDX SBOM and license inventory. Source parity is checked against the frozen manifest and Git object identifiers.
+CI builds wheel and sdist on Python 3.10–3.14, installs both artifacts into clean environments, runs direct package checks and the existing V3 qualification suite against the installed rid_v3 namespace, and emits an artifact-hash-bound CycloneDX SBOM and license inventory. It also records five-repeat managed-memory measurements for 100,000-element storage, forward-operation, and forward-plus-backward workloads. Source parity is checked against the frozen manifest and Git object identifiers. Per-version evidence artifacts are retained by GitHub Actions.
 
 ## Memory accounting limitation
 
