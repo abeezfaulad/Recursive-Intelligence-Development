@@ -164,3 +164,37 @@ def test_sbom_verifier_rejects_duplicate_wheel_member_records(tmp_path):
     result = _run(dist)
     assert result.returncode != 0
     assert "duplicate or invalid artifact-member component" in result.stderr
+
+
+def test_sbom_verifier_rejects_duplicate_artifact_role_properties(tmp_path):
+    dist, bom = _fixture(tmp_path)
+    component = bom["components"][0]
+    component["properties"].append({"name": "rid:artifact-role", "value": "built-distribution"})
+    (dist / "rid-v3-core.cdx.json").write_text(json.dumps(bom), encoding="utf-8")
+    result = _run(dist)
+    assert result.returncode != 0
+    assert "duplicate artifact role properties" in result.stderr
+
+
+def test_sbom_verifier_rejects_duplicate_metadata_properties(tmp_path):
+    dist, bom = _fixture(tmp_path)
+    bom["metadata"]["properties"].append({"name": "rid:runtime-dependencies", "value": "none"})
+    (dist / "rid-v3-core.cdx.json").write_text(json.dumps(bom), encoding="utf-8")
+    result = _run(dist)
+    assert result.returncode != 0
+    assert "duplicate property names" in result.stderr
+
+
+def test_sbom_verifier_rejects_duplicate_wheel_zip_member_names(tmp_path):
+    import io
+
+    dist, bom = _fixture(tmp_path)
+    wheel = dist / "rid_v3_core-0.1.0-py3-none-any.whl"
+    with zipfile.ZipFile(wheel, "w") as archive:
+        archive.writestr("rid_v3/__init__.py", b'"""test package"""\n')
+        archive.writestr("rid_v3/__init__.py", b"tampered duplicate\n")
+        archive.writestr("rid_v3_core-0.1.0.dist-info/METADATA", "Name: rid-v3-core\nVersion: 0.1.0\n")
+    (dist / "rid-v3-core.cdx.json").write_text(json.dumps(bom), encoding="utf-8")
+    result = _run(dist)
+    assert result.returncode != 0
+    assert "duplicate ZIP member names" in result.stderr
