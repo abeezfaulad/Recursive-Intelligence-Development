@@ -104,3 +104,63 @@ def test_sbom_verifier_rejects_runtime_dependency_edges(tmp_path):
     result = _run(dist)
     assert result.returncode != 0
     assert "unexpected runtime dependency graph" in result.stderr
+
+def test_sbom_verifier_rejects_inconsistent_root_component_identity(tmp_path):
+    dist, bom = _fixture(tmp_path)
+    bom["metadata"]["component"]["purl"] = "pkg:pypi/other@0.1.0"
+    (dist / "rid-v3-core.cdx.json").write_text(json.dumps(bom), encoding="utf-8")
+    result = _run(dist)
+    assert result.returncode != 0
+    assert "root component reference is missing or inconsistent" in result.stderr
+
+
+def test_sbom_verifier_rejects_malformed_sha256_hex(tmp_path):
+    dist, bom = _fixture(tmp_path)
+    bom["components"][0]["hashes"] = [{"alg": "SHA-256", "content": "z" * 64}]
+    (dist / "rid-v3-core.cdx.json").write_text(json.dumps(bom), encoding="utf-8")
+    result = _run(dist)
+    assert result.returncode != 0
+    assert "malformed SHA-256 digest" in result.stderr
+
+
+def test_sbom_verifier_rejects_wheel_member_inventory_gap(tmp_path):
+    dist, bom = _fixture(tmp_path)
+    bom["components"] = [
+        item for item in bom["components"]
+        if not any(
+            isinstance(prop, dict)
+            and prop.get("name") == "rid:artifact-member"
+            and prop.get("value") == "rid_v3_core-0.1.0-py3-none-any.whl"
+            for prop in item.get("properties", [])
+        )
+    ]
+    (dist / "rid-v3-core.cdx.json").write_text(json.dumps(bom), encoding="utf-8")
+    result = _run(dist)
+    assert result.returncode != 0
+    assert "wheel-member inventory mismatch" in result.stderr
+
+
+def test_sbom_verifier_rejects_artifact_byte_tampering(tmp_path):
+    dist, bom = _fixture(tmp_path)
+    wheel = dist / "rid_v3_core-0.1.0-py3-none-any.whl"
+    wheel.write_bytes(wheel.read_bytes() + b"tampered")
+    (dist / "rid-v3-core.cdx.json").write_text(json.dumps(bom), encoding="utf-8")
+    result = _run(dist)
+    assert result.returncode != 0
+    assert "artifact hash mismatch" in result.stderr
+
+
+def test_sbom_verifier_rejects_duplicate_wheel_member_records(tmp_path):
+    dist, bom = _fixture(tmp_path)
+    member = next(
+        item for item in bom["components"]
+        if any(
+            isinstance(prop, dict) and prop.get("name") == "rid:artifact-member"
+            for prop in item.get("properties", [])
+        )
+    )
+    bom["components"].append(dict(member))
+    (dist / "rid-v3-core.cdx.json").write_text(json.dumps(bom), encoding="utf-8")
+    result = _run(dist)
+    assert result.returncode != 0
+    assert "duplicate or invalid artifact-member component" in result.stderr
