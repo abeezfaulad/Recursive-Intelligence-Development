@@ -9,7 +9,7 @@ from tools.audit_artifacts import _safe_member_name, _unique_names, audit_sdist,
 
 @pytest.mark.parametrize(
     "name",
-    ["", "/absolute.py", "../escape.py", "src/../escape.py", "src//module.py", "src\\\\module.py", "./module.py"],
+    ["", "/absolute.py", "../escape.py", "src/../escape.py", "src//module.py", "src\\module.py", "./module.py"],
 )
 def test_archive_member_paths_reject_unsafe_names(name):
     with pytest.raises(ValueError, match="unsafe archive member"):
