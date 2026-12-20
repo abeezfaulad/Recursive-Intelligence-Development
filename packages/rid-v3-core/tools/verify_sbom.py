@@ -81,6 +81,8 @@ def verify(dist: Path) -> None:
     if len(wheels) != 1:
         raise SystemExit("expected exactly one wheel")
     wheel = wheels[0]
+    if any(artifact_name != wheel.name for artifact_name, _ in member_map):
+        raise SystemExit("wheel-member inventory mismatch")
     with zipfile.ZipFile(wheel) as archive:
         archive_names = archive.namelist()
         if len(archive_names) != len(set(archive_names)):
