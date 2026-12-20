@@ -47,7 +47,7 @@ def _safe_repo_path(value: object, label: str) -> str:
 
 
 def _git_blob_sha256(raw: bytes) -> str:
-    header = b"blob " + str(len(raw)).encode("ascii") + b"\\0"
+    header = b"blob " + str(len(raw)).encode("ascii") + b"\0"
     return hashlib.sha256(header + raw).hexdigest()
 
 
