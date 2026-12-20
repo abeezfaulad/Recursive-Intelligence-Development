@@ -46,6 +46,15 @@ def _safe_repo_path(value: object, label: str) -> str:
     return value
 
 
+def _rewrite_namespace_imports(source: str) -> str:
+    """Rewrite only Python import prefixes, never arbitrary strings or comments."""
+    return re.sub(
+        r"(?m)^(\\s*(?:from|import)\\s+)prototypes\\.rid_v3(?=\\.|\\s)",
+        r"\\1rid_v3",
+        source,
+    )
+
+
 def _git_blob_sha256(raw: bytes) -> str:
     header = b"blob " + str(len(raw)).encode("ascii") + b"\0"
     return hashlib.sha256(header + raw).hexdigest()
@@ -126,7 +135,7 @@ def main() -> None:
         if current_source != committed:
             errors.append(f"prototype source differs from the declared provenance commit: {source_name}")
             continue
-        expected_package = committed.decode("utf-8").replace("prototypes.rid_v3", "rid_v3")
+        expected_package = _rewrite_namespace_imports(committed.decode("utf-8"))
         actual_package = target_path.read_text(encoding="utf-8")
         if actual_package != expected_package:
             errors.append(f"packaged source differs after the one permitted namespace rewrite: {destination_name}")
