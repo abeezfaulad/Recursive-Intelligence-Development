@@ -224,3 +224,29 @@ def test_sbom_verifier_rejects_member_records_for_unknown_artifacts(tmp_path):
     result = _run(dist)
     assert result.returncode != 0
     assert "wheel-member inventory mismatch" in result.stderr
+
+def test_sbom_verifier_rejects_malformed_component_properties(tmp_path):
+    dist, bom = _fixture(tmp_path)
+    bom["components"][0]["properties"].append("not-a-property-object")
+    (dist / "rid-v3-core.cdx.json").write_text(json.dumps(bom), encoding="utf-8")
+    result = _run(dist)
+    assert result.returncode != 0
+    assert "malformed properties" in result.stderr
+
+
+def test_sbom_verifier_rejects_non_file_artifact_components(tmp_path):
+    dist, bom = _fixture(tmp_path)
+    bom["components"][0]["type"] = "library"
+    (dist / "rid-v3-core.cdx.json").write_text(json.dumps(bom), encoding="utf-8")
+    result = _run(dist)
+    assert result.returncode != 0
+    assert "artifact components must have type 'file'" in result.stderr
+
+
+def test_sbom_verifier_rejects_malformed_metadata_properties(tmp_path):
+    dist, bom = _fixture(tmp_path)
+    bom["metadata"]["properties"].append({"name": "rid:extra"})
+    (dist / "rid-v3-core.cdx.json").write_text(json.dumps(bom), encoding="utf-8")
+    result = _run(dist)
+    assert result.returncode != 0
+    assert "metadata properties must be well-formed objects" in result.stderr
