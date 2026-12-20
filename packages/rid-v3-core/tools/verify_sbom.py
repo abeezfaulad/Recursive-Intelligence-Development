@@ -50,9 +50,20 @@ def verify(dist: Path) -> None:
         if not isinstance(component, dict) or not isinstance(component.get("name"), str):
             raise SystemExit("SBOM contains a malformed component")
         properties = component.get("properties", [])
-        if not isinstance(properties, list):
+        if not isinstance(properties, list) or any(
+            not isinstance(prop, dict)
+            or not isinstance(prop.get("name"), str)
+            or not isinstance(prop.get("value"), str)
+            for prop in properties
+        ):
             raise SystemExit(f"malformed properties for component {component['name']}")
-        role_properties = [p for p in properties if isinstance(p, dict) and p.get("name") in {"rid:artifact-role", "rid:artifact-member"}]
+        if any(
+            prop.get("name") in {"rid:artifact-role", "rid:artifact-member"}
+            and component.get("type") != "file"
+            for prop in properties
+        ):
+            raise SystemExit(f"artifact components must have type 'file': {component['name']}")
+        role_properties = [p for p in properties if p.get("name") in {"rid:artifact-role", "rid:artifact-member"}]
         role_names = [p["name"] for p in role_properties]
         if len(role_names) != len(set(role_names)):
             raise SystemExit(f"duplicate artifact role properties for component {component['name']}")
@@ -102,12 +113,17 @@ def verify(dist: Path) -> None:
     if dependencies != [{"ref": ROOT_REF, "dependsOn": []}]:
         raise SystemExit("unexpected runtime dependency graph")
     properties = metadata.get("properties", [])
-    if not isinstance(properties, list):
-        raise SystemExit("SBOM metadata properties must be an array")
-    property_names = [p.get("name") for p in properties if isinstance(p, dict)]
+    if not isinstance(properties, list) or any(
+        not isinstance(prop, dict)
+        or not isinstance(prop.get("name"), str)
+        or not isinstance(prop.get("value"), str)
+        for prop in properties
+    ):
+        raise SystemExit("SBOM metadata properties must be well-formed objects")
+    property_names = [p["name"] for p in properties]
     if len(property_names) != len(set(property_names)):
         raise SystemExit("SBOM metadata contains duplicate property names")
-    property_map = {p.get("name"): p.get("value") for p in properties if isinstance(p, dict)}
+    property_map = {p["name"]: p["value"] for p in properties}
     if property_map.get("rid:runtime-dependencies") != "none" or property_map.get("rid:optional-dependencies") != "none":
         raise SystemExit("SBOM runtime dependency declaration is inconsistent")
     print("CycloneDX SBOM structure, artifact/member hashes and empty runtime dependency graph verified")
