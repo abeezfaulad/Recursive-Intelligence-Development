@@ -52,7 +52,11 @@ def verify(dist: Path) -> None:
         properties = component.get("properties", [])
         if not isinstance(properties, list):
             raise SystemExit(f"malformed properties for component {component['name']}")
-        roles = {p.get("name"): p.get("value") for p in properties if isinstance(p, dict)}
+        role_properties = [p for p in properties if isinstance(p, dict) and p.get("name") in {"rid:artifact-role", "rid:artifact-member"}]
+        role_names = [p["name"] for p in role_properties]
+        if len(role_names) != len(set(role_names)):
+            raise SystemExit(f"duplicate artifact role properties for component {component['name']}")
+        roles = {p["name"]: p.get("value") for p in role_properties}
         if "rid:artifact-role" in roles:
             name = component["name"]
             if roles["rid:artifact-role"] != "built-distribution" or name in artifact_map:
@@ -78,7 +82,10 @@ def verify(dist: Path) -> None:
         raise SystemExit("expected exactly one wheel")
     wheel = wheels[0]
     with zipfile.ZipFile(wheel) as archive:
-        names = {n for n in archive.namelist() if n.startswith("rid_v3/")}
+        archive_names = archive.namelist()
+        if len(archive_names) != len(set(archive_names)):
+            raise SystemExit("wheel contains duplicate ZIP member names")
+        names = {n for n in archive_names if n.startswith("rid_v3/")}
         expected_keys = {(wheel.name, name) for name in names}
         actual_keys = {key for key in member_map if key[0] == wheel.name}
         if actual_keys != expected_keys:
@@ -93,6 +100,11 @@ def verify(dist: Path) -> None:
     if dependencies != [{"ref": ROOT_REF, "dependsOn": []}]:
         raise SystemExit("unexpected runtime dependency graph")
     properties = metadata.get("properties", [])
+    if not isinstance(properties, list):
+        raise SystemExit("SBOM metadata properties must be an array")
+    property_names = [p.get("name") for p in properties if isinstance(p, dict)]
+    if len(property_names) != len(set(property_names)):
+        raise SystemExit("SBOM metadata contains duplicate property names")
     property_map = {p.get("name"): p.get("value") for p in properties if isinstance(p, dict)}
     if property_map.get("rid:runtime-dependencies") != "none" or property_map.get("rid:optional-dependencies") != "none":
         raise SystemExit("SBOM runtime dependency declaration is inconsistent")
