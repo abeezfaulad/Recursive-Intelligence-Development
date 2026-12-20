@@ -194,6 +194,16 @@ def test_sbom_verifier_rejects_duplicate_wheel_zip_member_names(tmp_path):
         archive.writestr("rid_v3/__init__.py", b'"""test package"""\n')
         archive.writestr("rid_v3/__init__.py", b"tampered duplicate\n")
         archive.writestr("rid_v3_core-0.1.0.dist-info/METADATA", "Name: rid-v3-core\nVersion: 0.1.0\n")
+    wheel_component = next(
+        item for item in bom["components"]
+        if any(
+            isinstance(prop, dict)
+            and prop.get("name") == "rid:artifact-role"
+            for prop in item.get("properties", [])
+        )
+        and item["name"] == wheel.name
+    )
+    wheel_component["hashes"] = [_digest(wheel.read_bytes())]
     (dist / "rid-v3-core.cdx.json").write_text(json.dumps(bom), encoding="utf-8")
     result = _run(dist)
     assert result.returncode != 0
