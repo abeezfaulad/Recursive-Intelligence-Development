@@ -208,3 +208,19 @@ def test_sbom_verifier_rejects_duplicate_wheel_zip_member_names(tmp_path):
     result = _run(dist)
     assert result.returncode != 0
     assert "duplicate ZIP member names" in result.stderr
+
+def test_sbom_verifier_rejects_member_records_for_unknown_artifacts(tmp_path):
+    dist, bom = _fixture(tmp_path)
+    bom["components"].append({
+        "type": "file",
+        "name": "untracked.txt",
+        "hashes": [_digest(b"untracked")],
+        "properties": [{
+            "name": "rid:artifact-member",
+            "value": "rid_v3_core-0.1.0.tar.gz",
+        }],
+    })
+    (dist / "rid-v3-core.cdx.json").write_text(json.dumps(bom), encoding="utf-8")
+    result = _run(dist)
+    assert result.returncode != 0
+    assert "wheel-member inventory mismatch" in result.stderr
