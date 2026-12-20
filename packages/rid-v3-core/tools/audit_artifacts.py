@@ -48,7 +48,8 @@ def audit_wheel(path: Path) -> None:
             if stat.S_ISLNK(mode):
                 raise ValueError(f"wheel contains symbolic link: {name}")
             if not item.is_dir():
-                if not (stat.S_ISREG(mode) or mode == 0):
+                file_type = stat.S_IFMT(mode)
+                if file_type not in (0, stat.S_IFREG):
                     raise ValueError(f"wheel contains non-regular file: {name}")
                 files.add(name)
 
