@@ -18,7 +18,7 @@ PACKAGE_FILES = {
 
 def _safe_member_name(name: str) -> str:
     """Return a normalized archive path or reject unsafe/non-portable names."""
-    if not name or "\\\\" in name or name.startswith("/"):
+    if not name or "\\" in name or name.startswith("/"):
         raise ValueError(f"unsafe archive member path: {name!r}")
     raw = name[:-1] if name.endswith("/") else name
     parts = raw.split("/")
