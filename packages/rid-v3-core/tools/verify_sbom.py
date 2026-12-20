@@ -1,27 +1,107 @@
 from __future__ import annotations
+
 import hashlib
 import json
 import sys
 import zipfile
 from pathlib import Path
 
-dist=Path(sys.argv[1] if len(sys.argv)>1 else "dist")
-bom=json.loads((dist/"rid-v3-core.cdx.json").read_text(encoding="utf-8"))
-components=bom["components"]
-artifacts=sorted([*dist.glob("*.whl"),*dist.glob("*.tar.gz")])
-artifact_map={c["name"]:c for c in components if any(p.get("name")=="rid:artifact-role" for p in c.get("properties",[]))}
-if set(artifact_map)!={p.name for p in artifacts}: raise SystemExit("SBOM artifact inventory mismatch")
-for path in artifacts:
-    if artifact_map[path.name]["hashes"][0]["content"]!=hashlib.sha256(path.read_bytes()).hexdigest(): raise SystemExit(f"artifact hash mismatch: {path.name}")
-wheel=next(p for p in artifacts if p.suffix==".whl")
-member_map={c["name"]:c for c in components if any(p.get("name")=="rid:artifact-member" and p.get("value")==wheel.name for p in c.get("properties",[]))}
-with zipfile.ZipFile(wheel) as archive:
-    names={n for n in archive.namelist() if n.startswith("rid_v3/")}
-    if set(member_map)!=names: raise SystemExit("SBOM wheel-member inventory mismatch")
-    for name in names:
-        if member_map[name]["hashes"][0]["content"]!=hashlib.sha256(archive.read(name)).hexdigest(): raise SystemExit(f"wheel member hash mismatch: {name}")
-root = bom.get("metadata", {}).get("component", {})
-root_ref = "pkg:pypi/rid-v3-core@0.1.0"
-if root.get("bom-ref") != root_ref or root.get("purl") != root_ref: raise SystemExit("CycloneDX root component reference is missing or inconsistent")
-if bom.get("dependencies") != [{"ref":root_ref,"dependsOn":[]}]: raise SystemExit("unexpected runtime dependency graph")
-print("CycloneDX SBOM hashes and empty runtime dependency graph verified")
+ROOT_REF = "pkg:pypi/rid-v3-core@0.1.0"
+
+
+def _sha256(component: dict, label: str) -> str:
+    hashes = component.get("hashes")
+    if not isinstance(hashes, list) or len(hashes) != 1:
+        raise SystemExit(f"{label}: expected exactly one SHA-256 hash")
+    item = hashes[0]
+    if not isinstance(item, dict) or item.get("alg") != "SHA-256":
+        raise SystemExit(f"{label}: hash algorithm must be SHA-256")
+    digest = item.get("content")
+    if not isinstance(digest, str) or len(digest) != 64:
+        raise SystemExit(f"{label}: malformed SHA-256 digest")
+    try:
+        int(digest, 16)
+    except ValueError as exc:
+        raise SystemExit(f"{label}: malformed SHA-256 digest") from exc
+    return digest.lower()
+
+
+def verify(dist: Path) -> None:
+    try:
+        bom = json.loads((dist / "rid-v3-core.cdx.json").read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise SystemExit(f"cannot read CycloneDX SBOM: {exc}") from exc
+    if not isinstance(bom, dict) or bom.get("bomFormat") != "CycloneDX" or bom.get("specVersion") != "1.5":
+        raise SystemExit("SBOM must be CycloneDX 1.5")
+    if bom.get("version") != 1:
+        raise SystemExit("unexpected CycloneDX BOM version")
+
+    metadata = bom.get("metadata")
+    root = metadata.get("component") if isinstance(metadata, dict) else None
+    if not isinstance(root, dict) or root.get("bom-ref") != ROOT_REF or root.get("purl") != ROOT_REF:
+        raise SystemExit("CycloneDX root component reference is missing or inconsistent")
+
+    components = bom.get("components")
+    if not isinstance(components, list):
+        raise SystemExit("SBOM components must be an array")
+    artifact_map: dict[str, dict] = {}
+    member_map: dict[tuple[str, str], dict] = {}
+    for component in components:
+        if not isinstance(component, dict) or not isinstance(component.get("name"), str):
+            raise SystemExit("SBOM contains a malformed component")
+        properties = component.get("properties", [])
+        if not isinstance(properties, list):
+            raise SystemExit(f"malformed properties for component {component['name']}")
+        roles = {p.get("name"): p.get("value") for p in properties if isinstance(p, dict)}
+        if "rid:artifact-role" in roles:
+            name = component["name"]
+            if roles["rid:artifact-role"] != "built-distribution" or name in artifact_map:
+                raise SystemExit(f"duplicate or invalid artifact component: {name}")
+            artifact_map[name] = component
+        if "rid:artifact-member" in roles:
+            artifact_name = roles["rid:artifact-member"]
+            key = (artifact_name, component["name"])
+            if not isinstance(artifact_name, str) or key in member_map:
+                raise SystemExit(f"duplicate or invalid artifact-member component: {key}")
+            member_map[key] = component
+
+    artifacts = sorted([*dist.glob("*.whl"), *dist.glob("*.tar.gz")])
+    if len(artifacts) != 2 or {p.name for p in artifacts} != set(artifact_map):
+        raise SystemExit("SBOM artifact inventory mismatch")
+    for path in artifacts:
+        expected = _sha256(artifact_map[path.name], f"artifact {path.name}")
+        if expected != hashlib.sha256(path.read_bytes()).hexdigest():
+            raise SystemExit(f"artifact hash mismatch: {path.name}")
+
+    wheels = [p for p in artifacts if p.suffix == ".whl"]
+    if len(wheels) != 1:
+        raise SystemExit("expected exactly one wheel")
+    wheel = wheels[0]
+    with zipfile.ZipFile(wheel) as archive:
+        names = {n for n in archive.namelist() if n.startswith("rid_v3/")}
+        expected_keys = {(wheel.name, name) for name in names}
+        actual_keys = {key for key in member_map if key[0] == wheel.name}
+        if actual_keys != expected_keys:
+            raise SystemExit("SBOM wheel-member inventory mismatch")
+        for name in names:
+            component = member_map[(wheel.name, name)]
+            expected = _sha256(component, f"wheel member {name}")
+            if expected != hashlib.sha256(archive.read(name)).hexdigest():
+                raise SystemExit(f"wheel member hash mismatch: {name}")
+
+    dependencies = bom.get("dependencies")
+    if dependencies != [{"ref": ROOT_REF, "dependsOn": []}]:
+        raise SystemExit("unexpected runtime dependency graph")
+    properties = metadata.get("properties", [])
+    property_map = {p.get("name"): p.get("value") for p in properties if isinstance(p, dict)}
+    if property_map.get("rid:runtime-dependencies") != "none" or property_map.get("rid:optional-dependencies") != "none":
+        raise SystemExit("SBOM runtime dependency declaration is inconsistent")
+    print("CycloneDX SBOM structure, artifact/member hashes and empty runtime dependency graph verified")
+
+
+def main() -> None:
+    verify(Path(sys.argv[1] if len(sys.argv) > 1 else "dist"))
+
+
+if __name__ == "__main__":
+    main()
