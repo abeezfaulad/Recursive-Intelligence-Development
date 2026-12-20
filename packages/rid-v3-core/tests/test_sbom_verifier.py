@@ -1,0 +1,106 @@
+from __future__ import annotations
+
+import hashlib
+import json
+import subprocess
+import sys
+import tarfile
+import zipfile
+from pathlib import Path
+
+ROOT_REF = "pkg:pypi/rid-v3-core@0.1.0"
+TOOL = Path(__file__).parents[1] / "tools" / "verify_sbom.py"
+
+
+def _digest(data: bytes) -> dict:
+    return {"alg": "SHA-256", "content": hashlib.sha256(data).hexdigest()}
+
+
+def _fixture(tmp_path: Path) -> tuple[Path, dict]:
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    wheel = dist / "rid_v3_core-0.1.0-py3-none-any.whl"
+    member = b'"""test package"""\n'
+    with zipfile.ZipFile(wheel, "w") as archive:
+        archive.writestr("rid_v3/__init__.py", member)
+        archive.writestr("rid_v3_core-0.1.0.dist-info/METADATA", "Name: rid-v3-core\nVersion: 0.1.0\n")
+    sdist = dist / "rid_v3_core-0.1.0.tar.gz"
+    with tarfile.open(sdist, "w:gz") as archive:
+        import io
+        data = b"sdist fixture"
+        info = tarfile.TarInfo("rid-v3-core-0.1.0/PKG-INFO")
+        info.size = len(data)
+        archive.addfile(info, io.BytesIO(data))
+
+    artifacts = []
+    for artifact in (wheel, sdist):
+        artifacts.append({
+            "type": "file",
+            "name": artifact.name,
+            "hashes": [_digest(artifact.read_bytes())],
+            "properties": [{"name": "rid:artifact-role", "value": "built-distribution"}],
+        })
+    artifacts.append({
+        "type": "file",
+        "name": "rid_v3/__init__.py",
+        "hashes": [_digest(member)],
+        "properties": [{"name": "rid:artifact-member", "value": wheel.name}],
+    })
+    bom = {
+        "bomFormat": "CycloneDX",
+        "specVersion": "1.5",
+        "version": 1,
+        "metadata": {
+            "component": {"type": "library", "name": "rid-v3-core", "version": "0.1.0", "purl": ROOT_REF, "bom-ref": ROOT_REF},
+            "properties": [
+                {"name": "rid:runtime-dependencies", "value": "none"},
+                {"name": "rid:optional-dependencies", "value": "none"},
+            ],
+        },
+        "components": artifacts,
+        "dependencies": [{"ref": ROOT_REF, "dependsOn": []}],
+    }
+    (dist / "rid-v3-core.cdx.json").write_text(json.dumps(bom), encoding="utf-8")
+    return dist, bom
+
+
+def _run(dist: Path) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        [sys.executable, str(TOOL), str(dist)],
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+
+
+def test_sbom_verifier_accepts_valid_artifact_and_member_hashes(tmp_path):
+    dist, _ = _fixture(tmp_path)
+    result = _run(dist)
+    assert result.returncode == 0, result.stderr
+
+
+def test_sbom_verifier_rejects_duplicate_artifact_components(tmp_path):
+    dist, bom = _fixture(tmp_path)
+    bom["components"].append(dict(bom["components"][0]))
+    (dist / "rid-v3-core.cdx.json").write_text(json.dumps(bom), encoding="utf-8")
+    result = _run(dist)
+    assert result.returncode != 0
+    assert "duplicate or invalid artifact component" in result.stderr
+
+
+def test_sbom_verifier_requires_sha256_not_just_a_matching_digest(tmp_path):
+    dist, bom = _fixture(tmp_path)
+    bom["components"][0]["hashes"] = [{"alg": "MD5", "content": "0" * 64}]
+    (dist / "rid-v3-core.cdx.json").write_text(json.dumps(bom), encoding="utf-8")
+    result = _run(dist)
+    assert result.returncode != 0
+    assert "hash algorithm must be SHA-256" in result.stderr
+
+
+def test_sbom_verifier_rejects_runtime_dependency_edges(tmp_path):
+    dist, bom = _fixture(tmp_path)
+    bom["dependencies"] = [{"ref": ROOT_REF, "dependsOn": ["pkg:pypi:numpy@1"]}]
+    (dist / "rid-v3-core.cdx.json").write_text(json.dumps(bom), encoding="utf-8")
+    result = _run(dist)
+    assert result.returncode != 0
+    assert "unexpected runtime dependency graph" in result.stderr
