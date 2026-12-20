@@ -49,8 +49,8 @@ def _safe_repo_path(value: object, label: str) -> str:
 def _rewrite_namespace_imports(source: str) -> str:
     """Rewrite only Python import prefixes, never arbitrary strings or comments."""
     return re.sub(
-        r"(?m)^(\\s*(?:from|import)\\s+)prototypes\\.rid_v3(?=\\.|\\s)",
-        r"\\1rid_v3",
+        r"(?m)^(\s*(?:from|import)\s+)prototypes\.rid_v3(?=\.|\s)",
+        r"\1rid_v3",
         source,
     )
 
@@ -145,7 +145,7 @@ def main() -> None:
     if seen_destinations != set(EXPECTED_MODULES.values()):
         errors.append("source manifest destination inventory is incomplete or contains unexpected modules")
     if errors:
-        raise SystemExit("\\n".join(errors))
+        raise SystemExit("\n".join(errors))
     print(f"source provenance and parity passed: {len(files)} frozen modules at {source_commit}")
 
 
