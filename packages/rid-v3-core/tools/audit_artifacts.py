@@ -1,45 +1,138 @@
 from __future__ import annotations
+
+import stat
 import sys
 import tarfile
 import zipfile
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
-PACKAGE_FILES = {f"rid_v3/{name}" for name in ("__init__.py", "autograd.py", "dtype.py", "kernels.py", "linalg.py", "memory.py", "ops.py", "serialization.py", "storage_comparison.py", "tensor.py")}
+PACKAGE_FILES = {
+    f"rid_v3/{name}"
+    for name in (
+        "__init__.py", "autograd.py", "dtype.py", "kernels.py", "linalg.py",
+        "memory.py", "ops.py", "serialization.py", "storage_comparison.py",
+        "tensor.py",
+    )
+}
 
-def main():
-    dist = Path(sys.argv[1] if len(sys.argv) > 1 else "dist")
-    wheels, sdists = list(dist.glob("*.whl")), list(dist.glob("*.tar.gz"))
-    if len(wheels) != 1 or len(sdists) != 1:
-        raise SystemExit("expected exactly one wheel and one source distribution")
-    with zipfile.ZipFile(wheels[0]) as archive:
-        names = set(archive.namelist())
-        package = {name for name in names if name.startswith("rid_v3/")}
-        info_dirs = {name.split("/", 1)[0] for name in names if ".dist-info/" in name}
+
+def _safe_member_name(name: str) -> str:
+    """Return a normalized archive path or reject unsafe/non-portable names."""
+    if not name or "\\\\" in name or name.startswith("/"):
+        raise ValueError(f"unsafe archive member path: {name!r}")
+    raw = name[:-1] if name.endswith("/") else name
+    parts = raw.split("/")
+    if not raw or any(part in ("", ".", "..") for part in parts):
+        raise ValueError(f"unsafe archive member path: {name!r}")
+    path = PurePosixPath(raw)
+    if path.is_absolute() or any(part == ".." for part in path.parts):
+        raise ValueError(f"unsafe archive member path: {name!r}")
+    return raw
+
+
+def _unique_names(names: list[str], archive_name: str) -> set[str]:
+    normalized = [_safe_member_name(name) for name in names]
+    if len(normalized) != len(set(normalized)):
+        raise ValueError(f"{archive_name} contains duplicate member names")
+    return set(normalized)
+
+
+def audit_wheel(path: Path) -> None:
+    with zipfile.ZipFile(path) as archive:
+        infos = archive.infolist()
+        names = _unique_names([item.filename for item in infos], "wheel")
+        files: set[str] = set()
+        for item in infos:
+            name = _safe_member_name(item.filename)
+            mode = item.external_attr >> 16
+            if stat.S_ISLNK(mode):
+                raise ValueError(f"wheel contains symbolic link: {name}")
+            if not item.is_dir():
+                if not (stat.S_ISREG(mode) or mode == 0):
+                    raise ValueError(f"wheel contains non-regular file: {name}")
+                files.add(name)
+
+        package = {name for name in files if name.startswith("rid_v3/")}
+        info_dirs = {
+            name.split("/", 1)[0]
+            for name in files
+            if ".dist-info/" in name
+        }
         if package != PACKAGE_FILES or len(info_dirs) != 1:
-            raise SystemExit(f"wheel package boundary mismatch: {sorted(package)}")
+            raise ValueError(f"wheel package boundary mismatch: {sorted(package)}")
         info = next(iter(info_dirs))
+        if not info.endswith(".dist-info"):
+            raise ValueError("wheel has an invalid dist-info directory")
+        required = {f"{info}/METADATA", f"{info}/WHEEL", f"{info}/RECORD"}
+        if not required <= files:
+            raise ValueError(f"wheel missing required metadata: {sorted(required - files)}")
         metadata = archive.read(f"{info}/METADATA").decode("utf-8")
         if any(line.startswith("Requires-Dist:") for line in metadata.splitlines()):
-            raise SystemExit("wheel declares runtime dependencies")
-        if not any(name == f"{info}/RECORD" for name in names):
-            raise SystemExit("wheel RECORD missing")
-        if not any(name.endswith("/licenses/LICENSE") or name.endswith("/LICENSE") for name in names):
-            raise SystemExit("wheel missing Apache-2.0 license text")
+            raise ValueError("wheel declares runtime dependencies")
+        if not any(
+            name.endswith("/licenses/LICENSE") or name.endswith("/LICENSE")
+            for name in files
+        ):
+            raise ValueError("wheel missing Apache-2.0 license text")
+        allowed_roots = {"rid_v3", info}
+        if {name.split("/", 1)[0] for name in files} != allowed_roots:
+            raise ValueError("wheel contains unexpected top-level files")
         if any("prototypes/" in name or name.startswith("rid/") for name in names):
-            raise SystemExit("prototype or V2 files leaked into wheel")
-    with tarfile.open(sdists[0], "r:gz") as archive:
-        names = {member.name for member in archive.getmembers() if member.isfile()}
-        if not any(name.endswith("/pyproject.toml") for name in names):
-            raise SystemExit("sdist missing pyproject.toml")
-        if not any(name.endswith("/LICENSE") for name in names):
-            raise SystemExit("sdist missing LICENSE")
-        if not any(name.endswith("/README.md") for name in names):
-            raise SystemExit("sdist missing README.md")
-        if not all(any(name.endswith("/src/" + item) for name in names) for item in PACKAGE_FILES):
-            raise SystemExit("sdist missing one or more package modules")
-        if any("/prototypes/" in name or "/src/rid/" in name for name in names):
-            raise SystemExit("prototype or V2 files leaked into sdist")
-    print("wheel/sdist boundary passed; all ten modules present and no prototype/V2 package leakage")
+            raise ValueError("prototype or V2 files leaked into wheel")
+
+
+def audit_sdist(path: Path) -> None:
+    with tarfile.open(path, "r:gz") as archive:
+        members = archive.getmembers()
+        names = _unique_names([member.name for member in members], "sdist")
+        files: set[str] = set()
+        roots: set[str] = set()
+        for member in members:
+            name = _safe_member_name(member.name)
+            roots.add(name.split("/", 1)[0])
+            if member.isdir():
+                continue
+            if not member.isfile():
+                raise ValueError(f"sdist contains link or special member: {name}")
+            files.add(name)
+        if len(roots) != 1:
+            raise ValueError(f"sdist must contain one top-level root, found: {sorted(roots)}")
+        root = next(iter(roots))
+        prefix = root + "/"
+        required = {
+            f"{root}/pyproject.toml",
+            f"{root}/LICENSE",
+            f"{root}/README.md",
+            f"{root}/PKG-INFO",
+            f"{root}/MANIFEST.in",
+        }
+        if not required <= files:
+            raise ValueError(f"sdist missing required files: {sorted(required - files)}")
+        expected_package = {prefix + "src/" + item for item in PACKAGE_FILES}
+        actual_package = {name for name in files if name.startswith(prefix + "src/rid_v3/")}
+        if actual_package != expected_package:
+            raise ValueError(
+                "sdist package inventory mismatch; "
+                f"missing={sorted(expected_package - actual_package)}, "
+                f"unexpected={sorted(actual_package - expected_package)}"
+            )
+        if any("/prototypes/" in name or "/src/rid/" in name for name in files):
+            raise ValueError("prototype or V2 files leaked into sdist")
+
+
+def main() -> None:
+    dist = Path(sys.argv[1] if len(sys.argv) > 1 else "dist")
+    wheels = list(dist.glob("*.whl"))
+    sdists = list(dist.glob("*.tar.gz"))
+    if len(wheels) != 1 or len(sdists) != 1:
+        raise SystemExit("expected exactly one wheel and one source distribution")
+    try:
+        audit_wheel(wheels[0])
+        audit_sdist(sdists[0])
+    except (OSError, ValueError, KeyError, tarfile.TarError, zipfile.BadZipFile) as exc:
+        raise SystemExit(f"artifact audit failed: {exc}") from exc
+    print("wheel/sdist audit passed: safe unique members, exact V3 module inventory, required metadata, no V2/prototype leakage")
+
 
 if __name__ == "__main__":
     main()
