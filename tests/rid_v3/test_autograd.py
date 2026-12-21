@@ -1094,3 +1094,66 @@ def test_gradient_replacement_failure_preserves_existing_gradients_and_budget(mo
     after_success = engine.memory_snapshot()
     assert after_success["pending"] == 0
     assert after_success["temporary"] == 0
+
+
+def test_graph_finalization_failure_preserves_published_gradients_and_retry_accumulates(
+    monkeypatch,
+):
+    from prototypes.rid_v3 import autograd
+    from prototypes.rid_v3.tensor import TensorEngine
+
+    engine = TensorEngine(4096)
+    x = engine.tensor([2.0], (), requires_grad=True)
+    intermediate = multiply(x, x)
+    loss = sum(intermediate)
+
+    # Publish a first gradient set while retaining the graph.
+    loss.backward(retain_graph=True)
+    previous_gradients = (x.grad, intermediate.grad, loss.grad)
+    previous_values = tuple(
+        gradient.to_flat_list() for gradient in previous_gradients
+    )
+    baseline = engine.memory_snapshot()
+    original_nodes = autograd._NODES
+    original_freed = autograd._FREED
+    original_gradient_registry = autograd._GRADIENTS
+
+    def fail_freed_publication(*_args, **_kwargs):
+        raise MemoryError("injected finalization after published gradients")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            autograd._LockedWeakSet, "add", fail_freed_publication
+        )
+        with pytest.raises(
+            MemoryError, match="finalization after published gradients"
+        ):
+            loss.backward()
+
+    assert (x.grad, intermediate.grad, loss.grad) == previous_gradients
+    assert tuple(
+        gradient.to_flat_list()
+        for gradient in (x.grad, intermediate.grad, loss.grad)
+    ) == previous_values
+    assert autograd._NODES is original_nodes
+    assert autograd._FREED is original_freed
+    assert autograd._GRADIENTS is original_gradient_registry
+    assert loss in autograd._NODES
+    assert loss not in autograd._FREED
+
+    after_failure = engine.memory_snapshot()
+    assert after_failure["persistent"] == baseline["persistent"]
+    assert after_failure["autodiff"] == baseline["autodiff"]
+    assert after_failure["temporary"] == 0
+    assert after_failure["pending"] == 0
+
+    # The retry accumulates onto the original published gradients and finalizes.
+    loss.backward()
+    assert x.grad.item() == pytest.approx(8.0)
+    assert intermediate.grad.item() == pytest.approx(4.0)
+    assert loss.grad.item() == pytest.approx(2.0)
+    assert loss in autograd._FREED
+    assert loss not in autograd._NODES
+    after_success = engine.memory_snapshot()
+    assert after_success["temporary"] == 0
+    assert after_success["pending"] == 0
