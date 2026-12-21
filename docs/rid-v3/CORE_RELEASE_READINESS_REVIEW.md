@@ -108,6 +108,84 @@ The release blockers above remain unchanged: local-bootstrap reconciliation,
 independent review, and approval of numerical/resource-lifetime contracts.
 No merge or publication is authorized by this addendum.
 
+## Continued engineering addendum — 2026-12-22
+
+### Local/bootstrap reconciliation
+
+The local bootstrap was inspected without rewriting it. The local branch
+`rid-v3/core-package-bootstrap` remains at `cda60398`, with
+`17cf00da` as its parent. PR #265 and
+`rid-v3/core-package-qualification-remote` both resolved to `bb1164b5` before
+this continuation. The histories diverge at `8f02bbf3`; neither tip contains
+the other. The continuation work is on a separate branch and preserves both
+histories. The bootstrap was not merged, deleted, or overwritten.
+
+### Memory-budget API decision and implementation
+
+The existing `TensorEngine.memory_budget` property is retained as a
+read-only, advanced public API. Removing it would be a silent compatibility
+break, while leaving its concrete types unexported made the supported
+reservation lifecycle difficult to use coherently. The package facade now
+exports `AllocationCategory`, `MemoryBudget`, and `Reservation`. The contract
+documents admission, pending/committed/released states, category accounting,
+idempotent release, context rollback, synchronized snapshots, and the fact
+that this is logical RID-managed payload accounting rather than an RSS or OS
+memory limit.
+
+The implementation itself was not changed: the existing lock-protected
+reservation state machine and rollback behavior were preserved. New tests
+cover facade identity, public reservation commit/release, and compatibility
+with the existing tensor-budget tests. This is an additive API clarification;
+no existing import or behavior was removed.
+
+### Architecture review classification
+
+The continuation review found no confirmed critical or high-severity defect
+in the exercised package. The following findings are recorded explicitly:
+
+| Severity | Finding | Disposition |
+|---|---|---|
+| Critical | No confirmed defect in the reviewed scope. | None. Broader review remains a gate. |
+| High | No confirmed defect in ownership, accounting, autodiff publication, or numerical paths exercised by the qualification suite. | None. Independent review is still required. |
+| Medium | `TensorEngine.memory_budget` was publicly reachable but under-documented and its concrete lifecycle types were not facade exports. | Fixed by commits `6e48341c` and `44283f85`; contract and regression tests added. |
+| Medium | Five-version matrix evidence must be rerun for the continuation commits rather than inferred from the prior exact code head. | Open validation gate. |
+| Low | The local environment could not perform the isolated wheel build because pinned build dependency `setuptools==75.8.0` required unavailable network access; the checkout mount also rejected generated backend metadata. | No product defect claimed; remote workflow/build evidence remains authoritative. |
+
+The reviewed boundaries remain: tensor storage retains shared ownership for
+views; engine-managed allocations use explicit reservations; graph and
+gradient publication is guarded by the engine registry lock; JVP/VJP failure
+paths release temporary workspaces; and the package has no mandatory external
+numerical or autodiff runtime. These observations are supported by executable
+tests, not treated as a proof of all schedules or inputs.
+
+### Continuation test evidence
+
+Observed locally on Python 3.14.10:
+
+- Targeted pre-change baseline: **89 passed**.
+- Memory/API regression set after the change: **76 passed**; isolated package
+  boundary tests: **6 passed**.
+- Full prototype RID v3 suite: **731 passed**.
+- Clean temporary installed-namespace-equivalent qualification (package
+  source copied outside the repository, all qualification tests rewritten to
+  import `rid_v3`): **817 passed** in 19.40 seconds.
+- Runtime dependency audit: **0 violations**.
+- Source provenance/parity: passed for 10 frozen modules at source commit
+  `6e48341c59421555087b6fe8ec3562415aa0bd0afb98c77d6a3e74b9c3b4f08a`.
+
+The prior exact code head `90868f2a` has observed remote workflow evidence of
+817 installed-wheel tests on each Python 3.10, 3.11, 3.12, 3.13, and 3.14
+job. That evidence is not silently relabeled as evidence for the new commits:
+the continuation branch still requires a fresh five-version package workflow
+after publication of `6e48341c` and `44283f85`.
+
+### Current release decision
+
+The package remains research-stage and is not release-ready. The open gates
+are independent review, fresh five-version matrix evidence for the continuation
+commits, and the broader RID v3 runtime scope. No merge, publication, tag, or
+RID v3 completion claim is authorized by this addendum.
+
 ## API/resource contract audit — 2026-12-21
 
 A focused read-only pass over the package facade, tensor construction/view
