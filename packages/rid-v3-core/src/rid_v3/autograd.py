@@ -465,6 +465,14 @@ def jvp(
                 result = node.jvp(parent_tangents)
                 if not isinstance(result, _Float64Workspace):
                     raise RuntimeError("autograd JVP must return a packed workspace")
+                # A derivative rule must return a fresh workspace. Returning
+                # one of its inputs would let replacement cleanup invalidate a
+                # tangent still owned by the traversal (and can corrupt sibling
+                # branches that share that parent tangent).
+                if any(result is live for live in tangent_values.values()):
+                    raise RuntimeError(
+                        "autograd JVP must return a new workspace, not alias a live tangent"
+                    )
                 if result._engine is not current.engine or len(result) != current.numel:
                     result.release()
                     raise RuntimeError("autograd JVP returned an invalid tangent workspace")
