@@ -982,6 +982,59 @@ def test_jvp_rejects_undefined_sqrt_derivative_at_zero():
     assert snapshot["pending"] == 0
 
 
+def test_repeated_graph_finalization_failures_leave_backward_retryable(monkeypatch):
+    import gc
+
+    from prototypes.rid_v3 import autograd
+    from prototypes.rid_v3.tensor import TensorEngine
+
+    engine = TensorEngine(4096)
+    x = engine.tensor([2.0], (), requires_grad=True)
+    intermediate = multiply(x, x)
+    loss = sum(intermediate)
+    original_nodes = autograd._NODES
+    original_freed = autograd._FREED
+    original_gradients = autograd._GRADIENTS
+    baseline = engine.memory_snapshot()
+
+    def fail_freed_publication(*_args, **_kwargs):
+        raise MemoryError("injected repeated graph-finalization failure")
+
+    for attempt in range(3):
+        with monkeypatch.context() as patch:
+            patch.setattr(
+                autograd._LockedWeakSet, "add", fail_freed_publication
+            )
+            with pytest.raises(
+                MemoryError, match="repeated graph-finalization"
+            ):
+                loss.backward()
+
+        gc.collect()
+        assert autograd._NODES is original_nodes
+        assert autograd._FREED is original_freed
+        assert autograd._GRADIENTS is original_gradients
+        assert loss in autograd._NODES
+        assert loss not in autograd._FREED
+        assert x.grad is None
+        assert intermediate.grad is None
+        assert loss.grad is None
+        snapshot = engine.memory_snapshot()
+        assert snapshot["persistent"] == baseline["persistent"]
+        assert snapshot["autodiff"] == baseline["autodiff"]
+        assert snapshot["temporary"] == 0
+        assert snapshot["pending"] == 0
+
+    # A clean retry after repeated failed publications must still finalize.
+    loss.backward()
+    assert x.grad.item() == pytest.approx(4.0)
+    assert loss in autograd._FREED
+    assert loss not in autograd._NODES
+    final = engine.memory_snapshot()
+    assert final["temporary"] == 0
+    assert final["pending"] == 0
+
+
 def test_gradient_replacement_failure_preserves_existing_gradients_and_budget(monkeypatch):
     """A failed second backward must not replace any previously published gradient."""
     from prototypes.rid_v3.tensor import TensorEngine
