@@ -1209,3 +1209,21 @@ def test_vjp_rejects_derivative_rule_returning_live_upstream_workspace(monkeypat
     assert snapshot["temporary"] == 0
     assert snapshot["pending"] == 0
     assert snapshot["autodiff"] == 0
+
+
+@pytest.mark.parametrize(
+    ("parents", "vjp_rule", "jvp_rule", "message"),
+    [
+        ((object(),), lambda _upstream: (), None, "every autograd parent"),
+        ((), None, None, "VJP rule must be callable"),
+        ((), lambda _upstream: (), object(), "JVP rule must be callable"),
+    ],
+)
+def test_record_operation_rejects_malformed_derivative_registration(
+    parents, vjp_rule, jvp_rule, message
+):
+    from prototypes.rid_v3.autograd import record_operation
+
+    output = Tensor.from_flat([2.0], (), requires_grad=True)
+    with pytest.raises(TypeError, match=message):
+        record_operation(output, parents, vjp_rule, jvp_rule)
