@@ -1182,3 +1182,30 @@ def test_jvp_rejects_derivative_rule_returning_live_parent_workspace(monkeypatch
     snapshot = engine.memory_snapshot()
     assert snapshot["temporary"] == 0
     assert snapshot["pending"] == 0
+
+
+def test_vjp_rejects_derivative_rule_returning_live_upstream_workspace(monkeypatch):
+    from prototypes.rid_v3 import autograd
+    from prototypes.rid_v3.tensor import TensorEngine
+
+    engine = TensorEngine(256)
+    primal = engine.tensor([2.0], (), requires_grad=True)
+    output = multiply(primal, primal)
+    node = autograd._NODES.get(output)
+    assert node is not None
+
+    # Malformed rule: return the upstream workspace instead of a fresh buffer.
+    monkeypatch.setitem(
+        autograd._NODES,
+        output,
+        autograd._Node(node.parents, lambda upstream: (upstream,), node.jvp),
+    )
+    with pytest.raises(RuntimeError, match="not alias live gradients"):
+        output.backward()
+
+    assert primal.grad is None
+    assert output.grad is None
+    snapshot = engine.memory_snapshot()
+    assert snapshot["temporary"] == 0
+    assert snapshot["pending"] == 0
+    assert snapshot["autodiff"] == 0
