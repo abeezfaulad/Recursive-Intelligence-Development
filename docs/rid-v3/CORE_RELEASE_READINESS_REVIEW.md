@@ -148,7 +148,7 @@ in the exercised package. The following findings are recorded explicitly:
 | Critical | No confirmed defect in the reviewed scope. | None. Broader review remains a gate. |
 | High | No confirmed defect in ownership, accounting, autodiff publication, or numerical paths exercised by the qualification suite. | None. Independent review is still required. |
 | Medium | `TensorEngine.memory_budget` was publicly reachable but under-documented and its concrete lifecycle types were not facade exports. | Fixed by commits `6e48341c` and `44283f85`; contract and regression tests added. |
-| Medium | Five-version matrix evidence must be rerun for the continuation commits rather than inferred from the prior exact code head. | Open validation gate. |
+| Medium | Five-version matrix evidence had to be rerun for the continuation commits rather than inferred from the prior exact code head. | Closed by package workflow run `50900251702`; independent review and broader runtime gates remain open. |
 | Low | The local environment could not perform the isolated wheel build because pinned build dependency `setuptools==75.8.0` required unavailable network access; the checkout mount also rejected generated backend metadata. | No product defect claimed; remote workflow/build evidence remains authoritative. |
 
 The reviewed boundaries remain: tensor storage retains shared ownership for
@@ -173,18 +173,23 @@ Observed locally on Python 3.14.10:
 - Source provenance/parity: passed for 10 frozen modules at source commit
   `6e48341c59421555087b6fe8ec3562415aa0bd0afb98c77d6a3e74b9c3b4f08a`.
 
-The prior exact code head `90868f2a` has observed remote workflow evidence of
-817 installed-wheel tests on each Python 3.10, 3.11, 3.12, 3.13, and 3.14
-job. That evidence is not silently relabeled as evidence for the new commits:
-the continuation branch still requires a fresh five-version package workflow
-after publication of `6e48341c` and `44283f85`.
+The prior exact code head `90868f2a` had already established 817 installed-wheel
+tests on each Python 3.10–3.14 job. After publication of the continuation
+commits, the fresh package qualification workflow run
+`50900251702` completed successfully on all five versions, with **817 passed**
+on each job (4,085 test executions total). Its successful steps included source
+parity, dependency audit, package tests, wheel and sdist builds, artifact
+audits, SBOM/license generation and verification, clean wheel and sdist
+installation, isolation checks, the complete installed-wheel qualification,
+and memory benchmark invariants. The corresponding RID Python compatibility
+run `50900251531` and RID v3 storage prototype run `50900251701` also completed
+successfully.
 
 ### Current release decision
 
 The package remains research-stage and is not release-ready. The open gates
-are independent review, fresh five-version matrix evidence for the continuation
-commits, and the broader RID v3 runtime scope. No merge, publication, tag, or
-RID v3 completion claim is authorized by this addendum.
+are independent review and the broader RID v3 runtime scope. No merge,
+publication, tag, or RID v3 completion claim is authorized by this addendum.
 
 ## API/resource contract audit — 2026-12-21
 
