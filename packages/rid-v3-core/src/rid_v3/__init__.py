@@ -6,6 +6,7 @@ guarantee yet. See docs/rid-v3/TENSOR_API_CONTRACT.md for the API contract.
 """
 
 from .dtype import DType
+from .memory import AllocationCategory, MemoryBudget, Reservation
 from .tensor import Tensor, TensorEngine
 from .ops import (
     add,
@@ -44,6 +45,9 @@ from .serialization import (
 
 __all__ = (
     "DType",
+    "AllocationCategory",
+    "MemoryBudget",
+    "Reservation",
     "Tensor",
     "TensorEngine",
     "add",

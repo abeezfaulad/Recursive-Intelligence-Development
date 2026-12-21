@@ -2,7 +2,10 @@
 
 import prototypes.rid_v3 as rid
 from prototypes.rid_v3 import (
+    AllocationCategory,
     DType,
+    MemoryBudget,
+    Reservation,
     SerializationError,
     Tensor,
     TensorEngine,
@@ -40,6 +43,11 @@ from prototypes.rid_v3 import ops
 from prototypes.rid_v3.autograd import jvp as module_jvp
 from prototypes.rid_v3.dtype import DType as ModuleDType
 from prototypes.rid_v3.linalg import matmul as module_batched_matmul
+from prototypes.rid_v3.memory import (
+    AllocationCategory as ModuleAllocationCategory,
+    MemoryBudget as ModuleMemoryBudget,
+    Reservation as ModuleReservation,
+)
 from prototypes.rid_v3.serialization import (
     SerializationError as ModuleSerializationError,
     UnsupportedFormatError as ModuleUnsupportedFormatError,
@@ -50,6 +58,9 @@ from prototypes.rid_v3.tensor import TensorEngine as ModuleTensorEngine
 
 EXPECTED_PUBLIC_EXPORTS = (
     "DType",
+    "AllocationCategory",
+    "MemoryBudget",
+    "Reservation",
     "Tensor",
     "TensorEngine",
     "add",
@@ -95,6 +106,9 @@ def test_public_exports_are_explicit_unique_and_importable():
 
 def test_facade_exports_are_the_canonical_module_objects():
     assert DType is ModuleDType
+    assert AllocationCategory is ModuleAllocationCategory
+    assert MemoryBudget is ModuleMemoryBudget
+    assert Reservation is ModuleReservation
     assert Tensor is ModuleTensor
     assert TensorEngine is ModuleTensorEngine
 
@@ -151,12 +165,17 @@ def test_rank_generalized_matmul_has_a_distinct_explicit_facade_name():
     assert result.item() == 11.0
 
 
-def test_engine_type_is_exposed_without_exporting_internal_memory_primitives():
+def test_engine_memory_budget_is_an_advanced_public_api():
     engine = TensorEngine(memory_limit_bytes=64)
     tensor = engine.tensor([1.0, 2.0], (2,), dtype=DType.FLOAT64)
 
     assert tensor.engine is engine
     assert engine.memory_snapshot()["persistent"] == 16
-    assert "MemoryBudget" not in rid.__all__
+    assert engine.memory_budget.limit_bytes == 64
+    reservation = engine.memory_budget.reserve(8)
+    assert reservation.commit(AllocationCategory.TEMPORARY) is reservation
+    assert engine.memory_snapshot()["temporary"] == 8
+    reservation.release()
+    assert engine.memory_snapshot()["temporary"] == 0
     assert "_Float64Workspace" not in rid.__all__
     assert "KernelBackend" not in rid.__all__

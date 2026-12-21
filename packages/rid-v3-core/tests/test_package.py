@@ -35,7 +35,8 @@ def test_no_external_framework_is_loaded_by_importing_package():
 
 def test_public_api_exports_complete_contract():
     expected = {
-        "DType", "Tensor", "TensorEngine",
+        "DType", "AllocationCategory", "MemoryBudget", "Reservation",
+        "Tensor", "TensorEngine",
         "add", "subtract", "multiply", "divide", "negate",
         "exp", "log", "sqrt", "sum", "mean", "dot", "matmul",
         "batched_matmul", "reshape", "flatten", "permute", "transpose",

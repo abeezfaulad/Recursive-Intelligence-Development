@@ -10,7 +10,8 @@ The preferred imports are from the package facade:
 
 ```python
 from rid_v3 import (
-    DType, Tensor, TensorEngine,
+    DType, AllocationCategory, MemoryBudget, Reservation,
+    Tensor, TensorEngine,
     add, subtract, multiply, divide, negate,
     exp, log, sqrt, sum, mean, dot, matmul, batched_matmul,
     reshape, flatten, permute, transpose, squeeze, unsqueeze,
@@ -33,6 +34,12 @@ from rid_v3.serialization import serialize_tensor, deserialize_tensor
 
 The two matrix multiplication functions intentionally have different shape
 contracts; see sections 4 and 6.
+
+`AllocationCategory`, `MemoryBudget`, and `Reservation` are advanced resource
+management types. They are exported so that the existing
+`TensorEngine.memory_budget` property has a complete public contract. The
+property is read-only and always returns the engine's one shared budget; its
+configuration cannot be replaced or resized after engine construction.
 
 ## 2. Construction and basic inspection
 
@@ -123,6 +130,24 @@ This is logical accounting for RID-managed payloads. It is not a process RSS
 limit and does not include Python object headers, allocator arenas, unrelated
 objects, or memory outside the engine. A single tensor is also subject to the
 current implementation's 256 MiB per-tensor payload ceiling and rank-64 ceiling.
+
+### Advanced reservation API
+
+`engine.memory_budget.reserve(size_bytes)` atomically admits a non-negative
+integer number of bytes and returns a `Reservation` in `"pending"` state. A
+pending reservation may be committed exactly once to one of
+`AllocationCategory.PERSISTENT`, `AUTODIFF`, or `TEMPORARY`; `commit()` returns
+the same token. A pending token released explicitly or leaving a context
+manager is rolled back. A committed token's `release()` is idempotent and
+returns its bytes to the category. Failed admission raises `MemoryError`
+without changing accounting. Reservation, commit, rollback, release, and
+snapshot operations are synchronized and safe to use concurrently.
+
+This API accounts only for logical RID-managed payload bytes. It does not
+reserve Python object overhead or provide an operating-system memory limit.
+Use `memory_snapshot()` for observations and use reservations only for
+engine-owned allocation/workspace lifetimes; callers must release any
+manually committed token when its payload is no longer live.
 
 ## 4. Elementwise and reduction operations
 
