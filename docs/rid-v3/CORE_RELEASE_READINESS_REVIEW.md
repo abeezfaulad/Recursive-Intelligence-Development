@@ -78,3 +78,32 @@ Keep version `0.1.0` research-stage. Do not publish to PyPI, add publishing cred
 4. Add focused regression tests and source fixes for any independently confirmed defects.
 5. Reconcile local bootstrap and rerun the installed-wheel matrix after any changes.
 6. Reassess package readiness separately from the broader RID v3 runtime roadmap.
+
+
+## Verification addendum — 2026-12-21
+
+The archive-audit hardening at commit
+`bd4e3fef41159c31dd9344ca75e415e599b8964840771598f61d02c4f6dfff91`
+has completed both pull-request workflows successfully:
+
+- Core compatibility workflow run
+  [50607666540](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/50607666540):
+  Python 3.10, 3.11, 3.12, 3.13, and 3.14 all passed.
+- RID v3 core package qualification run
+  [50607666577](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/50607666577):
+  Python 3.10, 3.11, 3.12, 3.13, and 3.14 all passed.
+
+The package artifact auditor now rejects duplicate archive entries,
+absolute/traversal/non-portable member paths, symbolic links and special
+members, unexpected package inventory, missing required metadata/license
+files, and prototype/V2 leakage. Regression tests cover duplicate ZIP and
+TAR entries, unsafe paths, and archive links. These checks were exercised
+by the actual wheel/sdist qualification matrix, not only isolated fixtures.
+
+The API facade and tensor contract were also reviewed for consistency.
+The package remains explicitly research-stage; this review does not grant
+stable API status or constitute independent human approval.
+
+The release blockers above remain unchanged: local-bootstrap reconciliation,
+independent review, and approval of numerical/resource-lifetime contracts.
+No merge or publication is authorized by this addendum.
