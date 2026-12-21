@@ -204,3 +204,35 @@ Numerical-boundary coverage now explicitly includes:
 No new divide implementation change was needed: the existing divide tests already cover these numerical contracts. The latest additions are test-only, and the successful package matrix validates them against the installed wheel. The storage benchmark outputs are local baselines for future comparisons, not cross-machine performance claims.
 
 The release gates above remain open. In particular, this qualification does not resolve local-bootstrap reconciliation, independent review, or the public `TensorEngine.memory_budget` API decision. The PR remains draft; no merge or publication is authorized.
+
+
+
+## Resource-lifetime concurrency qualification — 2026-12-22
+
+The resource-lifetime test additions and correction completed the installed-wheel
+package qualification matrix at code commit
+`90868f2a3d64b016a4e97f2b0d0a36adcdccefb2688128464fc6700364edf710`.
+
+- [RID V3 Core Package Qualification run 50892008113](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/50892008113)
+  passed on Python 3.10, 3.11, 3.12, 3.13, and 3.14.
+- Each version ran **817 tests successfully** (4,085 test executions total).
+- Source parity, package dependency/import audits, wheel and sdist builds,
+  artifact-boundary checks, SBOM/license verification, clean installations,
+  and memory benchmark invariants passed on all five versions.
+- The new coverage adds concurrent reservation/release, concurrent idempotent
+  release of one committed reservation, and cleanup after a later-node JVP
+  callback exception. Existing tests cover concurrent backward accumulation,
+  chained view ownership, partial VJP workspace-allocation failure, and
+  weak-reference registry cleanup.
+
+The first matrix attempt (run 50891879442) exposed a test-harness name-shadowing
+issue: the imported RID tensor `sum` was used instead of Python's built-in
+when summing worker completion counts. The assertion now uses the existing
+`builtin_sum` alias. This was a test-only correction; no engine implementation
+change was made. The corrected exact-head matrix above passed.
+
+This qualification establishes the listed regression evidence on the five
+supported Python versions. It does not prove all scheduler interleavings or
+resolve the outstanding independent review, local-bootstrap reconciliation,
+or public `TensorEngine.memory_budget` API decision. The PR remains draft;
+no merge or publication is authorized.
