@@ -980,3 +980,64 @@ def test_jvp_rejects_undefined_sqrt_derivative_at_zero():
     snapshot = engine.memory_snapshot()
     assert snapshot["temporary"] == 0
     assert snapshot["pending"] == 0
+
+
+def test_gradient_replacement_failure_preserves_existing_gradients_and_budget(monkeypatch):
+    """A failed second backward must not replace any previously published gradient."""
+    from prototypes.rid_v3.tensor import TensorEngine
+
+    engine = TensorEngine(4096)
+    x = engine.tensor([2.0], (), requires_grad=True)
+    intermediate = multiply(x, x)
+    loss = sum(intermediate)
+    loss.backward(retain_graph=True)
+
+    previous_gradients = (x.grad, intermediate.grad, loss.grad)
+    previous_values = tuple(
+        gradient.to_flat_list() for gradient in previous_gradients
+    )
+    baseline = engine.memory_snapshot()
+    original = Tensor.from_flat.__func__
+    calls = 0
+
+    def fail_second_allocation(
+        cls, values, shape, *, requires_grad=False, engine=None,
+        dtype=None, _allocation_category=None,
+    ):
+        nonlocal calls
+        calls += 1
+        if calls == 2:
+            raise MemoryError("injected replacement gradient allocation failure")
+        kwargs = {"requires_grad": requires_grad}
+        if engine is not None:
+            kwargs["engine"] = engine
+        if dtype is not None:
+            kwargs["dtype"] = dtype
+        if _allocation_category is not None:
+            kwargs["_allocation_category"] = _allocation_category
+        return original(cls, values, shape, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            Tensor, "from_flat", classmethod(fail_second_allocation)
+        )
+        with pytest.raises(MemoryError, match="injected replacement"):
+            loss.backward(retain_graph=True)
+
+    assert (x.grad, intermediate.grad, loss.grad) == previous_gradients
+    assert tuple(
+        gradient.to_flat_list()
+        for gradient in (x.grad, intermediate.grad, loss.grad)
+    ) == previous_values
+    after_failure = engine.memory_snapshot()
+    assert after_failure["persistent"] == baseline["persistent"]
+    assert after_failure["autodiff"] == baseline["autodiff"]
+    assert after_failure["temporary"] == 0
+    assert after_failure["pending"] == 0
+
+    # The failed pass did not finalize the graph; a subsequent pass still works.
+    loss.backward(retain_graph=True)
+    assert x.grad.item() == pytest.approx(8.0)
+    after_success = engine.memory_snapshot()
+    assert after_success["pending"] == 0
+    assert after_success["temporary"] == 0
