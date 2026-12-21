@@ -6,7 +6,7 @@ import random
 
 import pytest
 
-from prototypes.rid_v3.ops import add, divide, dot, matmul, mean, multiply, negate, subtract, sum
+from prototypes.rid_v3.ops import add, divide, dot, exp, log, matmul, mean, multiply, negate, sqrt, subtract, sum
 from prototypes.rid_v3.tensor import MAX_TENSOR_BYTES, Tensor
 
 
@@ -365,3 +365,54 @@ def test_division_denominator_vjp_matches_exact_reference_on_exponent_grid():
                 else:
                     assert math.isfinite(actual)
                     assert abs(actual - expected) <= math.ulp(expected)
+
+
+
+def test_exp_ieee754_overflow_underflow_and_subnormal_boundaries():
+    overflow = exp(Tensor.from_flat([710.0], (1,)))
+    underflow = exp(Tensor.from_flat([-746.0], (1,)))
+    subnormal = exp(Tensor.from_flat([-744.0], (1,)))
+    assert overflow.at(0) == math.inf
+    assert underflow.at(0) == 0.0
+    assert 0.0 < subnormal.at(0) < math.ldexp(1.0, -1022)
+
+
+@pytest.mark.parametrize("value", [0.0, -0.0, -1.0, -math.inf])
+def test_log_rejects_non_positive_and_negative_infinite_values(value):
+    with pytest.raises(ValueError, match="zero or negative"):
+        log(Tensor.from_flat([value], (1,)))
+
+
+def test_log_accepts_smallest_positive_subnormal_and_positive_infinity():
+    smallest = math.ulp(0.0)
+    result = log(Tensor.from_flat([smallest, math.inf], (2,)))
+    assert result.at(0) == pytest.approx(math.log(smallest))
+    assert result.at(1) == math.inf
+
+
+@pytest.mark.parametrize("value", [-math.ulp(0.0), -1.0, -math.inf])
+def test_sqrt_rejects_negative_values(value):
+    with pytest.raises(ValueError, match="negative"):
+        sqrt(Tensor.from_flat([value], (1,)))
+
+
+def test_sqrt_zero_and_positive_infinity_forward_contract():
+    result = sqrt(Tensor.from_flat([0.0, math.inf], (2,)))
+    assert result.at(0) == 0.0
+    assert result.at(1) == math.inf
+
+
+def test_exp_log_sqrt_reverse_derivatives_at_representable_boundaries():
+    from prototypes.rid_v3.ops import exp, log, sqrt
+
+    x = Tensor.from_flat([1.0], (1,), requires_grad=True)
+    exp(x).backward(Tensor.from_flat([1.0], (1,)))
+    assert x.grad.at(0) == math.e
+
+    y = Tensor.from_flat([math.ulp(0.0)], (1,), requires_grad=True)
+    log(y).backward(Tensor.from_flat([1.0], (1,)))
+    assert y.grad.at(0) == math.inf
+
+    z = Tensor.from_flat([math.ulp(0.0)], (1,), requires_grad=True)
+    sqrt(z).backward(Tensor.from_flat([1.0], (1,)))
+    assert z.grad.at(0) == 0.5 / math.sqrt(math.ulp(0.0))

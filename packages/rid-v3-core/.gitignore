@@ -1,0 +1,8 @@
+build/
+dist/
+*.egg-info/
+.venv/
+__pycache__/
+build-dependencies.txt
+license-inventory.json
+memory-benchmark.json

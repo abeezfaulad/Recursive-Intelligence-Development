@@ -8,7 +8,7 @@ from threading import Barrier
 
 import pytest
 
-from prototypes.rid_v3.memory import MemoryBudget
+from prototypes.rid_v3.memory import AllocationCategory, MemoryBudget
 from prototypes.rid_v3.ops import add, divide, dot, matmul, mean, multiply, negate, subtract, sum
 from prototypes.rid_v3.tensor import Tensor, TensorEngine, _Float64Workspace
 
@@ -864,7 +864,13 @@ def test_legacy_tensor_path_without_engine_is_explicitly_unbudgeted():
     assert snapshot["temporary"] == 0
     assert snapshot["pending"] == 0
 
-def test_graph_finalization_failure_does_not_publish_partial_gradients(monkeypatch):
+@pytest.mark.parametrize(
+    "failure_stage",
+    ["gradient-copy", "gradient-update", "node-copy", "freed-copy", "freed-add"],
+)
+def test_registry_publication_failure_is_atomic_and_graph_remains_usable(
+    monkeypatch, failure_stage
+):
     from prototypes.rid_v3 import autograd
 
     engine = TensorEngine(256)
@@ -875,12 +881,23 @@ def test_graph_finalization_failure_does_not_publish_partial_gradients(monkeypat
     original_freed = autograd._FREED
     original_gradients = autograd._GRADIENTS
 
-    def fail_add(_self, _item):
-        raise MemoryError("injected graph finalization allocation failure")
+    def fail(*_args, **_kwargs):
+        raise MemoryError(f"injected registry publication failure: {failure_stage}")
 
-    monkeypatch.setattr(autograd._LockedWeakSet, "add", fail_add)
-    with pytest.raises(MemoryError, match="graph finalization"):
-        loss.backward()
+    with monkeypatch.context() as patch:
+        if failure_stage == "gradient-copy":
+            patch.setattr(original_gradients, "copy", fail)
+        elif failure_stage == "gradient-update":
+            patch.setattr(autograd._LockedWeakKeyDictionary, "update", fail)
+        elif failure_stage == "node-copy":
+            patch.setattr(original_nodes, "copy", fail)
+        elif failure_stage == "freed-copy":
+            patch.setattr(original_freed, "copy", fail)
+        else:
+            patch.setattr(autograd._LockedWeakSet, "add", fail)
+
+        with pytest.raises(MemoryError, match="injected registry publication failure"):
+            loss.backward()
 
     assert autograd._NODES is original_nodes
     assert autograd._FREED is original_freed
@@ -891,9 +908,11 @@ def test_graph_finalization_failure_does_not_publish_partial_gradients(monkeypat
     assert snapshot["temporary"] == 0
     assert snapshot["pending"] == 0
 
-    monkeypatch.undo()
+    # The failed publication did not poison the graph or registry state.
     loss.backward()
-    assert variable.grad.item() == 4.0
+    assert variable.grad.item() == pytest.approx(4.0)
+    assert engine.memory_snapshot()["temporary"] == 0
+    assert engine.memory_snapshot()["pending"] == 0
 
 
 
@@ -952,5 +971,132 @@ def test_jvp_result_storage_is_released_when_tangent_tensor_is_collected():
     assert tangent_reference() is None
     snapshot = engine.memory_snapshot()
     assert snapshot["persistent"] == baseline
+    assert snapshot["temporary"] == 0
+    assert snapshot["pending"] == 0
+
+def test_mixed_jvp_backward_and_collection_release_storage_under_contention():
+    from prototypes.rid_v3.autograd import jvp
+
+    engine = TensorEngine(256)
+    variable = engine.tensor([2.0], (), requires_grad=True)
+    direction = engine.tensor([0.5], ())
+    output = multiply(variable, variable)
+    baseline_persistent = engine.memory_snapshot()["persistent"]
+    rounds = 48
+    barrier = Barrier(3)
+    tangent_refs = []
+
+    def run_jvp():
+        barrier.wait(timeout=10)
+        for index in range(rounds):
+            tangent = jvp(output, (variable,), (direction,))
+            assert tangent.item() == pytest.approx(2.0)
+            tangent_refs.append(weakref.ref(tangent))
+            del tangent
+            if index % 3 == 0:
+                gc.collect()
+
+    def run_backward():
+        barrier.wait(timeout=10)
+        for _ in range(rounds):
+            output.backward(retain_graph=True)
+
+    def collect_concurrently():
+        barrier.wait(timeout=10)
+        for _ in range(rounds * 2):
+            gc.collect()
+
+    with ThreadPoolExecutor(max_workers=3) as executor:
+        futures = [
+            executor.submit(run_jvp),
+            executor.submit(run_backward),
+            executor.submit(collect_concurrently),
+        ]
+        for future in futures:
+            future.result()
+
+    gc.collect()
+    assert len(tangent_refs) == rounds
+    assert all(reference() is None for reference in tangent_refs)
+    assert variable.grad.item() == pytest.approx(4.0 * rounds)
+    snapshot = engine.memory_snapshot()
+    assert snapshot["persistent"] == baseline_persistent
+    assert snapshot["temporary"] == 0
+    assert snapshot["pending"] == 0
+    assert snapshot["autodiff"] == 16
+    assert snapshot["total"] == snapshot["persistent"] + snapshot["autodiff"]
+
+
+
+def test_concurrent_reservation_and_release_is_balanced():
+    budget = MemoryBudget(64)
+
+    def reserve_and_release(_):
+        completed = 0
+        for _ in range(200):
+            try:
+                reservation = budget.reserve(8)
+            except MemoryError:
+                continue
+            reservation.release()
+            completed += 1
+            snapshot = budget.snapshot()
+            assert 0 <= snapshot["total"] <= snapshot["limit"]
+            assert snapshot["pending"] >= 0
+        return completed
+
+    with ThreadPoolExecutor(max_workers=16) as executor:
+        completed = list(executor.map(reserve_and_release, range(16)))
+
+    assert builtin_sum(completed) > 0
+    snapshot = budget.snapshot()
+    assert snapshot["pending"] == 0
+    assert snapshot["persistent"] == 0
+    assert snapshot["autodiff"] == 0
+    assert snapshot["temporary"] == 0
+    assert snapshot["total"] == 0
+
+
+def test_concurrent_release_of_one_committed_reservation_is_idempotent():
+    budget = MemoryBudget(64)
+    reservation = budget.reserve(16)
+    reservation.commit(AllocationCategory.PERSISTENT)
+
+    with ThreadPoolExecutor(max_workers=16) as executor:
+        list(executor.map(lambda _: reservation.release(), range(64)))
+
+    snapshot = budget.snapshot()
+    assert reservation.state == "released"
+    assert snapshot["persistent"] == 0
+    assert snapshot["pending"] == 0
+    assert snapshot["total"] == 0
+
+
+def test_jvp_later_callback_failure_releases_earlier_node_workspaces():
+    from prototypes.rid_v3 import autograd
+
+    engine = TensorEngine(256)
+    primal = engine.tensor([1.0, -2.0], (2,), requires_grad=True)
+    tangent = engine.tensor([0.25, 0.5], (2,))
+    first = negate(primal)
+    output = negate(first)
+    node = autograd._NODES[output]
+
+    def failing_jvp(_parent_tangents):
+        raise ArithmeticError("injected later-node JVP failure")
+
+    baseline = engine.memory_snapshot()
+    autograd._NODES[output] = autograd._Node(
+        node.parents, node.vjp, failing_jvp
+    )
+    try:
+        with pytest.raises(ArithmeticError, match="later-node JVP failure"):
+            autograd.jvp(output, (primal,), (tangent,))
+    finally:
+        autograd._NODES[output] = node
+
+    snapshot = engine.memory_snapshot()
+    assert snapshot["persistent"] == baseline["persistent"]
+    assert snapshot["autodiff"] == baseline["autodiff"] == 0
     assert snapshot["temporary"] == 0
     assert snapshot["pending"] == 0

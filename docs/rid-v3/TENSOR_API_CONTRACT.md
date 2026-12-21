@@ -1,21 +1,17 @@
-# RID v3 tensor API contract (prototype)
+# RID v3 tensor API contract (research package)
 
-**Status:** candidate package-level research API; not a stable public API.
+**Status:** current research-stage package API; not a stable public API. Distribution: `rid-v3-core==0.1.0`; import namespace: `rid_v3`.
 
-This document records the behavior implemented by the current RID v3 CPU tensor
-prototype and its package facade. The facade exposes a curated import surface,
-but neither this prototype nor its imports carry a compatibility guarantee
-across released versions. This contract is reviewed against the facade branch
-used as this PR's base. RID v3 is research code and is separate from the RIDPy
-package API.
+This document records the behavior implemented by the RID v3 CPU tensor core and its curated `rid_v3` package facade. The separately buildable `rid-v3-core` distribution is research-stage and has no compatibility guarantee across released versions. The prototype namespace remains the source/reference implementation; the installable package is separate from RIDPy V2 (`ridpy`, import namespace `rid`).
 
 ## 1. Supported imports
 
-The proposed preferred imports are from the package facade:
+The preferred imports are from the package facade:
 
 ```python
-from prototypes.rid_v3 import (
-    DType, Tensor, TensorEngine,
+from rid_v3 import (
+    DType, AllocationCategory, MemoryBudget, Reservation,
+    Tensor, TensorEngine,
     add, subtract, multiply, divide, negate,
     exp, log, sqrt, sum, mean, dot, matmul, batched_matmul,
     reshape, flatten, permute, transpose, squeeze, unsqueeze,
@@ -31,13 +27,19 @@ rank-generalized vector/batched operator from `linalg`. The module-level
 implementation imports remain available for internal and explicit use:
 
 ```python
-from prototypes.rid_v3.linalg import matmul as batched_matmul
-from prototypes.rid_v3.autograd import jvp
-from prototypes.rid_v3.serialization import serialize_tensor, deserialize_tensor
+from rid_v3.linalg import matmul as batched_matmul
+from rid_v3.autograd import jvp
+from rid_v3.serialization import serialize_tensor, deserialize_tensor
 ```
 
 The two matrix multiplication functions intentionally have different shape
 contracts; see sections 4 and 6.
+
+`AllocationCategory`, `MemoryBudget`, and `Reservation` are advanced resource
+management types. They are exported so that the existing
+`TensorEngine.memory_budget` property has a complete public contract. The
+property is read-only and always returns the engine's one shared budget; its
+configuration cannot be replaced or resized after engine construction.
 
 ## 2. Construction and basic inspection
 
@@ -89,7 +91,7 @@ The implemented inspection surface is:
 | `rank` | Number of dimensions |
 | `numel` | Number of logical elements |
 | `dtype` | One of the five `DType` values |
-| `device` | Always `"cpu"` in this prototype |
+| `device` | Always `"cpu"` in this research implementation |
 | `requires_grad` | Whether this tensor participates in differentiation |
 | `engine` | Owning `TensorEngine`, or `None` for unmanaged tensors |
 | `grad` | Accumulated gradient tensor, or `None` |
@@ -102,7 +104,7 @@ The implemented inspection surface is:
 | `backward(...)` | Run reverse-mode differentiation |
 | `zero_grad()` | Clear this tensor's accumulated gradient |
 
-Tensor metadata is immutable. The prototype does not implement in-place
+Tensor metadata is immutable. The package core does not implement in-place
 element assignment or arithmetic operator overloads such as `+` and `*`.
 `Tensor.__getitem__` is supported and returns a read-only basic-indexing view;
 use `at()` to obtain a Python scalar.
@@ -127,7 +129,25 @@ object; mixing different engines raises `ValueError`. Two unmanaged tensors
 This is logical accounting for RID-managed payloads. It is not a process RSS
 limit and does not include Python object headers, allocator arenas, unrelated
 objects, or memory outside the engine. A single tensor is also subject to the
-prototype's 256 MiB payload ceiling and rank-64 ceiling.
+current implementation's 256 MiB per-tensor payload ceiling and rank-64 ceiling.
+
+### Advanced reservation API
+
+`engine.memory_budget.reserve(size_bytes)` atomically admits a non-negative
+integer number of bytes and returns a `Reservation` in `"pending"` state. A
+pending reservation may be committed exactly once to one of
+`AllocationCategory.PERSISTENT`, `AUTODIFF`, or `TEMPORARY`; `commit()` returns
+the same token. A pending token released explicitly or leaving a context
+manager is rolled back. A committed token's `release()` is idempotent and
+returns its bytes to the category. Failed admission raises `MemoryError`
+without changing accounting. Reservation, commit, rollback, release, and
+snapshot operations are synchronized and safe to use concurrently.
+
+This API accounts only for logical RID-managed payload bytes. It does not
+reserve Python object overhead or provide an operating-system memory limit.
+Use `memory_snapshot()` for observations and use reservations only for
+engine-owned allocation/workspace lifetimes; callers must release any
+manually committed token when its payload is no longer live.
 
 ## 4. Elementwise and reduction operations
 
@@ -175,7 +195,7 @@ a conventional matrix product and checks matching inner dimensions. Use
 
 ## 5. Shape transformations, indexing, and views
 
-The prototype distinguishes copying operations from zero-copy aliases:
+The implementation distinguishes copying operations from zero-copy aliases:
 
 | Function | Storage behavior |
 |---|---|
@@ -208,12 +228,12 @@ reverse-mode differentiation.
 Use the distinct facade name for the generalized operator:
 
 ```python
-from prototypes.rid_v3 import batched_matmul
+from rid_v3 import batched_matmul
 
 result = batched_matmul(left, right)
 ```
 
-Its implementation remains `prototypes.rid_v3.linalg.matmul`.
+Its implementation remains `rid_v3.linalg.matmul`.
 
 This operator accepts rank-one and higher operands, but rejects rank-zero
 scalars. It applies vector/matrix rank promotion and right-aligned batch
@@ -256,7 +276,7 @@ used for another backward pass. By default the graph is freed after backward.
 `zero_grad()` clears only the selected tensor's stored gradient.
 
 Forward mode is available through the facade export `jvp(output, primals,
-tangents)` (implemented in `prototypes.rid_v3.autograd`). Primals and tangents
+tangents)` (implemented in `rid_v3.autograd`). Primals and tangents
 must be non-empty tuples of
 equal length. Each tangent must match its primal's shape and engine and must
 not require gradients. The primals must be graph leaves and ancestors of the
@@ -278,7 +298,7 @@ oversized inputs, and trailing bytes are rejected with serialization errors.
 
 ## 9. Deliberately unsupported or not yet stable
 
-- No compatibility guarantee or stable release version is assigned to this API.
+- Version `0.1.0` is research-stage only; no stable compatibility guarantee is assigned to this API.
 - CPU only; no GPU device or native SIMD/vectorized backend is claimed.
 - No in-place tensor mutation, operator overloads, advanced indexing, or
   new-axis indexing.
@@ -288,8 +308,4 @@ oversized inputs, and trailing bytes are rejected with serialization errors.
 - Timing and memory observations are environment-dependent. The CI benchmark
   is not a substitute for measurements on a target developer machine.
 
-Before calling this a stable public API, RID v3 still needs an accepted
-package-export surface, compatibility and deprecation policy, independently
-reviewed semantic contract, cross-version import verification, and final
-documentation/API tests. This document should be updated alongside any
-approved API changes.
+Before calling this a stable public API, RID v3 still needs an approved compatibility and deprecation policy, independent review of the numerical and resource-lifetime contracts, broader API documentation and compatibility tests, and reconciliation with the separately reported local package-bootstrap branch. The package has cross-version CI evidence, but that evidence does not itself establish mathematical correctness or stable compatibility. Update this document alongside every approved API change.

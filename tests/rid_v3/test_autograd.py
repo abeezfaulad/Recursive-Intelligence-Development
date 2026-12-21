@@ -980,3 +980,437 @@ def test_jvp_rejects_undefined_sqrt_derivative_at_zero():
     snapshot = engine.memory_snapshot()
     assert snapshot["temporary"] == 0
     assert snapshot["pending"] == 0
+
+
+def test_repeated_graph_finalization_failures_leave_backward_retryable(monkeypatch):
+    import gc
+
+    from prototypes.rid_v3 import autograd
+    from prototypes.rid_v3.tensor import TensorEngine
+
+    engine = TensorEngine(4096)
+    x = engine.tensor([2.0], (), requires_grad=True)
+    intermediate = multiply(x, x)
+    loss = sum(intermediate)
+    original_nodes = autograd._NODES
+    original_freed = autograd._FREED
+    original_gradients = autograd._GRADIENTS
+    baseline = engine.memory_snapshot()
+
+    def fail_freed_publication(*_args, **_kwargs):
+        raise MemoryError("injected repeated graph-finalization failure")
+
+    for attempt in range(3):
+        with monkeypatch.context() as patch:
+            patch.setattr(
+                autograd._LockedWeakSet, "add", fail_freed_publication
+            )
+            with pytest.raises(
+                MemoryError, match="repeated graph-finalization"
+            ):
+                loss.backward()
+
+        gc.collect()
+        assert autograd._NODES is original_nodes
+        assert autograd._FREED is original_freed
+        assert autograd._GRADIENTS is original_gradients
+        assert loss in autograd._NODES
+        assert loss not in autograd._FREED
+        assert x.grad is None
+        assert intermediate.grad is None
+        assert loss.grad is None
+        snapshot = engine.memory_snapshot()
+        assert snapshot["persistent"] == baseline["persistent"]
+        assert snapshot["autodiff"] == baseline["autodiff"]
+        assert snapshot["temporary"] == 0
+        assert snapshot["pending"] == 0
+
+    # A clean retry after repeated failed publications must still finalize.
+    loss.backward()
+    assert x.grad.item() == pytest.approx(4.0)
+    assert loss in autograd._FREED
+    assert loss not in autograd._NODES
+    final = engine.memory_snapshot()
+    assert final["temporary"] == 0
+    assert final["pending"] == 0
+
+
+def test_gradient_replacement_failure_preserves_existing_gradients_and_budget(monkeypatch):
+    """A failed second backward must not replace any previously published gradient."""
+    from prototypes.rid_v3.tensor import TensorEngine
+
+    engine = TensorEngine(4096)
+    x = engine.tensor([2.0], (), requires_grad=True)
+    intermediate = multiply(x, x)
+    loss = sum(intermediate)
+    loss.backward(retain_graph=True)
+
+    previous_gradients = (x.grad, intermediate.grad, loss.grad)
+    previous_values = tuple(
+        gradient.to_flat_list() for gradient in previous_gradients
+    )
+    baseline = engine.memory_snapshot()
+    original = Tensor.from_flat.__func__
+    calls = 0
+
+    def fail_second_allocation(
+        cls, values, shape, *, requires_grad=False, engine=None,
+        dtype=None, _allocation_category=None,
+    ):
+        nonlocal calls
+        calls += 1
+        if calls == 2:
+            raise MemoryError("injected replacement gradient allocation failure")
+        kwargs = {"requires_grad": requires_grad}
+        if engine is not None:
+            kwargs["engine"] = engine
+        if dtype is not None:
+            kwargs["dtype"] = dtype
+        if _allocation_category is not None:
+            kwargs["_allocation_category"] = _allocation_category
+        return original(cls, values, shape, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            Tensor, "from_flat", classmethod(fail_second_allocation)
+        )
+        with pytest.raises(MemoryError, match="injected replacement"):
+            loss.backward(retain_graph=True)
+
+    assert (x.grad, intermediate.grad, loss.grad) == previous_gradients
+    assert tuple(
+        gradient.to_flat_list()
+        for gradient in (x.grad, intermediate.grad, loss.grad)
+    ) == previous_values
+    after_failure = engine.memory_snapshot()
+    assert after_failure["persistent"] == baseline["persistent"]
+    assert after_failure["autodiff"] == baseline["autodiff"]
+    assert after_failure["temporary"] == 0
+    assert after_failure["pending"] == 0
+
+    # The failed pass did not finalize the graph; a subsequent pass still works.
+    loss.backward(retain_graph=True)
+    assert x.grad.item() == pytest.approx(8.0)
+    after_success = engine.memory_snapshot()
+    assert after_success["pending"] == 0
+    assert after_success["temporary"] == 0
+
+
+def test_graph_finalization_failure_preserves_published_gradients_and_retry_accumulates(
+    monkeypatch,
+):
+    from prototypes.rid_v3 import autograd
+    from prototypes.rid_v3.tensor import TensorEngine
+
+    engine = TensorEngine(4096)
+    x = engine.tensor([2.0], (), requires_grad=True)
+    intermediate = multiply(x, x)
+    loss = sum(intermediate)
+
+    # Publish a first gradient set while retaining the graph.
+    loss.backward(retain_graph=True)
+    previous_gradients = (x.grad, intermediate.grad, loss.grad)
+    previous_values = tuple(
+        gradient.to_flat_list() for gradient in previous_gradients
+    )
+    baseline = engine.memory_snapshot()
+    original_nodes = autograd._NODES
+    original_freed = autograd._FREED
+    original_gradient_registry = autograd._GRADIENTS
+
+    def fail_freed_publication(*_args, **_kwargs):
+        raise MemoryError("injected finalization after published gradients")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            autograd._LockedWeakSet, "add", fail_freed_publication
+        )
+        with pytest.raises(
+            MemoryError, match="finalization after published gradients"
+        ):
+            loss.backward()
+
+    assert (x.grad, intermediate.grad, loss.grad) == previous_gradients
+    assert tuple(
+        gradient.to_flat_list()
+        for gradient in (x.grad, intermediate.grad, loss.grad)
+    ) == previous_values
+    assert autograd._NODES is original_nodes
+    assert autograd._FREED is original_freed
+    assert autograd._GRADIENTS is original_gradient_registry
+    assert loss in autograd._NODES
+    assert loss not in autograd._FREED
+
+    after_failure = engine.memory_snapshot()
+    assert after_failure["persistent"] == baseline["persistent"]
+    assert after_failure["autodiff"] == baseline["autodiff"]
+    assert after_failure["temporary"] == 0
+    assert after_failure["pending"] == 0
+
+    # The retry accumulates onto the original published gradients and finalizes.
+    loss.backward()
+    assert x.grad.item() == pytest.approx(8.0)
+    assert intermediate.grad.item() == pytest.approx(2.0)
+    assert loss.grad.item() == pytest.approx(2.0)
+    assert loss in autograd._FREED
+    assert loss not in autograd._NODES
+    after_success = engine.memory_snapshot()
+    assert after_success["temporary"] == 0
+    assert after_success["pending"] == 0
+
+
+def test_jvp_rejects_derivative_rule_returning_live_parent_workspace(monkeypatch):
+    from prototypes.rid_v3 import autograd
+    from prototypes.rid_v3.tensor import TensorEngine
+
+    engine = TensorEngine(256)
+    primal = engine.tensor([2.0], (), requires_grad=True)
+    direction = engine.tensor([0.5], ())
+    output = multiply(primal, primal)
+    node = autograd._NODES.get(output)
+    assert node is not None
+
+    # Malformed rule: return the input tangent instead of a fresh workspace.
+    monkeypatch.setitem(
+        autograd._NODES,
+        output,
+        autograd._Node(node.parents, node.vjp, lambda parent_tangents: parent_tangents[0]),
+    )
+    with pytest.raises(RuntimeError, match="must return a new workspace"):
+        autograd.jvp(output, (primal,), (direction,))
+
+    snapshot = engine.memory_snapshot()
+    assert snapshot["temporary"] == 0
+    assert snapshot["pending"] == 0
+
+
+def test_vjp_rejects_derivative_rule_returning_live_upstream_workspace(monkeypatch):
+    from prototypes.rid_v3 import autograd
+    from prototypes.rid_v3.tensor import TensorEngine
+
+    engine = TensorEngine(256)
+    primal = engine.tensor([2.0], (), requires_grad=True)
+    output = multiply(primal, primal)
+    node = autograd._NODES.get(output)
+    assert node is not None
+
+    # Malformed rule: return the upstream workspace instead of a fresh buffer.
+    monkeypatch.setitem(
+        autograd._NODES,
+        output,
+        autograd._Node(
+            node.parents,
+            lambda upstream: (
+                upstream, autograd._Float64Workspace.zeros(engine, len(upstream))
+            ),
+            node.jvp,
+        ),
+    )
+    with pytest.raises(RuntimeError, match="not alias live gradients"):
+        output.backward()
+
+    assert primal.grad is None
+    assert output.grad is None
+    snapshot = engine.memory_snapshot()
+    assert snapshot["temporary"] == 0
+    assert snapshot["pending"] == 0
+    assert snapshot["autodiff"] == 0
+
+
+@pytest.mark.parametrize(
+    ("parents", "vjp_rule", "jvp_rule", "message"),
+    [
+        ((object(),), lambda _upstream: (), None, "every autograd parent"),
+        ((), None, None, "VJP rule must be callable"),
+        ((), lambda _upstream: (), object(), "JVP rule must be callable"),
+    ],
+)
+def test_record_operation_rejects_malformed_derivative_registration(
+    parents, vjp_rule, jvp_rule, message
+):
+    from prototypes.rid_v3.autograd import record_operation
+
+    output = Tensor.from_flat([2.0], (), requires_grad=True)
+    with pytest.raises(TypeError, match=message):
+        record_operation(output, parents, vjp_rule, jvp_rule)
+
+
+def test_vjp_rejects_duplicate_workspace_contributions_and_releases_them(monkeypatch):
+    from prototypes.rid_v3 import autograd
+    from prototypes.rid_v3.tensor import TensorEngine
+
+    engine = TensorEngine(512)
+    left = engine.tensor([2.0], (), requires_grad=True)
+    right = engine.tensor([3.0], (), requires_grad=True)
+    output = multiply(left, right)
+    node = autograd._NODES.get(output)
+    assert node is not None
+    baseline = engine.memory_snapshot()
+
+    def duplicate_contribution(upstream):
+        shared = autograd._Float64Workspace.from_values(
+            engine, len(upstream), (1.0 for _ in range(len(upstream)))
+        )
+        return shared, shared
+
+    monkeypatch.setitem(
+        autograd._NODES,
+        output,
+        autograd._Node(node.parents, duplicate_contribution, node.jvp),
+    )
+    with pytest.raises(RuntimeError, match="distinct workspace buffers"):
+        output.backward()
+
+    assert left.grad is None
+    assert right.grad is None
+    assert output.grad is None
+    snapshot = engine.memory_snapshot()
+    assert snapshot["persistent"] == baseline["persistent"]
+    assert snapshot["autodiff"] == baseline["autodiff"]
+    assert snapshot["temporary"] == 0
+    assert snapshot["pending"] == 0
+
+
+
+@pytest.mark.parametrize("failure", ["wrong-engine", "wrong-size"])
+def test_jvp_rejects_invalid_callback_workspace_and_releases_it(failure):
+    from prototypes.rid_v3 import autograd
+    from prototypes.rid_v3.tensor import TensorEngine, _Float64Workspace
+
+    engine = TensorEngine(256)
+    foreign_engine = TensorEngine(256)
+    primal = engine.tensor([2.0], (), requires_grad=True)
+    direction = engine.tensor([0.5], ())
+    output = negate(primal)
+    node = autograd._NODES[output]
+    invalid = (
+        _Float64Workspace.zeros(foreign_engine, 1)
+        if failure == "wrong-engine"
+        else _Float64Workspace.zeros(engine, 2)
+    )
+    autograd._NODES[output] = autograd._Node(
+        node.parents, node.vjp, lambda _tangents: invalid
+    )
+
+    try:
+        with pytest.raises(RuntimeError, match="invalid tangent workspace"):
+            autograd.jvp(output, (primal,), (direction,))
+    finally:
+        autograd._NODES[output] = node
+
+    assert engine.memory_snapshot()["temporary"] == 0
+    assert engine.memory_snapshot()["pending"] == 0
+    assert foreign_engine.memory_snapshot()["temporary"] == 0
+    with pytest.raises(RuntimeError, match="released"):
+        len(invalid)
+
+
+@pytest.mark.parametrize("failure", ["wrong-engine", "wrong-size"])
+def test_vjp_rejects_invalid_callback_workspace_and_releases_it(failure):
+    from prototypes.rid_v3 import autograd
+    from prototypes.rid_v3.tensor import TensorEngine, _Float64Workspace
+
+    engine = TensorEngine(256)
+    foreign_engine = TensorEngine(256)
+    primal = engine.tensor([2.0], (), requires_grad=True)
+    output = negate(primal)
+    node = autograd._NODES[output]
+    invalid = (
+        _Float64Workspace.zeros(foreign_engine, 1)
+        if failure == "wrong-engine"
+        else _Float64Workspace.zeros(engine, 2)
+    )
+    autograd._NODES[output] = autograd._Node(
+        node.parents, lambda _upstream: (invalid,), node.jvp
+    )
+
+    try:
+        with pytest.raises(RuntimeError, match="valid workspace"):
+            output.backward()
+    finally:
+        autograd._NODES[output] = node
+
+    assert engine.memory_snapshot()["temporary"] == 0
+    assert engine.memory_snapshot()["autodiff"] == 0
+    assert engine.memory_snapshot()["pending"] == 0
+    assert foreign_engine.memory_snapshot()["temporary"] == 0
+    with pytest.raises(RuntimeError, match="released"):
+        len(invalid)
+
+
+
+def test_vjp_callback_exception_releases_workspaces_from_earlier_graph_nodes(monkeypatch):
+    from prototypes.rid_v3 import autograd
+    from prototypes.rid_v3.tensor import TensorEngine, _Float64Workspace
+
+    engine = TensorEngine(512)
+    primal = engine.tensor([2.0], (), requires_grad=True)
+    intermediate = negate(primal)
+    output = negate(intermediate)
+    first_node = autograd._NODES[intermediate]
+    output_node = autograd._NODES[output]
+    baseline = engine.memory_snapshot()
+
+    def allocate_then_return(_upstream):
+        return (_Float64Workspace.from_values(engine, 1, (7.0,)),)
+
+    def fail_after_prior_workspace(_upstream):
+        raise ArithmeticError("injected downstream VJP callback failure")
+
+    monkeypatch.setitem(
+        autograd._NODES, output,
+        autograd._Node(output_node.parents, allocate_then_return, output_node.jvp),
+    )
+    monkeypatch.setitem(
+        autograd._NODES, intermediate,
+        autograd._Node(first_node.parents, fail_after_prior_workspace, first_node.jvp),
+    )
+
+    with pytest.raises(ArithmeticError, match="injected downstream"):
+        output.backward()
+
+    assert primal.grad is None
+    assert intermediate.grad is None
+    assert output.grad is None
+    snapshot = engine.memory_snapshot()
+    assert snapshot["temporary"] == 0
+    assert snapshot["pending"] == 0
+    assert snapshot["autodiff"] == baseline["autodiff"]
+    assert snapshot["persistent"] == baseline["persistent"]
+
+
+def test_vjp_mixed_valid_and_invalid_contributions_release_every_workspace(monkeypatch):
+    from prototypes.rid_v3 import autograd
+    from prototypes.rid_v3.tensor import TensorEngine, _Float64Workspace
+
+    engine = TensorEngine(512)
+    left = engine.tensor([2.0], (), requires_grad=True)
+    right = engine.tensor([3.0], (), requires_grad=True)
+    output = multiply(left, right)
+    node = autograd._NODES[output]
+    baseline = engine.memory_snapshot()
+    returned = []
+
+    def malformed_mixed_contributions(_upstream):
+        valid = _Float64Workspace.from_values(engine, 1, (5.0,))
+        returned.append(valid)
+        return valid, object()
+
+    monkeypatch.setitem(
+        autograd._NODES, output,
+        autograd._Node(node.parents, malformed_mixed_contributions, node.jvp),
+    )
+    with pytest.raises(RuntimeError, match="valid workspace"):
+        output.backward()
+
+    assert left.grad is None
+    assert right.grad is None
+    assert output.grad is None
+    assert len(returned) == 1
+    with pytest.raises(RuntimeError, match="released"):
+        len(returned[0])
+    snapshot = engine.memory_snapshot()
+    assert snapshot["persistent"] == baseline["persistent"]
+    assert snapshot["autodiff"] == baseline["autodiff"]
+    assert snapshot["temporary"] == 0
+    assert snapshot["pending"] == 0

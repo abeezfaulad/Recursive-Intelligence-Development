@@ -155,6 +155,16 @@ def record_operation(
     jvp: JVP | None = None,
 ) -> None:
     """Attach local reverse- and optional forward-mode derivative rules."""
+    if not isinstance(output, Tensor):
+        raise TypeError("autograd output must be a Tensor")
+    if not isinstance(parents, tuple):
+        raise TypeError("autograd parents must be a tuple of Tensors")
+    if any(not isinstance(parent, Tensor) for parent in parents):
+        raise TypeError("every autograd parent must be a Tensor")
+    if not callable(vjp):
+        raise TypeError("autograd VJP rule must be callable")
+    if jvp is not None and not callable(jvp):
+        raise TypeError("autograd JVP rule must be callable or None")
     if not output.requires_grad:
         return
     if any(parent.engine is not output.engine for parent in parents):
@@ -465,6 +475,14 @@ def jvp(
                 result = node.jvp(parent_tangents)
                 if not isinstance(result, _Float64Workspace):
                     raise RuntimeError("autograd JVP must return a packed workspace")
+                # A derivative rule must return a fresh workspace. Returning
+                # one of its inputs would let replacement cleanup invalidate a
+                # tangent still owned by the traversal (and can corrupt sibling
+                # branches that share that parent tangent).
+                if any(result is live for live in tangent_values.values()):
+                    raise RuntimeError(
+                        "autograd JVP must return a new workspace, not alias a live tangent"
+                    )
                 if result._engine is not current.engine or len(result) != current.numel:
                     result.release()
                     raise RuntimeError("autograd JVP returned an invalid tangent workspace")
