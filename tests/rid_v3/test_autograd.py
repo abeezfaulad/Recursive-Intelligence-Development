@@ -1198,7 +1198,13 @@ def test_vjp_rejects_derivative_rule_returning_live_upstream_workspace(monkeypat
     monkeypatch.setitem(
         autograd._NODES,
         output,
-        autograd._Node(node.parents, lambda upstream: (upstream,), node.jvp),
+        autograd._Node(
+            node.parents,
+            lambda upstream: (
+                upstream, autograd._Float64Workspace.zeros(engine, len(upstream))
+            ),
+            node.jvp,
+        ),
     )
     with pytest.raises(RuntimeError, match="not alias live gradients"):
         output.backward()
