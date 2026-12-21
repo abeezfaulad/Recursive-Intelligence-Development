@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "import_package": "rid_v3",
   "source_branch": "rid-v3/serialization-empty-shape-fix",
-  "source_commit": "8f02bbf34eec2aacf1374f616431dff061cd266d266880bf803a8ca9280c592b",
+  "source_commit": "ba149f56efea0c7a1e22d918adc89fcdeb11e3db61689bbb8f7fb2f21b4f753e",
   "strategy": "reviewed-copy; only internal namespace prefix rewritten from prototypes.rid_v3 to rid_v3",
   "files": [
     {
@@ -16,7 +16,7 @@
     {
       "source": "prototypes/rid_v3/autograd.py",
       "destination": "packages/rid-v3-core/src/rid_v3/autograd.py",
-      "source_git_blob_sha256": "19e7fbbbdec7d75978163e0bbf42f49c1807af621c0563dbc6e38d06b7c08c01",
+      "source_git_blob_sha256": "b858bfec5618530e843ea7f3c7d73751bb8ccd31fc17054f3928cf34de3e48cd",
       "transformation": "replace all prototypes.rid_v3 import prefixes with rid_v3"
     },
     {
