@@ -107,3 +107,36 @@ stable API status or constitute independent human approval.
 The release blockers above remain unchanged: local-bootstrap reconciliation,
 independent review, and approval of numerical/resource-lifetime contracts.
 No merge or publication is authorized by this addendum.
+
+## API/resource contract audit — 2026-12-21
+
+A focused read-only pass over the package facade, tensor construction/view
+paths, memory reservations, reverse-mode publication, and JVP traversal found
+the following:
+
+- Tensor metadata is guarded against ordinary attribute assignment; views
+  retain the shared allocation object and validate their reachable storage
+  span, including signed strides.
+- Owning tensor construction reserves before payload allocation and releases
+  the reservation on construction failure. Workspace construction and release
+  use the same explicit rollback/release pattern.
+- Reverse-mode execution prepares replacement gradients before swapping the
+  gradient/node/freed registries under the shared registry lock. Scratch
+  workspaces are explicitly released in a `finally` path.
+- JVP checks graph liveness, leaf status, ancestor membership, tangent shape
+  and engine, and releases temporary tangent workspaces in a `finally` path.
+- No source change is justified by this inspection alone; these code paths
+  still need executable fault-injection and concurrency tests plus independent
+  review.
+
+**API decision still open:** `TensorEngine.memory_budget` is a public
+property in the implementation, but it is absent from the documented facade
+contract. It exposes the lower-level `MemoryBudget.reserve()` and
+`Reservation` lifecycle rather than only the documented
+`memory_snapshot()` observation. Before stable API approval, decide whether
+this is an intentional supported advanced API (and document its semantics),
+or an implementation detail that should become private. Do not silently
+remove it in this research-stage branch without a deliberate API decision.
+
+This pass is source inspection, not a claim that fault injection, race testing,
+or a full independent audit has been completed.
