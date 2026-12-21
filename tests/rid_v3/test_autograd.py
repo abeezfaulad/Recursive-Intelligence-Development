@@ -1269,3 +1269,70 @@ def test_vjp_rejects_duplicate_workspace_contributions_and_releases_them(monkeyp
     assert snapshot["autodiff"] == baseline["autodiff"]
     assert snapshot["temporary"] == 0
     assert snapshot["pending"] == 0
+
+
+
+@pytest.mark.parametrize("failure", ["wrong-engine", "wrong-size"])
+def test_jvp_rejects_invalid_callback_workspace_and_releases_it(failure):
+    from prototypes.rid_v3 import autograd
+    from prototypes.rid_v3.memory import TensorEngine
+
+    engine = TensorEngine(256)
+    foreign_engine = TensorEngine(256)
+    primal = engine.tensor([2.0], (), requires_grad=True)
+    direction = engine.tensor([0.5], ())
+    output = negate(primal)
+    node = autograd._NODES[output]
+    invalid = (
+        _Float64Workspace.zeros(foreign_engine, 1)
+        if failure == "wrong-engine"
+        else _Float64Workspace.zeros(engine, 2)
+    )
+    autograd._NODES[output] = autograd._Node(
+        node.parents, node.vjp, lambda _tangents: invalid
+    )
+
+    try:
+        with pytest.raises(RuntimeError, match="invalid tangent workspace"):
+            autograd.jvp(output, (primal,), (direction,))
+    finally:
+        autograd._NODES[output] = node
+
+    assert engine.memory_snapshot()["temporary"] == 0
+    assert engine.memory_snapshot()["pending"] == 0
+    assert foreign_engine.memory_snapshot()["temporary"] == 0
+    with pytest.raises(RuntimeError, match="released"):
+        len(invalid)
+
+
+@pytest.mark.parametrize("failure", ["wrong-engine", "wrong-size"])
+def test_vjp_rejects_invalid_callback_workspace_and_releases_it(failure):
+    from prototypes.rid_v3 import autograd
+    from prototypes.rid_v3.memory import TensorEngine
+
+    engine = TensorEngine(256)
+    foreign_engine = TensorEngine(256)
+    primal = engine.tensor([2.0], (), requires_grad=True)
+    output = negate(primal)
+    node = autograd._NODES[output]
+    invalid = (
+        _Float64Workspace.zeros(foreign_engine, 1)
+        if failure == "wrong-engine"
+        else _Float64Workspace.zeros(engine, 2)
+    )
+    autograd._NODES[output] = autograd._Node(
+        node.parents, lambda _upstream: (invalid,), node.jvp
+    )
+
+    try:
+        with pytest.raises(RuntimeError, match="valid workspace"):
+            output.backward()
+    finally:
+        autograd._NODES[output] = node
+
+    assert engine.memory_snapshot()["temporary"] == 0
+    assert engine.memory_snapshot()["autodiff"] == 0
+    assert engine.memory_snapshot()["pending"] == 0
+    assert foreign_engine.memory_snapshot()["temporary"] == 0
+    with pytest.raises(RuntimeError, match="released"):
+        len(invalid)
