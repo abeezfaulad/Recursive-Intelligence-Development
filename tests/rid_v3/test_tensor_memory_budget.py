@@ -954,3 +954,55 @@ def test_jvp_result_storage_is_released_when_tangent_tensor_is_collected():
     assert snapshot["persistent"] == baseline
     assert snapshot["temporary"] == 0
     assert snapshot["pending"] == 0
+
+def test_mixed_jvp_backward_and_collection_release_storage_under_contention():
+    from prototypes.rid_v3.autograd import jvp
+
+    engine = TensorEngine(256)
+    variable = engine.tensor([2.0], (), requires_grad=True)
+    direction = engine.tensor([0.5], ())
+    output = multiply(variable, variable)
+    baseline_persistent = engine.memory_snapshot()["persistent"]
+    rounds = 48
+    barrier = Barrier(3)
+    tangent_refs = []
+
+    def run_jvp():
+        barrier.wait(timeout=10)
+        for index in range(rounds):
+            tangent = jvp(output, (variable,), (direction,))
+            assert tangent.item() == pytest.approx(2.0)
+            tangent_refs.append(weakref.ref(tangent))
+            del tangent
+            if index % 3 == 0:
+                gc.collect()
+
+    def run_backward():
+        barrier.wait(timeout=10)
+        for _ in range(rounds):
+            output.backward(retain_graph=True)
+
+    def collect_concurrently():
+        barrier.wait(timeout=10)
+        for _ in range(rounds * 2):
+            gc.collect()
+
+    with ThreadPoolExecutor(max_workers=3) as executor:
+        futures = [
+            executor.submit(run_jvp),
+            executor.submit(run_backward),
+            executor.submit(collect_concurrently),
+        ]
+        for future in futures:
+            future.result()
+
+    gc.collect()
+    assert len(tangent_refs) == rounds
+    assert all(reference() is None for reference in tangent_refs)
+    assert variable.grad.item() == pytest.approx(4.0 * rounds)
+    snapshot = engine.memory_snapshot()
+    assert snapshot["persistent"] == baseline_persistent
+    assert snapshot["temporary"] == 0
+    assert snapshot["pending"] == 0
+    assert snapshot["autodiff"] == 16
+    assert snapshot["total"] == snapshot["persistent"] + snapshot["autodiff"]
