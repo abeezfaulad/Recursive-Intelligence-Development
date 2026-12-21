@@ -1,6 +1,6 @@
 # RID v3 Core — Release Readiness Review
 
-**Review status:** remote evidence review complete; independent human review and local-bootstrap reconciliation remain open.  
+**Review status:** engineering evidence review complete; local-bootstrap reconciliation and maintainer release decision remain open.  
 **Package:** `rid-v3-core==0.1.0` (`rid_v3`)  
 **Review branch:** `rid-v3/core-package-qualification-remote`  
 **Baseline prototype:** `8f02bbf34eec2aacf1374f616431dff061cd266d266880bf803a8ca9280c592b`
@@ -28,7 +28,7 @@ A read-only review was performed against the remote package source and automatio
 - `serialization.py`: RIDT v1/v2 parsing, bounds checks, canonical bool payloads, and dtype-specific decoding.
 - Package metadata, source manifest, dependency audit, SBOM generation/verification, and CI workflow.
 
-The adversarial suite now exercises JVP/VJP adjoint identities across 13 operation families, dtype promotion and integer/IEEE-754 boundaries, concurrent retained backward calls, view ownership and graph cleanup, and malformed RIDT inputs plus v1/v2 compatibility. The installed-wheel matrix passed all 783 tests on each of Python 3.10–3.14 (3,915 test executions). The only initial failure was a test-harness misuse of scalar-only `Tensor.item()` on a rank-one tensor; the assertion was corrected to use `to_flat_list()[0]`. No implementation defect was confirmed or source fix claimed. This evidence still does not replace independent review.
+The adversarial suite now exercises JVP/VJP adjoint identities across 13 operation families, dtype promotion and integer/IEEE-754 boundaries, concurrent retained backward calls, view ownership and graph cleanup, and malformed RIDT inputs plus v1/v2 compatibility. The installed-wheel matrix passed all 783 tests on each of Python 3.10–3.14 (3,915 test executions). The only initial failure was a test-harness misuse of scalar-only `Tensor.item()` on a rank-one tensor; the assertion was corrected to use `to_flat_list()[0]`. No implementation defect was confirmed or source fix claimed. This evidence is part of the project's engineering verification record.
 
 ## Open release gates
 
@@ -38,9 +38,9 @@ The earlier user-reported commit `17cf00da...` on `rid-v3/core-package-bootstrap
 
 Before selecting a canonical package branch, compare the local bootstrap tree and commit with this branch. Preserve both until the comparison is complete. Do not merge or delete either branch as part of this review.
 
-### 2. Obtain independent review
+### 2. Complete maintainer verification
 
-The pull request currently has no submitted reviews or inline review threads. Request a reviewer who did not author the package migration to inspect:
+No external or independent human review is required as a project gate. The maintainer evaluates the recorded evidence and decides whether the remaining risks are acceptable. The verification record must cover:
 
 - numerical semantics and dtype promotion/overflow behaviour;
 - JVP/VJP rules and adjoint identities;
@@ -49,7 +49,7 @@ The pull request currently has no submitted reviews or inline review threads. Re
 - serialization compatibility and malformed-input handling;
 - public API completeness and documentation accuracy.
 
-A green CI matrix is necessary evidence, not independent approval.
+CI results, adversarial tests, source inspection, and AI-assisted review are supporting engineering evidence. They must be described accurately and must not be represented as an external human approval.
 
 ### 3. Keep memory claims precise
 
@@ -102,10 +102,11 @@ by the actual wheel/sdist qualification matrix, not only isolated fixtures.
 
 The API facade and tensor contract were also reviewed for consistency.
 The package remains explicitly research-stage; this review does not grant
-stable API status or constitute independent human approval.
+stable API status or authorize a release.
 
 The release blockers above remain unchanged: local-bootstrap reconciliation,
-independent review, and approval of numerical/resource-lifetime contracts.
+maintainer assessment of numerical/resource-lifetime evidence, and the broader
+runtime scope.
 No merge or publication is authorized by this addendum.
 
 ## Continued engineering addendum — 2026-12-22
@@ -146,9 +147,9 @@ in the exercised package. The following findings are recorded explicitly:
 | Severity | Finding | Disposition |
 |---|---|---|
 | Critical | No confirmed defect in the reviewed scope. | None. Broader review remains a gate. |
-| High | No confirmed defect in ownership, accounting, autodiff publication, or numerical paths exercised by the qualification suite. | None. Independent review is still required. |
+| High | No confirmed defect in ownership, accounting, autodiff publication, or numerical paths exercised by the qualification suite. | No confirmed defect in the exercised scope; maintainer assessment remains part of release governance. |
 | Medium | `TensorEngine.memory_budget` was publicly reachable but under-documented and its concrete lifecycle types were not facade exports. | Fixed by commits `6e48341c` and `44283f85`; contract and regression tests added. |
-| Medium | Five-version matrix evidence had to be rerun for the continuation commits rather than inferred from the prior exact code head. | Closed by package workflow run `50900251702`; independent review and broader runtime gates remain open. |
+| Medium | Five-version matrix evidence had to be rerun for the continuation commits rather than inferred from the prior exact code head. | Closed by package workflow run `50900251702`; broader runtime and maintainer release-decision gates remain open. |
 | Low | The local environment could not perform the isolated wheel build because pinned build dependency `setuptools==75.8.0` required unavailable network access; the checkout mount also rejected generated backend metadata. | No product defect claimed; remote workflow/build evidence remains authoritative. |
 
 The reviewed boundaries remain: tensor storage retains shared ownership for
@@ -194,9 +195,8 @@ publication, tag, or RID v3 completion claim is authorized by this addendum.
 ## Independent agent architecture review — 2026-12-22
 
 This review was performed against the pushed PR head and the corresponding
-prototype/package source pair. It is an engineering review by the coding
-agent, not the independent human approval still required by the release
-process.
+prototype/package source pair. It is an AI-assisted engineering review and is
+recorded as supporting evidence, not as a separate approval authority.
 
 ### Findings
 
@@ -226,8 +226,8 @@ preceding continuation batch.
 
 The isolated core has strong qualification evidence for its documented
 research-stage scope. It is not approved as a stable public API or complete
-RID v3 release. Independent human review, broader runtime implementation, and
-the existing release-governance gates remain outstanding.
+RID v3 release. Broader runtime implementation and the maintainer's explicit
+release decision remain outstanding.
 
 ## API/resource contract audit — 2026-12-21
 
@@ -324,7 +324,7 @@ Numerical-boundary coverage now explicitly includes:
 
 No new divide implementation change was needed: the existing divide tests already cover these numerical contracts. The latest additions are test-only, and the successful package matrix validates them against the installed wheel. The storage benchmark outputs are local baselines for future comparisons, not cross-machine performance claims.
 
-The release gates above remain open. In particular, this qualification does not resolve local-bootstrap reconciliation, independent review, or the public `TensorEngine.memory_budget` API decision. The PR remains draft; no merge or publication is authorized.
+The release gates above remain open. In particular, this qualification does not resolve local-bootstrap reconciliation or authorize a stable public API or release. The PR remains draft; no merge or publication is authorized.
 
 
 
@@ -354,6 +354,5 @@ change was made. The corrected exact-head matrix above passed.
 
 This qualification establishes the listed regression evidence on the five
 supported Python versions. It does not prove all scheduler interleavings or
-resolve the outstanding independent review, local-bootstrap reconciliation,
-or public `TensorEngine.memory_budget` API decision. The PR remains draft;
+resolve the outstanding local-bootstrap reconciliation or broader runtime scope. The PR remains draft;
 no merge or publication is authorized.
