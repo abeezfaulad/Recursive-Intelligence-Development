@@ -73,7 +73,7 @@ Keep version `0.1.0` research-stage. Do not publish to PyPI, add publishing cred
 ## Next actions
 
 1. Compare the locally reported bootstrap commit with the remote reconstruction.
-2. Obtain and resolve independent review findings.
+2. Resolve any defects identified by automated qualification, source inspection, or maintainer assessment.
 3. Obtain independent numerical/code review of the adversarially tested contracts.
 4. Add focused regression tests and source fixes for any independently confirmed defects.
 5. Reconcile local bootstrap and rerun the installed-wheel matrix after any changes.
@@ -189,7 +189,7 @@ successfully.
 ### Current release decision
 
 The package remains research-stage and is not release-ready. The open gates
-are independent review and the broader RID v3 runtime scope. No merge,
+are maintainer assessment of the evidence and the broader RID v3 runtime scope. No merge,
 publication, tag, or RID v3 completion claim is authorized by this addendum.
 
 ## Independent agent architecture review — 2026-12-22
