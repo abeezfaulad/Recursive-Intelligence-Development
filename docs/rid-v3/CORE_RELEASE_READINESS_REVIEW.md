@@ -191,6 +191,44 @@ The package remains research-stage and is not release-ready. The open gates
 are independent review and the broader RID v3 runtime scope. No merge,
 publication, tag, or RID v3 completion claim is authorized by this addendum.
 
+## Independent agent architecture review — 2026-12-22
+
+This review was performed against the pushed PR head and the corresponding
+prototype/package source pair. It is an engineering review by the coding
+agent, not the independent human approval still required by the release
+process.
+
+### Findings
+
+| Severity | Area | Finding | Result |
+|---|---|---|---|
+| Critical | Ownership/resource safety | No confirmed defect in owning allocations, view retention, reservation rollback, or explicit workspace release. | No change required. |
+| High | Autodiff correctness | No confirmed defect in first-order VJP/JVP traversal, adjoint identities, concurrent accumulation, graph release, or atomic gradient publication. | No change required. |
+| High | Numerical semantics | No confirmed defect in reviewed broadcasting, reductions, indexing/gather, dtype promotion, IEEE-754 boundaries, or batched linear algebra. | No change required. |
+| Medium | Public API | The memory-budget property was previously under-specified and its lifecycle types were not facade exports. | Fixed in `6e48341c`; provenance refreshed in `44283f85`. |
+| Medium | Release scope | The package remains a CPU tensor/first-order autodiff core, not a complete RID v3 runtime. | Remains an explicit release gate; no implementation expansion was authorized. |
+| Low | Local reproducibility | The local environment could not build with pinned isolated dependencies without network access, although the remote workflow built and qualified artifacts successfully. | Environment limitation only. |
+
+### Review evidence
+
+The focused review set covered **84 passed** tests on Python 3.14.10 across
+independent autodiff, dtype-gradient, numerical, IEEE-754, memory-lifetime,
+concurrency, JVP workspace atomicity, broadcasting, matmul-gradient, and
+kernel-contraction modules. The full clean installed-namespace qualification
+also passed **817 tests**, and the remote five-version package workflow passed
+817 tests on each Python 3.10–3.14 job.
+
+No regression test was added because this review did not confirm a new product
+defect. The only confirmed API finding had already been fixed and tested in the
+preceding continuation batch.
+
+### Review conclusion
+
+The isolated core has strong qualification evidence for its documented
+research-stage scope. It is not approved as a stable public API or complete
+RID v3 release. Independent human review, broader runtime implementation, and
+the existing release-governance gates remain outstanding.
+
 ## API/resource contract audit — 2026-12-21
 
 A focused read-only pass over the package facade, tensor construction/view
