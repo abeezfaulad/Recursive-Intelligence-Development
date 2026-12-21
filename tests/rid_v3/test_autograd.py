@@ -1157,3 +1157,28 @@ def test_graph_finalization_failure_preserves_published_gradients_and_retry_accu
     after_success = engine.memory_snapshot()
     assert after_success["temporary"] == 0
     assert after_success["pending"] == 0
+
+
+def test_jvp_rejects_derivative_rule_returning_live_parent_workspace(monkeypatch):
+    from prototypes.rid_v3 import autograd
+    from prototypes.rid_v3.tensor import TensorEngine
+
+    engine = TensorEngine(256)
+    primal = engine.tensor([2.0], (), requires_grad=True)
+    direction = engine.tensor([0.5], ())
+    output = multiply(primal, primal)
+    node = autograd._NODES.get(output)
+    assert node is not None
+
+    # Malformed rule: return the input tangent instead of a fresh workspace.
+    monkeypatch.setitem(
+        autograd._NODES,
+        output,
+        autograd._Node(node.parents, node.vjp, lambda parent_tangents: parent_tangents[0]),
+    )
+    with pytest.raises(RuntimeError, match="must return a new workspace"):
+        autograd.jvp(output, (primal,), (direction,))
+
+    snapshot = engine.memory_snapshot()
+    assert snapshot["temporary"] == 0
+    assert snapshot["pending"] == 0
