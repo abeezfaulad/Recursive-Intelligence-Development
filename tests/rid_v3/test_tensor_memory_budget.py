@@ -1048,7 +1048,7 @@ def test_concurrent_reservation_and_release_is_balanced():
     with ThreadPoolExecutor(max_workers=16) as executor:
         completed = list(executor.map(reserve_and_release, range(16)))
 
-    assert sum(completed) > 0
+    assert builtin_sum(completed) > 0
     snapshot = budget.snapshot()
     assert snapshot["pending"] == 0
     assert snapshot["persistent"] == 0
