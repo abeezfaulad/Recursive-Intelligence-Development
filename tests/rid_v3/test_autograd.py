@@ -1275,7 +1275,7 @@ def test_vjp_rejects_duplicate_workspace_contributions_and_releases_them(monkeyp
 @pytest.mark.parametrize("failure", ["wrong-engine", "wrong-size"])
 def test_jvp_rejects_invalid_callback_workspace_and_releases_it(failure):
     from prototypes.rid_v3 import autograd
-    from prototypes.rid_v3.memory import TensorEngine
+    from prototypes.rid_v3.tensor import TensorEngine, _Float64Workspace
 
     engine = TensorEngine(256)
     foreign_engine = TensorEngine(256)
