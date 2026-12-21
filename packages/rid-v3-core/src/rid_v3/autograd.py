@@ -155,6 +155,16 @@ def record_operation(
     jvp: JVP | None = None,
 ) -> None:
     """Attach local reverse- and optional forward-mode derivative rules."""
+    if not isinstance(output, Tensor):
+        raise TypeError("autograd output must be a Tensor")
+    if not isinstance(parents, tuple):
+        raise TypeError("autograd parents must be a tuple of Tensors")
+    if any(not isinstance(parent, Tensor) for parent in parents):
+        raise TypeError("every autograd parent must be a Tensor")
+    if not callable(vjp):
+        raise TypeError("autograd VJP rule must be callable")
+    if jvp is not None and not callable(jvp):
+        raise TypeError("autograd JVP rule must be callable or None")
     if not output.requires_grad:
         return
     if any(parent.engine is not output.engine for parent in parents):
