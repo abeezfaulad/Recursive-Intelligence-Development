@@ -1227,3 +1227,39 @@ def test_record_operation_rejects_malformed_derivative_registration(
     output = Tensor.from_flat([2.0], (), requires_grad=True)
     with pytest.raises(TypeError, match=message):
         record_operation(output, parents, vjp_rule, jvp_rule)
+
+
+def test_vjp_rejects_duplicate_workspace_contributions_and_releases_them(monkeypatch):
+    from prototypes.rid_v3 import autograd
+    from prototypes.rid_v3.tensor import TensorEngine
+
+    engine = TensorEngine(512)
+    left = engine.tensor([2.0], (), requires_grad=True)
+    right = engine.tensor([3.0], (), requires_grad=True)
+    output = multiply(left, right)
+    node = autograd._NODES.get(output)
+    assert node is not None
+    baseline = engine.memory_snapshot()
+
+    def duplicate_contribution(upstream):
+        shared = autograd._Float64Workspace.from_values(
+            engine, upstream.__len__(), (1.0 for _ in range(upstream.__len__()))
+        )
+        return shared, shared
+
+    monkeypatch.setitem(
+        autograd._NODES,
+        output,
+        autograd._Node(node.parents, duplicate_contribution, node.jvp),
+    )
+    with pytest.raises(RuntimeError, match="distinct workspace buffers"):
+        output.backward()
+
+    assert left.grad is None
+    assert right.grad is None
+    assert output.grad is None
+    snapshot = engine.memory_snapshot()
+    assert snapshot["persistent"] == baseline["persistent"]
+    assert snapshot["autodiff"] == baseline["autodiff"]
+    assert snapshot["temporary"] == 0
+    assert snapshot["pending"] == 0
