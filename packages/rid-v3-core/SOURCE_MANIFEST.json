@@ -4,13 +4,13 @@
   "version": "0.1.0",
   "import_package": "rid_v3",
   "source_branch": "rid-v3/serialization-empty-shape-fix",
-  "source_commit": "ba149f56efea0c7a1e22d918adc89fcdeb11e3db61689bbb8f7fb2f21b4f753e",
+  "source_commit": "6e48341c59421555087b6fe8ec3562415aa0bd0afb98c77d6a3e74b9c3b4f08a",
   "strategy": "reviewed-copy; only internal namespace prefix rewritten from prototypes.rid_v3 to rid_v3",
   "files": [
     {
       "source": "prototypes/rid_v3/__init__.py",
       "destination": "packages/rid-v3-core/src/rid_v3/__init__.py",
-      "source_git_blob_sha256": "1808ee7eb3db602dff221a9bb2a677021fe6b94e7272cbfb71684877a3f5af0e",
+      "source_git_blob_sha256": "1415214647e27be48ec36c33f9f74ec57b788af4cc19f30e392a3ec5b1bc3138",
       "transformation": "replace all prototypes.rid_v3 import prefixes with rid_v3"
     },
     {
