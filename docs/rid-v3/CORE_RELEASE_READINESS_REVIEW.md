@@ -140,3 +140,54 @@ remove it in this research-stage branch without a deliberate API decision.
 
 This pass is source inspection, not a claim that fault injection, race testing,
 or a full independent audit has been completed.
+## Concurrency and failure-atomicity qualification — 2026-12-21
+
+Package qualification run
+[50801531301](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/50801531301)
+completed successfully on Python 3.10, 3.11, 3.12, 3.13, and 3.14.
+The installed-wheel qualification job completed its source-provenance,
+dependency, artifact, isolation, and full V3 test-suite steps on every
+matrix version.
+
+The following requested risk areas have explicit regression coverage:
+
+1. **Concurrent backward accumulation:** concurrent retained backward calls
+   assert the exact accumulated gradient and empty temporary/pending budgets
+   (test_concurrent_backward_calls_on_one_engine_serialize_and_accumulate
+   and test_concurrent_backward_calls_on_one_engine_accumulate_atomically).
+2. **Concurrent reservation and release:** simultaneous allocations fill a
+   shared engine budget exactly, then collection returns persistent and
+   pending accounting to zero; reservation release is also checked for
+   idempotent balanced accounting
+   (test_concurrent_tensor_allocations_respect_shared_engine_budget_and_release,
+   test_concurrent_reservation_release_is_idempotent_and_balanced).
+3. **Chained view ownership after collection:** transposed and sliced aliases
+   retain the single owner allocation after the original and intermediate
+   views are collected; releasing the last alias returns persistent accounting
+   to zero (test_chained_views_keep_one_owner_allocation_until_last_alias_dies).
+4. **Partial VJP workspace-allocation failure:** an intentionally constrained
+   budget causes a later VJP workspace allocation to fail; all earlier
+   temporary workspaces are released, no gradients are published, and the
+   graph remains unmodified
+   (test_backward_partial_vjp_workspace_failure_releases_all_temporary_bytes).
+5. **JVP workspace cleanup after failure:** both later workspace admission
+   failure and an injected later-node rule failure verify that previously
+   allocated tangent/intermediate workspaces are released
+   (test_jvp_releases_earlier_tangent_when_later_workspace_admission_fails,
+   test_multinode_jvp_releases_earlier_intermediate_when_later_rule_fails).
+6. **Weak-reference registry cleanup:** concurrent ephemeral-node creation
+   and collection restores the weak registry to its baseline; cleanup is also
+   stressed while another engine is actively using registry operations
+   (test_concurrent_autograd_registry_weakref_cleanup_is_safe,
+   test_weakref_cleanup_overlaps_registry_access_on_other_engines).
+
+An additional regression now covers failure during a subsequent backward
+pass after gradients have already been published. It injects failure during
+replacement-gradient allocation and verifies that the old gradient objects
+and values remain intact, memory accounting returns to baseline, and a later
+backward pass still succeeds:
+test_gradient_replacement_failure_preserves_existing_gradients_and_budget.
+
+This is executable regression evidence from the stated CI matrix, not a proof
+of correctness under every possible scheduler interleaving or allocator
+failure. Independent review and local-bootstrap reconciliation remain open.
