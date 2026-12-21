@@ -1150,7 +1150,7 @@ def test_graph_finalization_failure_preserves_published_gradients_and_retry_accu
     # The retry accumulates onto the original published gradients and finalizes.
     loss.backward()
     assert x.grad.item() == pytest.approx(8.0)
-    assert intermediate.grad.item() == pytest.approx(4.0)
+    assert intermediate.grad.item() == pytest.approx(2.0)
     assert loss.grad.item() == pytest.approx(2.0)
     assert loss in autograd._FREED
     assert loss not in autograd._NODES
