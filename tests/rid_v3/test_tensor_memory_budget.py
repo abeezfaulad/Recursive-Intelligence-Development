@@ -8,7 +8,7 @@ from threading import Barrier
 
 import pytest
 
-from prototypes.rid_v3.memory import MemoryBudget
+from prototypes.rid_v3.memory import AllocationCategory, MemoryBudget
 from prototypes.rid_v3.ops import add, divide, dot, matmul, mean, multiply, negate, subtract, sum
 from prototypes.rid_v3.tensor import Tensor, TensorEngine, _Float64Workspace
 
@@ -1025,3 +1025,78 @@ def test_mixed_jvp_backward_and_collection_release_storage_under_contention():
     assert snapshot["pending"] == 0
     assert snapshot["autodiff"] == 16
     assert snapshot["total"] == snapshot["persistent"] + snapshot["autodiff"]
+
+
+
+def test_concurrent_reservation_and_release_is_balanced():
+    budget = MemoryBudget(64)
+
+    def reserve_and_release(_):
+        completed = 0
+        for _ in range(200):
+            try:
+                reservation = budget.reserve(8)
+            except MemoryError:
+                continue
+            reservation.release()
+            completed += 1
+            snapshot = budget.snapshot()
+            assert 0 <= snapshot["total"] <= snapshot["limit"]
+            assert snapshot["pending"] >= 0
+        return completed
+
+    with ThreadPoolExecutor(max_workers=16) as executor:
+        completed = list(executor.map(reserve_and_release, range(16)))
+
+    assert sum(completed) > 0
+    snapshot = budget.snapshot()
+    assert snapshot["pending"] == 0
+    assert snapshot["persistent"] == 0
+    assert snapshot["autodiff"] == 0
+    assert snapshot["temporary"] == 0
+    assert snapshot["total"] == 0
+
+
+def test_concurrent_release_of_one_committed_reservation_is_idempotent():
+    budget = MemoryBudget(64)
+    reservation = budget.reserve(16)
+    reservation.commit(AllocationCategory.PERSISTENT)
+
+    with ThreadPoolExecutor(max_workers=16) as executor:
+        list(executor.map(lambda _: reservation.release(), range(64)))
+
+    snapshot = budget.snapshot()
+    assert reservation.state == "released"
+    assert snapshot["persistent"] == 0
+    assert snapshot["pending"] == 0
+    assert snapshot["total"] == 0
+
+
+def test_jvp_later_callback_failure_releases_earlier_node_workspaces():
+    from prototypes.rid_v3 import autograd
+
+    engine = TensorEngine(256)
+    primal = engine.tensor([1.0, -2.0], (2,), requires_grad=True)
+    tangent = engine.tensor([0.25, 0.5], (2,))
+    first = negate(primal)
+    output = negate(first)
+    node = autograd._NODES[output]
+
+    def failing_jvp(_parent_tangents):
+        raise ArithmeticError("injected later-node JVP failure")
+
+    baseline = engine.memory_snapshot()
+    autograd._NODES[output] = autograd._Node(
+        node.parents, node.vjp, failing_jvp
+    )
+    try:
+        with pytest.raises(ArithmeticError, match="later-node JVP failure"):
+            autograd.jvp(output, (primal,), (tangent,))
+    finally:
+        autograd._NODES[output] = node
+
+    snapshot = engine.memory_snapshot()
+    assert snapshot["persistent"] == baseline["persistent"]
+    assert snapshot["autodiff"] == baseline["autodiff"] == 0
+    assert snapshot["temporary"] == 0
+    assert snapshot["pending"] == 0
