@@ -1243,7 +1243,7 @@ def test_vjp_rejects_duplicate_workspace_contributions_and_releases_them(monkeyp
 
     def duplicate_contribution(upstream):
         shared = autograd._Float64Workspace.from_values(
-            engine, upstream.__len__(), (1.0 for _ in range(upstream.__len__()))
+            engine, len(upstream), (1.0 for _ in range(len(upstream)))
         )
         return shared, shared
 
