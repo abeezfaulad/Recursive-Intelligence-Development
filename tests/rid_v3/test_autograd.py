@@ -1336,3 +1336,81 @@ def test_vjp_rejects_invalid_callback_workspace_and_releases_it(failure):
     assert foreign_engine.memory_snapshot()["temporary"] == 0
     with pytest.raises(RuntimeError, match="released"):
         len(invalid)
+
+
+
+def test_vjp_callback_exception_releases_workspaces_from_earlier_graph_nodes(monkeypatch):
+    from prototypes.rid_v3 import autograd
+    from prototypes.rid_v3.tensor import TensorEngine, _Float64Workspace
+
+    engine = TensorEngine(512)
+    primal = engine.tensor([2.0], (), requires_grad=True)
+    intermediate = negate(primal)
+    output = negate(intermediate)
+    first_node = autograd._NODES[intermediate]
+    output_node = autograd._NODES[output]
+    baseline = engine.memory_snapshot()
+
+    def allocate_then_return(_upstream):
+        return (_Float64Workspace.from_values(engine, 1, (7.0,)),)
+
+    def fail_after_prior_workspace(_upstream):
+        raise ArithmeticError("injected downstream VJP callback failure")
+
+    monkeypatch.setitem(
+        autograd._NODES, output,
+        autograd._Node(output_node.parents, allocate_then_return, output_node.jvp),
+    )
+    monkeypatch.setitem(
+        autograd._NODES, intermediate,
+        autograd._Node(first_node.parents, fail_after_prior_workspace, first_node.jvp),
+    )
+
+    with pytest.raises(ArithmeticError, match="injected downstream"):
+        output.backward()
+
+    assert primal.grad is None
+    assert intermediate.grad is None
+    assert output.grad is None
+    snapshot = engine.memory_snapshot()
+    assert snapshot["temporary"] == 0
+    assert snapshot["pending"] == 0
+    assert snapshot["autodiff"] == baseline["autodiff"]
+    assert snapshot["persistent"] == baseline["persistent"]
+
+
+def test_vjp_mixed_valid_and_invalid_contributions_release_every_workspace(monkeypatch):
+    from prototypes.rid_v3 import autograd
+    from prototypes.rid_v3.tensor import TensorEngine, _Float64Workspace
+
+    engine = TensorEngine(512)
+    left = engine.tensor([2.0], (), requires_grad=True)
+    right = engine.tensor([3.0], (), requires_grad=True)
+    output = multiply(left, right)
+    node = autograd._NODES[output]
+    baseline = engine.memory_snapshot()
+    returned = []
+
+    def malformed_mixed_contributions(_upstream):
+        valid = _Float64Workspace.from_values(engine, 1, (5.0,))
+        returned.append(valid)
+        return valid, object()
+
+    monkeypatch.setitem(
+        autograd._NODES, output,
+        autograd._Node(node.parents, malformed_mixed_contributions, node.jvp),
+    )
+    with pytest.raises(RuntimeError, match="valid workspace"):
+        output.backward()
+
+    assert left.grad is None
+    assert right.grad is None
+    assert output.grad is None
+    assert len(returned) == 1
+    with pytest.raises(RuntimeError, match="released"):
+        len(returned[0])
+    snapshot = engine.memory_snapshot()
+    assert snapshot["persistent"] == baseline["persistent"]
+    assert snapshot["autodiff"] == baseline["autodiff"]
+    assert snapshot["temporary"] == 0
+    assert snapshot["pending"] == 0
