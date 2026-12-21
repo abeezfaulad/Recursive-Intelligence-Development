@@ -40,7 +40,7 @@ Before selecting a canonical package branch, compare the local bootstrap tree an
 
 ### 2. Complete maintainer verification
 
-No external or independent human review is required as a project gate. The maintainer evaluates the recorded evidence and decides whether the remaining risks are acceptable. The verification record must cover:
+Release governance is maintainer-led. The maintainer evaluates the recorded evidence and decides whether the remaining risks are acceptable. The verification record must cover:
 
 - numerical semantics and dtype promotion/overflow behaviour;
 - JVP/VJP rules and adjoint identities;
@@ -49,7 +49,7 @@ No external or independent human review is required as a project gate. The maint
 - serialization compatibility and malformed-input handling;
 - public API completeness and documentation accuracy.
 
-CI results, adversarial tests, source inspection, and AI-assisted review are supporting engineering evidence. They must be described accurately and must not be represented as an external human approval.
+CI results, adversarial tests, source inspection, and AI-assisted review are supporting engineering evidence. Their scope and limitations must be described accurately.
 
 ### 3. Keep memory claims precise
 
