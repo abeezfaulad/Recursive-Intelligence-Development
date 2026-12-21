@@ -191,3 +191,26 @@ test_gradient_replacement_failure_preserves_existing_gradients_and_budget.
 This is executable regression evidence from the stated CI matrix, not a proof
 of correctness under every possible scheduler interleaving or allocator
 failure. Independent review and local-bootstrap reconciliation remain open.
+
+
+## Autodiff callback and numerical-boundary qualification — 2026-12-22
+
+The latest code head
+`de5668f7e95bca931429ec461502844fb0e4649d5e99cb44df2e32017053b630`
+completed the dedicated installed-wheel qualification matrix:
+
+- [Package qualification run 50886010368](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/50886010368): Python 3.10, 3.11, 3.12, 3.13, and 3.14 all passed. Each installed-wheel run reported **814 passed** (4,070 test executions total).
+- [RID Python compatibility run 50886010360](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/50886010360): all five Python versions passed.
+- [RID v3 storage prototype run 50886010338](https://github.com/abeezfaulad/Recursive-Intelligence-Development/actions/runs/50886010338): correctness lint, prototype tests, full repository suite, reproducible storage comparison, engine-managed memory benchmark, CPU-kernel microbenchmarks, and batched-matmul benchmark all completed successfully. Four benchmark evidence artifacts were uploaded.
+
+The new callback-failure tests verify that a VJP exception after an earlier graph node has allocated a workspace releases that workspace without publishing gradients. A malformed VJP result containing one valid workspace and one invalid object is rejected, and the valid workspace is released. The tests assert temporary and pending reservations return to zero and persistent/autodiff accounting returns to baseline.
+
+Numerical-boundary coverage now explicitly includes:
+- `exp`: finite overflow to positive infinity, underflow to zero, and a representable positive subnormal.
+- `log`: rejection of positive and negative zero, negative finite values, and negative infinity; acceptance of the smallest positive subnormal and positive infinity.
+- `sqrt`: rejection of negative subnormal/finite/infinite inputs; zero and positive-infinity forward behavior; and reverse derivative behavior at the smallest positive subnormal.
+- `divide`: both signed-zero divisors are rejected with `ZeroDivisionError`; denominator-gradient tests cover intermediate underflow/overflow, non-finite IEEE-754 propagation, and an exact-Fraction reference over a binary64 exponent grid.
+
+No new divide implementation change was needed: the existing divide tests already cover these numerical contracts. The latest additions are test-only, and the successful package matrix validates them against the installed wheel. The storage benchmark outputs are local baselines for future comparisons, not cross-machine performance claims.
+
+The release gates above remain open. In particular, this qualification does not resolve local-bootstrap reconciliation, independent review, or the public `TensorEngine.memory_budget` API decision. The PR remains draft; no merge or publication is authorized.
