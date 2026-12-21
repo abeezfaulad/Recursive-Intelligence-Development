@@ -864,7 +864,13 @@ def test_legacy_tensor_path_without_engine_is_explicitly_unbudgeted():
     assert snapshot["temporary"] == 0
     assert snapshot["pending"] == 0
 
-def test_graph_finalization_failure_does_not_publish_partial_gradients(monkeypatch):
+@pytest.mark.parametrize(
+    "failure_stage",
+    ["gradient-copy", "gradient-update", "node-copy", "freed-copy", "freed-add"],
+)
+def test_registry_publication_failure_is_atomic_and_graph_remains_usable(
+    monkeypatch, failure_stage
+):
     from prototypes.rid_v3 import autograd
 
     engine = TensorEngine(256)
@@ -875,12 +881,23 @@ def test_graph_finalization_failure_does_not_publish_partial_gradients(monkeypat
     original_freed = autograd._FREED
     original_gradients = autograd._GRADIENTS
 
-    def fail_add(_self, _item):
-        raise MemoryError("injected graph finalization allocation failure")
+    def fail(*_args, **_kwargs):
+        raise MemoryError(f"injected registry publication failure: {failure_stage}")
 
-    monkeypatch.setattr(autograd._LockedWeakSet, "add", fail_add)
-    with pytest.raises(MemoryError, match="graph finalization"):
-        loss.backward()
+    with monkeypatch.context() as patch:
+        if failure_stage == "gradient-copy":
+            patch.setattr(original_gradients, "copy", fail)
+        elif failure_stage == "gradient-update":
+            patch.setattr(autograd._LockedWeakKeyDictionary, "update", fail)
+        elif failure_stage == "node-copy":
+            patch.setattr(original_nodes, "copy", fail)
+        elif failure_stage == "freed-copy":
+            patch.setattr(original_freed, "copy", fail)
+        else:
+            patch.setattr(autograd._LockedWeakSet, "add", fail)
+
+        with pytest.raises(MemoryError, match="injected registry publication failure"):
+            loss.backward()
 
     assert autograd._NODES is original_nodes
     assert autograd._FREED is original_freed
@@ -891,9 +908,11 @@ def test_graph_finalization_failure_does_not_publish_partial_gradients(monkeypat
     assert snapshot["temporary"] == 0
     assert snapshot["pending"] == 0
 
-    monkeypatch.undo()
+    # The failed publication did not poison the graph or registry state.
     loss.backward()
-    assert variable.grad.item() == 4.0
+    assert variable.grad.item() == pytest.approx(4.0)
+    assert engine.memory_snapshot()["temporary"] == 0
+    assert engine.memory_snapshot()["pending"] == 0
 
 
 
