@@ -166,16 +166,27 @@ def _binary_graph_jvp(operation, tangents, left, right):
     if operation == "subtract":
         return tensor_subtract(left_tangent, right_tangent)
     if operation == "multiply":
+        if tangents[0] is None:
+            return tensor_multiply(left, right_tangent)
+        if tangents[1] is None:
+            return tensor_multiply(left_tangent, right)
         return tensor_add(
             tensor_multiply(left_tangent, right),
             tensor_multiply(left, right_tangent),
         )
     if operation == "divide":
+        if tangents[1] is None:
+            return tensor_divide(left_tangent, right)
+        denominator = tensor_multiply(right, right)
+        if tangents[0] is None:
+            return tensor_divide(
+                negate(tensor_multiply(left, right_tangent)), denominator,
+            )
         numerator = tensor_subtract(
             tensor_multiply(left_tangent, right),
             tensor_multiply(left, right_tangent),
         )
-        return tensor_divide(numerator, tensor_multiply(right, right))
+        return tensor_divide(numerator, denominator)
     raise RuntimeError(f"missing differentiable binary JVP rule for {operation}")
 
 
