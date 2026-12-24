@@ -305,13 +305,7 @@ gradients; pass `retain_graph=True` when the same operation graph must be
 used for another backward pass. By default the graph is freed after backward.
 `zero_grad()` clears only the selected tensor's stored gradient.
 
-Forward mode is available through the facade export `jvp(output, primals,
-tangents)` (implemented in `rid_v3.autograd`). Primals and tangents
-must be non-empty tuples of
-equal length. Each tangent must match its primal's shape and engine and must
-not require gradients. The primals must be graph leaves and ancestors of the
-requested output. JVP requires a recorded graph whose state has not been
-freed. Only operations with implemented JVP rules are supported.
+Forward mode is available through the facade export `jvp(output, primals, tangents, *, create_graph=False)`. Primals and tangents must be non-empty tuples of equal length. Each tangent must match its primal's shape and engine. With the default `create_graph=False`, tangents must be detached and the packed analytic JVP path is used. With `create_graph=True`, tangent tensors may require gradients and the result is a Tensor expression graph. Graph-building JVP rules currently cover binary arithmetic, negation, exp/log/sqrt, sum/mean, dot, rank-two and batched matmul, reshape/flatten/permute/transpose/squeeze/unsqueeze, basic slicing, gather, and materialized/strided broadcast operations. Primals must be graph leaves and ancestors of the requested output. JVP requires a recorded graph whose state has not been freed. Unsupported operations fail closed when `create_graph=True`.
 
 ## 8. Native transformer building blocks
 
