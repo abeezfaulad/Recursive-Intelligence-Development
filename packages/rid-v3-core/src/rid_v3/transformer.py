@@ -114,6 +114,8 @@ class Dropout(Module):
     def forward(self, inputs: Tensor) -> Tensor:
         if not isinstance(inputs, Tensor) or inputs.engine is None:
             raise TypeError("Dropout requires a TensorEngine-owned Tensor")
+        if inputs.dtype not in (DType.FLOAT32, DType.FLOAT64):
+            raise TypeError("Dropout requires a floating-point Tensor")
         if not self.training or self.probability == 0.0:
             return inputs
         if self.probability == 1.0:
