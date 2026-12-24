@@ -14,6 +14,10 @@ from rid_v3.dtype import DType, accumulation_dtype, promote_types
 from rid_v3.tensor import Tensor, _Float64Workspace, _element_count
 
 
+def _zero_like(tensor: Tensor) -> Tensor:
+    return Tensor.from_flat((0.0 for _ in range(tensor.numel)), tensor.shape, engine=tensor.engine, dtype=tensor.dtype)
+
+
 def _require_tensor(value: Tensor, name: str) -> None:
     if not isinstance(value, Tensor):
         raise TypeError(f"{name} must be a Tensor")
@@ -278,9 +282,14 @@ def matmul(left: Tensor, right: Tensor) -> Tensor:
                 grad_right = reshape(grad_right, right.shape)
         return grad_left, grad_right
 
+    from .ops import add
     record_operation(
         result, (left, right), vjp, jvp,
         differentiable_vjp=differentiable_matmul_vjp,
+        differentiable_jvp=lambda tangents: add(
+            matmul(_zero_like(left) if tangents[0] is None else tangents[0], right),
+            matmul(left, _zero_like(right) if tangents[1] is None else tangents[1]),
+        ),
     )
     return result
 
