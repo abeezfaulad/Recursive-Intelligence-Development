@@ -253,6 +253,8 @@ class NumpyCPUBackend(ReferenceCPUBackend):
             raise ValueError("dot kernel requires equal-length rank-one tensors")
         if left.engine is not right.engine:
             raise ValueError("contraction operands must share a TensorEngine")
+        if left.dtype in (DType.INT32, DType.INT64) or right.dtype in (DType.INT32, DType.INT64):
+            return super().dot(left, right)
         return self._vector(left) @ self._vector(right)
 
     def matmul(self, left: Tensor, right: Tensor, rows: int, inner: int, columns: int) -> Iterator[Scalar]:
@@ -264,6 +266,8 @@ class NumpyCPUBackend(ReferenceCPUBackend):
             raise ValueError("matmul kernel requires rank-two tensors")
         if left.shape != (rows, inner) or right.shape != (inner, columns):
             raise ValueError("matmul kernel dimensions do not match operand shapes")
+        if left.dtype in (DType.INT32, DType.INT64) or right.dtype in (DType.INT32, DType.INT64):
+            return super().matmul(left, right, rows, inner, columns)
         np = self._numpy
         lhs = self._vector(left).reshape(rows, inner)
         rhs = self._vector(right).reshape(inner, columns)
@@ -281,9 +285,12 @@ def register_backend(name: str, backend: KernelBackend, *, replace: bool = False
         raise ValueError("backend name must be a non-empty trimmed string")
     if name == "reference":
         raise ValueError("the reference backend cannot be replaced")
-    if not isinstance(backend, KernelBackend):
-        raise TypeError("backend must implement the RID KernelBackend protocol")
+    required = ("binary", "unary", "reduce_sum", "contract", "dot", "matmul")
+    if any(not callable(getattr(backend, method, None)) for method in required):
+        raise TypeError("backend does not implement the RID KernelBackend protocol")
     capabilities = backend.capabilities
+    if not isinstance(capabilities, KernelCapabilities):
+        raise TypeError("backend.capabilities must be KernelCapabilities")
     if capabilities.device != "cpu":
         raise ValueError("only CPU backends can be registered by this API")
     if name in _BACKENDS and not replace:
