@@ -65,7 +65,7 @@ def test_fit_runs_validation_metrics_history_and_ordered_hooks():
     assert events[0] == ("on_train_begin", 0)
     assert events[-1] == ("on_train_end", 4)
     assert [event for event, _ in events].count("on_epoch_end") == 4
-    assert optimizer.step_count if hasattr(optimizer, "step_count") else optimizer._step == 12
+    assert trainer.history.steps == 12 and optimizer._step == 12
 
 
 def test_evaluate_disables_graphs_and_restores_mixed_module_modes():
