@@ -133,6 +133,7 @@ class _Node:
     parents: tuple[Tensor, ...]
     vjp: VJP
     jvp: JVP | None = None
+    differentiable_vjp: Callable[[Tensor], tuple[Tensor | None, ...]] | None = None
 
 
 # The registry lock is shared with each weak-key removal callback, not just
@@ -153,8 +154,10 @@ def _engine_lock(tensor: Tensor):
 def record_operation(
     output: Tensor, parents: tuple[Tensor, ...], vjp: VJP,
     jvp: JVP | None = None,
+    *,
+    differentiable_vjp: Callable[[Tensor], tuple[Tensor | None, ...]] | None = None,
 ) -> None:
-    """Attach local reverse- and optional forward-mode derivative rules."""
+    """Attach local reverse/forward rules and an optional Tensor-valued VJP."""
     if not isinstance(output, Tensor):
         raise TypeError("autograd output must be a Tensor")
     if not isinstance(parents, tuple):
@@ -165,6 +168,8 @@ def record_operation(
         raise TypeError("autograd VJP rule must be callable")
     if jvp is not None and not callable(jvp):
         raise TypeError("autograd JVP rule must be callable or None")
+    if differentiable_vjp is not None and not callable(differentiable_vjp):
+        raise TypeError("differentiable VJP rule must be callable or None")
     if not output.requires_grad:
         return
     if any(parent.engine is not output.engine for parent in parents):
@@ -173,7 +178,7 @@ def record_operation(
         with _REGISTRY_LOCK:
             if any(parent in _FREED for parent in parents):
                 raise RuntimeError("cannot extend a graph whose backward state was freed")
-            _NODES[output] = _Node(tuple(parents), vjp, jvp)
+            _NODES[output] = _Node(tuple(parents), vjp, jvp, differentiable_vjp)
 
 
 def gradient(tensor: Tensor) -> Tensor | None:
