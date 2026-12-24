@@ -30,8 +30,9 @@ class SGD(Optimizer):
 
     def __init__(self, parameters, learning_rate: float) -> None:
         super().__init__(parameters)
-        if type(learning_rate) not in (int, float) or learning_rate <= 0:
-            raise ValueError("learning_rate must be a positive number")
+        from math import isfinite
+        if type(learning_rate) not in (int, float) or not isfinite(learning_rate) or learning_rate <= 0:
+            raise ValueError("learning_rate must be a positive finite number")
         self.learning_rate = float(learning_rate)
 
     def step(self) -> None:
@@ -43,10 +44,16 @@ class SGD(Optimizer):
                 continue
             if gradient.shape != current.shape or gradient.engine is not current.engine:
                 raise RuntimeError("parameter gradient metadata is inconsistent")
-            values = [
-                float(current._read_flat(i)) - self.learning_rate * float(gradient._read_flat(i))
-                for i in range(current.numel)
-            ]
+            from math import isfinite
+            values = []
+            for index in range(current.numel):
+                grad_value = float(gradient._read_flat(index))
+                if not isfinite(grad_value):
+                    raise FloatingPointError("SGD requires finite gradients")
+                updated = float(current._read_flat(index)) - self.learning_rate * grad_value
+                if not isfinite(updated):
+                    raise FloatingPointError("SGD update produced a non-finite parameter")
+                values.append(updated)
             candidate = Tensor.from_flat(
                 values, current.shape, requires_grad=True,
                 engine=current.engine, dtype=current.dtype,
