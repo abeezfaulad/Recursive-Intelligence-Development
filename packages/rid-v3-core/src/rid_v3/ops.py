@@ -620,6 +620,12 @@ def dot(left: Tensor, right: Tensor) -> Tensor:
             lambda tangents: _Float64Workspace.from_values(
                 engine, 1, (dot_tangent(tangents),),
             ),
+            differentiable_vjp=lambda upstream: (
+                multiply(right, broadcast_to_view(upstream, left.shape))
+                if left.requires_grad else None,
+                multiply(left, broadcast_to_view(upstream, right.shape))
+                if right.requires_grad else None,
+            ),
         )
     return result
 
@@ -699,7 +705,20 @@ def matmul(left: Tensor, right: Tensor) -> Tensor:
                         )
                     values.append(total)
             return _Float64Workspace.from_values(engine, rows * columns, values)
-        record_operation(result, (left, right), matmul_vjp, matmul_jvp)
+        def matmul_differentiable_vjp(upstream):
+            left_gradient = (
+                matmul(upstream, permute_view(right, (1, 0)))
+                if left.requires_grad else None
+            )
+            right_gradient = (
+                matmul(permute_view(left, (1, 0)), upstream)
+                if right.requires_grad else None
+            )
+            return left_gradient, right_gradient
+        record_operation(
+            result, (left, right), matmul_vjp, matmul_jvp,
+            differentiable_vjp=matmul_differentiable_vjp,
+        )
     return result
 
 
@@ -755,6 +774,7 @@ def reshape(tensor: Tensor, shape) -> Tensor:
                 _Float64Workspace.zeros(tensor.engine, tensor.numel)
                 if tangents[0] is None else tangents[0].copy()
             ),
+            differentiable_vjp=lambda upstream: (reshape(upstream, tensor.shape),),
         )
     return result
 
@@ -824,7 +844,10 @@ def permute(tensor: Tensor, dims) -> Tensor:
                 tensor.engine, _element_count(output_shape),
                 _permuted_flat_values(tangent, tensor.shape, permutation),
             )
-        record_operation(result, (tensor,), permute_vjp, permute_jvp)
+        record_operation(
+            result, (tensor,), permute_vjp, permute_jvp,
+            differentiable_vjp=lambda upstream: (permute(upstream, inverse),),
+        )
     return result
 
 
