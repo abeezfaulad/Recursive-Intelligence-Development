@@ -387,15 +387,15 @@ class InferenceServer:
 
     def close(self, *, wait: bool = True) -> None:
         with self._lifecycle_lock:
-            if self._closed.is_set():
-                return
-            self._closed.set()
-            for _ in self._threads:
-                try:
-                    self._queue.put_nowait(None)
-                except queue.Full:
-                    # Workers drain accepted requests before exiting on closed+empty.
-                    pass
+            if not self._closed.is_set():
+                self._closed.set()
+                for _ in self._threads:
+                    try:
+                        self._queue.put_nowait(None)
+                    except queue.Full:
+                        # Workers drain accepted requests before exiting on closed+empty.
+                        pass
+        # A later close(wait=True) must still join after an earlier non-blocking close.
         if wait:
             for thread in self._threads:
                 thread.join()
