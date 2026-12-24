@@ -70,6 +70,10 @@ from rid_v3.autograd import grad, no_grad
 from rid_v3.nn import Linear, MSELoss, ReLU, Sequential, Tanh
 from rid_v3.optim import Adam, SGD
 from rid_v3.training import train_step
+from rid_v3.transformer import (
+    Embedding, LayerNorm, MultiHeadSelfAttention, Softmax,
+    TransformerEncoder, TransformerEncoderLayer,
+)
 from rid_v3.custom import custom_op
 ```
 
