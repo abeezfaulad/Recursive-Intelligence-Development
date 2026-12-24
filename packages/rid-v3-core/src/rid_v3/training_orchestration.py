@@ -205,18 +205,29 @@ class NativeTrainingLoop:
             self.trainer.model.train(True)
             self._emit("on_epoch_begin", epoch=epoch)
             total_loss, samples = 0.0, 0
-            for batch_index, batch in enumerate(train_data):
-                if len(batch) < 2:
-                    raise ValueError("training batches must contain inputs and targets")
-                inputs, targets = batch[0], batch[1]
-                value = self.trainer.train_batch(inputs, targets)
-                count = inputs.shape[0]
+            pending = []
+            def update_group(group, batch_index):
+                nonlocal total_loss, samples
+                value = (self.trainer.train_batch(group[0][0], group[0][1])
+                         if len(group) == 1 and self.trainer.accumulation_steps == 1
+                         else self.trainer.train_micro_batches(group))
+                count = sum(item[0].shape[0] for item in group)
                 total_loss += value * count
                 samples += count
                 self.global_step += 1
                 self._emit("on_batch_end", epoch=epoch,
                            logs={"batch": batch_index, "step": self.global_step,
-                                 "loss": value, "samples": count})
+                                 "loss": value, "samples": count,
+                                 "micro_batches": len(group)})
+            for batch_index, batch in enumerate(train_data):
+                if len(batch) < 2:
+                    raise ValueError("training batches must contain inputs and targets")
+                pending.append((batch[0], batch[1]))
+                if len(pending) == self.trainer.accumulation_steps:
+                    update_group(tuple(pending), batch_index)
+                    pending.clear()
+            if pending:
+                update_group(tuple(pending), batch_index)
             if samples == 0:
                 raise ValueError("training dataset produced no samples")
             record = {"train_loss": total_loss / samples}
