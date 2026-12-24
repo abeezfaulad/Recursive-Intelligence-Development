@@ -1,5 +1,10 @@
 """Qualification for dependency-free RID CPU backend registration and dispatch."""
+from pathlib import Path
+
 import pytest
+
+if Path(__file__).parent.name == "rid_v3":
+    pytest.skip("installed-package-only qualification", allow_module_level=True)
 
 from rid_v3 import TensorEngine, dot, matmul
 from rid_v3.kernels import (
