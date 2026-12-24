@@ -71,7 +71,8 @@ def custom_op(
                             raise RuntimeError(
                                 f"{operation_name} VJP must return a Tensor for grad input {index}"
                             )
-                        if gradient.shape != parent.shape or gradient.engine is not engine:
+                        if (gradient.shape != parent.shape or gradient.engine is not engine
+                                or gradient.dtype is not parent.dtype):
                             raise RuntimeError(
                                 f"{operation_name} VJP gradient {index} has invalid shape or engine"
                             )
@@ -95,7 +96,8 @@ def custom_op(
                     result = jvp(tangent_tensors, tuple(inputs), output)
                     if not isinstance(result, Tensor):
                         raise RuntimeError(f"{operation_name} JVP must return a Tensor")
-                    if result.shape != output.shape or result.engine is not engine:
+                    if (result.shape != output.shape or result.engine is not engine
+                            or result.dtype is not output.dtype):
                         raise RuntimeError(f"{operation_name} JVP result has invalid shape or engine")
                     return _Float64Workspace.from_values(
                         engine, result.numel,
