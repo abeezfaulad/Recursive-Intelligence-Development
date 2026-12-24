@@ -54,3 +54,21 @@ def test_backend_registration_selection_and_numeric_dispatch():
 def test_registry_rejects_invalid_backend_contracts():
     with pytest.raises(TypeError, match="protocol"):
         register_backend("broken", object())
+
+
+def test_backend_context_is_nested_and_restores_after_exceptions():
+    from rid_v3.kernels import use_backend
+
+    register_backend(
+        "test-reference-adapter", TestReferenceBackendAdapter(), replace=True,
+    )
+    select_backend("reference")
+    with pytest.raises(RuntimeError, match="sentinel"):
+        with use_backend("test-reference-adapter") as selected:
+            assert selected.name == "test-reference-adapter"
+            assert get_backend().name == "test-reference-adapter"
+            with use_backend("reference"):
+                assert get_backend().name == "rid-cpu-reference"
+            assert get_backend().name == "test-reference-adapter"
+            raise RuntimeError("sentinel")
+    assert get_backend().name == "rid-cpu-reference"
