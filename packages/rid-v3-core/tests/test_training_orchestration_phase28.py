@@ -157,9 +157,11 @@ def test_resume_rejects_different_experiment_configuration():
     loop.fit(train, validation)
     saved = save_training_checkpoint(loop, train)
     other_train, _ = loaders(e)
-    _, _, _, incompatible = make_loop(e, epochs=5)
+    incompatible_model, _, _, incompatible = make_loop(e, epochs=5)
+    before = [parameter.tensor.to_flat_list() for parameter in incompatible_model.parameters()]
     with pytest.raises(ValueError, match="configuration"):
         load_training_checkpoint(saved, incompatible, other_train)
+    assert before == [parameter.tensor.to_flat_list() for parameter in incompatible_model.parameters()]
 
 
 def test_long_fit_keeps_losses_finite_and_memory_bounded():
