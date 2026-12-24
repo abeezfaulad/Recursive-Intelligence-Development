@@ -81,7 +81,8 @@ def _broadcast_shape(left: tuple[int, ...], right: tuple[int, ...]) -> tuple[int
 
 
 def _binary(
-    left: Tensor, right: Tensor, operation: str, function, vjp
+    left: Tensor, right: Tensor, operation: str, function, vjp,
+    differentiable_vjp=None,
 ) -> Tensor:
     _require_tensor(left, "left")
     _require_tensor(right, "right")
@@ -125,6 +126,10 @@ def _binary(
             result, (left, right),
             lambda upstream: vjp(upstream, left, right),
             binary_jvp,
+            differentiable_vjp=(
+                None if differentiable_vjp is None else
+                lambda upstream: differentiable_vjp(upstream, left, right)
+            ),
         )
     return result
 
@@ -133,6 +138,7 @@ def add(left: Tensor, right: Tensor) -> Tensor:
     return _binary(
         left, right, "add", lambda a, b: a + b,
         lambda g, a, b: _workspace_pair(a, b, len(g), g, g),
+        lambda g, a, b: (g if a.requires_grad else None, g if b.requires_grad else None),
     )
 
 
@@ -142,6 +148,10 @@ def subtract(left: Tensor, right: Tensor) -> Tensor:
         left, right, "subtract", lambda a, b: a - b,
         lambda g, a, b: _workspace_pair(
             a, b, len(g), g, (-value for value in g)
+        ),
+        lambda g, a, b: (
+            g if a.requires_grad else None,
+            negate(g) if b.requires_grad else None,
         ),
     )
 
@@ -156,6 +166,10 @@ def multiply(left: Tensor, right: Tensor) -> Tensor:
             len(g),
             (up * b._read_flat(index) for index, up in enumerate(g)),
             (up * a._read_flat(index) for index, up in enumerate(g)),
+        ),
+        lambda g, a, b: (
+            multiply(g, b) if a.requires_grad else None,
+            multiply(g, a) if b.requires_grad else None,
         ),
     )
 
@@ -207,7 +221,13 @@ def divide(left: Tensor, right: Tensor) -> Tensor:
             ),
         )
 
-    return _binary(left, right, "divide", quotient, quotient_vjp)
+    return _binary(
+        left, right, "divide", quotient, quotient_vjp,
+        lambda g, a, b: (
+            divide(g, b) if a.requires_grad else None,
+            negate(divide(multiply(g, a), multiply(b, b))) if b.requires_grad else None,
+        ),
+    )
 
 
 def negate(tensor: Tensor) -> Tensor:
@@ -234,6 +254,7 @@ def negate(tensor: Tensor) -> Tensor:
                 (0.0 if tangents[0] is None else -tangents[0][i]
                  for i in range(tensor.numel)),
             ),
+            differentiable_vjp=lambda upstream: (negate(upstream),),
         )
     return result
 
