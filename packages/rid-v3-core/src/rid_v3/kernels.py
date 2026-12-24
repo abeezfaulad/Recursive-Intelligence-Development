@@ -210,6 +210,82 @@ class ReferenceCPUBackend:
         return self.contract(left, right, groups())
 
 
+class NativeCPUBackend(ReferenceCPUBackend):
+    """Optional RID-owned C kernels for dense floating-point dot and matmul."""
+
+    __slots__ = ("_native",)
+
+    def __init__(self, native_module) -> None:
+        if not callable(getattr(native_module, "dot", None)) or not callable(
+            getattr(native_module, "matmul", None)
+        ):
+            raise TypeError("native CPU extension does not expose dot and matmul")
+        self._native = native_module
+
+    @property
+    def name(self) -> str:
+        return "native"
+
+    @property
+    def capabilities(self) -> KernelCapabilities:
+        return KernelCapabilities("cpu", True, True, True)
+
+    @staticmethod
+    def _float_values(tensor: Tensor) -> list[float]:
+        return [float(tensor._read_flat(index)) for index in range(tensor.numel)]
+
+    def dot(self, left: Tensor, right: Tensor) -> Scalar:
+        self._validate_tensor(left)
+        self._validate_tensor(right)
+        if left.rank != 1 or right.rank != 1 or left.shape != right.shape:
+            raise ValueError("dot kernel requires equal-length rank-one tensors")
+        if left.engine is not right.engine:
+            raise ValueError("contraction operands must share a TensorEngine")
+        if left.dtype not in (DType.FLOAT32, DType.FLOAT64) or right.dtype not in (
+            DType.FLOAT32, DType.FLOAT64
+        ):
+            return super().dot(left, right)
+        return self._native.dot(
+            self._float_values(left), self._float_values(right),
+        )
+
+    def matmul(
+        self, left: Tensor, right: Tensor, rows: int, inner: int, columns: int,
+    ) -> Iterator[Scalar]:
+        self._validate_tensor(left)
+        self._validate_tensor(right)
+        if left.engine is not right.engine:
+            raise ValueError("contraction operands must share a TensorEngine")
+        if left.rank != 2 or right.rank != 2:
+            raise ValueError("matmul kernel requires rank-two tensors")
+        if left.shape != (rows, inner) or right.shape != (inner, columns):
+            raise ValueError("matmul kernel dimensions do not match operand shapes")
+        if left.dtype not in (DType.FLOAT32, DType.FLOAT64) or right.dtype not in (
+            DType.FLOAT32, DType.FLOAT64
+        ):
+            return super().matmul(left, right, rows, inner, columns)
+        values = self._native.matmul(
+            self._float_values(left), self._float_values(right),
+            rows, inner, columns,
+        )
+        return iter(values)
+
+
+def enable_native_backend(*, select: bool = True) -> str:
+    """Register the optional compiled RID CPU backend without mandatory dependencies."""
+    try:
+        from . import _native_cpu
+    except ImportError as exc:
+        raise RuntimeError(
+            "the optional RID native CPU extension is not available in this build"
+        ) from exc
+    if "native" not in _BACKENDS:
+        register_backend("native", NativeCPUBackend(_native_cpu))
+    if select:
+        return select_backend("native")
+    return _ACTIVE_CPU_BACKEND.get()
+
+
 _REFERENCE_CPU = ReferenceCPUBackend()
 _BACKENDS: dict[str, KernelBackend] = {"reference": _REFERENCE_CPU}
 _BACKEND_LOCK = RLock()
