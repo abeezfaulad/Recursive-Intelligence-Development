@@ -83,3 +83,16 @@ def test_rank_two_matmul_second_derivative():
     second = grad(sum(first), left, create_graph=True)
     assert first.to_flat_list() == [66.0, 88.0]
     assert second.to_flat_list() == [42.0, 56.0]
+
+
+def test_batched_matmul_broadcast_second_derivative():
+    from rid_v3 import batched_matmul, multiply, sum
+
+    engine = TensorEngine(2_000_000)
+    left = engine.tensor([1.0, 2.0, 2.0, 1.0], (2, 1, 2), requires_grad=True)
+    right = engine.tensor([3.0, 4.0], (1, 2, 1))
+    product = batched_matmul(left, right)
+    first = grad(sum(multiply(product, product)), left, create_graph=True)
+    second = grad(sum(first), left, create_graph=True)
+    assert first.to_flat_list() == [66.0, 88.0, 60.0, 80.0]
+    assert second.to_flat_list() == [42.0, 56.0, 42.0, 56.0]
