@@ -256,8 +256,7 @@ contract.
 Gradients are defined only for float32 and float64 primals. Bool and integer
 tensors cannot be created with `requires_grad=True`. Gradient workspaces and
 published gradient tensors use float64, including when the primal is float32.
-The implemented differentiation is first order; higher-order differentiation
-is unsupported.
+The default packed backward path remains optimized for first-order gradients. Scalar grad(create_graph=True) supports a fail-closed subset: elementwise arithmetic and supported transcendental operations, reductions, rank-two matrix multiplication, and supported reshape, permutation, slicing, gather, and broadcast transforms. Custom operations are higher-order differentiable only when they explicitly supply a Tensor-composed differentiable_vjp. Batched matmul, dot, unsupported indexing paths, and custom operations without that callback remain unsupported in graph-building mode.
 
 For reverse mode:
 
