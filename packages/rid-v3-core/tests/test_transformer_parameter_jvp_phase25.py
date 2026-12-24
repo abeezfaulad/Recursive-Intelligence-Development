@@ -103,7 +103,7 @@ def test_attention_parameter_jvp_with_fixed_attention_and_padding_masks():
     module = MultiHeadSelfAttention(2, 1, engine=engine, seed=29, dropout=0.0).eval()
     inputs = _tensor(engine, [0.2, -0.1, 0.4, 0.7, -0.3, 0.5], (1, 3, 2), requires_grad=False)
     attention_mask = _tensor(
-        engine, [1, 1, 0, 1, 1, 1, 0, 1, 1], (3, 3),
+        engine, [True, True, False, True, True, True, False, True, True], (3, 3),
         requires_grad=False, dtype=DType.BOOL,
     )
     padding_mask = _tensor(
@@ -135,7 +135,7 @@ def test_encoder_all_parameter_direction_matches_end_to_end_finite_difference():
     parameters = module.parameters()
     tangents = _parameter_tangents(engine, parameters, scale=0.002)
     output = module(inputs)
-    directional = jvp(output, parameters, tangents, create_graph=True)
+    directional = jvp(output, tuple(p.tensor for p in parameters), tangents, create_graph=True)
     numerical = _parameter_finite_difference(module, inputs, parameters, tangents)
     assert directional.to_flat_list() == pytest.approx(numerical, rel=3e-4, abs=2e-6)
 
