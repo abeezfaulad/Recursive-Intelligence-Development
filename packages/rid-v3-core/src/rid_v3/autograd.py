@@ -1,7 +1,8 @@
-"""Initial RID-owned reverse-mode automatic differentiation engine.
+"""RID-owned reverse- and forward-mode automatic differentiation engine.
 
-Research prototype: immutable float64 tensors, eager CPU operations, scalar
-loss backward, and first-order gradients only. No mutation or higher-order AD.
+The optimized packed-workspace backward path remains the default first-order
+engine. A separate scalar grad(create_graph=True) path builds differentiable
+VJP graphs for an explicit, documented operation subset.
 """
 from __future__ import annotations
 
@@ -254,7 +255,7 @@ def _backward_locked(
         if grad_output.shape != output.shape:
             raise ValueError("grad_output shape must match output shape")
         if grad_output.requires_grad:
-            raise ValueError("gradient seeds cannot require gradients; higher-order AD is unsupported")
+            raise ValueError("gradient seeds must be detached; use grad(..., create_graph=True) for graph-building derivatives")
         if grad_output.engine is not output.engine:
             raise ValueError("gradient seed must belong to the output TensorEngine")
         seed = _Float64Workspace.from_values(
