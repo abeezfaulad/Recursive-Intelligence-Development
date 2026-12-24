@@ -180,3 +180,10 @@ def test_unknown_model_and_duplicate_version_rejected():
                                      TensorSchema((2,), output_shape=(2,)))
     finally:
         server.close()
+
+
+def test_nonblocking_close_can_be_joined_later():
+    engine, _, server = setup_server(workers=2)
+    server.close(wait=False)
+    server.close(wait=True)
+    assert all(not thread.is_alive() for thread in server._threads)
