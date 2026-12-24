@@ -33,7 +33,7 @@ The [tensor API contract](../../docs/rid-v3/TENSOR_API_CONTRACT.md) documents th
 - Custom VJP/JVP registration with optional differentiable custom VJPs, atomic SGD/Adam updates, and an explicit single-batch training helper.
 - Portable tensor serialization and engine-managed logical memory accounting.
 
-This is a research-stage core, not a complete RID V3 AI runtime or a stable public API. Transformer blocks are native CPU reference implementations with boolean attention masks, causal and key-padding masking, sinusoidal positions, and seeded dropout. They do not yet include fused kernels, distributed execution, or accelerator support. Higher-order autodiff, Adam, and no-grad inference are implemented research APIs, not production guarantees. Custom JVP rules remain first-order; custom VJPs may opt into higher-order graph building.
+This is a research-stage core, not a complete RID V3 AI runtime or a stable public API. Transformer blocks are native CPU reference implementations with boolean attention masks, causal and key-padding masking, sinusoidal positions, and seeded dropout. They do not yet include fused kernels, distributed execution, or accelerator support. Higher-order autodiff, Adam, and no-grad inference are implemented research APIs, not production guarantees. Custom operations may provide Tensor-composed differentiable VJP and JVP rules. `jvp(..., create_graph=True)` builds a forward-derivative graph when every traversed operation supplies an explicit differentiable JVP rule; unsupported nodes fail closed.
 
 ## CPU kernel backend extension point
 
@@ -110,7 +110,7 @@ No publishing workflow or release credentials are configured by this subproject.
 The additions are imported from their submodules so the frozen core facade and its original provenance contract remain unchanged:
 
 ```python
-from rid_v3.autograd import grad, no_grad
+from rid_v3.autograd import grad, jvp, no_grad
 from rid_v3.nn import Linear, MSELoss, ReLU, Sequential, Tanh
 from rid_v3.optim import Adam, SGD
 from rid_v3.training import train_step
@@ -121,4 +121,4 @@ from rid_v3.transformer import (
 from rid_v3.custom import custom_op
 ```
 
-The grad function is scalar-output only. Its differentiable VJP subset is explicit and fail-closed; unsupported nodes raise rather than silently claiming higher-order correctness. The supported subset includes elementwise arithmetic/transcendentals, reductions, rank-two matmul, and supported reshape/permute/slice/gather/broadcast transforms. Custom operations can opt into higher-order differentiation by supplying a Tensor-composed differentiable_vjp; otherwise they remain first-order-only. no_grad is context-local and exception-safe.
+The grad function is scalar-output only. Its differentiable VJP subset and graph-building JVP subset are explicit and fail-closed; unsupported nodes raise rather than silently claiming higher-order correctness. Graph-building JVP currently covers custom operations with an explicit differentiable JVP and binary arithmetic composition. The supported subset includes elementwise arithmetic/transcendentals, reductions, rank-two matmul, and supported reshape/permute/slice/gather/broadcast transforms. Custom operations can opt into higher-order differentiation by supplying a Tensor-composed differentiable_vjp; otherwise they remain first-order-only. no_grad is context-local and exception-safe.
