@@ -143,8 +143,8 @@ def test_detach_graph_truncates_unrolled_parameter_history():
     assert parameter.tensor is not old_leaf
     assert parameter.tensor.requires_grad
     assert parameter.tensor.to_flat_list() == pytest.approx(value_before)
-    with pytest.raises(RuntimeError, match="unused"):
-        grad(_loss(parameter, 1.0), old_leaf)
+    detached_gradient = grad(_loss(parameter, 1.0), old_leaf)
+    assert detached_gradient is None
 
 
 def test_repeated_eager_steps_release_graphs_and_keep_memory_bounded():
