@@ -127,3 +127,10 @@ The grad function is scalar-output only. Its differentiable VJP subset and graph
 ### Trainable transformer parameter differentiation (Phase 25)
 
 Graph-preserving JVP may use trainable parameter leaf tensors as primals, not only model inputs. This applies compositionally to Linear weights/biases, LayerNorm scale/shift, Embedding weights, and the projections in multi-head attention and TransformerEncoder stacks when all traversed operations expose differentiable rules. Parameter-space directions are checked against central finite differences. Reverse-over-forward and forward-over-reverse are qualified on supported paths. Training-mode dropout differentiation holds one sampled inverted-dropout mask fixed for the derivative; it does not differentiate the discrete random draw. Boolean attention and key-padding masks likewise remain fixed discrete selections. Repeated higher-order graph construction is covered for finite-gradient and graph-isolation behavior; this is not a claim of bounded memory for arbitrary retained graphs.
+
+
+### Differentiable optimizer updates (Phase 26)
+
+The native SGD and Adam optimizers expose `differentiable_step(loss)` for explicitly unrolled training. The scalar loss is differentiated with RID's graph-building reverse-mode path; SGD parameter updates and Adam first/second-moment updates are composed from RID Tensor operations and remain connected to the preceding update graph. This enables higher-order derivatives through a finite sequence of training steps where every traversed operation has a differentiable VJP rule.
+
+The ordinary `step()` methods remain eager, validate-before-publish updates. Eager and graph-preserving update modes cannot be mixed on one optimizer instance. `detach_graph()` deliberately truncates the unrolled history while preserving parameter values (and Adam's moment values); it is the explicit boundary for bounded training windows. Differentiable unrolling retains the graph by design and is not claimed to have bounded memory for an unbounded number of steps. No external numerical or autodiff runtime is required.
