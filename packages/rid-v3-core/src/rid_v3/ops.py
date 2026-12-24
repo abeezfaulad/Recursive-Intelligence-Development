@@ -139,6 +139,15 @@ def _binary(
     return result
 
 
+
+def _zero_tangent_like(tensor: Tensor) -> Tensor:
+    return Tensor.from_flat(
+        (0.0 for _ in range(tensor.numel)), tensor.shape,
+        engine=tensor.engine, dtype=tensor.dtype,
+    )
+
+
+
 def _binary_graph_jvp(operation, tangents, left, right):
     """Compose a differentiable binary JVP from RID Tensor operations."""
     from rid_v3.ops import add as tensor_add, subtract as tensor_subtract
@@ -447,6 +456,9 @@ def broadcast_to(tensor: Tensor, shape) -> Tensor:
             differentiable_vjp=lambda upstream: (
                 _scatter_gradient(upstream, tensor, source_index),
             ),
+            differentiable_jvp=lambda tangents: broadcast_to(
+                _zero_tangent_like(tensor) if tangents[0] is None else tangents[0], output_shape
+            ),
         )
     return result
 
@@ -500,6 +512,13 @@ def _reduce(tensor: Tensor, axis: int | None, keepdims: bool, mean: bool) -> Ten
                     ),
                 ),
                 reduction_jvp,
+                differentiable_jvp=lambda tangents: (
+                    divide(
+                        sum(_zero_tangent_like(tensor) if tangents[0] is None else tangents[0], keepdims=keepdims),
+                        Tensor.from_flat([divisor], (), engine=engine),
+                    ) if mean and divisor else
+                    sum(_zero_tangent_like(tensor) if tangents[0] is None else tangents[0], keepdims=keepdims)
+                ),
                 differentiable_vjp=lambda upstream: (
                     divide(
                         broadcast_to(upstream, tensor.shape),
@@ -611,6 +630,13 @@ def _reduce(tensor: Tensor, axis: int | None, keepdims: bool, mean: bool) -> Ten
         record_operation(
             result, (tensor,), reduction_vjp, reduction_jvp,
             differentiable_vjp=reduction_differentiable_vjp,
+            differentiable_jvp=lambda tangents: (
+                divide(
+                    sum(_zero_tangent_like(tensor) if tangents[0] is None else tangents[0], axis=normalized_axis, keepdims=keepdims),
+                    Tensor.from_flat([divisor], (), engine=engine),
+                ) if mean and divisor else
+                sum(_zero_tangent_like(tensor) if tangents[0] is None else tangents[0], axis=normalized_axis, keepdims=keepdims)
+            ),
         )
     return result
 
@@ -665,6 +691,10 @@ def dot(left: Tensor, right: Tensor) -> Tensor:
             ),
             lambda tangents: _Float64Workspace.from_values(
                 engine, 1, (dot_tangent(tangents),),
+            ),
+            differentiable_jvp=lambda tangents: add(
+                dot(_zero_tangent_like(left) if tangents[0] is None else tangents[0], right),
+                dot(left, _zero_tangent_like(right) if tangents[1] is None else tangents[1]),
             ),
             differentiable_vjp=lambda upstream: (
                 multiply(right, broadcast_to_view(upstream, left.shape))
@@ -764,6 +794,10 @@ def matmul(left: Tensor, right: Tensor) -> Tensor:
         record_operation(
             result, (left, right), matmul_vjp, matmul_jvp,
             differentiable_vjp=matmul_differentiable_vjp,
+            differentiable_jvp=lambda tangents: add(
+                matmul(_zero_tangent_like(left) if tangents[0] is None else tangents[0], right),
+                matmul(left, _zero_tangent_like(right) if tangents[1] is None else tangents[1]),
+            ),
         )
     return result
 
@@ -821,6 +855,9 @@ def reshape(tensor: Tensor, shape) -> Tensor:
                 if tangents[0] is None else tangents[0].copy()
             ),
             differentiable_vjp=lambda upstream: (reshape(upstream, tensor.shape),),
+            differentiable_jvp=lambda tangents: reshape(
+                _zero_tangent_like(tensor) if tangents[0] is None else tangents[0], normalized_shape
+            ),
         )
     return result
 
@@ -893,6 +930,9 @@ def permute(tensor: Tensor, dims) -> Tensor:
         record_operation(
             result, (tensor,), permute_vjp, permute_jvp,
             differentiable_vjp=lambda upstream: (permute(upstream, inverse),),
+            differentiable_jvp=lambda tangents: permute(
+                _zero_tangent_like(tensor) if tangents[0] is None else tangents[0], permutation
+            ),
         )
     return result
 
@@ -934,7 +974,7 @@ def squeeze(tensor: Tensor, axis: int | None = None) -> Tensor:
     return reshape(tensor, shape)
 
 
-def _unary(tensor: Tensor, operation: str, function, derivative, differentiable_vjp=None) -> Tensor:
+def _unary(tensor: Tensor, operation: str, function, derivative, differentiable_vjp=None, differentiable_jvp=None) -> Tensor:
     _require_tensor(tensor, "tensor")
     result = Tensor.from_flat(
         execute_unary(tensor, function),
@@ -972,6 +1012,13 @@ def _unary(tensor: Tensor, operation: str, function, derivative, differentiable_
                 None if differentiable_vjp is None else
                 lambda upstream: (differentiable_vjp(upstream, tensor, result),)
             ),
+            differentiable_jvp=(
+                None if differentiable_jvp is None else
+                lambda tangents: differentiable_jvp(
+                    _zero_tangent_like(tensor) if tangents[0] is None else tangents[0],
+                    tensor, result,
+                )
+            ),
         )
     return result
 
@@ -986,6 +1033,7 @@ def exp(tensor: Tensor) -> Tensor:
     return _unary(
         tensor, "exp", exponential, lambda _x, y: y,
         lambda upstream, _input, output: multiply(upstream, output),
+        lambda tangent, _input, output: multiply(tangent, output),
     )
 
 
@@ -1000,6 +1048,7 @@ def log(tensor: Tensor) -> Tensor:
     return _unary(
         tensor, "log", logarithm, logarithm_derivative,
         lambda upstream, input_tensor, _output: divide(upstream, input_tensor),
+        lambda tangent, input_tensor, _output: divide(tangent, input_tensor),
     )
 
 
@@ -1024,6 +1073,10 @@ def sqrt(tensor: Tensor) -> Tensor:
             multiply(
                 Tensor.from_flat([2.0], (), engine=output.engine), output,
             ),
+        ),
+        lambda tangent, _input, output: divide(
+            tangent,
+            multiply(Tensor.from_flat([2.0], (), engine=output.engine), output),
         ),
     )
 
@@ -1117,6 +1170,9 @@ def slice_tensor(tensor: Tensor, key) -> Tensor:
             differentiable_vjp=lambda upstream: (
                 _scatter_gradient(upstream, tensor, source_flat),
             ),
+            differentiable_jvp=lambda tangents: slice_tensor(
+                _zero_tangent_like(tensor) if tangents[0] is None else tangents[0], key
+            ),
         )
     return result
 
@@ -1190,6 +1246,10 @@ def gather(tensor: Tensor, indices, axis: int = 0) -> Tensor:
             differentiable_vjp=lambda upstream: (
                 _scatter_gradient(upstream, tensor, source_flat),
             ),
+            differentiable_jvp=lambda tangents: gather(
+                _zero_tangent_like(tensor) if tangents[0] is None else tangents[0],
+                normalized_indices, axis=normalized_axis,
+            ),
         )
     return result
 
@@ -1235,6 +1295,9 @@ def permute_view(tensor: Tensor, dims) -> Tensor:
             ),
             permute_view_jvp,
             differentiable_vjp=lambda upstream: (permute_view(upstream, inverse),),
+            differentiable_jvp=lambda tangents: permute_view(
+                _zero_tangent_like(tensor) if tangents[0] is None else tangents[0], permutation
+            ),
         )
     return result
 
@@ -1321,6 +1384,9 @@ def slice_view(tensor: Tensor, key) -> Tensor:
             differentiable_vjp=lambda upstream: (
                 _scatter_gradient(upstream, tensor, source_flat),
             ),
+            differentiable_jvp=lambda tangents: slice_view(
+                _zero_tangent_like(tensor) if tangents[0] is None else tangents[0], key
+            ),
         )
     return result
 
@@ -1388,5 +1454,8 @@ def broadcast_to_view(tensor: Tensor, shape) -> Tensor:
         record_operation(
             result, (tensor,), broadcast_view_vjp, broadcast_view_jvp,
             differentiable_vjp=broadcast_view_differentiable_vjp,
+            differentiable_jvp=lambda tangents: broadcast_to_view(
+                _zero_tangent_like(tensor) if tangents[0] is None else tangents[0], output_shape
+            ),
         )
     return result
