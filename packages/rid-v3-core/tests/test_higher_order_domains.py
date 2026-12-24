@@ -70,3 +70,16 @@ def test_permute_view_second_derivative_preserves_axis_mapping():
     second = grad(sum(first), value, create_graph=True)
     assert first.to_flat_list() == [2.0, 4.0, 6.0, 8.0]
     assert second.to_flat_list() == [2.0, 2.0, 2.0, 2.0]
+
+
+def test_rank_two_matmul_second_derivative():
+    from rid_v3 import matmul, multiply, sum
+
+    engine = TensorEngine(1_000_000)
+    left = engine.tensor([1.0, 2.0], (1, 2), requires_grad=True)
+    right = engine.tensor([3.0, 4.0], (2, 1))
+    product = matmul(left, right)
+    first = grad(sum(multiply(product, product)), left, create_graph=True)
+    second = grad(sum(first), left, create_graph=True)
+    assert first.to_flat_list() == [66.0, 88.0]
+    assert second.to_flat_list() == [42.0, 56.0]
