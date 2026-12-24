@@ -6,6 +6,8 @@ loss backward, and first-order gradients only. No mutation or higher-order AD.
 from __future__ import annotations
 
 import weakref
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from threading import RLock
 from typing import Callable, Generic, TypeVar
@@ -20,6 +22,7 @@ JVP = Callable[[tuple[_Float64Workspace | None, ...]], _Float64Workspace]
 _Key = TypeVar("_Key")
 _Value = TypeVar("_Value")
 _MISSING = object()
+_GRAD_ENABLED = ContextVar("rid_v3_grad_enabled", default=True)
 
 
 class _LockedWeakKeyDictionary(Generic[_Key, _Value]):
@@ -146,6 +149,21 @@ _FREED = _LockedWeakSet(_REGISTRY_LOCK)
 _LEGACY_AUTOGRAD_LOCK = RLock()
 
 
+def is_grad_enabled() -> bool:
+    """Return whether newly executed Tensor operations record autodiff graphs."""
+    return _GRAD_ENABLED.get()
+
+
+@contextmanager
+def no_grad():
+    """Temporarily disable graph recording without changing leaf tensors."""
+    token = _GRAD_ENABLED.set(False)
+    try:
+        yield
+    finally:
+        _GRAD_ENABLED.reset(token)
+
+
 def _engine_lock(tensor: Tensor):
     engine = tensor.engine
     return engine._autograd_lock if engine is not None else _LEGACY_AUTOGRAD_LOCK
@@ -171,6 +189,9 @@ def record_operation(
     if differentiable_vjp is not None and not callable(differentiable_vjp):
         raise TypeError("differentiable VJP rule must be callable or None")
     if not output.requires_grad:
+        return
+    if not is_grad_enabled():
+        object.__setattr__(output, "_requires_grad", False)
         return
     if any(parent.engine is not output.engine for parent in parents):
         raise ValueError("autograd graph tensors must belong to the same TensorEngine")
