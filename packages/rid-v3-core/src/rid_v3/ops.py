@@ -305,6 +305,9 @@ def negate(tensor: Tensor) -> Tensor:
                  for i in range(tensor.numel)),
             ),
             differentiable_vjp=lambda upstream: (negate(upstream),),
+            differentiable_jvp=lambda tangents: negate(
+                _zero_tangent_like(tensor) if tangents[0] is None else tangents[0]
+            ),
         )
     return result
 
