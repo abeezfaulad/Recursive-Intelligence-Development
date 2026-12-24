@@ -327,7 +327,9 @@ class InferenceServer:
                 continue
             if request.context.deadline is not None and now >= request.context.deadline:
                 self._fail(request, TimeoutError("inference request expired before execution"))
-            else:
+            elif request.future.set_running_or_notify_cancel():
+                # Transition queued futures to RUNNING before touching model state.
+                # This makes cancellation race-free once execution has begun.
                 active.append(request)
         if not active:
             return
