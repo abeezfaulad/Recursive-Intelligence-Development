@@ -15,7 +15,7 @@ from .dtype import DType
 from .linalg import matmul as batched_matmul
 from .nn import Linear, Module, Parameter, ReLU
 from .ops import (
-    add, broadcast_to_view, divide, exp, gather, mean, multiply, permute,
+    add, broadcast_to_view, divide, exp, gather, log, mean, multiply, permute,
     reshape, slice_view, sqrt, subtract,
 )
 from .tensor import Tensor, TensorEngine, _Float64Workspace
@@ -91,6 +91,13 @@ def _mask_attention_scores(scores: Tensor, allowed: list[bool]) -> Tensor:
                 result, (scores,), packed_vjp, packed_jvp,
                 differentiable_vjp=lambda upstream: (
                     multiply(upstream, derivative_mask),
+                ),
+                differentiable_jvp=lambda tangents: multiply(
+                    Tensor.from_flat(
+                        (0.0 for _ in range(scores.numel)), scores.shape,
+                        engine=scores.engine, dtype=scores.dtype,
+                    ) if tangents[0] is None else tangents[0],
+                    derivative_mask,
                 ),
             )
         return result
@@ -201,6 +208,30 @@ class Softmax(Module):
         exponentials = exp(shifted)
         denominator = _sum_last(exponentials)
         return divide(exponentials, denominator)
+
+
+class LogSoftmax(Module):
+    """Numerically stable log-softmax over the final tensor dimension."""
+
+    def forward(self, inputs: Tensor) -> Tensor:
+        if not isinstance(inputs, Tensor) or inputs.rank < 1:
+            raise ValueError("LogSoftmax requires a Tensor with rank at least one")
+        if inputs.engine is None:
+            raise ValueError("LogSoftmax requires a TensorEngine-owned tensor")
+        width = inputs.shape[-1]
+        if width == 0:
+            raise ValueError("LogSoftmax cannot normalize an empty final dimension")
+        rows = inputs.numel // width
+        maxima = [
+            max(float(inputs._read_flat(row * width + column)) for column in range(width))
+            for row in range(rows)
+        ]
+        maximum = Tensor.from_flat(
+            maxima, inputs.shape[:-1] + (1,), engine=inputs.engine, dtype=inputs.dtype,
+        )
+        shifted = subtract(inputs, maximum)
+        log_normalizer = log(_sum_last(exp(shifted)))
+        return subtract(shifted, log_normalizer)
 
 
 def _sum_last(value: Tensor) -> Tensor:
@@ -461,6 +492,6 @@ class TransformerEncoder(Module):
 
 
 __all__ = (
-    "Dropout", "PositionalEncoding", "Softmax", "LayerNorm", "Embedding", "MultiHeadSelfAttention",
+    "Dropout", "PositionalEncoding", "Softmax", "LogSoftmax", "LayerNorm", "Embedding", "MultiHeadSelfAttention",
     "TransformerEncoderLayer", "TransformerEncoder",
 )

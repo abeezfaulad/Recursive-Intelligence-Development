@@ -305,13 +305,14 @@ gradients; pass `retain_graph=True` when the same operation graph must be
 used for another backward pass. By default the graph is freed after backward.
 `zero_grad()` clears only the selected tensor's stored gradient.
 
-Forward mode is available through the facade export `jvp(output, primals, tangents, *, create_graph=False)`. Primals and tangents must be non-empty tuples of equal length. Each tangent must match its primal's shape and engine. With the default `create_graph=False`, tangents must be detached and the packed analytic JVP path is used. With `create_graph=True`, tangent tensors may require gradients and the result is a Tensor expression graph. Graph-building JVP rules currently cover binary arithmetic, negation, exp/log/sqrt, sum/mean, dot, rank-two and batched matmul, reshape/flatten/permute/transpose/squeeze/unsqueeze, basic slicing, gather, and materialized/strided broadcast operations. Primals must be graph leaves and ancestors of the requested output. JVP requires a recorded graph whose state has not been freed. Unsupported operations fail closed when `create_graph=True`.
+Forward mode is available through the facade export `jvp(output, primals, tangents, *, create_graph=False)`. Primals and tangents must be non-empty tuples of equal length. Each tangent must match its primal's shape and engine. With the default `create_graph=False`, tangents must be detached and the packed analytic JVP path is used. With `create_graph=True`, tangent tensors may require gradients and the result is a Tensor expression graph. Graph-building JVP rules cover binary arithmetic, negation, exp/log/sqrt, sum/mean, dot, rank-two and batched matmul, reshape/flatten/permute/transpose/squeeze/unsqueeze, basic slicing, gather, materialized/strided broadcast operations, ReLU and Tanh. Composed Softmax/LogSoftmax, LayerNorm, Embedding, masked/causal MultiHeadSelfAttention, TransformerEncoderLayer and TransformerEncoder paths are supported where all traversed Tensor operations provide differentiable rules. Primals must be graph leaves and ancestors of the requested output. JVP requires a recorded graph whose state has not been freed. Unsupported operations fail closed when `create_graph=True`.
 
 ## 8. Native transformer building blocks
 
 The research package includes CPU reference modules in `rid_v3.transformer`:
 
 - `Softmax`: numerically shifted normalization over the final dimension.
+- `LogSoftmax`: stable log-probability normalization over the final dimension.
 - `LayerNorm`: trainable scale and bias over the final feature dimension.
 - `Embedding`: lookup from integer token-ID tensors.
 - `MultiHeadSelfAttention`: self-attention for `(batch, sequence, model_dim)`
@@ -325,11 +326,14 @@ The research package includes CPU reference modules in `rid_v3.transformer`:
 - `TransformerEncoderLayer`: post-normalized attention and feed-forward block.
 - `TransformerEncoder`: deterministic stack of encoder layers.
 
-These modules use RID-owned Tensor operations and trainable Parameters. The
-current implementation does not include causal/padding attention masks,
-dropout, positional encoding, fused attention kernels, distributed training,
-or accelerator execution. It is a functional research baseline, not a
-production transformer runtime.
+These modules use RID-owned Tensor operations and trainable Parameters. The CPU
+reference implementation includes boolean and causal attention masking, seeded
+dropout, and positional encoding, but does not include fused attention kernels,
+distributed training, or accelerator execution. Graph-preserving JVP is
+composition-based for the documented smooth and piecewise-smooth paths; ReLU
+is nondifferentiable at zero, and masked attention treats its boolean mask as a
+fixed, non-differentiable selection. This is a functional research baseline,
+not a production transformer runtime.
 
 ## 9. Serialization
 
