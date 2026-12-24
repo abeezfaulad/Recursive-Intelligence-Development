@@ -14,6 +14,7 @@ from .tensor import Tensor, _Float64Workspace
 
 VJP = Callable[[Tensor, tuple[Tensor, ...], Tensor], tuple[Tensor | None, ...]]
 JVP = Callable[[tuple[Tensor | None, ...], tuple[Tensor, ...], Tensor], Tensor]
+DifferentiableJVP = Callable[[tuple[Tensor | None, ...], tuple[Tensor, ...], Tensor], Tensor]
 
 
 def _validate_vjp_result(operation_name, gradients, inputs, engine):
@@ -47,7 +48,9 @@ def _validate_vjp_result(operation_name, gradients, inputs, engine):
 
 
 def custom_op(*, vjp: VJP, jvp: JVP | None = None,
-              differentiable_vjp: VJP | None = None, name: str | None = None):
+              differentiable_vjp: VJP | None = None,
+              differentiable_jvp: DifferentiableJVP | None = None,
+              name: str | None = None):
     """Register checked VJP/JVP rules and an optional graph-building VJP.
 
     The differentiable VJP receives (upstream, inputs, output), exactly like
@@ -61,6 +64,8 @@ def custom_op(*, vjp: VJP, jvp: JVP | None = None,
         raise TypeError("custom_op jvp must be callable or None")
     if differentiable_vjp is not None and not callable(differentiable_vjp):
         raise TypeError("custom_op differentiable_vjp must be callable or None")
+    if differentiable_jvp is not None and not callable(differentiable_jvp):
+        raise TypeError("custom_op differentiable_jvp must be callable or None")
     if name is not None and (not isinstance(name, str) or not name.strip()):
         raise ValueError("custom_op name must be a non-empty string")
 
@@ -138,11 +143,33 @@ def custom_op(*, vjp: VJP, jvp: JVP | None = None,
                         (result._read_flat(i) for i in range(result.numel)),
                     )
 
+                def graph_jvp(tangent_tensors):
+                    if differentiable_jvp is None:
+                        raise RuntimeError(
+                            f"{operation_name} has no differentiable JVP rule"
+                        )
+                    result = differentiable_jvp(
+                        tangent_tensors, tuple(inputs), output
+                    )
+                    if not isinstance(result, Tensor):
+                        raise RuntimeError(
+                            f"{operation_name} differentiable JVP must return a Tensor"
+                        )
+                    if (result.shape != output.shape or result.engine is not engine
+                            or result.dtype is not output.dtype):
+                        raise RuntimeError(
+                            f"{operation_name} differentiable JVP has invalid shape, engine, or dtype"
+                        )
+                    return result
+
                 record_operation(
                     output, tuple(inputs), packed_vjp,
                     packed_jvp if jvp is not None else None,
                     differentiable_vjp=(
                         graph_vjp if differentiable_vjp is not None else None
+                    ),
+                    differentiable_jvp=(
+                        graph_jvp if differentiable_jvp is not None else None
                     ),
                 )
             return output
