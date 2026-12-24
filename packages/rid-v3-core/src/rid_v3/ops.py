@@ -362,9 +362,9 @@ def _gather_by_source(
         def gather_vjp(upstream):
             values = [0.0] * parent.numel
             for coordinate in coordinates:
-                values[source_flat(coordinate)] += upstream._read_flat(
+                values[source_flat(coordinate)] += upstream[
                     _flat_index(coordinate, output_shape)
-                )
+                ]
             return (_Float64Workspace.from_values(parent.engine, parent.numel, values),)
 
         def gather_jvp(tangents):
