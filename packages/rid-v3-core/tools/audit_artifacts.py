@@ -54,13 +54,20 @@ def audit_wheel(path: Path) -> None:
                 files.add(name)
 
         package = {name for name in files if name.startswith("rid_v3/")}
+        native_extensions = {
+            name for name in package
+            if name.startswith("rid_v3/_native_cpu.")
+            and name.endswith((".so", ".pyd", ".dylib"))
+        }
+        if len(native_extensions) > 1 or package - native_extensions != PACKAGE_FILES:
+            raise ValueError(f"wheel package boundary mismatch: {sorted(package)}")
         info_dirs = {
             name.split("/", 1)[0]
             for name in files
             if ".dist-info/" in name
         }
-        if package != PACKAGE_FILES or len(info_dirs) != 1:
-            raise ValueError(f"wheel package boundary mismatch: {sorted(package)}")
+        if len(info_dirs) != 1:
+            raise ValueError(f"wheel package metadata boundary mismatch: {sorted(info_dirs)}")
         info = next(iter(info_dirs))
         if not info.endswith(".dist-info"):
             raise ValueError("wheel has an invalid dist-info directory")
@@ -106,10 +113,15 @@ def audit_sdist(path: Path) -> None:
             f"{root}/README.md",
             f"{root}/PKG-INFO",
             f"{root}/MANIFEST.in",
+            f"{root}/setup.py",
+            f"{root}/src/rid_v3/_native_cpu.c",
         }
         if not required <= files:
             raise ValueError(f"sdist missing required files: {sorted(required - files)}")
-        expected_package = {prefix + "src/" + item for item in PACKAGE_FILES}
+        expected_package = {
+            *(prefix + "src/" + item for item in PACKAGE_FILES),
+            prefix + "src/rid_v3/_native_cpu.c",
+        }
         actual_package = {name for name in files if name.startswith(prefix + "src/rid_v3/")}
         if actual_package != expected_package:
             raise ValueError(

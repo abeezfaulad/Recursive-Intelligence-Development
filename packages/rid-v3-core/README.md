@@ -54,6 +54,31 @@ with use_backend("reference"):
     ...
 ```
 
+## Optional native CPU kernels
+
+The source distribution includes a small RID-owned CPython C extension for
+float32/float64 dot products and rank-two matrix multiplication. Setuptools
+builds it as an optional extension: if a C compiler is unavailable, installation
+falls back to the pure-Python reference backend. No external numerical runtime
+is imported or required.
+
+When the extension is present, opt in explicitly:
+
+```python
+from rid_v3.kernels import enable_native_backend, use_backend
+
+enable_native_backend()  # raises RuntimeError if this build has no native module
+# Or scope it safely:
+with use_backend("native"):
+    ...
+```
+
+The native backend currently accelerates only floating-point dot and rank-two
+matmul. Integer and other operations use the reference implementation.
+It accepts logical strided views by staging their values before entering C.
+Performance is workload- and platform-dependent; benchmark before selecting it.
+The scalar reference backend remains the default.
+
 ## Runtime dependency boundary
 
 The intended runtime dependency set is empty. The package must use only the Python standard library and must not import RIDPy V2, NumPy, PyTorch, TensorFlow, JAX, SciPy, or other external numerical/autodiff runtimes. Build tooling is isolated from runtime dependencies and pinned in CI.

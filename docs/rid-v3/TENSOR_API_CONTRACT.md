@@ -167,6 +167,14 @@ and logical strided views. The internal extension interface is available from
 - `available_backends()` returns registered names; `get_backend()` returns
   the current CPU backend.
 
+When built with the optional RID-owned C extension, `enable_native_backend()`
+registers a `native` CPU backend. It accelerates float32/float64 dot products
+and rank-two matmul; other dtypes and operations delegate to the reference
+backend. The extension is optional at build time, is not a runtime dependency,
+and may be absent when no compiler is available. The reference backend remains
+the default. Staging logical values for strided views means native execution
+does not yet promise zero-copy view kernels.
+
 The registry is synchronized and selection uses context-local state, so
 independent threads/tasks do not share temporary backend choices. No optional
 numerical runtime is imported by the core. No native SIMD, accelerator, or
