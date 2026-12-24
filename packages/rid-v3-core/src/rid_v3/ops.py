@@ -384,6 +384,12 @@ def _reduce(tensor: Tensor, axis: int | None, keepdims: bool, mean: bool) -> Ten
                     ),
                 ),
                 reduction_jvp,
+                differentiable_vjp=lambda upstream: (
+                    divide(
+                        broadcast_to(upstream, tensor.shape),
+                        Tensor.from_flat([divisor], (), engine=engine),
+                    ) if mean and divisor else broadcast_to(upstream, tensor.shape),
+                ),
             )
         return result
 
@@ -478,7 +484,18 @@ def _reduce(tensor: Tensor, axis: int | None, keepdims: bool, mean: bool) -> Ten
                         total += tangent_value
                     yield total / divisor if mean and divisor else total
             return _Float64Workspace.from_values(engine, _element_count(result_shape), values())
-        record_operation(result, (tensor,), reduction_vjp, reduction_jvp)
+        def reduction_differentiable_vjp(upstream):
+            expanded = upstream if keepdims else unsqueeze(upstream, normalized_axis)
+            expanded = broadcast_to(expanded, tensor.shape)
+            if mean and divisor:
+                expanded = divide(
+                    expanded, Tensor.from_flat([divisor], (), engine=engine),
+                )
+            return (expanded,)
+        record_operation(
+            result, (tensor,), reduction_vjp, reduction_jvp,
+            differentiable_vjp=reduction_differentiable_vjp,
+        )
     return result
 
 
