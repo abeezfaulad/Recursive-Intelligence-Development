@@ -8,7 +8,7 @@ from rid_v3.kernels import (
 )
 
 
-class TestReferenceBackendAdapter(ReferenceCPUBackend):
+class _ReferenceBackendAdapter(ReferenceCPUBackend):
     @property
     def name(self):
         return "test-reference-adapter"
@@ -26,7 +26,7 @@ def test_reference_backend_is_default_and_registry_is_discoverable():
 
 
 def test_backend_registration_selection_and_numeric_dispatch():
-    backend = TestReferenceBackendAdapter()
+    backend = _ReferenceBackendAdapter()
     register_backend("test-reference-adapter", backend, replace=True)
     engine = TensorEngine(8_000_000)
     left = engine.tensor([1.0, 2.0, 3.0, 4.0], (2, 2))
