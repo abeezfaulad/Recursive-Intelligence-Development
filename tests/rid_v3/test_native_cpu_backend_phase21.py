@@ -6,7 +6,7 @@ import pytest
 if Path(__file__).parent.name == "rid_v3":
     pytest.skip("installed-package-only qualification", allow_module_level=True)
 
-from rid_v3 import DType, TensorEngine, dot, matmul
+from rid_v3 import DType, TensorEngine, dot, matmul, transpose
 from rid_v3.kernels import enable_native_backend, get_backend, select_backend
 
 
@@ -49,7 +49,8 @@ def test_native_backend_handles_strided_views_and_float32():
     engine = TensorEngine(16_000_000)
     left = engine.tensor(
         [1.0, 2.0, 3.0, 4.0, 5.0, 6.0], (3, 2), dtype=DType.FLOAT32,
-    ).transpose()
+    )
+    left = transpose(left)
     right = engine.tensor(
         [1.0, 2.0, 3.0, 4.0, 5.0, 6.0], (3, 2), dtype=DType.FLOAT32,
     )
