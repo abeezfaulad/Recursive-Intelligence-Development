@@ -1,7 +1,8 @@
-"""Validated first-order custom derivative registration for RID v3.
+"""Validated custom derivative registration for RID v3.
 
-Custom derivative rules return RID Tensor objects, never internal scratch
-buffers. Higher-order custom derivatives are intentionally not advertised.
+Custom operations may provide a Tensor-valued differentiable VJP in addition
+to their packed first-order VJP/JVP. Higher-order rules must be composed from
+RID Tensor operations.
 """
 from __future__ import annotations
 
@@ -15,19 +16,51 @@ VJP = Callable[[Tensor, tuple[Tensor, ...], Tensor], tuple[Tensor | None, ...]]
 JVP = Callable[[tuple[Tensor | None, ...], tuple[Tensor, ...], Tensor], Tensor]
 
 
-def custom_op(
-    *, vjp: VJP, jvp: JVP | None = None, name: str | None = None,
-):
-    """Decorate a Tensor function with checked first-order VJP/JVP rules.
+def _validate_vjp_result(operation_name, gradients, inputs, engine):
+    if not isinstance(gradients, tuple) or len(gradients) != len(inputs):
+        raise RuntimeError(
+            f"{operation_name} VJP must return one Tensor or None per input"
+        )
+    checked = []
+    for index, (parent, gradient) in enumerate(zip(inputs, gradients, strict=True)):
+        if not parent.requires_grad:
+            if gradient is not None:
+                raise RuntimeError(
+                    f"{operation_name} VJP returned a gradient for non-grad input {index}"
+                )
+            checked.append(None)
+            continue
+        if not isinstance(gradient, Tensor):
+            raise RuntimeError(
+                f"{operation_name} VJP must return a Tensor for grad input {index}"
+            )
+        if (
+            gradient.shape != parent.shape
+            or gradient.engine is not engine
+            or gradient.dtype is not parent.dtype
+        ):
+            raise RuntimeError(
+                f"{operation_name} VJP gradient {index} has invalid shape, engine, or dtype"
+            )
+        checked.append(gradient)
+    return tuple(checked)
 
-    The VJP receives (upstream_gradient, inputs, output) and returns one
-    Tensor-or-None per input. The JVP receives (input_tangents, inputs,
-    output) and returns one Tensor. Rules must not mutate their inputs.
+
+def custom_op(*, vjp: VJP, jvp: JVP | None = None,
+              differentiable_vjp: VJP | None = None, name: str | None = None):
+    """Register checked VJP/JVP rules and an optional graph-building VJP.
+
+    The differentiable VJP receives (upstream, inputs, output), exactly like
+    the packed VJP, but returns RID Tensor expressions so derivatives of the
+    custom derivative can be recorded. Omitting it preserves first-order-only
+    behavior and remains fail-closed under grad(create_graph=True).
     """
     if not callable(vjp):
         raise TypeError("custom_op vjp must be callable")
     if jvp is not None and not callable(jvp):
         raise TypeError("custom_op jvp must be callable or None")
+    if differentiable_vjp is not None and not callable(differentiable_vjp):
+        raise TypeError("custom_op differentiable_vjp must be callable or None")
     if name is not None and (not isinstance(name, str) or not name.strip()):
         raise ValueError("custom_op name must be a non-empty string")
 
@@ -52,43 +85,34 @@ def custom_op(
                 raise ValueError(f"{operation_name} must return a new Tensor, not an input alias")
             if output.requires_grad:
                 def packed_vjp(upstream):
-                    upstream_tensor = Tensor.from_flat(
-                        upstream, output.shape, engine=engine,
+                    upstream_tensor = Tensor.from_flat(upstream, output.shape, engine=engine)
+                    gradients = _validate_vjp_result(
+                        operation_name, vjp(upstream_tensor, tuple(inputs), output),
+                        tuple(inputs), engine,
                     )
-                    gradients = vjp(upstream_tensor, tuple(inputs), output)
-                    if not isinstance(gradients, tuple) or len(gradients) != len(inputs):
-                        raise RuntimeError(
-                            f"{operation_name} VJP must return one Tensor or None per input"
-                        )
                     packed = []
                     try:
-                        for index, (parent, gradient) in enumerate(zip(inputs, gradients, strict=True)):
-                            if not parent.requires_grad:
-                                if gradient is not None:
-                                    raise RuntimeError(
-                                        f"{operation_name} VJP returned a gradient for non-grad input {index}"
-                                    )
-                                packed.append(None)
-                                continue
-                            if not isinstance(gradient, Tensor):
-                                raise RuntimeError(
-                                    f"{operation_name} VJP must return a Tensor for grad input {index}"
+                        for gradient in gradients:
+                            packed.append(
+                                None if gradient is None else
+                                _Float64Workspace.from_values(
+                                    engine, gradient.numel,
+                                    (gradient._read_flat(i) for i in range(gradient.numel)),
                                 )
-                            if (gradient.shape != parent.shape or gradient.engine is not engine
-                                    or gradient.dtype is not parent.dtype):
-                                raise RuntimeError(
-                                    f"{operation_name} VJP gradient {index} has invalid shape, engine, or dtype"
-                                )
-                            packed.append(_Float64Workspace.from_values(
-                                engine, gradient.numel,
-                                (gradient._read_flat(i) for i in range(gradient.numel)),
-                            ))
+                            )
                         return tuple(packed)
                     except BaseException:
                         for workspace in packed:
                             if workspace is not None:
                                 workspace.release()
                         raise
+
+                def graph_vjp(upstream):
+                    return _validate_vjp_result(
+                        operation_name,
+                        differentiable_vjp(upstream, tuple(inputs), output),
+                        tuple(inputs), engine,
+                    )
 
                 def packed_jvp(tangents):
                     if jvp is None:
@@ -106,7 +130,9 @@ def custom_op(
                         raise RuntimeError(f"{operation_name} JVP must return a Tensor")
                     if (result.shape != output.shape or result.engine is not engine
                             or result.dtype is not output.dtype):
-                        raise RuntimeError(f"{operation_name} JVP result has invalid shape, engine, or dtype")
+                        raise RuntimeError(
+                            f"{operation_name} JVP result has invalid shape, engine, or dtype"
+                        )
                     return _Float64Workspace.from_values(
                         engine, result.numel,
                         (result._read_flat(i) for i in range(result.numel)),
@@ -115,8 +141,10 @@ def custom_op(
                 record_operation(
                     output, tuple(inputs), packed_vjp,
                     packed_jvp if jvp is not None else None,
+                    differentiable_vjp=(
+                        graph_vjp if differentiable_vjp is not None else None
+                    ),
                 )
             return output
-
         return wrapped
     return decorate
