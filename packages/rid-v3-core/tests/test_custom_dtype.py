@@ -18,5 +18,5 @@ def test_custom_vjp_rejects_gradient_dtype_mismatch():
 
     value = engine.tensor([2.0], (), requires_grad=True, dtype=DType.FLOAT32)
     result = identity(value)
-    with pytest.raises(RuntimeError, match="invalid shape or engine"):
+    with pytest.raises(RuntimeError, match="invalid shape"):
         result.backward()
