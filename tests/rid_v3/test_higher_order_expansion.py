@@ -1,5 +1,6 @@
 """Installed-wheel qualification for RID v3 capability expansion."""
 import math
+from pathlib import Path
 
 import pytest
 
@@ -7,7 +8,7 @@ import pytest
 # which intentionally shadows the installed rid_v3 package. This module is
 # copied to tests.qualification_tests by the package workflow, where it runs
 # against the clean installed wheel.
-if __package__ == "tests.rid_v3":
+if Path(__file__).parent.name == "rid_v3":
     pytest.skip("installed-package-only qualification", allow_module_level=True)
 
 from rid_v3 import (
