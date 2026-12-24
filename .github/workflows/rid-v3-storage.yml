@@ -87,6 +87,7 @@ jobs:
           --sizes 32 64 128
           --warmups 1
           --repetitions 3
+          --require-native
           > rid-v3-native-cpu-results.json
 
 
