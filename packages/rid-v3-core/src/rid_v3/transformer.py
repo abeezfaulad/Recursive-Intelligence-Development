@@ -298,7 +298,7 @@ class Embedding(Module):
 
 
 class MultiHeadSelfAttention(Module):
-    """Unmasked multi-head self-attention for (batch, sequence, features) input."""
+    """Masked or causal multi-head self-attention for batched sequences."""
 
     def __init__(
         self, model_dim: int, heads: int, *, engine: TensorEngine,
@@ -332,6 +332,8 @@ class MultiHeadSelfAttention(Module):
         if type(is_causal) is not bool:
             raise TypeError("is_causal must be a boolean")
         batch, sequence, _ = inputs.shape
+        if batch <= 0 or sequence <= 0:
+            raise ValueError("self-attention requires non-empty batch and sequence dimensions")
         def split_heads(value):
             return permute(
                 reshape(value, (batch, sequence, self.heads, self.head_dim)),
@@ -409,8 +411,14 @@ class TransformerEncoderLayer(Module):
         )
         self.norm2 = LayerNorm(model_dim, engine=engine)
 
-    def forward(self, inputs: Tensor) -> Tensor:
-        attended = self.attention(inputs)
+    def forward(
+        self, inputs: Tensor, *, attention_mask: Tensor | None = None,
+        key_padding_mask: Tensor | None = None, is_causal: bool = False,
+    ) -> Tensor:
+        attended = self.attention(
+            inputs, attention_mask=attention_mask,
+            key_padding_mask=key_padding_mask, is_causal=is_causal,
+        )
         first = self.norm1(add(inputs, self.residual_dropout1(attended)))
         hidden = self.feedforward[0](first)
         hidden = self.feedforward[1](hidden)
@@ -437,10 +445,16 @@ class TransformerEncoder(Module):
             for index in range(layers)
         )
 
-    def forward(self, inputs: Tensor) -> Tensor:
+    def forward(
+        self, inputs: Tensor, *, attention_mask: Tensor | None = None,
+        key_padding_mask: Tensor | None = None, is_causal: bool = False,
+    ) -> Tensor:
         result = inputs
         for layer in self.layers:
-            result = layer(result)
+            result = layer(
+                result, attention_mask=attention_mask,
+                key_padding_mask=key_padding_mask, is_causal=is_causal,
+            )
         return result
 
 
