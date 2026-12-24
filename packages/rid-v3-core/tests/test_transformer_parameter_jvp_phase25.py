@@ -93,7 +93,7 @@ def test_embedding_parameter_jvp_matches_weight_finite_difference():
     parameters = module.parameters()
     tangents = _parameter_tangents(engine, parameters)
     output = module(ids)
-    directional = jvp(output, parameters, tangents, create_graph=True)
+    directional = jvp(output, tuple(p.tensor for p in parameters), tangents, create_graph=True)
     numerical = _parameter_finite_difference(module, ids, parameters, tangents)
     assert directional.to_flat_list() == pytest.approx(numerical, rel=1e-8, abs=1e-9)
 
