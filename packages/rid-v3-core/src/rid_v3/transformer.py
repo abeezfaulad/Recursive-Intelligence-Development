@@ -302,7 +302,7 @@ class MultiHeadSelfAttention(Module):
 
     def __init__(
         self, model_dim: int, heads: int, *, engine: TensorEngine,
-        seed: int, dtype=None,
+        seed: int, dtype=None, dropout: float = 0.0,
     ) -> None:
         super().__init__()
         if type(model_dim) is not int or model_dim <= 0:
@@ -319,6 +319,7 @@ class MultiHeadSelfAttention(Module):
         self.value = Linear(model_dim, model_dim, engine=engine, seed=seed + 2)
         self.output = Linear(model_dim, model_dim, engine=engine, seed=seed + 3)
         self.softmax = Softmax()
+        self.attention_dropout = Dropout(dropout, seed=seed + 4)
 
     def forward(
         self, inputs: Tensor, *, attention_mask: Tensor | None = None,
@@ -343,6 +344,8 @@ class MultiHeadSelfAttention(Module):
         allowed = [True] * scores.numel
         score_shape = scores.shape
         if attention_mask is not None:
+            if not isinstance(attention_mask, Tensor):
+                raise TypeError("attention_mask must be a BOOL Tensor")
             if attention_mask.engine is not inputs.engine:
                 raise ValueError("attention_mask must share the input TensorEngine")
             mask_values = _broadcast_mask_values(
@@ -350,6 +353,8 @@ class MultiHeadSelfAttention(Module):
             )
             allowed = [left and right for left, right in zip(allowed, mask_values, strict=True)]
         if key_padding_mask is not None:
+            if not isinstance(key_padding_mask, Tensor):
+                raise TypeError("key_padding_mask must be a BOOL Tensor")
             if key_padding_mask.engine is not inputs.engine:
                 raise ValueError("key_padding_mask must share the input TensorEngine")
             if key_padding_mask.shape != (batch, sequence):
@@ -373,6 +378,7 @@ class MultiHeadSelfAttention(Module):
         scores = _mask_attention_scores(scores, allowed)
         scale = Tensor.from_flat([math.sqrt(self.head_dim)], (), engine=inputs.engine)
         probabilities = self.softmax(divide(scores, scale))
+        probabilities = self.attention_dropout(probabilities)
         attended = batched_matmul(probabilities, value)
         merged = reshape(permute(attended, (0, 2, 1, 3)),
                          (batch, sequence, self.model_dim))
@@ -384,16 +390,18 @@ class TransformerEncoderLayer(Module):
 
     def __init__(
         self, model_dim: int, heads: int, *, engine: TensorEngine,
-        seed: int, feedforward_dim: int | None = None,
+        seed: int, feedforward_dim: int | None = None, dropout: float = 0.0,
     ) -> None:
         super().__init__()
         hidden = model_dim * 4 if feedforward_dim is None else feedforward_dim
         if type(hidden) is not int or hidden <= 0:
             raise ValueError("feedforward_dim must be a positive integer")
         self.attention = MultiHeadSelfAttention(
-            model_dim, heads, engine=engine, seed=seed,
+            model_dim, heads, engine=engine, seed=seed, dropout=dropout,
         )
         self.norm1 = LayerNorm(model_dim, engine=engine)
+        self.residual_dropout1 = Dropout(dropout, seed=seed + 6)
+        self.residual_dropout2 = Dropout(dropout, seed=seed + 7)
         self.feedforward = (
             Linear(model_dim, hidden, engine=engine, seed=seed + 4),
             ReLU(),
@@ -403,11 +411,11 @@ class TransformerEncoderLayer(Module):
 
     def forward(self, inputs: Tensor) -> Tensor:
         attended = self.attention(inputs)
-        first = self.norm1(add(inputs, attended))
+        first = self.norm1(add(inputs, self.residual_dropout1(attended)))
         hidden = self.feedforward[0](first)
         hidden = self.feedforward[1](hidden)
         hidden = self.feedforward[2](hidden)
-        return self.norm2(add(first, hidden))
+        return self.norm2(add(first, self.residual_dropout2(hidden)))
 
 
 class TransformerEncoder(Module):
@@ -416,6 +424,7 @@ class TransformerEncoder(Module):
     def __init__(
         self, layers: int, model_dim: int, heads: int, *,
         engine: TensorEngine, seed: int, feedforward_dim: int | None = None,
+        dropout: float = 0.0,
     ) -> None:
         super().__init__()
         if type(layers) is not int or layers <= 0:
@@ -423,7 +432,7 @@ class TransformerEncoder(Module):
         self.layers = tuple(
             TransformerEncoderLayer(
                 model_dim, heads, engine=engine, seed=seed + 10 * index,
-                feedforward_dim=feedforward_dim,
+                feedforward_dim=feedforward_dim, dropout=dropout,
             )
             for index in range(layers)
         )
