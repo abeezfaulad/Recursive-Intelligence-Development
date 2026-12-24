@@ -80,21 +80,12 @@ rid_native_dot(PyObject *self, PyObject *args)
 
     double *left = NULL;
     double *right = NULL;
-    PyObject *left_copy = PySequence_List(left_sequence);
-    PyObject *right_copy = PySequence_List(right_sequence);
+    int left_status = copy_numeric_sequence(
+        left_sequence, count, &left, "left");
+    int right_status = left_status == 0
+        ? copy_numeric_sequence(right_sequence, count, &right, "right") : -1;
     Py_DECREF(left_sequence);
     Py_DECREF(right_sequence);
-    if (left_copy == NULL || right_copy == NULL) {
-        Py_XDECREF(left_copy);
-        Py_XDECREF(right_copy);
-        return NULL;
-    }
-
-    int left_status = copy_numeric_sequence(left_copy, count, &left, "left");
-    int right_status = left_status == 0
-        ? copy_numeric_sequence(right_copy, count, &right, "right") : -1;
-    Py_DECREF(left_copy);
-    Py_DECREF(right_copy);
     if (left_status != 0 || right_status != 0) {
         PyMem_Free(left);
         PyMem_Free(right);
