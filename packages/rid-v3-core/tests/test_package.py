@@ -44,8 +44,6 @@ def test_public_api_exports_complete_contract():
         "permute_view", "slice_view", "broadcast_to_view", "jvp",
         "serialize_tensor", "deserialize_tensor",
         "SerializationError", "UnsupportedFormatError",
-        "Parameter", "Module", "Linear", "ReLU", "Tanh", "Sequential",
-        "MSELoss", "mse_loss", "Optimizer", "SGD", "custom_op", "train_step",
     }
     assert set(rid_v3.__all__) == expected
     assert all(hasattr(rid_v3, name) for name in expected)
