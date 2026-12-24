@@ -334,6 +334,10 @@ def load_training_checkpoint(data: bytes, loop: NativeTrainingLoop,
         if not isinstance(state, dict):
             raise ValueError("checkpoint root must be an object")
         orchestration = state["orchestration"]
+        if (not isinstance(orchestration, dict)
+                or state.get("epoch") != orchestration.get("completed_epochs")
+                or state.get("step") != orchestration.get("global_step")):
+            raise ValueError("orchestration and model checkpoint progress disagree")
         base = {key: value for key, value in state.items() if key != "orchestration"}
         payload = json.dumps(base, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")
     except (UnicodeDecodeError, json.JSONDecodeError, KeyError, AttributeError, TypeError) as exc:
