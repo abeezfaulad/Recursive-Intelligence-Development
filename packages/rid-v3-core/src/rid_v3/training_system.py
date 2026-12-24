@@ -205,10 +205,13 @@ def clip_grad_norm_(parameters, max_norm: float) -> float:
 
 
 def _optimizer_state(optimizer: Optimizer) -> dict:
+    if optimizer._update_mode == "differentiable":
+        raise ValueError("checkpointing graph-preserving unrolled optimizer state is not supported; detach_graph() first")
     state = {"type": type(optimizer).__name__, "learning_rate": optimizer.learning_rate,
              "update_mode": optimizer._update_mode}
     if isinstance(optimizer, Adam):
-        state.update(step=optimizer._step,
+        state.update(step=optimizer._step, beta1=optimizer.beta1,
+                     beta2=optimizer.beta2, epsilon=optimizer.epsilon,
                      first={str(i): v for i, v in enumerate(
                          [optimizer._first_moment[id(p)] for p in optimizer.parameters])},
                      second={str(i): v for i, v in enumerate(
@@ -225,7 +228,9 @@ def _restore_optimizer(optimizer: Optimizer, state: dict) -> None:
     if isinstance(optimizer, Adam):
         step = state.get("step")
         first, second = state.get("first"), state.get("second")
-        if type(step) is not int or step < 0 or not isinstance(first, dict) or not isinstance(second, dict):
+        if (type(step) is not int or step < 0 or state.get("beta1") != optimizer.beta1
+                or state.get("beta2") != optimizer.beta2 or state.get("epsilon") != optimizer.epsilon
+                or not isinstance(first, dict) or not isinstance(second, dict)):
             raise ValueError("invalid Adam checkpoint state")
         expected = {str(i) for i in range(len(optimizer.parameters))}
         if set(first) != expected or set(second) != expected:
