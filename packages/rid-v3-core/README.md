@@ -29,9 +29,11 @@ The [tensor API contract](../../docs/rid-v3/TENSOR_API_CONTRACT.md) documents th
 - RID-owned CPU tensor storage and typed scalar semantics.
 - Native elementwise operations, reductions, views, indexing, and batched linear algebra.
 - RID-owned first-order reverse-mode autodiff and forward-mode JVP support.
+- Native `Parameter`, `Module`, deterministic `Linear`, `ReLU`, `Tanh`, `Sequential`, and MSE loss primitives.
+- First-order custom VJP/JVP registration, atomic SGD updates, and an explicit single-batch training helper.
 - Portable tensor serialization and engine-managed logical memory accounting.
 
-This is a research-stage core, not a complete RID V3 AI runtime or a stable public API. It does not claim neural-network layers, transformer execution, training/inference orchestration, higher-order autodiff, accelerator backends, or production release readiness.
+This is a research-stage core, not a complete RID V3 AI runtime or a stable public API. It does not claim higher-order autodiff, Adam, transformer execution, a no-grad inference context, accelerator backends, or production release readiness. Custom derivative rules and activation rules are first-order only.
 
 ## Runtime dependency boundary
 
