@@ -35,7 +35,7 @@
       "source": "prototypes/rid_v3/linalg.py",
       "destination": "packages/rid-v3-core/src/rid_v3/linalg.py",
       "source_git_blob_sha256": "6bd09ec8766b520df821a5f71a1d64c057e7c874be44cfe819ef9673337daefc",
-      "transformation": "namespace rewrite plus additive differentiable batched-matmul VJP; preserve all frozen definitions"
+      "transformation": "namespace rewrite plus additive differentiable batched-matmul VJP/JVP rules; preserve all frozen definitions"
     },
     {
       "source": "prototypes/rid_v3/memory.py",
@@ -47,7 +47,7 @@
       "source": "prototypes/rid_v3/ops.py",
       "destination": "packages/rid-v3-core/src/rid_v3/ops.py",
       "source_git_blob_sha256": "1fd4cdf6e9cabfb6423c8d76a85410045a914bbdecd876a70ce1c158aaad7782",
-      "transformation": "namespace rewrite plus additive differentiable VJP rules; preserve all frozen definitions"
+      "transformation": "namespace rewrite plus additive differentiable VJP/JVP rules; preserve all frozen definitions"
     },
     {
       "source": "prototypes/rid_v3/serialization.py",
