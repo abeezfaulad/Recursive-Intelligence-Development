@@ -249,6 +249,10 @@ def _restore_optimizer(optimizer: Optimizer, state: dict) -> None:
     optimizer._update_mode = state.get("update_mode")
 
 
+def _to_tuple_tree(value):
+    return tuple(_to_tuple_tree(item) for item in value) if isinstance(value, list) else value
+
+
 def save_checkpoint(model: Module, optimizer: Optimizer, *, scheduler: LRScheduler | None = None,
                     epoch: int = 0, step: int = 0, sampler: BatchSampler | None = None) -> bytes:
     """Create a canonical, data-only checkpoint; no pickle or executable payloads."""
@@ -261,6 +265,8 @@ def save_checkpoint(model: Module, optimizer: Optimizer, *, scheduler: LRSchedul
         raise ValueError("epoch and step must be non-negative integers")
     state = {"format": "RIDV3-TRAIN-1", "epoch": epoch, "step": step,
              "training": [m.training for m in model.modules()],
+             "rng": [list(m._generator.getstate()) if hasattr(m, "_generator") else None
+                     for m in model.modules()],
              "model": [{"shape": list(p.tensor.shape), "dtype": p.tensor.dtype.value,
                         "values": p.tensor.to_flat_list()} for p in parameters],
              "optimizer": _optimizer_state(optimizer),
@@ -295,6 +301,12 @@ def load_checkpoint(data: bytes, model: Module, optimizer: Optimizer, *,
                                            engine=parameter.tensor.engine, dtype=parameter.tensor.dtype))
     if len(state.get("training", [])) != len(modules) or any(type(x) is not bool for x in state["training"]):
         raise ValueError("checkpoint module training-state mismatch")
+    rng_states = state.get("rng")
+    if not isinstance(rng_states, list) or len(rng_states) != len(modules):
+        raise ValueError("checkpoint module RNG-state mismatch")
+    for module, rng_state in zip(modules, rng_states, strict=True):
+        if hasattr(module, "_generator") != (rng_state is not None):
+            raise ValueError("checkpoint module RNG topology mismatch")
     # Validate scheduler/sampler compatibility before publishing model tensors.
     if (state.get("scheduler") is None) != (scheduler is None):
         raise ValueError("scheduler checkpoint presence mismatch")
@@ -312,8 +324,10 @@ def load_checkpoint(data: bytes, model: Module, optimizer: Optimizer, *,
         raise
     for parameter, candidate in zip(parameters, candidates, strict=True):
         parameter._tensor, parameter._grad = candidate, None
-    for module, training in zip(modules, state["training"], strict=True):
+    for module, training, rng_state in zip(modules, state["training"], rng_states, strict=True):
         module.training = training
+        if rng_state is not None:
+            module._generator.setstate(_to_tuple_tree(rng_state))
     epoch, step = state.get("epoch"), state.get("step")
     if type(epoch) is not int or epoch < 0 or type(step) is not int or step < 0:
         raise ValueError("invalid checkpoint progress counters")
