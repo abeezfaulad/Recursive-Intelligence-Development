@@ -1,7 +1,9 @@
-from rid_v3 import (
-    Linear, MSELoss, ReLU, SGD, Sequential, Tanh, TensorEngine,
-    custom_op, multiply, train_step, sum, jvp,
-)
+from rid_v3 import TensorEngine, jvp, sum
+from rid_v3.nn import Linear, MSELoss, ReLU, Sequential, Tanh
+from rid_v3.optim import SGD
+from rid_v3.custom import custom_op
+from rid_v3.ops import multiply
+from rid_v3.training import train_step
 
 
 def test_linear_sgd_training_reduces_regression_loss():
