@@ -312,6 +312,7 @@ Forward mode is available through the facade export `jvp(output, primals, tangen
 The research package includes CPU reference modules in `rid_v3.transformer`:
 
 - `Softmax`: numerically shifted normalization over the final dimension.
+- `LogSoftmax`: stable log-probability normalization over the final dimension.
 - `LayerNorm`: trainable scale and bias over the final feature dimension.
 - `Embedding`: lookup from integer token-ID tensors.
 - `MultiHeadSelfAttention`: self-attention for `(batch, sequence, model_dim)`
