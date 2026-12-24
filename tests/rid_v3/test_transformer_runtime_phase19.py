@@ -141,3 +141,10 @@ def test_transformer_encoder_propagates_attention_masks():
         inputs, attention_mask=mask, key_padding_mask=padding, is_causal=True,
     )
     assert output.shape == inputs.shape
+
+
+def test_dropout_rejects_non_floating_inputs():
+    engine = TensorEngine(1_000_000)
+    integer = engine.tensor([1, 2, 3], (3,), dtype=DType.INT64)
+    with pytest.raises(TypeError, match="floating-point"):
+        Dropout(0.2, seed=1)(integer)
