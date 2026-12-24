@@ -60,3 +60,17 @@ CI builds wheel and sdist on Python 3.10–3.14, installs both artifacts into cl
 Engine accounting measures logical RID-owned payload reservations. It does not measure process RSS, Python object/graph overhead, allocator capacity or metadata, or interpreter memory. The no-engine construction path is not covered by engine budgets. These limitations must remain explicit in any release documentation.
 
 No publishing workflow or release credentials are configured by this subproject.
+
+## Experimental extension APIs
+
+The additions are imported from their submodules so the frozen core facade and its original provenance contract remain unchanged:
+
+```python
+from rid_v3.autograd import grad, no_grad
+from rid_v3.nn import Linear, MSELoss, ReLU, Sequential, Tanh
+from rid_v3.optim import Adam, SGD
+from rid_v3.training import train_step
+from rid_v3.custom import custom_op
+```
+
+The grad function is scalar-output only. Its differentiable VJP subset is explicit and fail-closed; unsupported nodes raise rather than silently claiming higher-order correctness. no_grad is context-local and exception-safe. Custom derivative rules currently provide first-order VJP/JVP only.
