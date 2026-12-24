@@ -6,7 +6,10 @@ RID tensors. It supports arbitrary validated tensor strides in logical order.
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
+from threading import RLock
 from typing import Protocol
 
 from rid_v3.dtype import DType, accumulation_dtype, promote_types
@@ -209,7 +212,10 @@ class ReferenceCPUBackend:
 
 _REFERENCE_CPU = ReferenceCPUBackend()
 _BACKENDS: dict[str, KernelBackend] = {"reference": _REFERENCE_CPU}
-_ACTIVE_CPU_BACKEND = "reference"
+_BACKEND_LOCK = RLock()
+_ACTIVE_CPU_BACKEND: ContextVar[str] = ContextVar(
+    "rid_v3_active_cpu_backend", default="reference",
+)
 
 
 def register_backend(name: str, backend: KernelBackend, *, replace: bool = False) -> None:
@@ -226,30 +232,46 @@ def register_backend(name: str, backend: KernelBackend, *, replace: bool = False
         raise TypeError("backend.capabilities must be KernelCapabilities")
     if capabilities.device != "cpu":
         raise ValueError("only CPU backends can be registered by this API")
-    if name in _BACKENDS and not replace:
-        raise ValueError(f"kernel backend {name!r} is already registered")
-    _BACKENDS[name] = backend
+    with _BACKEND_LOCK:
+        if name in _BACKENDS and not replace:
+            raise ValueError(f"kernel backend {name!r} is already registered")
+        _BACKENDS[name] = backend
 
 
 def select_backend(name: str) -> str:
-    """Select a registered CPU backend and return the previously active name."""
-    global _ACTIVE_CPU_BACKEND
-    if not isinstance(name, str) or name not in _BACKENDS:
-        raise ValueError(f"unknown RID CPU backend {name!r}")
-    previous = _ACTIVE_CPU_BACKEND
-    _ACTIVE_CPU_BACKEND = name
+    """Select a registered CPU backend in this execution context."""
+    with _BACKEND_LOCK:
+        if not isinstance(name, str) or name not in _BACKENDS:
+            raise ValueError(f"unknown RID CPU backend {name!r}")
+    previous = _ACTIVE_CPU_BACKEND.get()
+    _ACTIVE_CPU_BACKEND.set(name)
     return previous
+
+
+@contextmanager
+def use_backend(name: str):
+    """Temporarily select a CPU backend; nested and async contexts restore safely."""
+    with _BACKEND_LOCK:
+        if not isinstance(name, str) or name not in _BACKENDS:
+            raise ValueError(f"unknown RID CPU backend {name!r}")
+    token = _ACTIVE_CPU_BACKEND.set(name)
+    try:
+        yield _BACKENDS[name]
+    finally:
+        _ACTIVE_CPU_BACKEND.reset(token)
 
 
 def available_backends() -> tuple[str, ...]:
     """Return registered backend names in registration order."""
-    return tuple(_BACKENDS)
+    with _BACKEND_LOCK:
+        return tuple(_BACKENDS)
 
 
 def get_backend(device: str = "cpu") -> KernelBackend:
     if device != "cpu":
         raise ValueError(f"no RID kernel backend is registered for device {device!r}")
-    return _BACKENDS[_ACTIVE_CPU_BACKEND]
+    with _BACKEND_LOCK:
+        return _BACKENDS[_ACTIVE_CPU_BACKEND.get()]
 
 
 def execute_binary(left: Tensor, right: Tensor, function: BinaryScalar) -> Iterator[Scalar]:
