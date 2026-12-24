@@ -27,8 +27,12 @@ def train_step(
     model_parameters = model.parameters()
     if not model_parameters:
         raise ValueError("model has no parameters")
-    if any(parameter not in model_parameters for parameter in optimizer.parameters):
-        raise ValueError("optimizer contains a parameter not owned by the model")
+    model_parameter_ids = {id(parameter) for parameter in model_parameters}
+    optimizer_parameter_ids = {id(parameter) for parameter in optimizer.parameters}
+    if optimizer_parameter_ids != model_parameter_ids:
+        raise ValueError("optimizer must own exactly the model's trainable parameters")
+    if targets.engine is not inputs.engine:
+        raise ValueError("inputs and targets must share one TensorEngine")
     model.zero_grad()
     optimizer.zero_grad()
     prediction = model(inputs)
