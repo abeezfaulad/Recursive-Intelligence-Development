@@ -83,6 +83,7 @@ def _broadcast_shape(left: tuple[int, ...], right: tuple[int, ...]) -> tuple[int
 def _binary(
     left: Tensor, right: Tensor, operation: str, function, vjp,
     differentiable_vjp=None,
+    differentiable_jvp=None,
 ) -> Tensor:
     _require_tensor(left, "left")
     _require_tensor(right, "right")
@@ -130,8 +131,44 @@ def _binary(
                 None if differentiable_vjp is None else
                 lambda upstream: differentiable_vjp(upstream, left, right)
             ),
+            differentiable_jvp=(
+                None if differentiable_jvp is None else
+                lambda tangents: differentiable_jvp(tangents, left, right)
+            ),
         )
     return result
+
+
+def _binary_graph_jvp(operation, tangents, left, right):
+    """Compose a differentiable binary JVP from RID Tensor operations."""
+    from rid_v3.ops import add as tensor_add, subtract as tensor_subtract
+    from rid_v3.ops import multiply as tensor_multiply, divide as tensor_divide
+    left_tangent, right_tangent = tangents
+    if left_tangent is None:
+        left_tangent = Tensor.from_flat(
+            [0.0] * left.numel, left.shape, engine=left.engine, dtype=left.dtype,
+        )
+    if right_tangent is None:
+        right_tangent = Tensor.from_flat(
+            [0.0] * right.numel, right.shape, engine=right.engine, dtype=right.dtype,
+        )
+    if operation == "add":
+        return tensor_add(left_tangent, right_tangent)
+    if operation == "subtract":
+        return tensor_subtract(left_tangent, right_tangent)
+    if operation == "multiply":
+        return tensor_add(
+            tensor_multiply(left_tangent, right),
+            tensor_multiply(left, right_tangent),
+        )
+    if operation == "divide":
+        numerator = tensor_subtract(
+            tensor_multiply(left_tangent, right),
+            tensor_multiply(left, right_tangent),
+        )
+        return tensor_divide(numerator, tensor_multiply(right, right))
+    raise RuntimeError(f"missing differentiable binary JVP rule for {operation}")
+
 
 def add(left: Tensor, right: Tensor) -> Tensor:
     """Elementwise addition with right-aligned broadcasting."""
@@ -139,6 +176,7 @@ def add(left: Tensor, right: Tensor) -> Tensor:
         left, right, "add", lambda a, b: a + b,
         lambda g, a, b: _workspace_pair(a, b, len(g), g, g),
         lambda g, a, b: (g if a.requires_grad else None, g if b.requires_grad else None),
+        lambda tangents, a, b: _binary_graph_jvp("add", tangents, a, b),
     )
 
 
@@ -153,6 +191,7 @@ def subtract(left: Tensor, right: Tensor) -> Tensor:
             g if a.requires_grad else None,
             negate(g) if b.requires_grad else None,
         ),
+        lambda tangents, a, b: _binary_graph_jvp("subtract", tangents, a, b),
     )
 
 
@@ -171,6 +210,7 @@ def multiply(left: Tensor, right: Tensor) -> Tensor:
             multiply(g, b) if a.requires_grad else None,
             multiply(g, a) if b.requires_grad else None,
         ),
+        lambda tangents, a, b: _binary_graph_jvp("multiply", tangents, a, b),
     )
 
 
@@ -227,6 +267,7 @@ def divide(left: Tensor, right: Tensor) -> Tensor:
             divide(g, b) if a.requires_grad else None,
             negate(divide(multiply(g, a), multiply(b, b))) if b.requires_grad else None,
         ),
+        lambda tangents, a, b: _binary_graph_jvp("divide", tangents, a, b),
     )
 
 
