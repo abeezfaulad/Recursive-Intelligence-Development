@@ -72,12 +72,19 @@ def main() -> None:
     parser.add_argument("--sizes", nargs="+", type=int, default=[32, 64, 128])
     parser.add_argument("--warmups", type=int, default=1)
     parser.add_argument("--repetitions", type=int, default=3)
+    parser.add_argument(
+        "--require-native", action="store_true",
+        help="fail instead of reporting an unavailable optional extension",
+    )
     args = parser.parse_args()
     if any(size <= 0 for size in args.sizes):
         parser.error("sizes must be positive")
     if args.warmups < 0 or args.repetitions <= 0:
         parser.error("warmups must be non-negative and repetitions positive")
-    print(json.dumps(run(args.sizes, args.warmups, args.repetitions), indent=2))
+    report = run(args.sizes, args.warmups, args.repetitions)
+    print(json.dumps(report, indent=2))
+    if args.require_native and not report["available"]:
+        raise SystemExit("native CPU extension is required for this qualification run")
 
 
 if __name__ == "__main__":
