@@ -92,6 +92,13 @@ def _mask_attention_scores(scores: Tensor, allowed: list[bool]) -> Tensor:
                 differentiable_vjp=lambda upstream: (
                     multiply(upstream, derivative_mask),
                 ),
+                differentiable_jvp=lambda tangents: multiply(
+                    Tensor.from_flat(
+                        (0.0 for _ in range(scores.numel)), scores.shape,
+                        engine=scores.engine, dtype=scores.dtype,
+                    ) if tangents[0] is None else tangents[0],
+                    derivative_mask,
+                ),
             )
         return result
     return scores
