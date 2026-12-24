@@ -207,13 +207,118 @@ class ReferenceCPUBackend:
         return self.contract(left, right, groups())
 
 
+class NumpyCPUBackend(ReferenceCPUBackend):
+    """Optional vectorized CPU backend; NumPy is imported only when selected.
+
+    The reference backend remains the default. This backend accelerates dense
+    rank-two dot/matmul and preserves RID accumulation semantics by computing
+    floating products in float64 and integral products in int64.
+    """
+
+    __slots__ = ("_numpy",)
+
+    def __init__(self) -> None:
+        try:
+            import numpy
+        except ImportError as exc:
+            raise RuntimeError(
+                "the optional NumPy backend requires NumPy; install numpy separately "
+                "or select the reference backend"
+            ) from exc
+        self._numpy = numpy
+
+    @property
+    def name(self) -> str:
+        return "rid-cpu-numpy"
+
+    @property
+    def capabilities(self) -> KernelCapabilities:
+        return KernelCapabilities("cpu", True, True, True)
+
+    def _vector(self, tensor: Tensor):
+        np = self._numpy
+        dtype = np.float64 if tensor.dtype in (DType.FLOAT32, DType.FLOAT64) else np.int64
+        # _read_flat handles transposed, sliced, and broadcasted views. Materialize
+        # a logical-order vector so the accelerated kernel never assumes storage
+        # contiguity or accesses padding outside a view.
+        return np.fromiter(
+            (tensor._read_flat(index) for index in range(tensor.numel)),
+            dtype=dtype, count=tensor.numel,
+        )
+
+    def dot(self, left: Tensor, right: Tensor) -> Scalar:
+        self._validate_tensor(left)
+        self._validate_tensor(right)
+        if left.rank != 1 or right.rank != 1 or left.shape != right.shape:
+            raise ValueError("dot kernel requires equal-length rank-one tensors")
+        if left.engine is not right.engine:
+            raise ValueError("contraction operands must share a TensorEngine")
+        return self._vector(left) @ self._vector(right)
+
+    def matmul(self, left: Tensor, right: Tensor, rows: int, inner: int, columns: int) -> Iterator[Scalar]:
+        self._validate_tensor(left)
+        self._validate_tensor(right)
+        if left.engine is not right.engine:
+            raise ValueError("contraction operands must share a TensorEngine")
+        if left.rank != 2 or right.rank != 2:
+            raise ValueError("matmul kernel requires rank-two tensors")
+        if left.shape != (rows, inner) or right.shape != (inner, columns):
+            raise ValueError("matmul kernel dimensions do not match operand shapes")
+        np = self._numpy
+        lhs = self._vector(left).reshape(rows, inner)
+        rhs = self._vector(right).reshape(inner, columns)
+        return iter((lhs @ rhs).reshape(-1).tolist())
+
+
 _REFERENCE_CPU = ReferenceCPUBackend()
+_BACKENDS: dict[str, KernelBackend] = {"reference": _REFERENCE_CPU}
+_ACTIVE_CPU_BACKEND = "reference"
+
+
+def register_backend(name: str, backend: KernelBackend, *, replace: bool = False) -> None:
+    """Register a CPU backend by stable name without changing the active backend."""
+    if not isinstance(name, str) or not name or name.strip() != name:
+        raise ValueError("backend name must be a non-empty trimmed string")
+    if name == "reference":
+        raise ValueError("the reference backend cannot be replaced")
+    if not isinstance(backend, KernelBackend):
+        raise TypeError("backend must implement the RID KernelBackend protocol")
+    capabilities = backend.capabilities
+    if capabilities.device != "cpu":
+        raise ValueError("only CPU backends can be registered by this API")
+    if name in _BACKENDS and not replace:
+        raise ValueError(f"kernel backend {name!r} is already registered")
+    _BACKENDS[name] = backend
+
+
+def select_backend(name: str) -> str:
+    """Select a registered CPU backend and return the previously active name."""
+    global _ACTIVE_CPU_BACKEND
+    if not isinstance(name, str) or name not in _BACKENDS:
+        raise ValueError(f"unknown RID CPU backend {name!r}")
+    previous = _ACTIVE_CPU_BACKEND
+    _ACTIVE_CPU_BACKEND = name
+    return previous
+
+
+def available_backends() -> tuple[str, ...]:
+    """Return registered backend names in registration order."""
+    return tuple(_BACKENDS)
 
 
 def get_backend(device: str = "cpu") -> KernelBackend:
     if device != "cpu":
         raise ValueError(f"no RID kernel backend is registered for device {device!r}")
-    return _REFERENCE_CPU
+    return _BACKENDS[_ACTIVE_CPU_BACKEND]
+
+
+def enable_numpy_backend(*, select: bool = True) -> str:
+    """Lazily register the optional NumPy backend; NumPy is never imported otherwise."""
+    if "numpy" not in _BACKENDS:
+        register_backend("numpy", NumpyCPUBackend())
+    if select:
+        return select_backend("numpy")
+    return _ACTIVE_CPU_BACKEND
 
 
 def execute_binary(left: Tensor, right: Tensor, function: BinaryScalar) -> Iterator[Scalar]:
