@@ -102,11 +102,20 @@ jobs:
       - name: Run Phase 29 model lifecycle tests
         run: python -m pytest -q packages/rid-v3-core/tests/test_model_lifecycle_phase29.py
 
+      - name: Run Phase 30 serving runtime tests
+        run: python -m pytest -q packages/rid-v3-core/tests/test_serving_phase30.py
+
+      - name: Run native serving load and memory benchmark
+        run: python -m benchmarks.rid_v3.benchmark_serving_runtime > rid-v3-serving-results.json
+
       - name: Print native training benchmark results for audit log
         run: cat rid-v3-training-system-results.json
 
       - name: Print model lifecycle benchmark results for audit log
         run: cat rid-v3-model-lifecycle-results.json
+
+      - name: Print native serving benchmark results for audit log
+        run: cat rid-v3-serving-results.json
 
 
       - name: Print memory benchmark results for audit log
@@ -185,5 +194,13 @@ jobs:
         with:
           name: rid-v3-model-lifecycle-results
           path: rid-v3-model-lifecycle-results.json
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload native serving benchmark results
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: rid-v3-serving-results
+          path: rid-v3-serving-results.json
           if-no-files-found: error
           retention-days: 30
