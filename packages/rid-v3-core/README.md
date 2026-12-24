@@ -173,3 +173,24 @@ history = loop.fit(train_loader, validation_loader)
 ```
 
 Epoch-boundary resume uses `save_training_checkpoint(loop, train_loader)` and `load_training_checkpoint(payload, loop, train_loader)`. It restores the model, eager optimizer, scheduler, seeded sampler epoch, metric history, early-stopping counters, best-model snapshot, and global progress; the experiment configuration must match exactly. Resume is guaranteed at completed epoch boundaries, not in the middle of a batch/epoch. Callback execution order is registration order for each event; callbacks are synchronous and exceptions stop the fit rather than being silently swallowed. Metric functions must return finite scalar-like values. No third-party numerical/autodiff runtime is required.
+
+
+### Native model lifecycle and deployment bundles (Phase 29)
+
+The experimental \`rid_v3.model_lifecycle\` module adds model-only, canonical JSON export/import that is independent of optimizer and training checkpoints. RIDT tensor payloads are embedded as base64 data, with SHA-256 integrity checks, bounded artifact sizes, duplicate-key rejection, finite-weight validation, architecture/topology fingerprints, and semantic model version metadata. Deserialization never imports a class or executes a payload from the artifact.
+
+Architecture reconstruction currently allow-lists native \`Linear\`, \`ReLU\`, \`Tanh\`, and nested \`Sequential\` modules. Other module families (including transformer modules and user-defined modules) are intentionally rejected until they have explicit reviewed architecture adapters; no arbitrary Python object reconstruction is attempted.
+
+\`\`\`python
+from rid_v3.model_lifecycle import (
+    ModelMetadata, export_model, load_model,
+    create_inference_bundle, load_inference_bundle, predict_batches,
+)
+
+artifact = export_model(model, ModelMetadata("my-model", "1.0.0"))
+bundle = create_inference_bundle(artifact)
+deployed, metadata = load_inference_bundle(bundle, engine)
+batch_outputs = predict_batches(deployed, inputs, batch_size=128)
+\`\`\`
+
+Prediction uses bounded deterministic batches, RID \`no_grad\`, evaluation mode, and restores each module's prior train/eval flag. Outputs are returned as a tuple of batch tensors; callers retain control over output assembly and serving transport. The model artifact contains architecture, weights, compatibility fingerprint, and metadata only—no optimizer, scheduler, sampler, callbacks, or training progress. These deployment APIs remain experimental and do not imply a stable cross-version serving ABI.
