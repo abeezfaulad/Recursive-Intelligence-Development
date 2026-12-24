@@ -57,3 +57,18 @@ def test_custom_operation_validates_and_applies_vjp_and_jvp():
 
     tangent = engine.tensor([4.0], (1,))
     assert jvp(result, (x,), (tangent,)).to_flat_list() == [12.0]
+
+
+def test_tanh_supports_second_derivative():
+    from rid_v3.autograd import grad
+    import math
+
+    engine = TensorEngine(1_000_000)
+    value = engine.tensor([0.5], (), requires_grad=True)
+    output = Tanh()(value)
+    first = grad(output, value, create_graph=True)
+    second = grad(first, value, create_graph=True)
+    expected_first = 1.0 - math.tanh(0.5) ** 2
+    expected_second = -2.0 * math.tanh(0.5) * expected_first
+    assert abs(first.item() - expected_first) < 1e-12
+    assert abs(second.item() - expected_second) < 1e-12
