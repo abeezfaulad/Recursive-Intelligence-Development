@@ -84,7 +84,7 @@ def test_load_rejects_incompatible_version_metadata_and_invalid_inputs():
     engine = TensorEngine(32 * 1024 * 1024)
     with pytest.raises(ValueError):
         ModelMetadata("bad", "latest")
-    with pytest.raises(TypeError):
+    with pytest.raises(ValueError, match="parameters"):
         export_model(Module(), ModelMetadata("empty", "1.0.0"))
     with pytest.raises(ModelFormatError):
         load_model(b"not-json", engine)
