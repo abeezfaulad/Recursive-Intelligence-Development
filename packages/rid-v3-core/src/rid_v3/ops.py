@@ -348,6 +348,46 @@ def _flat_index(coordinates: tuple[int, ...], shape: tuple[int, ...]) -> int:
     return offset
 
 
+def _gather_by_source(
+    source: Tensor, parent: Tensor, output_shape: tuple[int, ...],
+    source_flat, coordinates,
+) -> Tensor:
+    """Gather a Tensor through an explicit logical-index map with graph rules."""
+    result = Tensor.from_flat(
+        (source._read_flat(source_flat(coordinate)) for coordinate in coordinates),
+        output_shape, requires_grad=source.requires_grad,
+        engine=source.engine, dtype=source.dtype,
+    )
+    if result.requires_grad:
+        def gather_vjp(upstream):
+            values = [0.0] * parent.numel
+            for coordinate in coordinates:
+                values[source_flat(coordinate)] += upstream._read_flat(
+                    _flat_index(coordinate, output_shape)
+                )
+            return (_Float64Workspace.from_values(parent.engine, parent.numel, values),)
+
+        def gather_jvp(tangents):
+            tangent = tangents[0]
+            return _Float64Workspace.from_values(
+                source.engine, result.numel,
+                (0.0 if tangent is None else
+                 tangent[source_flat(coordinate)] for coordinate in coordinates),
+            )
+
+        record_operation(
+            result, (source,), gather_vjp, gather_jvp,
+            differentiable_vjp=lambda upstream: (
+                _scatter_gradient(upstream, source, source_flat),
+            ),
+            differentiable_jvp=lambda tangents: _gather_by_source(
+                _zero_tangent_like(source) if tangents[0] is None else tangents[0],
+                source, output_shape, source_flat, coordinates,
+            ),
+        )
+    return result
+
+
 def _scatter_gradient(upstream: Tensor, parent: Tensor, source_flat) -> Tensor:
     """Scatter a Tensor-valued cotangent and retain its graph for higher derivatives."""
     values = [0.0] * parent.numel
@@ -374,39 +414,17 @@ def _scatter_gradient(upstream: Tensor, parent: Tensor, source_flat) -> Tensor:
             )
 
         def scatter_differentiable_vjp(cotangent):
-            gathered = Tensor.from_flat(
-                (cotangent._read_flat(source_flat(coordinate)) for coordinate in coordinates),
-                upstream.shape, requires_grad=cotangent.requires_grad,
-                engine=upstream.engine, dtype=upstream.dtype,
-            )
-            if gathered.requires_grad:
-                def gather_vjp(g):
-                    values = [0.0] * parent.numel
-                    for coordinate in coordinates:
-                        values[source_flat(coordinate)] += g._read_flat(
-                            _flat_index(coordinate, upstream.shape)
-                        )
-                    return (_Float64Workspace.from_values(parent.engine, parent.numel, values),)
-
-                def gather_jvp(tangents):
-                    tangent = tangents[0]
-                    return _Float64Workspace.from_values(
-                        upstream.engine, upstream.numel,
-                        (0.0 if tangent is None else
-                         tangent[source_flat(coordinate)] for coordinate in coordinates),
-                    )
-
-                record_operation(
-                    gathered, (cotangent,), gather_vjp, gather_jvp,
-                    differentiable_vjp=lambda g: (
-                        _scatter_gradient(g, cotangent, source_flat),
-                    ),
-                )
-            return (gathered,)
+            return (_gather_by_source(
+                cotangent, upstream, upstream.shape, source_flat, coordinates,
+            ),)
 
         record_operation(
             result, (upstream,), scatter_vjp, scatter_jvp,
             differentiable_vjp=scatter_differentiable_vjp,
+            differentiable_jvp=lambda tangents: _scatter_gradient(
+                _zero_tangent_like(upstream) if tangents[0] is None else tangents[0],
+                parent, source_flat,
+            ),
         )
     return result
 
