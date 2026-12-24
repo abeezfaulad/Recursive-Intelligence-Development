@@ -315,6 +315,29 @@ def _scatter_gradient(upstream: Tensor, parent: Tensor, source_flat) -> Tensor:
                 upstream.shape, requires_grad=cotangent.requires_grad,
                 engine=upstream.engine, dtype=upstream.dtype,
             )
+            if gathered.requires_grad:
+                def gather_vjp(g):
+                    values = [0.0] * parent.numel
+                    for coordinate in coordinates:
+                        values[source_flat(coordinate)] += g._read_flat(
+                            _flat_index(coordinate, upstream.shape)
+                        )
+                    return (_Float64Workspace.from_values(parent.engine, parent.numel, values),)
+
+                def gather_jvp(tangents):
+                    tangent = tangents[0]
+                    return _Float64Workspace.from_values(
+                        upstream.engine, upstream.numel,
+                        (0.0 if tangent is None else
+                         tangent[source_flat(coordinate)] for coordinate in coordinates),
+                    )
+
+                record_operation(
+                    gathered, (cotangent,), gather_vjp, gather_jvp,
+                    differentiable_vjp=lambda g: (
+                        _scatter_gradient(g, cotangent, source_flat),
+                    ),
+                )
             return (gathered,)
 
         record_operation(
