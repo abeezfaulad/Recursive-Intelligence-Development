@@ -113,3 +113,15 @@ def test_materialized_slice_and_broadcast_support_second_derivatives():
     first_broadcast = grad(sum(multiply(expanded, expanded)), broadcast_input, create_graph=True)
     second_broadcast = grad(sum(first_broadcast), broadcast_input, create_graph=True)
     assert second_broadcast.to_flat_list() == [6.0, 6.0]
+
+
+def test_dot_product_second_derivative():
+    from rid_v3 import dot, sum
+
+    engine = TensorEngine(1_000_000)
+    value = engine.tensor([2.0, 3.0], (2,), requires_grad=True)
+    output = dot(value, value)
+    first = grad(output, value, create_graph=True)
+    second = grad(sum(first), value, create_graph=True)
+    assert first.to_flat_list() == [4.0, 6.0]
+    assert second.to_flat_list() == [2.0, 2.0]
