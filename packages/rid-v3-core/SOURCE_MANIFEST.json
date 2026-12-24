@@ -17,7 +17,7 @@
       "source": "prototypes/rid_v3/autograd.py",
       "destination": "packages/rid-v3-core/src/rid_v3/autograd.py",
       "source_git_blob_sha256": "b858bfec5618530e843ea7f3c7d73751bb8ccd31fc17054f3928cf34de3e48cd",
-      "transformation": "replace all prototypes.rid_v3 import prefixes with rid_v3"
+      "transformation": "namespace rewrite plus additive higher-order VJP extension; preserve all frozen definitions"
     },
     {
       "source": "prototypes/rid_v3/dtype.py",
@@ -47,7 +47,7 @@
       "source": "prototypes/rid_v3/ops.py",
       "destination": "packages/rid-v3-core/src/rid_v3/ops.py",
       "source_git_blob_sha256": "1fd4cdf6e9cabfb6423c8d76a85410045a914bbdecd876a70ce1c158aaad7782",
-      "transformation": "replace all prototypes.rid_v3 import prefixes with rid_v3"
+      "transformation": "namespace rewrite plus additive differentiable VJP rules; preserve all frozen definitions"
     },
     {
       "source": "prototypes/rid_v3/serialization.py",

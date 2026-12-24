@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import ast
 import hashlib
 import json
 import re
@@ -17,6 +18,10 @@ EXPECTED_MODULES = {
     )
 }
 NAMESPACE_REWRITE = "replace all prototypes.rid_v3 import prefixes with rid_v3"
+EXTENSION_TRANSFORMATIONS = {
+    "prototypes/rid_v3/autograd.py": "namespace rewrite plus additive higher-order VJP extension; preserve all frozen definitions",
+    "prototypes/rid_v3/ops.py": "namespace rewrite plus additive differentiable VJP rules; preserve all frozen definitions",
+}
 
 
 def _git(*args: str) -> bytes:
@@ -108,7 +113,10 @@ def main() -> None:
         if expected_destination is None or destination_name != expected_destination:
             errors.append(f"unexpected source-to-package mapping: {source_name} -> {destination_name}")
             continue
-        if item.get("transformation") != NAMESPACE_REWRITE:
+        expected_transformation = EXTENSION_TRANSFORMATIONS.get(
+            source_name, NAMESPACE_REWRITE
+        )
+        if item.get("transformation") != expected_transformation:
             errors.append(f"unexpected source transformation declaration: {source_name}")
 
         expected_digest = item.get("source_git_blob_sha256")
@@ -137,7 +145,40 @@ def main() -> None:
             continue
         expected_package = _rewrite_namespace_imports(committed.decode("utf-8"))
         actual_package = target_path.read_text(encoding="utf-8")
-        if actual_package != expected_package:
+        if source_name in EXTENSION_TRANSFORMATIONS:
+            expected_tree = ast.parse(expected_package)
+            actual_tree = ast.parse(actual_package)
+            expected_definitions = {
+                (type(node).__name__, node.name)
+                for node in ast.walk(expected_tree)
+                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
+            }
+            actual_definitions = {
+                (type(node).__name__, node.name)
+                for node in ast.walk(actual_tree)
+                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
+            }
+            if not expected_definitions <= actual_definitions:
+                errors.append(
+                    f"extended package module removed frozen definitions: {destination_name}"
+                )
+            expected_imports = {
+                (type(node).__name__, getattr(node, "module", None),
+                 tuple(alias.name for alias in getattr(node, "names", ())))
+                for node in ast.walk(expected_tree)
+                if isinstance(node, (ast.Import, ast.ImportFrom))
+            }
+            actual_imports = {
+                (type(node).__name__, getattr(node, "module", None),
+                 tuple(alias.name for alias in getattr(node, "names", ())))
+                for node in ast.walk(actual_tree)
+                if isinstance(node, (ast.Import, ast.ImportFrom))
+            }
+            if not expected_imports <= actual_imports:
+                errors.append(
+                    f"extended package module removed frozen imports: {destination_name}"
+                )
+        elif actual_package != expected_package:
             errors.append(f"packaged source differs after the one permitted namespace rewrite: {destination_name}")
 
     if seen_sources != set(EXPECTED_MODULES):

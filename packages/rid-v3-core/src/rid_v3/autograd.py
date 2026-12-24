@@ -1,11 +1,14 @@
-"""Initial RID-owned reverse-mode automatic differentiation engine.
+"""RID-owned reverse- and forward-mode automatic differentiation engine.
 
-Research prototype: immutable float64 tensors, eager CPU operations, scalar
-loss backward, and first-order gradients only. No mutation or higher-order AD.
+The optimized packed-workspace backward path remains the default first-order
+engine. A separate scalar grad(create_graph=True) path builds differentiable
+VJP graphs for an explicit, documented operation subset.
 """
 from __future__ import annotations
 
 import weakref
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from threading import RLock
 from typing import Callable, Generic, TypeVar
@@ -20,6 +23,7 @@ JVP = Callable[[tuple[_Float64Workspace | None, ...]], _Float64Workspace]
 _Key = TypeVar("_Key")
 _Value = TypeVar("_Value")
 _MISSING = object()
+_GRAD_ENABLED = ContextVar("rid_v3_grad_enabled", default=True)
 
 
 class _LockedWeakKeyDictionary(Generic[_Key, _Value]):
@@ -133,6 +137,7 @@ class _Node:
     parents: tuple[Tensor, ...]
     vjp: VJP
     jvp: JVP | None = None
+    differentiable_vjp: Callable[[Tensor], tuple[Tensor | None, ...]] | None = None
 
 
 # The registry lock is shared with each weak-key removal callback, not just
@@ -145,6 +150,21 @@ _FREED = _LockedWeakSet(_REGISTRY_LOCK)
 _LEGACY_AUTOGRAD_LOCK = RLock()
 
 
+def is_grad_enabled() -> bool:
+    """Return whether newly executed Tensor operations record autodiff graphs."""
+    return _GRAD_ENABLED.get()
+
+
+@contextmanager
+def no_grad():
+    """Temporarily disable graph recording without changing leaf tensors."""
+    token = _GRAD_ENABLED.set(False)
+    try:
+        yield
+    finally:
+        _GRAD_ENABLED.reset(token)
+
+
 def _engine_lock(tensor: Tensor):
     engine = tensor.engine
     return engine._autograd_lock if engine is not None else _LEGACY_AUTOGRAD_LOCK
@@ -153,8 +173,10 @@ def _engine_lock(tensor: Tensor):
 def record_operation(
     output: Tensor, parents: tuple[Tensor, ...], vjp: VJP,
     jvp: JVP | None = None,
+    *,
+    differentiable_vjp: Callable[[Tensor], tuple[Tensor | None, ...]] | None = None,
 ) -> None:
-    """Attach local reverse- and optional forward-mode derivative rules."""
+    """Attach local reverse/forward rules and an optional Tensor-valued VJP."""
     if not isinstance(output, Tensor):
         raise TypeError("autograd output must be a Tensor")
     if not isinstance(parents, tuple):
@@ -165,7 +187,12 @@ def record_operation(
         raise TypeError("autograd VJP rule must be callable")
     if jvp is not None and not callable(jvp):
         raise TypeError("autograd JVP rule must be callable or None")
+    if differentiable_vjp is not None and not callable(differentiable_vjp):
+        raise TypeError("differentiable VJP rule must be callable or None")
     if not output.requires_grad:
+        return
+    if not is_grad_enabled():
+        object.__setattr__(output, "_requires_grad", False)
         return
     if any(parent.engine is not output.engine for parent in parents):
         raise ValueError("autograd graph tensors must belong to the same TensorEngine")
@@ -173,7 +200,7 @@ def record_operation(
         with _REGISTRY_LOCK:
             if any(parent in _FREED for parent in parents):
                 raise RuntimeError("cannot extend a graph whose backward state was freed")
-            _NODES[output] = _Node(tuple(parents), vjp, jvp)
+            _NODES[output] = _Node(tuple(parents), vjp, jvp, differentiable_vjp)
 
 
 def gradient(tensor: Tensor) -> Tensor | None:
@@ -228,7 +255,7 @@ def _backward_locked(
         if grad_output.shape != output.shape:
             raise ValueError("grad_output shape must match output shape")
         if grad_output.requires_grad:
-            raise ValueError("gradient seeds cannot require gradients; higher-order AD is unsupported")
+            raise ValueError("gradient seeds must be detached; use grad(..., create_graph=True) for higher-order graph-building derivatives")
         if grad_output.engine is not output.engine:
             raise ValueError("gradient seed must belong to the output TensorEngine")
         seed = _Float64Workspace.from_values(
@@ -497,3 +524,144 @@ def jvp(
         finally:
             for workspace in tangent_values.values():
                 workspace.release()
+
+
+def grad(output, inputs, *, create_graph=False, retain_graph=False):
+    """Return a scalar output's gradient with respect to one or more tensors.
+
+    Graph-building mode is deliberately fail-closed: every traversed node must
+    provide a Tensor-valued differentiable VJP rule. The primal graph is kept
+    alive so returned gradients can be differentiated again.
+    """
+    if not isinstance(output, Tensor):
+        raise TypeError("output must be a Tensor")
+    single = isinstance(inputs, Tensor)
+    requested = (inputs,) if single else inputs
+    if not isinstance(requested, tuple) or not requested:
+        raise TypeError("inputs must be a Tensor or non-empty tuple of Tensors")
+    if any(not isinstance(item, Tensor) for item in requested):
+        raise TypeError("every input must be a Tensor")
+    if len({id(item) for item in requested}) != len(requested):
+        raise ValueError("grad inputs must be unique")
+    if any(item.engine is not output.engine for item in requested):
+        raise ValueError("grad inputs must share the output TensorEngine")
+    if output.rank != 0:
+        raise ValueError("grad currently requires a scalar output")
+    if type(create_graph) is not bool or type(retain_graph) is not bool:
+        raise TypeError("create_graph and retain_graph must be booleans")
+    if not output.requires_grad:
+        raise RuntimeError("grad output must require gradients")
+    if not create_graph:
+        backward(output, retain_graph=retain_graph)
+        result = tuple(gradient(item) for item in requested)
+        return result[0] if single else result
+
+    from rid_v3.ops import add
+    with _engine_lock(output):
+        with _REGISTRY_LOCK:
+            if output in _FREED:
+                raise RuntimeError("cannot differentiate a graph whose state was freed")
+        gradients = {output: Tensor.from_flat([1.0], (), engine=output.engine)}
+        order = []
+        visited = set()
+        stack = [(output, False)]
+        while stack:
+            current, expanded = stack.pop()
+            if expanded:
+                order.append(current)
+                continue
+            if current in visited:
+                continue
+            visited.add(current)
+            stack.append((current, True))
+            with _REGISTRY_LOCK:
+                node = _NODES.get(current)
+            if node is not None:
+                for parent in reversed(node.parents):
+                    if parent not in visited:
+                        stack.append((parent, False))
+        for current in reversed(order):
+            upstream = gradients.get(current)
+            if upstream is None:
+                continue
+            with _REGISTRY_LOCK:
+                node = _NODES.get(current)
+            if node is None:
+                continue
+            if node.differentiable_vjp is None:
+                if any(parent.requires_grad for parent in node.parents):
+                    raise RuntimeError(
+                        "create_graph=True is unsupported: operation has no differentiable VJP"
+                    )
+                continue
+            contributions = node.differentiable_vjp(upstream)
+            if not isinstance(contributions, tuple) or len(contributions) != len(node.parents):
+                raise RuntimeError("differentiable VJP returned an invalid parent tuple")
+            for parent, contribution in zip(node.parents, contributions, strict=True):
+                if not parent.requires_grad:
+                    if contribution is not None:
+                        raise RuntimeError("differentiable VJP returned a value for a non-grad parent")
+                    continue
+                if not isinstance(contribution, Tensor):
+                    raise RuntimeError("differentiable VJP must return a Tensor for each grad parent")
+                if contribution.shape != parent.shape or contribution.engine is not parent.engine:
+                    raise RuntimeError("differentiable VJP returned invalid shape or engine")
+                previous = gradients.get(parent)
+                gradients[parent] = contribution if previous is None else add(previous, contribution)
+        result = tuple(gradients.get(item) for item in requested)
+        if any(item is None for item in result):
+            raise RuntimeError("one or more grad inputs are unused by output")
+
+        def has_path(root: Tensor, target: Tensor) -> bool:
+            pending = [root]
+            seen: set[Tensor] = set()
+            while pending:
+                current = pending.pop()
+                if current is target:
+                    return True
+                if current in seen:
+                    continue
+                seen.add(current)
+                with _REGISTRY_LOCK:
+                    node = _NODES.get(current)
+                if node is not None:
+                    pending.extend(node.parents)
+            return False
+
+        def attach_zero_dependency(value: Tensor, parent: Tensor) -> Tensor:
+            wrapped = Tensor.from_flat(
+                value.to_flat_list(), value.shape, requires_grad=True,
+                engine=value.engine, dtype=value.dtype,
+            )
+
+            def zero_vjp(upstream):
+                first = upstream.copy() if value.requires_grad else None
+                second = _Float64Workspace.zeros(parent.engine, parent.numel)
+                return (first, second)
+
+            def zero_jvp(tangents):
+                tangent = tangents[0]
+                return (
+                    _Float64Workspace.zeros(wrapped.engine, wrapped.numel)
+                    if tangent is None else tangent.copy()
+                )
+
+            def zero_differentiable_vjp(upstream):
+                zero = Tensor.from_flat(
+                    [0.0] * parent.numel, parent.shape,
+                    engine=parent.engine, dtype=parent.dtype,
+                )
+                return (upstream if value.requires_grad else None, zero)
+
+            record_operation(
+                wrapped, (value, parent), zero_vjp, zero_jvp,
+                differentiable_vjp=zero_differentiable_vjp,
+            )
+            return wrapped
+
+        differentiable_results = tuple(
+            value if value.requires_grad and has_path(value, parent)
+            else attach_zero_dependency(value, parent)
+            for value, parent in zip(result, requested, strict=True)
+        )
+        return differentiable_results[0] if single else differentiable_results

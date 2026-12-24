@@ -81,7 +81,8 @@ def _broadcast_shape(left: tuple[int, ...], right: tuple[int, ...]) -> tuple[int
 
 
 def _binary(
-    left: Tensor, right: Tensor, operation: str, function, vjp
+    left: Tensor, right: Tensor, operation: str, function, vjp,
+    differentiable_vjp=None,
 ) -> Tensor:
     _require_tensor(left, "left")
     _require_tensor(right, "right")
@@ -125,6 +126,10 @@ def _binary(
             result, (left, right),
             lambda upstream: vjp(upstream, left, right),
             binary_jvp,
+            differentiable_vjp=(
+                None if differentiable_vjp is None else
+                lambda upstream: differentiable_vjp(upstream, left, right)
+            ),
         )
     return result
 
@@ -133,6 +138,7 @@ def add(left: Tensor, right: Tensor) -> Tensor:
     return _binary(
         left, right, "add", lambda a, b: a + b,
         lambda g, a, b: _workspace_pair(a, b, len(g), g, g),
+        lambda g, a, b: (g if a.requires_grad else None, g if b.requires_grad else None),
     )
 
 
@@ -142,6 +148,10 @@ def subtract(left: Tensor, right: Tensor) -> Tensor:
         left, right, "subtract", lambda a, b: a - b,
         lambda g, a, b: _workspace_pair(
             a, b, len(g), g, (-value for value in g)
+        ),
+        lambda g, a, b: (
+            g if a.requires_grad else None,
+            negate(g) if b.requires_grad else None,
         ),
     )
 
@@ -156,6 +166,10 @@ def multiply(left: Tensor, right: Tensor) -> Tensor:
             len(g),
             (up * b._read_flat(index) for index, up in enumerate(g)),
             (up * a._read_flat(index) for index, up in enumerate(g)),
+        ),
+        lambda g, a, b: (
+            multiply(g, b) if a.requires_grad else None,
+            multiply(g, a) if b.requires_grad else None,
         ),
     )
 
@@ -207,7 +221,13 @@ def divide(left: Tensor, right: Tensor) -> Tensor:
             ),
         )
 
-    return _binary(left, right, "divide", quotient, quotient_vjp)
+    return _binary(
+        left, right, "divide", quotient, quotient_vjp,
+        lambda g, a, b: (
+            divide(g, b) if a.requires_grad else None,
+            negate(divide(multiply(g, a), multiply(b, b))) if b.requires_grad else None,
+        ),
+    )
 
 
 def negate(tensor: Tensor) -> Tensor:
@@ -234,6 +254,7 @@ def negate(tensor: Tensor) -> Tensor:
                 (0.0 if tangents[0] is None else -tangents[0][i]
                  for i in range(tensor.numel)),
             ),
+            differentiable_vjp=lambda upstream: (negate(upstream),),
         )
     return result
 
@@ -363,6 +384,12 @@ def _reduce(tensor: Tensor, axis: int | None, keepdims: bool, mean: bool) -> Ten
                     ),
                 ),
                 reduction_jvp,
+                differentiable_vjp=lambda upstream: (
+                    divide(
+                        broadcast_to(upstream, tensor.shape),
+                        Tensor.from_flat([divisor], (), engine=engine),
+                    ) if mean and divisor else broadcast_to(upstream, tensor.shape),
+                ),
             )
         return result
 
@@ -457,7 +484,18 @@ def _reduce(tensor: Tensor, axis: int | None, keepdims: bool, mean: bool) -> Ten
                         total += tangent_value
                     yield total / divisor if mean and divisor else total
             return _Float64Workspace.from_values(engine, _element_count(result_shape), values())
-        record_operation(result, (tensor,), reduction_vjp, reduction_jvp)
+        def reduction_differentiable_vjp(upstream):
+            expanded = upstream if keepdims else unsqueeze(upstream, normalized_axis)
+            expanded = broadcast_to(expanded, tensor.shape)
+            if mean and divisor:
+                expanded = divide(
+                    expanded, Tensor.from_flat([divisor], (), engine=engine),
+                )
+            return (expanded,)
+        record_operation(
+            result, (tensor,), reduction_vjp, reduction_jvp,
+            differentiable_vjp=reduction_differentiable_vjp,
+        )
     return result
 
 
@@ -757,7 +795,7 @@ def squeeze(tensor: Tensor, axis: int | None = None) -> Tensor:
     return reshape(tensor, shape)
 
 
-def _unary(tensor: Tensor, operation: str, function, derivative) -> Tensor:
+def _unary(tensor: Tensor, operation: str, function, derivative, differentiable_vjp=None) -> Tensor:
     _require_tensor(tensor, "tensor")
     result = Tensor.from_flat(
         execute_unary(tensor, function),
@@ -789,7 +827,13 @@ def _unary(tensor: Tensor, operation: str, function, derivative) -> Tensor:
                      tensor._read_flat(index), function(tensor._read_flat(index))
                  ) for index in range(tensor.numel)),
             )
-        record_operation(result, (tensor,), unary_vjp, unary_jvp)
+        record_operation(
+            result, (tensor,), unary_vjp, unary_jvp,
+            differentiable_vjp=(
+                None if differentiable_vjp is None else
+                lambda upstream: (differentiable_vjp(upstream, tensor, result),)
+            ),
+        )
     return result
 
 
@@ -800,7 +844,10 @@ def exp(tensor: Tensor) -> Tensor:
             return math.exp(value)
         except OverflowError:
             return math.inf
-    return _unary(tensor, "exp", exponential, lambda _x, y: y)
+    return _unary(
+        tensor, "exp", exponential, lambda _x, y: y,
+        lambda upstream, _input, output: multiply(upstream, output),
+    )
 
 
 def log(tensor: Tensor) -> Tensor:
@@ -811,7 +858,10 @@ def log(tensor: Tensor) -> Tensor:
         return math.log(value)
     def logarithm_derivative(value, _result):
         return 1.0 / value
-    return _unary(tensor, "log", logarithm, logarithm_derivative)
+    return _unary(
+        tensor, "log", logarithm, logarithm_derivative,
+        lambda upstream, input_tensor, _output: divide(upstream, input_tensor),
+    )
 
 
 def sqrt(tensor: Tensor) -> Tensor:
@@ -828,7 +878,15 @@ def sqrt(tensor: Tensor) -> Tensor:
         if result == 0.0:
             raise ValueError("sqrt derivative is undefined at zero")
         return 0.5 / result
-    return _unary(tensor, "sqrt", square_root, square_root_derivative)
+    return _unary(
+        tensor, "sqrt", square_root, square_root_derivative,
+        lambda upstream, _input, output: divide(
+            upstream,
+            multiply(
+                Tensor.from_flat([2.0], (), engine=output.engine), output,
+            ),
+        ),
+    )
 
 
 def slice_tensor(tensor: Tensor, key) -> Tensor:

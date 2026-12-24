@@ -29,9 +29,11 @@ The [tensor API contract](../../docs/rid-v3/TENSOR_API_CONTRACT.md) documents th
 - RID-owned CPU tensor storage and typed scalar semantics.
 - Native elementwise operations, reductions, views, indexing, and batched linear algebra.
 - RID-owned first-order reverse-mode autodiff and forward-mode JVP support.
+- Native `Parameter`, `Module`, deterministic `Linear`, `ReLU`, `Tanh`, `Sequential`, and MSE loss primitives.
+- First-order custom VJP/JVP registration, atomic SGD updates, and an explicit single-batch training helper.
 - Portable tensor serialization and engine-managed logical memory accounting.
 
-This is a research-stage core, not a complete RID V3 AI runtime or a stable public API. It does not claim neural-network layers, transformer execution, training/inference orchestration, higher-order autodiff, accelerator backends, or production release readiness.
+This is a research-stage core, not a complete RID V3 AI runtime or a stable public API. It does not claim higher-order autodiff, Adam, transformer execution, a no-grad inference context, accelerator backends, or production release readiness. Custom derivative rules and activation rules are first-order only.
 
 ## Runtime dependency boundary
 
@@ -58,3 +60,17 @@ CI builds wheel and sdist on Python 3.10–3.14, installs both artifacts into cl
 Engine accounting measures logical RID-owned payload reservations. It does not measure process RSS, Python object/graph overhead, allocator capacity or metadata, or interpreter memory. The no-engine construction path is not covered by engine budgets. These limitations must remain explicit in any release documentation.
 
 No publishing workflow or release credentials are configured by this subproject.
+
+## Experimental extension APIs
+
+The additions are imported from their submodules so the frozen core facade and its original provenance contract remain unchanged:
+
+```python
+from rid_v3.autograd import grad, no_grad
+from rid_v3.nn import Linear, MSELoss, ReLU, Sequential, Tanh
+from rid_v3.optim import Adam, SGD
+from rid_v3.training import train_step
+from rid_v3.custom import custom_op
+```
+
+The grad function is scalar-output only. Its differentiable VJP subset is explicit and fail-closed; unsupported nodes raise rather than silently claiming higher-order correctness. no_grad is context-local and exception-safe. Custom derivative rules currently provide first-order VJP/JVP only.

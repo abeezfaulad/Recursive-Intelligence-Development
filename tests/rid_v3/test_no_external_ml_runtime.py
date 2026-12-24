@@ -32,7 +32,7 @@ def test_rid_v3_prototype_has_no_forbidden_runtime_imports():
                 for alias in node.names:
                     if _is_forbidden_module(alias.name):
                         violations.append((path, node.lineno, alias.name))
-            elif isinstance(node, ast.ImportFrom) and node.module:
+            elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
                 if _is_forbidden_module(node.module):
                     violations.append((path, node.lineno, node.module))
             elif isinstance(node, ast.Call):
