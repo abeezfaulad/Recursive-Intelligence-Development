@@ -93,9 +93,11 @@ rid_native_dot(PyObject *self, PyObject *args)
     }
 
     double total = 0.0;
+    Py_BEGIN_ALLOW_THREADS
     for (Py_ssize_t index = 0; index < count; ++index) {
         total += left[index] * right[index];
     }
+    Py_END_ALLOW_THREADS
     PyMem_Free(left);
     PyMem_Free(right);
     return PyFloat_FromDouble(total);
@@ -137,13 +139,22 @@ rid_native_matmul(PyObject *self, PyObject *args)
         return NULL;
     }
 
-    PyObject *result = PyList_New(output_count);
-    if (result == NULL) {
+    size_t output_allocation_count = (size_t)(output_count > 0 ? output_count : 1);
+    if (output_allocation_count > ((size_t)-1) / sizeof(double)) {
+        PyErr_NoMemory();
+        PyMem_Free(left);
+        PyMem_Free(right);
+        return NULL;
+    }
+    double *output = (double *)PyMem_Malloc(output_allocation_count * sizeof(double));
+    if (output == NULL) {
+        PyErr_NoMemory();
         PyMem_Free(left);
         PyMem_Free(right);
         return NULL;
     }
 
+    Py_BEGIN_ALLOW_THREADS
     for (Py_ssize_t row = 0; row < rows; ++row) {
         for (Py_ssize_t column = 0; column < columns; ++column) {
             double total = 0.0;
@@ -151,19 +162,33 @@ rid_native_matmul(PyObject *self, PyObject *args)
                 total += left[row * inner + index] *
                          right[index * columns + column];
             }
-            PyObject *value = PyFloat_FromDouble(total);
-            if (value == NULL) {
-                Py_DECREF(result);
-                PyMem_Free(left);
-                PyMem_Free(right);
-                return NULL;
-            }
-            PyList_SET_ITEM(result, row * columns + column, value);
+            output[row * columns + column] = total;
         }
+    }
+    Py_END_ALLOW_THREADS
+
+    PyObject *result = PyList_New(output_count);
+    if (result == NULL) {
+        PyMem_Free(left);
+        PyMem_Free(right);
+        PyMem_Free(output);
+        return NULL;
+    }
+    for (Py_ssize_t index = 0; index < output_count; ++index) {
+        PyObject *value = PyFloat_FromDouble(output[index]);
+        if (value == NULL) {
+            Py_DECREF(result);
+            PyMem_Free(left);
+            PyMem_Free(right);
+            PyMem_Free(output);
+            return NULL;
+        }
+        PyList_SET_ITEM(result, index, value);
     }
 
     PyMem_Free(left);
     PyMem_Free(right);
+    PyMem_Free(output);
     return result;
 }
 
