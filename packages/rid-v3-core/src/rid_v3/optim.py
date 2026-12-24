@@ -35,7 +35,7 @@ class SGD(Optimizer):
         self.learning_rate = float(learning_rate)
 
     def step(self) -> None:
-        candidates: list[tuple[Parameter, Tensor]] = []
+        candidates: list[tuple[Parameter, Tensor, Tensor]] = []
         for parameter in self.parameters:
             current = parameter.tensor
             gradient = parameter.grad
@@ -51,10 +51,11 @@ class SGD(Optimizer):
                 values, current.shape, requires_grad=True,
                 engine=current.engine, dtype=current.dtype,
             )
-            candidates.append((parameter, candidate))
+            candidates.append((parameter, candidate, gradient))
         # No parameter is changed until every allocation and validation succeeds.
-        for parameter, candidate in candidates:
+        for parameter, candidate, gradient in candidates:
             parameter._tensor = candidate
+            parameter._grad = gradient
 
 
 class Adam(Optimizer):
@@ -133,13 +134,14 @@ class Adam(Optimizer):
                 values, current.shape, requires_grad=True,
                 engine=current.engine, dtype=current.dtype,
             )
-            candidates.append((parameter, candidate))
+            candidates.append((parameter, candidate, gradient))
 
         if not candidates:
             return
         # Publish parameters and optimizer state only after all candidates exist.
-        for parameter, candidate in candidates:
+        for parameter, candidate, gradient in candidates:
             parameter._tensor = candidate
+            parameter._grad = gradient
         self._first_moment = next_first
         self._second_moment = next_second
         self._step = next_step
