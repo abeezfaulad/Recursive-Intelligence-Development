@@ -194,3 +194,25 @@ batch_outputs = predict_batches(deployed, inputs, batch_size=128)
 \`\`\`
 
 Prediction uses bounded deterministic batches, RID \`no_grad\`, evaluation mode, and restores each module's prior train/eval flag. Outputs are returned as a tuple of batch tensors; callers retain control over output assembly and serving transport. The model artifact contains architecture, weights, compatibility fingerprint, and metadata only—no optimizer, scheduler, sampler, callbacks, or training progress. These deployment APIs remain experimental and do not imply a stable cross-version serving ABI.
+
+
+### Native inference serving runtime (Phase 30)
+
+The experimental `rid_v3.serving` module adds a transport-neutral in-process serving engine. `ModelRegistry` stores immutable versioned snapshots, supports explicit version pinning, and atomically changes the active version for new requests. Requests already submitted retain the exact model snapshot selected at submission time.
+
+`InferenceServer` provides a bounded non-blocking request queue, configurable worker count, static or dynamic micro-batching, per-model execution locks, request deadlines, cancellation before execution, input/output tensor schemas, finite-value checks, and per-request fallback when a batched forward fails. Each request supplies one sample tensor and receives one output sample tensor.
+
+```python
+from rid_v3.serving import InferenceServer, ModelRegistry, TensorSchema
+
+registry = ModelRegistry()
+registry.register_bundle("classifier", inference_bundle, engine,
+                         TensorSchema((32,), output_shape=(4,)))
+with InferenceServer(registry, max_queue_size=256, max_batch_size=16,
+                     batching="dynamic", workers=2) as server:
+    prediction = server.predict("classifier", sample, timeout_ms=1000)
+```
+
+Timeouts/cancellation are cooperative: requests cancelled or expired before execution are skipped. Python cannot safely interrupt an already-running native tensor operation; a caller timeout does not terminate a kernel already in progress. Queue overload fails immediately with `ServingError`. A hot swap affects new submissions only; version-pinned and already queued requests continue on their original snapshot. The module provides no network listener, authentication, or external transport.
+
+The serving API remains experimental. Static batching waits up to a bounded flush interval for the target batch; dynamic batching coalesces arrivals during the configured batch window. Both may dispatch a partial batch at the end of that interval to preserve bounded latency.
