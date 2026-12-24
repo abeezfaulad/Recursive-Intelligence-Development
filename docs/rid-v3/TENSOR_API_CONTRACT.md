@@ -325,11 +325,14 @@ The research package includes CPU reference modules in `rid_v3.transformer`:
 - `TransformerEncoderLayer`: post-normalized attention and feed-forward block.
 - `TransformerEncoder`: deterministic stack of encoder layers.
 
-These modules use RID-owned Tensor operations and trainable Parameters. The
-current implementation does not include causal/padding attention masks,
-dropout, positional encoding, fused attention kernels, distributed training,
-or accelerator execution. It is a functional research baseline, not a
-production transformer runtime.
+These modules use RID-owned Tensor operations and trainable Parameters. The CPU
+reference implementation includes boolean and causal attention masking, seeded
+dropout, and positional encoding, but does not include fused attention kernels,
+distributed training, or accelerator execution. Graph-preserving JVP is
+composition-based for the documented smooth and piecewise-smooth paths; ReLU
+is nondifferentiable at zero, and masked attention treats its boolean mask as a
+fixed, non-differentiable selection. This is a functional research baseline,
+not a production transformer runtime.
 
 ## 9. Serialization
 
