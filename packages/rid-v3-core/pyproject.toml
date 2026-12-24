@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "rid-v3-core"
 version = "0.1.0"
-description = "Research-stage RID v3 native CPU tensor and first-order autodiff core"
+description = "Research-stage RID v3 native CPU tensor, autodiff, and transformer core"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { file = "LICENSE" }
