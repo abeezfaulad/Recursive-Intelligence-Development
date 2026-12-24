@@ -186,6 +186,7 @@ class InferenceServer:
         self.batch_window = float(batch_window_ms) / 1000.0
         self._queue: queue.Queue = queue.Queue(maxsize=max_queue_size)
         self._closed = threading.Event()
+        self._lifecycle_lock = threading.Lock()
         self._counter_lock = threading.Lock()
         self._counter = 0
         self._threads = [
@@ -202,24 +203,27 @@ class InferenceServer:
 
     def submit(self, model_name: str, inputs: Tensor, *, version: str | None = None,
                timeout_ms: float | None = None) -> Future:
-        if self._closed.is_set():
-            raise ServerClosedError("inference server is closed")
-        if timeout_ms is not None and (
-            not isinstance(timeout_ms, (int, float)) or not math.isfinite(timeout_ms)
-            or timeout_ms <= 0
-        ):
-            raise ValueError("timeout_ms must be a positive finite number")
-        snapshot = self.registry.resolve(model_name, version)
-        self._validate_input(snapshot, inputs)
-        now = time.monotonic()
-        deadline = None if timeout_ms is None else now + float(timeout_ms) / 1000.0
-        context = RequestContext(self._next_id(), model_name, snapshot.metadata.version, now, deadline)
-        future = Future()
-        try:
-            self._queue.put_nowait(_Request(context, snapshot, inputs, future))
-        except queue.Full as exc:
-            raise ServingError("inference request queue is full") from exc
-        return future
+        # Serialize admission with close(): no accepted request can be stranded
+        # behind workers that have already observed the shutdown state.
+        with self._lifecycle_lock:
+            if self._closed.is_set():
+                raise ServerClosedError("inference server is closed")
+            if timeout_ms is not None and (
+                not isinstance(timeout_ms, (int, float)) or not math.isfinite(timeout_ms)
+                or timeout_ms <= 0
+            ):
+                raise ValueError("timeout_ms must be a positive finite number")
+            snapshot = self.registry.resolve(model_name, version)
+            self._validate_input(snapshot, inputs)
+            now = time.monotonic()
+            deadline = None if timeout_ms is None else now + float(timeout_ms) / 1000.0
+            context = RequestContext(self._next_id(), model_name, snapshot.metadata.version, now, deadline)
+            future = Future()
+            try:
+                self._queue.put_nowait(_Request(context, snapshot, inputs, future))
+            except queue.Full as exc:
+                raise ServingError("inference request queue is full") from exc
+            return future
 
     def predict(self, model_name: str, inputs: Tensor, *, version: str | None = None,
                 timeout_ms: float | None = None) -> Tensor:
@@ -382,14 +386,16 @@ class InferenceServer:
             self._execute(self._take_batch(first, pending))
 
     def close(self, *, wait: bool = True) -> None:
-        if self._closed.is_set():
-            return
-        self._closed.set()
-        for _ in self._threads:
-            try:
-                self._queue.put_nowait(None)
-            except queue.Full:
-                pass
+        with self._lifecycle_lock:
+            if self._closed.is_set():
+                return
+            self._closed.set()
+            for _ in self._threads:
+                try:
+                    self._queue.put_nowait(None)
+                except queue.Full:
+                    # Workers drain accepted requests before exiting on closed+empty.
+                    pass
         if wait:
             for thread in self._threads:
                 thread.join()
