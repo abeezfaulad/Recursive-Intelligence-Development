@@ -117,7 +117,7 @@ def test_attention_parameter_jvp_with_fixed_attention_and_padding_masks():
     )
     output = call(inputs)
     directional = jvp(
-        output, parameters, tangents, create_graph=True,
+        output, tuple(p.tensor for p in parameters), tangents, create_graph=True,
     )
     numerical = _parameter_finite_difference(module, inputs, parameters, tangents, forward=call)
     assert directional.to_flat_list() == pytest.approx(numerical, rel=5e-5, abs=5e-7)
