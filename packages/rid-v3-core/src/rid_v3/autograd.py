@@ -138,6 +138,7 @@ class _Node:
     vjp: VJP
     jvp: JVP | None = None
     differentiable_vjp: Callable[[Tensor], tuple[Tensor | None, ...]] | None = None
+    differentiable_jvp: Callable[[tuple[Tensor | None, ...]], Tensor] | None = None
 
 
 # The registry lock is shared with each weak-key removal callback, not just
@@ -175,8 +176,9 @@ def record_operation(
     jvp: JVP | None = None,
     *,
     differentiable_vjp: Callable[[Tensor], tuple[Tensor | None, ...]] | None = None,
+    differentiable_jvp: Callable[[tuple[Tensor | None, ...]], Tensor] | None = None,
 ) -> None:
-    """Attach local reverse/forward rules and an optional Tensor-valued VJP."""
+    """Attach packed rules and optional graph-preserving reverse/forward rules."""
     if not isinstance(output, Tensor):
         raise TypeError("autograd output must be a Tensor")
     if not isinstance(parents, tuple):
@@ -189,6 +191,8 @@ def record_operation(
         raise TypeError("autograd JVP rule must be callable or None")
     if differentiable_vjp is not None and not callable(differentiable_vjp):
         raise TypeError("differentiable VJP rule must be callable or None")
+    if differentiable_jvp is not None and not callable(differentiable_jvp):
+        raise TypeError("differentiable JVP rule must be callable or None")
     if not output.requires_grad:
         return
     if not is_grad_enabled():
@@ -200,7 +204,7 @@ def record_operation(
         with _REGISTRY_LOCK:
             if any(parent in _FREED for parent in parents):
                 raise RuntimeError("cannot extend a graph whose backward state was freed")
-            _NODES[output] = _Node(tuple(parents), vjp, jvp, differentiable_vjp)
+            _NODES[output] = _Node(tuple(parents), vjp, jvp, differentiable_vjp, differentiable_jvp)
 
 
 def gradient(tensor: Tensor) -> Tensor | None:
@@ -424,6 +428,8 @@ def jvp(
     output: Tensor,
     primals: tuple[Tensor, ...],
     tangents: tuple[Tensor, ...],
+    *,
+    create_graph: bool = False,
 ) -> Tensor:
     """Evaluate a forward-mode Jacobian-vector product over a recorded graph.
 
@@ -438,6 +444,8 @@ def jvp(
         raise TypeError("primals and tangents must be tuples")
     if len(primals) != len(tangents) or not primals:
         raise ValueError("primals and tangents must be non-empty tuples of equal length")
+    if type(create_graph) is not bool:
+        raise TypeError("create_graph must be a boolean")
     if output not in primals and not output.requires_grad:
         raise RuntimeError(
             "JVP requires a recorded operation graph; mark at least one contributing "
@@ -448,10 +456,12 @@ def jvp(
             raise TypeError(f"primal and tangent {index} must be Tensors")
         if primal.shape != tangent.shape or primal.engine is not tangent.engine:
             raise ValueError(f"tangent {index} must match its primal shape and engine")
-        if tangent.requires_grad:
-            raise ValueError("JVP tangents cannot require gradients; higher-order AD is unsupported")
+        if tangent.requires_grad and not create_graph:
+            raise ValueError("JVP tangents may require gradients only when create_graph=True")
         if primal.engine is not output.engine:
             raise ValueError("all primals must belong to the output TensorEngine")
+    if create_graph:
+        return _jvp_graph(output, primals, tangents)
     with _engine_lock(output):
         with _REGISTRY_LOCK:
             if output in _FREED:
@@ -524,6 +534,68 @@ def jvp(
         finally:
             for workspace in tangent_values.values():
                 workspace.release()
+
+
+
+def _jvp_graph(output: Tensor, primals: tuple[Tensor, ...], tangents: tuple[Tensor, ...]) -> Tensor:
+    """Build the JVP as a Tensor graph using explicitly registered Tensor rules."""
+    with _engine_lock(output):
+        with _REGISTRY_LOCK:
+            if output in _FREED:
+                raise RuntimeError("cannot evaluate JVP on a graph whose state was freed")
+        tangent_values: dict[Tensor, Tensor] = {}
+        for primal, tangent in zip(primals, tangents, strict=True):
+            if primal in tangent_values:
+                raise ValueError("duplicate primal tensors are not supported")
+            tangent_values[primal] = tangent
+        order: list[Tensor] = []
+        visited: set[Tensor] = set()
+        stack: list[tuple[Tensor, bool]] = [(output, False)]
+        while stack:
+            current, expanded = stack.pop()
+            if expanded:
+                order.append(current)
+                continue
+            if current in visited:
+                continue
+            visited.add(current)
+            stack.append((current, True))
+            with _REGISTRY_LOCK:
+                node = _NODES.get(current)
+            if node is not None:
+                for parent in reversed(node.parents):
+                    if parent not in visited:
+                        stack.append((parent, False))
+        with _REGISTRY_LOCK:
+            for primal in primals:
+                if primal not in visited:
+                    raise ValueError("every primal must be an ancestor of the JVP output")
+                if _NODES.get(primal) is not None:
+                    raise ValueError("JVP primals must be graph leaves, not intermediate results")
+        for current in order:
+            with _REGISTRY_LOCK:
+                node = _NODES.get(current)
+            if node is None:
+                continue
+            parent_tangents = tuple(tangent_values.get(parent) for parent in node.parents)
+            if not any(value is not None for value in parent_tangents):
+                continue
+            if node.differentiable_jvp is None:
+                raise RuntimeError(
+                    "create_graph=True is unsupported: operation has no differentiable JVP"
+                )
+            result = node.differentiable_jvp(parent_tangents)
+            if not isinstance(result, Tensor):
+                raise RuntimeError("differentiable JVP must return a Tensor")
+            if result.shape != current.shape or result.engine is not current.engine:
+                raise RuntimeError("differentiable JVP returned invalid shape or engine")
+            if result.dtype is not current.dtype:
+                raise RuntimeError("differentiable JVP returned invalid dtype")
+            tangent_values[current] = result
+        final = tangent_values.get(output)
+        if final is None:
+            raise RuntimeError("JVP output has no tangent contribution from the supplied primals")
+        return final
 
 
 def grad(output, inputs, *, create_graph=False, retain_graph=False):
