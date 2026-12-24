@@ -581,8 +581,10 @@ def _jvp_graph(output: Tensor, primals: tuple[Tensor, ...], tangents: tuple[Tens
             if not any(value is not None for value in parent_tangents):
                 continue
             if node.differentiable_jvp is None:
+                operation = getattr(node.vjp, "__qualname__", type(node.vjp).__name__)
                 raise RuntimeError(
-                    "create_graph=True is unsupported: operation has no differentiable JVP"
+                    "create_graph=True is unsupported: operation has no differentiable JVP "
+                    f"(recorded VJP: {operation})"
                 )
             result = node.differentiable_jvp(parent_tangents)
             if not isinstance(result, Tensor):
