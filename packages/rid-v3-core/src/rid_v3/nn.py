@@ -7,11 +7,9 @@ from __future__ import annotations
 
 import math
 import random
-from typing import Iterable
-
 from .autograd import record_operation
-from .memory import AllocationCategory
-from .ops import add, matmul, mean, multiply, subtract, transpose
+from .linalg import matmul as batched_matmul
+from .ops import add, mean, multiply, subtract, transpose
 from .tensor import Tensor, TensorEngine, _Float64Workspace
 
 
@@ -146,7 +144,7 @@ class Linear(Module):
             raise ValueError("Linear input and parameters must share a TensorEngine")
         if inputs.rank < 1 or inputs.shape[-1] != self.weight.tensor.shape[1]:
             raise ValueError("Linear input's final dimension must equal in_features")
-        result = matmul(inputs, transpose(self.weight.tensor))
+        result = batched_matmul(inputs, transpose(self.weight.tensor))
         return add(result, self.bias.tensor) if self.bias is not None else result
 
 
@@ -155,6 +153,9 @@ def _activation(tensor: Tensor, name: str) -> Tensor:
         raise TypeError(f"{name} input must be a Tensor")
     if tensor.engine is None:
         raise ValueError(f"{name} requires a TensorEngine-owned tensor")
+    from .dtype import DType
+    if tensor.dtype not in (DType.FLOAT32, DType.FLOAT64):
+        raise TypeError(f"{name} requires a floating-point tensor")
     if name == "relu":
         values = [max(0.0, float(tensor._read_flat(i))) for i in range(tensor.numel)]
         derivative = lambda x: 1.0 if x > 0.0 else 0.0
