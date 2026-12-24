@@ -105,7 +105,7 @@ def test_dot_and_rank_two_matmul_graph_jvp_and_mixed_modes():
     f2 = exp(multiply(x2, x2))
     j2 = _graph_jvp(f2, x2, t2)
     assert grad(j2, x2, create_graph=True).item() == pytest.approx(
-        2.0 * math.exp(0.25**2) * (1 + 2 * 0.25**2), rel=1e-8
+        2.0 * math.exp(0.25**2) * (2 + 4 * 0.25**2), rel=1e-8
     )
     assert grad(j2, t2, create_graph=True).item() == pytest.approx(
         2 * 0.25 * math.exp(0.25**2), rel=1e-8
