@@ -6,8 +6,8 @@ from rid_v3 import DType, TensorEngine, add, batched_matmul, multiply, permute, 
 from rid_v3.autograd import grad, jvp
 from rid_v3.nn import ReLU, Tanh
 from rid_v3.transformer import (
-    Embedding, LayerNorm, MultiHeadSelfAttention, Softmax,
-    TransformerEncoderLayer,
+    Embedding, LayerNorm, LogSoftmax, MultiHeadSelfAttention, Softmax,
+    TransformerEncoder, TransformerEncoderLayer,
 )
 
 
@@ -162,6 +162,27 @@ def test_attention_intermediate_graph_jvps_remain_finite():
     dprojected = jvp(projected, (x,), (tangent,), create_graph=True)
     assert all(math.isfinite(value) for value in dprojected.to_flat_list())
 
+
+def test_log_softmax_graph_jvp_is_stable_analytical_and_finite_difference():
+    engine = _engine()
+    module = LogSoftmax()
+    values = [1000.2, 999.6, 1001.1]
+    tangent_values = [0.7, -0.2, 0.5]
+    x = _tensor(engine, values, (3,))
+    tangent = _tensor(engine, tangent_values, (3,))
+    output = module(x)
+    directional = jvp(output, (x,), (tangent,), create_graph=True)
+    probabilities = Softmax()(x).to_flat_list()
+    weighted_tangent = math.fsum(
+        p * v for p, v in zip(probabilities, tangent_values, strict=True)
+    )
+    expected = [v - weighted_tangent for v in tangent_values]
+    assert all(math.isfinite(value) for value in output.to_flat_list())
+    assert directional.to_flat_list() == pytest.approx(expected, rel=1e-9)
+    numerical = _finite_difference(module, engine, values, tangent_values, (3,))
+    assert directional.to_flat_list() == pytest.approx(numerical, rel=1e-6, abs=1e-8)
+
+
 def test_attention_graph_jvp_masked_and_unmasked_paths_match_finite_difference():
     engine = _engine()
     module = MultiHeadSelfAttention(2, 1, engine=engine, seed=31, dropout=0.0)
@@ -200,3 +221,20 @@ def test_transformer_encoder_layer_graph_jvp_and_reverse_mode():
     assert all(math.isfinite(value) for value in reverse.to_flat_list())
     mixed = jvp(reverse, (x,), (tangent,), create_graph=True)
     assert all(math.isfinite(value) for value in mixed.to_flat_list())
+
+def test_transformer_encoder_stack_graph_jvp_and_finite_difference():
+    engine = _engine()
+    encoder = TransformerEncoder(
+        2, 2, 1, engine=engine, seed=59, feedforward_dim=3, dropout=0.0,
+    )
+    encoder.eval()
+    values = [0.2, -0.1, 0.4, 0.7]
+    tangent_values = [0.3, 0.2, -0.4, 0.1]
+    x = _tensor(engine, values, (1, 2, 2))
+    tangent = _tensor(engine, tangent_values, (1, 2, 2))
+    output = encoder(x)
+    directional = jvp(output, (x,), (tangent,), create_graph=True)
+    numerical = _finite_difference(encoder, engine, values, tangent_values, (1, 2, 2))
+    assert directional.to_flat_list() == pytest.approx(numerical, rel=1e-4, abs=1e-6)
+    reverse = grad(sum(output), x, create_graph=True)
+    assert all(math.isfinite(value) for value in reverse.to_flat_list())
