@@ -610,4 +610,57 @@ def grad(output, inputs, *, create_graph=False, retain_graph=False):
         result = tuple(gradients.get(item) for item in requested)
         if any(item is None for item in result):
             raise RuntimeError("one or more grad inputs are unused by output")
-        return result[0] if single else result
+
+        def has_path(root: Tensor, target: Tensor) -> bool:
+            pending = [root]
+            seen: set[Tensor] = set()
+            while pending:
+                current = pending.pop()
+                if current is target:
+                    return True
+                if current in seen:
+                    continue
+                seen.add(current)
+                with _REGISTRY_LOCK:
+                    node = _NODES.get(current)
+                if node is not None:
+                    pending.extend(node.parents)
+            return False
+
+        def attach_zero_dependency(value: Tensor, parent: Tensor) -> Tensor:
+            wrapped = Tensor.from_flat(
+                value.to_flat_list(), value.shape, requires_grad=True,
+                engine=value.engine, dtype=value.dtype,
+            )
+
+            def zero_vjp(upstream):
+                first = upstream.copy() if value.requires_grad else None
+                second = _Float64Workspace.zeros(parent.engine, parent.numel)
+                return (first, second)
+
+            def zero_jvp(tangents):
+                tangent = tangents[0]
+                return (
+                    _Float64Workspace.zeros(wrapped.engine, wrapped.numel)
+                    if tangent is None else tangent.copy()
+                )
+
+            def zero_differentiable_vjp(upstream):
+                zero = Tensor.from_flat(
+                    [0.0] * parent.numel, parent.shape,
+                    engine=parent.engine, dtype=parent.dtype,
+                )
+                return (upstream if value.requires_grad else None, zero)
+
+            record_operation(
+                wrapped, (value, parent), zero_vjp, zero_jvp,
+                differentiable_vjp=zero_differentiable_vjp,
+            )
+            return wrapped
+
+        differentiable_results = tuple(
+            value if value.requires_grad and has_path(value, parent)
+            else attach_zero_dependency(value, parent)
+            for value, parent in zip(result, requested, strict=True)
+        )
+        return differentiable_results[0] if single else differentiable_results
