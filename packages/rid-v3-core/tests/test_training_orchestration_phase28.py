@@ -117,7 +117,7 @@ def test_early_stop_and_best_checkpoint_restore_weights_only():
     assert [p.tensor.to_flat_list() for p in model.parameters()] == [
         record["values"] for record in best_records
     ]
-    assert optimizer._step == 4  # restoring best weights did not rewind optimizer
+    assert optimizer._step == 6  # two epochs × three batches; restore did not rewind optimizer
 
 
 def test_epoch_boundary_resume_matches_uninterrupted_training():
