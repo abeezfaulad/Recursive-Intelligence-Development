@@ -502,3 +502,91 @@ def jvp(
         finally:
             for workspace in tangent_values.values():
                 workspace.release()
+
+
+def grad(output, inputs, *, create_graph=False, retain_graph=False):
+    """Return a scalar output's gradient with respect to one or more tensors.
+
+    Graph-building mode is deliberately fail-closed: every traversed node must
+    provide a Tensor-valued differentiable VJP rule. The primal graph is kept
+    alive so returned gradients can be differentiated again.
+    """
+    if not isinstance(output, Tensor):
+        raise TypeError("output must be a Tensor")
+    single = isinstance(inputs, Tensor)
+    requested = (inputs,) if single else inputs
+    if not isinstance(requested, tuple) or not requested:
+        raise TypeError("inputs must be a Tensor or non-empty tuple of Tensors")
+    if any(not isinstance(item, Tensor) for item in requested):
+        raise TypeError("every input must be a Tensor")
+    if len({id(item) for item in requested}) != len(requested):
+        raise ValueError("grad inputs must be unique")
+    if any(item.engine is not output.engine for item in requested):
+        raise ValueError("grad inputs must share the output TensorEngine")
+    if output.rank != 0:
+        raise ValueError("grad currently requires a scalar output")
+    if type(create_graph) is not bool or type(retain_graph) is not bool:
+        raise TypeError("create_graph and retain_graph must be booleans")
+    if not output.requires_grad:
+        raise RuntimeError("grad output must require gradients")
+    if not create_graph:
+        backward(output, retain_graph=retain_graph)
+        result = tuple(gradient(item) for item in requested)
+        return result[0] if single else result
+
+    from rid_v3.ops import add
+    with _engine_lock(output):
+        with _REGISTRY_LOCK:
+            if output in _FREED:
+                raise RuntimeError("cannot differentiate a graph whose state was freed")
+        gradients = {output: Tensor.from_flat([1.0], (), engine=output.engine)}
+        order = []
+        visited = set()
+        stack = [(output, False)]
+        while stack:
+            current, expanded = stack.pop()
+            if expanded:
+                order.append(current)
+                continue
+            if current in visited:
+                continue
+            visited.add(current)
+            stack.append((current, True))
+            with _REGISTRY_LOCK:
+                node = _NODES.get(current)
+            if node is not None:
+                for parent in reversed(node.parents):
+                    if parent not in visited:
+                        stack.append((parent, False))
+        for current in reversed(order):
+            upstream = gradients.get(current)
+            if upstream is None:
+                continue
+            with _REGISTRY_LOCK:
+                node = _NODES.get(current)
+            if node is None:
+                continue
+            if node.differentiable_vjp is None:
+                if any(parent.requires_grad for parent in node.parents):
+                    raise RuntimeError(
+                        "create_graph=True is unsupported: operation has no differentiable VJP"
+                    )
+                continue
+            contributions = node.differentiable_vjp(upstream)
+            if not isinstance(contributions, tuple) or len(contributions) != len(node.parents):
+                raise RuntimeError("differentiable VJP returned an invalid parent tuple")
+            for parent, contribution in zip(node.parents, contributions, strict=True):
+                if not parent.requires_grad:
+                    if contribution is not None:
+                        raise RuntimeError("differentiable VJP returned a value for a non-grad parent")
+                    continue
+                if not isinstance(contribution, Tensor):
+                    raise RuntimeError("differentiable VJP must return a Tensor for each grad parent")
+                if contribution.shape != parent.shape or contribution.engine is not parent.engine:
+                    raise RuntimeError("differentiable VJP returned invalid shape or engine")
+                previous = gradients.get(parent)
+                gradients[parent] = contribution if previous is None else add(previous, contribution)
+        result = tuple(gradients.get(item) for item in requested)
+        if any(item is None for item in result):
+            raise RuntimeError("one or more grad inputs are unused by output")
+        return result[0] if single else result
