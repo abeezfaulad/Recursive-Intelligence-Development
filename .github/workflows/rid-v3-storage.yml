@@ -93,6 +93,9 @@ jobs:
       - name: Benchmark native training system
         run: python -m benchmarks.rid_v3.benchmark_training_system > rid-v3-training-system-results.json
 
+      - name: Benchmark native training orchestration
+        run: python -m benchmarks.rid_v3.benchmark_training_orchestration > rid-v3-training-orchestration-results.json
+
       - name: Print native training benchmark results for audit log
         run: cat rid-v3-training-system-results.json
 
@@ -157,5 +160,13 @@ jobs:
         with:
           name: rid-v3-training-system-results
           path: rid-v3-training-system-results.json
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload native training orchestration results
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: rid-v3-training-orchestration-results
+          path: rid-v3-training-orchestration-results.json
           if-no-files-found: error
           retention-days: 30
