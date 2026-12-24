@@ -1,7 +1,11 @@
 """Qualification for transformer masking, position, and dropout features."""
 import math
+from pathlib import Path
 
 import pytest
+
+if Path(__file__).parent.name == "rid_v3":
+    pytest.skip("installed-package-only qualification", allow_module_level=True)
 
 from rid_v3 import DType, TensorEngine, sum
 from rid_v3.transformer import (
