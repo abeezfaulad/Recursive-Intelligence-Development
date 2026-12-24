@@ -159,5 +159,5 @@ def test_repeated_eager_steps_release_graphs_and_keep_memory_bounded():
         del loss
         gc.collect()
     snapshot = engine.memory_snapshot()
-    assert snapshot["used_bytes"] < 8 * 1024 * 1024
+    assert snapshot["total"] < 8 * 1024 * 1024
     assert math.isfinite(parameter.tensor.to_flat_list()[0])
