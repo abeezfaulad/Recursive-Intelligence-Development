@@ -279,8 +279,9 @@ def enable_native_backend(*, select: bool = True) -> str:
         raise RuntimeError(
             "the optional RID native CPU extension is not available in this build"
         ) from exc
-    if "native" not in _BACKENDS:
-        register_backend("native", NativeCPUBackend(_native_cpu))
+    with _BACKEND_LOCK:
+        if "native" not in _BACKENDS:
+            register_backend("native", NativeCPUBackend(_native_cpu))
     if select:
         return select_backend("native")
     return _ACTIVE_CPU_BACKEND.get()
