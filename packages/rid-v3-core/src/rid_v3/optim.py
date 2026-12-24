@@ -16,6 +16,14 @@ class Optimizer:
         if len(engines) != 1:
             raise ValueError("all optimizer parameters must share one TensorEngine")
         self.parameters = values
+        self._update_mode = None
+
+    def _require_update_mode(self, mode: str) -> None:
+        if self._update_mode not in (None, mode):
+            raise RuntimeError("cannot mix eager and graph-preserving optimizer steps; create a new optimizer")
+
+    def _mark_update_mode(self, mode: str) -> None:
+        self._update_mode = mode
 
     def zero_grad(self) -> None:
         for parameter in self.parameters:
@@ -72,6 +80,7 @@ class SGD(Optimizer):
     def differentiable_step(self, loss: Tensor) -> tuple[Tensor, ...]:
         """Apply one graph-preserving SGD update from a scalar loss."""
         from .ops import multiply, subtract
+        self._require_update_mode("differentiable")
         gradients = self._graph_gradients(loss)
         candidates = []
         for parameter, gradient in zip(self.parameters, gradients, strict=True):
@@ -80,9 +89,12 @@ class SGD(Optimizer):
                 [self.learning_rate], (), engine=current.engine, dtype=current.dtype,
             )
             candidates.append(subtract(current, multiply(gradient, rate)))
-        return self._publish_graph_candidates(self.parameters, candidates)
+        published = self._publish_graph_candidates(self.parameters, candidates)
+        self._mark_update_mode("differentiable")
+        return published
 
     def step(self) -> None:
+        self._require_update_mode("eager")
         candidates: list[tuple[Parameter, Tensor, Tensor]] = []
         for parameter in self.parameters:
             current = parameter.tensor
@@ -110,6 +122,7 @@ class SGD(Optimizer):
         for parameter, candidate, gradient in candidates:
             parameter._tensor = candidate
             parameter._grad = gradient
+        self._mark_update_mode("eager")
 
 
 class Adam(Optimizer):
@@ -153,6 +166,7 @@ class Adam(Optimizer):
     def differentiable_step(self, loss: Tensor) -> tuple[Tensor, ...]:
         """Apply graph-preserving Adam, including differentiable moment state."""
         from .ops import add, divide, multiply, sqrt, subtract
+        self._require_update_mode("differentiable")
         gradients = self._graph_gradients(loss)
         next_step = self._step + 1
         next_first = dict(getattr(self, "_graph_first_moment", {}))
@@ -193,9 +207,22 @@ class Adam(Optimizer):
         self._graph_first_moment = next_first
         self._graph_second_moment = next_second
         self._step = next_step
+        self._mark_update_mode("differentiable")
         return published
 
+    def detach_graph(self) -> None:
+        super().detach_graph()
+        self._graph_first_moment = {
+            key: Tensor.from_flat(value.to_flat_list(), value.shape, engine=value.engine, dtype=value.dtype)
+            for key, value in getattr(self, "_graph_first_moment", {}).items()
+        }
+        self._graph_second_moment = {
+            key: Tensor.from_flat(value.to_flat_list(), value.shape, engine=value.engine, dtype=value.dtype)
+            for key, value in getattr(self, "_graph_second_moment", {}).items()
+        }
+
     def step(self) -> None:
+        self._require_update_mode("eager")
         from math import isfinite, sqrt
 
         next_step = self._step + 1
@@ -244,3 +271,4 @@ class Adam(Optimizer):
         self._first_moment = next_first
         self._second_moment = next_second
         self._step = next_step
+        self._mark_update_mode("eager")
