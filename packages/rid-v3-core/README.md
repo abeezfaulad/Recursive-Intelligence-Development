@@ -29,11 +29,11 @@ The [tensor API contract](../../docs/rid-v3/TENSOR_API_CONTRACT.md) documents th
 - RID-owned CPU tensor storage and typed scalar semantics.
 - Native elementwise operations, reductions, views, indexing, and batched linear algebra.
 - RID-owned reverse-mode autodiff, forward-mode JVP, and an explicit higher-order graph-building VJP subset (including dot products, rank-two and batched matrix products and supported view/indexing transforms).
-- Native `Parameter`, `Module`, deterministic `Linear`, `ReLU`, `Tanh`, `Sequential`, MSE loss, softmax, layer normalization, embedding, multi-head self-attention, and transformer encoder primitives.
+- Native `Parameter`, `Module`, deterministic `Linear`, `ReLU`, `Tanh`, `Sequential`, MSE loss, softmax, layer normalization, embedding, sinusoidal positional encoding, seeded dropout, masked/causal multi-head self-attention, and transformer encoder primitives.
 - Custom VJP/JVP registration with optional differentiable custom VJPs, atomic SGD/Adam updates, and an explicit single-batch training helper.
 - Portable tensor serialization and engine-managed logical memory accounting.
 
-This is a research-stage core, not a complete RID V3 AI runtime or a stable public API. Transformer blocks are native CPU reference implementations without attention masks, fused kernels, distributed execution, or accelerator support. It does not claim higher-order autodiff, Adam, transformer execution, a no-grad inference context, accelerator backends, or production release readiness. Custom derivative rules and activation rules are first-order only.
+This is a research-stage core, not a complete RID V3 AI runtime or a stable public API. Transformer blocks are native CPU reference implementations with boolean attention masks, causal and key-padding masking, sinusoidal positions, and seeded dropout. They do not yet include fused kernels, distributed execution, or accelerator support. Higher-order autodiff, Adam, and no-grad inference are implemented research APIs, not production guarantees. Custom JVP rules remain first-order; custom VJPs may opt into higher-order graph building.
 
 ## Runtime dependency boundary
 
