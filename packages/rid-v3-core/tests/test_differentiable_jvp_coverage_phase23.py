@@ -75,7 +75,7 @@ def test_dot_and_rank_two_matmul_graph_jvp_and_mixed_modes():
     w = _tensor(engine, [2., 3., 4.], (3,))
     dot_y = dot(x, w)
     dot_dy = _graph_jvp(dot_y, x, v)
-    assert dot_dy.item() == pytest.approx(3.0)
+    assert dot_dy.item() == pytest.approx(6.0)
 
     a = _tensor(engine, [1., 2., 3., 4.], (2, 2))
     b = _tensor(engine, [2., 0., 1., 3.], (2, 2))
