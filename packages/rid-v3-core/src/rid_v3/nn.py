@@ -204,6 +204,29 @@ def _activation(tensor: Tensor, name: str) -> Tensor:
         record_operation(
             result, (tensor,), vjp, jvp,
             differentiable_vjp=differentiable_vjp,
+            differentiable_jvp=lambda tangents: (
+                multiply(
+                    Tensor.from_flat(
+                        (1.0 if float(tensor._read_flat(i)) > 0.0 else 0.0
+                         for i in range(tensor.numel)),
+                        tensor.shape, engine=tensor.engine, dtype=tensor.dtype,
+                    ),
+                    Tensor.from_flat(
+                        (0.0 for _ in range(tensor.numel)), tensor.shape,
+                        engine=tensor.engine, dtype=tensor.dtype,
+                    ) if tangents[0] is None else tangents[0],
+                ) if name == "relu" else
+                multiply(
+                    subtract(
+                        Tensor.from_flat([1.0], (), engine=tensor.engine, dtype=tensor.dtype),
+                        multiply(result, result),
+                    ),
+                    Tensor.from_flat(
+                        (0.0 for _ in range(tensor.numel)), tensor.shape,
+                        engine=tensor.engine, dtype=tensor.dtype,
+                    ) if tangents[0] is None else tangents[0],
+                )
+            ),
         )
     return result
 
