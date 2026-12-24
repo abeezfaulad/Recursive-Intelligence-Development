@@ -35,6 +35,25 @@ The [tensor API contract](../../docs/rid-v3/TENSOR_API_CONTRACT.md) documents th
 
 This is a research-stage core, not a complete RID V3 AI runtime or a stable public API. Transformer blocks are native CPU reference implementations with boolean attention masks, causal and key-padding masking, sinusoidal positions, and seeded dropout. They do not yet include fused kernels, distributed execution, or accelerator support. Higher-order autodiff, Adam, and no-grad inference are implemented research APIs, not production guarantees. Custom JVP rules remain first-order; custom VJPs may opt into higher-order graph building.
 
+## CPU kernel backend extension point
+
+The scalar reference backend remains the default and defines deterministic RID
+semantics. Experimental CPU backends can be registered through
+`rid_v3.kernels.register_backend(name, backend)` and selected with
+`use_backend(name)`. Selection is context-local (including nested async/task
+contexts), and the context manager restores the previous backend on exceptions.
+The registry does not import or require NumPy, PyTorch, or another numerical
+runtime. No accelerator or vectorized backend is bundled yet; registering an
+adapter does not imply that one exists.
+
+```python
+from rid_v3.kernels import available_backends, use_backend
+
+print(available_backends())  # ('reference',)
+with use_backend("reference"):
+    ...
+```
+
 ## Runtime dependency boundary
 
 The intended runtime dependency set is empty. The package must use only the Python standard library and must not import RIDPy V2, NumPy, PyTorch, TensorFlow, JAX, SciPy, or other external numerical/autodiff runtimes. Build tooling is isolated from runtime dependencies and pinned in CI.
