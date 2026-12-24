@@ -255,7 +255,7 @@ def _backward_locked(
         if grad_output.shape != output.shape:
             raise ValueError("grad_output shape must match output shape")
         if grad_output.requires_grad:
-            raise ValueError("gradient seeds must be detached; use grad(..., create_graph=True) for graph-building derivatives")
+            raise ValueError("gradient seeds must be detached; use grad(..., create_graph=True) for higher-order graph-building derivatives")
         if grad_output.engine is not output.engine:
             raise ValueError("gradient seed must belong to the output TensorEngine")
         seed = _Float64Workspace.from_values(
