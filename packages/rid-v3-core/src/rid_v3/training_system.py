@@ -134,11 +134,17 @@ class LRScheduler:
 
     def state_dict(self) -> dict:
         return {"type": type(self).__name__, "last_epoch": self.last_epoch,
-                "base_rate": self.base_rate}
+                "base_rate": self.base_rate,
+                "configuration": {key: value for key, value in vars(self).items()
+                                 if key not in ("optimizer", "last_epoch", "base_rate")}}
 
     def load_state_dict(self, state: dict) -> None:
         if state.get("type") != type(self).__name__:
             raise ValueError("scheduler checkpoint type mismatch")
+        expected_configuration = {key: value for key, value in vars(self).items()
+                                  if key not in ("optimizer", "last_epoch", "base_rate")}
+        if state.get("configuration") != expected_configuration:
+            raise ValueError("scheduler checkpoint configuration mismatch")
         epoch, rate = state.get("last_epoch"), state.get("base_rate")
         if type(epoch) is not int or epoch < -1 or not isinstance(rate, (int, float)) or not math.isfinite(rate) or rate <= 0:
             raise ValueError("invalid scheduler checkpoint")
