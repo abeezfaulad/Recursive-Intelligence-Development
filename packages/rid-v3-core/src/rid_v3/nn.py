@@ -16,13 +16,14 @@ from .tensor import Tensor, TensorEngine, _Float64Workspace
 class Parameter:
     """A replaceable leaf tensor whose gradient is accumulated by RID autograd."""
 
-    __slots__ = ("_tensor",)
+    __slots__ = ("_tensor", "_grad")
 
     def __init__(self, tensor: Tensor) -> None:
         if not isinstance(tensor, Tensor):
             raise TypeError("Parameter requires a Tensor")
         if tensor.engine is None:
             raise ValueError("Parameter requires a Tensor owned by a TensorEngine")
+        self._grad = None
         self._tensor = Tensor.from_flat(
             tensor.to_flat_list(), tensor.shape, requires_grad=True,
             engine=tensor.engine, dtype=tensor.dtype,
@@ -34,9 +35,11 @@ class Parameter:
 
     @property
     def grad(self) -> Tensor | None:
-        return self._tensor.grad
+        current = self._tensor.grad
+        return current if current is not None else self._grad
 
     def zero_grad(self) -> None:
+        self._grad = None
         self._tensor.zero_grad()
 
 
