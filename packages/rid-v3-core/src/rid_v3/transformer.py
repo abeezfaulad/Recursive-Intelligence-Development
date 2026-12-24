@@ -7,13 +7,173 @@ execution, or accelerator backend are implied.
 from __future__ import annotations
 
 import math
+import random
+
+from .autograd import record_operation
+from .dtype import DType
 
 from .linalg import matmul as batched_matmul
 from .nn import Linear, Module, Parameter, ReLU
 from .ops import (
-    add, divide, exp, gather, mean, multiply, permute, reshape, sqrt, subtract,
+    add, broadcast_to_view, divide, exp, gather, mean, multiply, permute,
+    reshape, slice_view, sqrt, subtract,
 )
-from .tensor import Tensor, TensorEngine
+from .tensor import Tensor, TensorEngine, _Float64Workspace
+
+
+def _broadcast_mask_values(mask: Tensor, target_shape: tuple[int, ...], name: str):
+    if not isinstance(mask, Tensor) or mask.dtype is not DType.BOOL:
+        raise TypeError(f"{name} must be a BOOL Tensor")
+    if mask.engine is None:
+        raise ValueError(f"{name} must belong to a TensorEngine")
+    if len(mask.shape) > len(target_shape):
+        raise ValueError(f"{name} rank cannot exceed attention score rank")
+    padded = (1,) * (len(target_shape) - mask.rank) + mask.shape
+    for source, target in zip(padded, target_shape, strict=True):
+        if source not in (1, target):
+            raise ValueError(f"{name} shape is not broadcast-compatible with attention scores")
+    result = []
+    for flat in range(math.prod(target_shape)):
+        remainder = flat
+        coordinate = [0] * len(target_shape)
+        for axis in range(len(target_shape) - 1, -1, -1):
+            dimension = target_shape[axis]
+            coordinate[axis] = remainder % dimension if dimension else 0
+            remainder //= dimension if dimension else 1
+        source_coordinate = tuple(
+            0 if source == 1 else item
+            for source, item in zip(padded, coordinate, strict=True)
+        )
+        source_flat = 0
+        for dimension, item in zip(padded, source_coordinate, strict=True):
+            source_flat = source_flat * dimension + item
+        result.append(bool(mask._read_flat(source_flat)))
+    return result
+
+
+def _mask_attention_scores(scores: Tensor, allowed: list[bool]) -> Tensor:
+    if len(allowed) != scores.numel:
+        raise ValueError("attention mask element count does not match score tensor")
+    if not all(allowed):
+        width = scores.shape[-1]
+        for row in range(scores.numel // width):
+            if not any(allowed[row * width:(row + 1) * width]):
+                raise ValueError("attention mask cannot hide every key in a query row")
+        values = [
+            float(scores._read_flat(index)) if allowed[index] else -math.inf
+            for index in range(scores.numel)
+        ]
+        result = Tensor.from_flat(
+            values, scores.shape, requires_grad=scores.requires_grad,
+            engine=scores.engine, dtype=scores.dtype,
+        )
+        derivative_mask = Tensor.from_flat(
+            (1.0 if item else 0.0 for item in allowed),
+            scores.shape, engine=scores.engine, dtype=scores.dtype,
+        )
+        if result.requires_grad:
+            def packed_vjp(upstream):
+                return (_Float64Workspace.from_values(
+                    scores.engine, scores.numel,
+                    (upstream[index] if allowed[index] else 0.0
+                     for index in range(scores.numel)),
+                ),)
+
+            def packed_jvp(tangents):
+                tangent = tangents[0]
+                return _Float64Workspace.from_values(
+                    scores.engine, scores.numel,
+                    (0.0 if tangent is None or not allowed[index]
+                     else tangent[index] for index in range(scores.numel)),
+                )
+
+            record_operation(
+                result, (scores,), packed_vjp, packed_jvp,
+                differentiable_vjp=lambda upstream: (
+                    multiply(upstream, derivative_mask),
+                ),
+            )
+        return result
+    return scores
+
+
+class Dropout(Module):
+    """Seeded inverted dropout; evaluation mode is an identity operation."""
+
+    def __init__(self, probability: float = 0.5, *, seed: int = 0) -> None:
+        super().__init__()
+        if type(probability) not in (int, float) or not math.isfinite(probability):
+            raise ValueError("dropout probability must be finite")
+        if not 0.0 <= probability <= 1.0:
+            raise ValueError("dropout probability must be between zero and one")
+        if type(seed) is not int:
+            raise TypeError("dropout seed must be an integer")
+        self.probability = float(probability)
+        self._generator = random.Random(seed)
+
+    def forward(self, inputs: Tensor) -> Tensor:
+        if not isinstance(inputs, Tensor) or inputs.engine is None:
+            raise TypeError("Dropout requires a TensorEngine-owned Tensor")
+        if not self.training or self.probability == 0.0:
+            return inputs
+        if self.probability == 1.0:
+            scale = [0.0] * inputs.numel
+        else:
+            keep_scale = 1.0 / (1.0 - self.probability)
+            scale = [
+                keep_scale if self._generator.random() >= self.probability else 0.0
+                for _ in range(inputs.numel)
+            ]
+        mask = Tensor.from_flat(
+            scale, inputs.shape, engine=inputs.engine, dtype=inputs.dtype,
+        )
+        return multiply(inputs, mask)
+
+
+class PositionalEncoding(Module):
+    """Deterministic sinusoidal positional encoding for (batch, sequence, features)."""
+
+    def __init__(
+        self, max_length: int, model_dim: int, *, engine: TensorEngine,
+        dtype: DType = DType.FLOAT64,
+    ) -> None:
+        super().__init__()
+        if type(max_length) is not int or max_length <= 0:
+            raise ValueError("max_length must be a positive integer")
+        if type(model_dim) is not int or model_dim <= 0:
+            raise ValueError("model_dim must be a positive integer")
+        if not isinstance(engine, TensorEngine):
+            raise TypeError("engine must be a TensorEngine")
+        selected_dtype = DType(dtype)
+        if selected_dtype not in (DType.FLOAT32, DType.FLOAT64):
+            raise TypeError("positional encoding requires a floating dtype")
+        values = []
+        for position in range(max_length):
+            for feature in range(model_dim):
+                exponent = 2 * (feature // 2) / model_dim
+                angle = position / (10000.0 ** exponent)
+                values.append(math.sin(angle) if feature % 2 == 0 else math.cos(angle))
+        self.encoding = engine.tensor(
+            values, (1, max_length, model_dim), dtype=selected_dtype,
+        )
+        self.max_length = max_length
+        self.model_dim = model_dim
+        self._engine = engine
+
+    def forward(self, inputs: Tensor, *, start_position: int = 0) -> Tensor:
+        if not isinstance(inputs, Tensor) or inputs.rank != 3:
+            raise ValueError("PositionalEncoding expects (batch, sequence, features)")
+        if inputs.engine is not self._engine:
+            raise ValueError("PositionalEncoding input must share its TensorEngine")
+        if inputs.shape[-1] != self.model_dim:
+            raise ValueError("input feature dimension does not match model_dim")
+        if type(start_position) is not int or start_position < 0:
+            raise ValueError("start_position must be a non-negative integer")
+        end = start_position + inputs.shape[1]
+        if end > self.max_length:
+            raise ValueError("sequence exceeds configured max_length")
+        positions = slice_view(self.encoding, (slice(None), slice(start_position, end), slice(None)))
+        return add(inputs, broadcast_to_view(positions, inputs.shape))
 
 
 class Softmax(Module):
@@ -160,11 +320,16 @@ class MultiHeadSelfAttention(Module):
         self.output = Linear(model_dim, model_dim, engine=engine, seed=seed + 3)
         self.softmax = Softmax()
 
-    def forward(self, inputs: Tensor) -> Tensor:
+    def forward(
+        self, inputs: Tensor, *, attention_mask: Tensor | None = None,
+        key_padding_mask: Tensor | None = None, is_causal: bool = False,
+    ) -> Tensor:
         if not isinstance(inputs, Tensor) or inputs.rank != 3:
             raise ValueError("self-attention expects shape (batch, sequence, features)")
         if inputs.shape[-1] != self.model_dim:
             raise ValueError("self-attention input feature dimension is incorrect")
+        if type(is_causal) is not bool:
+            raise TypeError("is_causal must be a boolean")
         batch, sequence, _ = inputs.shape
         def split_heads(value):
             return permute(
@@ -175,6 +340,37 @@ class MultiHeadSelfAttention(Module):
         key = split_heads(self.key(inputs))
         value = split_heads(self.value(inputs))
         scores = batched_matmul(query, permute(key, (0, 1, 3, 2)))
+        allowed = [True] * scores.numel
+        score_shape = scores.shape
+        if attention_mask is not None:
+            if attention_mask.engine is not inputs.engine:
+                raise ValueError("attention_mask must share the input TensorEngine")
+            mask_values = _broadcast_mask_values(
+                attention_mask, score_shape, "attention_mask",
+            )
+            allowed = [left and right for left, right in zip(allowed, mask_values, strict=True)]
+        if key_padding_mask is not None:
+            if key_padding_mask.engine is not inputs.engine:
+                raise ValueError("key_padding_mask must share the input TensorEngine")
+            if key_padding_mask.shape != (batch, sequence):
+                raise ValueError("key_padding_mask must have shape (batch, sequence)")
+            if key_padding_mask.dtype is not DType.BOOL:
+                raise TypeError("key_padding_mask must use BOOL dtype")
+            for batch_index in range(batch):
+                for head_index in range(self.heads):
+                    for query_index in range(sequence):
+                        row = ((batch_index * self.heads + head_index) * sequence + query_index) * sequence
+                        for key_index in range(sequence):
+                            if bool(key_padding_mask._read_flat(batch_index * sequence + key_index)):
+                                allowed[row + key_index] = False
+        if is_causal:
+            for batch_index in range(batch):
+                for head_index in range(self.heads):
+                    for query_index in range(sequence):
+                        row = ((batch_index * self.heads + head_index) * sequence + query_index) * sequence
+                        for key_index in range(query_index + 1, sequence):
+                            allowed[row + key_index] = False
+        scores = _mask_attention_scores(scores, allowed)
         scale = Tensor.from_flat([math.sqrt(self.head_dim)], (), engine=inputs.engine)
         probabilities = self.softmax(divide(scores, scale))
         attended = batched_matmul(probabilities, value)
@@ -240,6 +436,6 @@ class TransformerEncoder(Module):
 
 
 __all__ = (
-    "Softmax", "LayerNorm", "Embedding", "MultiHeadSelfAttention",
+    "Dropout", "PositionalEncoding", "Softmax", "LayerNorm", "Embedding", "MultiHeadSelfAttention",
     "TransformerEncoderLayer", "TransformerEncoder",
 )
