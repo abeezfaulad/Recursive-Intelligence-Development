@@ -29,10 +29,12 @@ def _parameter_tangents(engine, parameters, scale=0.07):
     )
 
 
-def _parameter_finite_difference(module, inputs, parameters, tangents, *, epsilon=1e-6, forward=None):
+def _parameter_finite_difference(module, inputs, parameters, tangents, *, epsilon=1e-6, forward=None, reset_generators=None):
     originals = tuple(parameter.tensor for parameter in parameters)
 
     def evaluate(sign):
+        if reset_generators is not None:
+            reset_generators()
         for parameter, original, tangent in zip(parameters, originals, tangents, strict=True):
             values = [
                 value + sign * epsilon * direction
@@ -188,3 +190,26 @@ def test_repeated_higher_order_encoder_steps_keep_gradients_finite_and_isolated(
         assert all(math.isfinite(value) for value in input_direction.to_flat_list())
         del output, loss, first, second, input_direction
         gc.collect()
+
+
+def test_training_encoder_parameter_jvp_replays_all_dropout_realizations():
+    engine = _engine()
+    module = TransformerEncoder(
+        1, 2, 1, engine=engine, seed=97, feedforward_dim=3, dropout=0.2,
+    ).train()
+    inputs = _tensor(engine, [0.2, -0.1, 0.4, 0.7], (1, 2, 2), requires_grad=False)
+    dropouts = tuple(layer for layer in module.modules() if isinstance(layer, Dropout))
+    states = tuple(layer._generator.getstate() for layer in dropouts)
+
+    def reset_generators():
+        for layer, state in zip(dropouts, states, strict=True):
+            layer._generator.setstate(state)
+
+    parameters = module.parameters()
+    tangents = _parameter_tangents(engine, parameters, scale=0.001)
+    output = module(inputs)
+    directional = jvp(output, tuple(p.tensor for p in parameters), tangents, create_graph=True)
+    numerical = _parameter_finite_difference(
+        module, inputs, parameters, tangents, reset_generators=reset_generators,
+    )
+    assert directional.to_flat_list() == pytest.approx(numerical, rel=4e-4, abs=3e-6)
