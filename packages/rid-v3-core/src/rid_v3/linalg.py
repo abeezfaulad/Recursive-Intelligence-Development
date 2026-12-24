@@ -238,8 +238,56 @@ def matmul(left: Tensor, right: Tensor) -> Tensor:
             workspace.release()
             raise
 
-    record_operation(result, (left, right), vjp, jvp)
+    def differentiable_matmul_vjp(upstream):
+        from .ops import permute, reshape, sum as tensor_sum, unsqueeze
+
+        if lv and rv:
+            expanded = reshape(upstream, (1, 1))
+        elif lv:
+            expanded = unsqueeze(upstream, -2)
+        elif rv:
+            expanded = unsqueeze(upstream, -1)
+        else:
+            expanded = upstream
+
+        def transpose_last_two(value):
+            axes = tuple(range(value.rank - 2)) + (value.rank - 1, value.rank - 2)
+            return permute(value, axes)
+
+        def sum_to_shape(value, target):
+            while value.rank > len(target):
+                value = tensor_sum(value, axis=0)
+            for axis, (actual, wanted) in enumerate(zip(value.shape, target, strict=True)):
+                if wanted == 1 and actual != 1:
+                    value = tensor_sum(value, axis=axis, keepdims=True)
+            if value.shape != target:
+                value = reshape(value, target)
+            return value
+
+        grad_left = None
+        grad_right = None
+        if left.requires_grad:
+            grad_left = batched_product(expanded, transpose_last_two(right))
+            grad_left = sum_to_shape(grad_left, ls)
+            if lv:
+                grad_left = reshape(grad_left, left.shape)
+        if right.requires_grad:
+            grad_right = batched_product(transpose_last_two(left), expanded)
+            grad_right = sum_to_shape(grad_right, rs)
+            if rv:
+                grad_right = reshape(grad_right, right.shape)
+        return grad_left, grad_right
+
+    record_operation(
+        result, (left, right), vjp, jvp,
+        differentiable_vjp=differentiable_matmul_vjp,
+    )
     return result
+
+
+def batched_product(left: Tensor, right: Tensor) -> Tensor:
+    """Internal name avoids shadowing the current linalg.matmul definition."""
+    return matmul(left, right)
 
 
 __all__ = ["matmul"]

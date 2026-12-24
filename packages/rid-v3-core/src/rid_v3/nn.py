@@ -1,7 +1,7 @@
 """Native RID v3 neural-network primitives built only on RID tensors.
 
-This initial layer is deliberately CPU-only and first-order. It does not claim
-higher-order support for custom activation rules.
+These native CPU layers expose graph-building derivatives where their RID
+Tensor formulas support them; accelerator execution remains a separate backend concern.
 """
 from __future__ import annotations
 
@@ -188,7 +188,23 @@ def _activation(tensor: Tensor, name: str) -> Tensor:
                  tangent[i] * derivative(float(tensor._read_flat(i)))
                  for i in range(tensor.numel)),
             )
-        record_operation(result, (tensor,), vjp, jvp)
+
+        def differentiable_vjp(upstream):
+            if name == "relu":
+                mask = Tensor.from_flat(
+                    (1.0 if float(tensor._read_flat(i)) > 0.0 else 0.0
+                     for i in range(tensor.numel)),
+                    tensor.shape, engine=tensor.engine, dtype=tensor.dtype,
+                )
+                return (multiply(upstream, mask),)
+            one = Tensor.from_flat([1.0], (), engine=tensor.engine, dtype=tensor.dtype)
+            local_derivative = subtract(one, multiply(result, result))
+            return (multiply(upstream, local_derivative),)
+
+        record_operation(
+            result, (tensor,), vjp, jvp,
+            differentiable_vjp=differentiable_vjp,
+        )
     return result
 
 

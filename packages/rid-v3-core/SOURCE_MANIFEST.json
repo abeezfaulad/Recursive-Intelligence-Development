@@ -5,7 +5,7 @@
   "import_package": "rid_v3",
   "source_branch": "rid-v3/serialization-empty-shape-fix",
   "source_commit": "6e48341c59421555087b6fe8ec3562415aa0bd0afb98c77d6a3e74b9c3b4f08a",
-  "strategy": "reviewed-copy; only internal namespace prefix rewritten from prototypes.rid_v3 to rid_v3",
+  "strategy": "reviewed-copy; internal namespace rewrite with additive, provenance-checked package extensions",
   "files": [
     {
       "source": "prototypes/rid_v3/__init__.py",
@@ -35,7 +35,7 @@
       "source": "prototypes/rid_v3/linalg.py",
       "destination": "packages/rid-v3-core/src/rid_v3/linalg.py",
       "source_git_blob_sha256": "6bd09ec8766b520df821a5f71a1d64c057e7c874be44cfe819ef9673337daefc",
-      "transformation": "replace all prototypes.rid_v3 import prefixes with rid_v3"
+      "transformation": "namespace rewrite plus additive differentiable batched-matmul VJP; preserve all frozen definitions"
     },
     {
       "source": "prototypes/rid_v3/memory.py",

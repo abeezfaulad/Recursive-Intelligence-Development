@@ -256,8 +256,7 @@ contract.
 Gradients are defined only for float32 and float64 primals. Bool and integer
 tensors cannot be created with `requires_grad=True`. Gradient workspaces and
 published gradient tensors use float64, including when the primal is float32.
-The implemented differentiation is first order; higher-order differentiation
-is unsupported.
+The default packed backward path remains optimized for first-order gradients. Scalar grad(create_graph=True) supports a fail-closed subset: elementwise arithmetic and supported transcendental operations, reductions, dot products, rank-two and batched matrix multiplication, and supported reshape, permutation, slicing, gather, and broadcast transforms. Custom operations are higher-order differentiable only when they explicitly supply a Tensor-composed differentiable_vjp. Dot, unsupported indexing paths, and custom operations without that callback remain unsupported in graph-building mode.
 
 For reverse mode:
 
@@ -283,7 +282,25 @@ not require gradients. The primals must be graph leaves and ancestors of the
 requested output. JVP requires a recorded graph whose state has not been
 freed. Only operations with implemented JVP rules are supported.
 
-## 8. Serialization
+## 8. Native transformer building blocks
+
+The research package includes CPU reference modules in `rid_v3.transformer`:
+
+- `Softmax`: numerically shifted normalization over the final dimension.
+- `LayerNorm`: trainable scale and bias over the final feature dimension.
+- `Embedding`: lookup from integer token-ID tensors.
+- `MultiHeadSelfAttention`: unmasked self-attention for
+  `(batch, sequence, model_dim)` inputs.
+- `TransformerEncoderLayer`: post-normalized attention and feed-forward block.
+- `TransformerEncoder`: deterministic stack of encoder layers.
+
+These modules use RID-owned Tensor operations and trainable Parameters. The
+current implementation does not include causal/padding attention masks,
+dropout, positional encoding, fused attention kernels, distributed training,
+or accelerator execution. It is a functional research baseline, not a
+production transformer runtime.
+
+## 9. Serialization
 
 `serialize_tensor(tensor)` produces a RIDT v2 byte stream.
 `deserialize_tensor(data, *, engine=None)` accepts bytes, bytearray, or a
@@ -296,16 +313,16 @@ or accumulated gradients. The decoder accepts legacy RIDT v1 float64 streams.
 Invalid headers, dtypes, shape/payload lengths, non-canonical bool bytes,
 oversized inputs, and trailing bytes are rejected with serialization errors.
 
-## 9. Deliberately unsupported or not yet stable
+## 10. Deliberately unsupported or not yet stable
 
 - Version `0.1.0` is research-stage only; no stable compatibility guarantee is assigned to this API.
 - CPU only; no GPU device or native SIMD/vectorized backend is claimed.
 - No in-place tensor mutation, operator overloads, advanced indexing, or
   new-axis indexing.
-- No higher-order autodiff.
+- Higher-order graph-building differentiation is a documented subset, not a universal guarantee. In particular, unsupported indexing paths, and custom operations without a differentiable VJP remain first-order-only.
 - `matmul` is rank-two only; generalized vector/batch matmul is exported as
   `batched_matmul` and implemented in `linalg.py`.
 - Timing and memory observations are environment-dependent. The CI benchmark
   is not a substitute for measurements on a target developer machine.
 
-Before calling this a stable public API, RID v3 still needs an approved compatibility and deprecation policy, independent review of the numerical and resource-lifetime contracts, broader API documentation and compatibility tests, and reconciliation with the separately reported local package-bootstrap branch. The package has cross-version CI evidence, but that evidence does not itself establish mathematical correctness or stable compatibility. Update this document alongside every approved API change.
+Before calling this a stable public API, RID v3 still needs an approved compatibility and deprecation policy, broader API documentation and compatibility tests, and reconciliation with the separately reported local package-bootstrap branch. Cross-version CI evidence does not by itself establish mathematical correctness or stable compatibility. Update this document alongside every approved API change.
