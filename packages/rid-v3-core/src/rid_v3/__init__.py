@@ -38,6 +38,8 @@ from .linalg import matmul as batched_matmul
 from rid_v3.autograd import jvp
 from .nn import Linear, MSELoss, Module, Parameter, ReLU, Sequential, Tanh, mse_loss
 from .optim import Optimizer, SGD
+from .custom import custom_op
+from .training import train_step
 from .serialization import (
     SerializationError,
     UnsupportedFormatError,
@@ -62,6 +64,8 @@ __all__ = (
     "mse_loss",
     "Optimizer",
     "SGD",
+    "custom_op",
+    "train_step",
     "add",
     "subtract",
     "multiply",
