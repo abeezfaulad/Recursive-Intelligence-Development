@@ -150,3 +150,26 @@ from rid_v3.training_system import (
 ```
 
 Use `NativeTrainer.train_micro_batches` when `accumulation_steps > 1`; each supplied micro-batch loss is normalized before backward so the accumulated gradient matches the mean micro-batch objective. `train_batch` is the single-batch path. Graph-preserving differentiable optimizer unrolls are intentionally not checkpointed: call `detach_graph()` and use eager optimizer state before saving. Checkpointing is bounded to 64 MiB and restores only into an already-constructed model with an exactly matching parameter layout. No third-party numerical or autodiff runtime is required.
+
+
+### Native fit, evaluation, and resume orchestration (Phase 28)
+
+The experimental `rid_v3.training_orchestration` module adds a validated `ExperimentConfig`, epoch-level `NativeTrainingLoop.fit`, weighted validation metrics and serializable `MetricHistory`, deterministic ordered callback events, patience/min-delta early stopping, and best-model-weight restoration without rewinding the final optimizer or scheduler. `evaluate` temporarily switches every module to evaluation mode, disables graph recording with RID's `no_grad` context, rejects non-finite metrics, and restores every module's prior train/eval flag even if evaluation raises.
+
+Example:
+
+```python
+from rid_v3.training_orchestration import (
+    ExperimentConfig, NativeTrainingLoop, evaluate,
+    save_training_checkpoint, load_training_checkpoint,
+)
+
+loop = NativeTrainingLoop(
+    trainer,
+    ExperimentConfig(epochs=20, monitor="val_loss", patience=4),
+    scheduler=scheduler,
+)
+history = loop.fit(train_loader, validation_loader)
+```
+
+Epoch-boundary resume uses `save_training_checkpoint(loop, train_loader)` and `load_training_checkpoint(payload, loop, train_loader)`. It restores the model, eager optimizer, scheduler, seeded sampler epoch, metric history, early-stopping counters, best-model snapshot, and global progress; the experiment configuration must match exactly. Resume is guaranteed at completed epoch boundaries, not in the middle of a batch/epoch. Callback execution order is registration order for each event; callbacks are synchronous and exceptions stop the fit rather than being silently swallowed. Metric functions must return finite scalar-like values. No third-party numerical/autodiff runtime is required.
