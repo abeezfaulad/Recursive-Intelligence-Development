@@ -284,6 +284,53 @@ def _flat_index(coordinates: tuple[int, ...], shape: tuple[int, ...]) -> int:
     return offset
 
 
+def _scatter_gradient(upstream: Tensor, parent: Tensor, source_flat) -> Tensor:
+    """Scatter a Tensor-valued cotangent and retain its graph for higher derivatives."""
+    values = [0.0] * parent.numel
+    coordinates = tuple(_coordinates(upstream.shape))
+    for index, coordinate in enumerate(coordinates):
+        values[source_flat(coordinate)] += upstream._read_flat(index)
+    result = Tensor.from_flat(
+        values, parent.shape, requires_grad=upstream.requires_grad,
+        engine=parent.engine, dtype=parent.dtype,
+    )
+    if result.requires_grad:
+        def scatter_vjp(cotangent):
+            return (_Float64Workspace.from_values(
+                upstream.engine, upstream.numel,
+                (cotangent[source_flat(coordinate)] for coordinate in coordinates),
+            ),)
+
+        def scatter_jvp(tangents):
+            tangent = tangents[0]
+            return _Float64Workspace.from_values(
+                parent.engine, parent.numel,
+                (0.0 for _ in range(parent.numel)) if tangent is None else
+                _scatter_values(tangent, parent.numel, source_flat, coordinates),
+            )
+
+        def scatter_differentiable_vjp(cotangent):
+            gathered = Tensor.from_flat(
+                (cotangent._read_flat(source_flat(coordinate)) for coordinate in coordinates),
+                upstream.shape, requires_grad=cotangent.requires_grad,
+                engine=upstream.engine, dtype=upstream.dtype,
+            )
+            return (gathered,)
+
+        record_operation(
+            result, (upstream,), scatter_vjp, scatter_jvp,
+            differentiable_vjp=scatter_differentiable_vjp,
+        )
+    return result
+
+
+def _scatter_values(tangent, size, source_flat, coordinates):
+    values = [0.0] * size
+    for index, coordinate in enumerate(coordinates):
+        values[source_flat(coordinate)] += tangent[index]
+    return values
+
+
 def broadcast_to(tensor: Tensor, shape) -> Tensor:
     """Materialize NumPy-style right-aligned broadcasting as independent storage."""
     _require_tensor(tensor, "tensor")
@@ -1045,6 +1092,9 @@ def gather(tensor: Tensor, indices, axis: int = 0) -> Tensor:
                 (0.0 if tangents[0] is None else tangents[0][source_flat(coordinate)]
                  for coordinate in _coordinates(output_shape)),
             ),
+            differentiable_vjp=lambda upstream: (
+                _scatter_gradient(upstream, tensor, source_flat),
+            ),
         )
     return result
 
@@ -1089,6 +1139,7 @@ def permute_view(tensor: Tensor, dims) -> Tensor:
                 ),
             ),
             permute_view_jvp,
+            differentiable_vjp=lambda upstream: (permute_view(upstream, inverse),),
         )
     return result
 
@@ -1225,5 +1276,19 @@ def broadcast_to_view(tensor: Tensor, shape) -> Tensor:
                 )[len(padded) - tensor.rank:], tensor.shape)]
                  for coordinate in _coordinates(output_shape)),
             )
-        record_operation(result, (tensor,), broadcast_view_vjp, broadcast_view_jvp)
+        def broadcast_view_differentiable_vjp(upstream):
+            padded = (1,) * (len(output_shape) - tensor.rank) + tensor.shape
+            def source_flat(coordinate):
+                source_coordinate = tuple(
+                    0 if dimension == 1 else item
+                    for dimension, item in zip(padded, coordinate, strict=True)
+                )
+                return _flat_index(
+                    source_coordinate[len(padded) - tensor.rank:], tensor.shape
+                )
+            return (_scatter_gradient(upstream, tensor, source_flat),)
+        record_operation(
+            result, (tensor,), broadcast_view_vjp, broadcast_view_jvp,
+            differentiable_vjp=broadcast_view_differentiable_vjp,
+        )
     return result
