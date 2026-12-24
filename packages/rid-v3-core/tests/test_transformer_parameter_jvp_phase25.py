@@ -29,7 +29,7 @@ def _parameter_tangents(engine, parameters, scale=0.07):
     )
 
 
-def _parameter_finite_difference(module, inputs, parameters, tangents, *, epsilon=1e-6):
+def _parameter_finite_difference(module, inputs, parameters, tangents, *, epsilon=1e-6, forward=None):
     originals = tuple(parameter.tensor for parameter in parameters)
 
     def evaluate(sign):
@@ -44,7 +44,7 @@ def _parameter_finite_difference(module, inputs, parameters, tangents, *, epsilo
                 original.engine, values, original.shape, requires_grad=True,
                 dtype=original.dtype,
             )
-        return module(inputs).to_flat_list()
+        return (module(inputs) if forward is None else forward(inputs)).to_flat_list()
 
     try:
         plus = evaluate(1.0)
@@ -62,7 +62,7 @@ def test_linear_parameter_jvp_matches_finite_difference_and_mixed_mode():
     parameters = module.parameters()
     tangents = _parameter_tangents(engine, parameters)
     output = module(inputs)
-    directional = jvp(output, parameters=parameters, tangents=tangents, create_graph=True)
+    directional = jvp(output, tuple(p.tensor for p in parameters), tangents, create_graph=True)
     numerical = _parameter_finite_difference(module, inputs, parameters, tangents)
     assert directional.to_flat_list() == pytest.approx(numerical, rel=2e-6, abs=2e-8)
 
@@ -81,7 +81,7 @@ def test_layer_norm_parameter_jvp_covers_scale_and_shift():
     parameters = module.parameters()
     tangents = _parameter_tangents(engine, parameters, scale=0.03)
     output = module(inputs)
-    directional = jvp(output, parameters, tangents, create_graph=True)
+    directional = jvp(output, tuple(p.tensor for p in parameters), tangents, create_graph=True)
     numerical = _parameter_finite_difference(module, inputs, parameters, tangents)
     assert directional.to_flat_list() == pytest.approx(numerical, rel=2e-5, abs=2e-7)
 
@@ -119,7 +119,7 @@ def test_attention_parameter_jvp_with_fixed_attention_and_padding_masks():
     directional = jvp(
         output, parameters, tangents, create_graph=True,
     )
-    numerical = _parameter_finite_difference(call, inputs, parameters, tangents)
+    numerical = _parameter_finite_difference(module, inputs, parameters, tangents, forward=call)
     assert directional.to_flat_list() == pytest.approx(numerical, rel=5e-5, abs=5e-7)
     assert not attention_mask.requires_grad
     assert not padding_mask.requires_grad
