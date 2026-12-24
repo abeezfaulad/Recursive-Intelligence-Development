@@ -28,9 +28,9 @@ The [tensor API contract](../../docs/rid-v3/TENSOR_API_CONTRACT.md) documents th
 
 - RID-owned CPU tensor storage and typed scalar semantics.
 - Native elementwise operations, reductions, views, indexing, and batched linear algebra.
-- RID-owned first-order reverse-mode autodiff and forward-mode JVP support.
+- RID-owned reverse-mode autodiff, forward-mode JVP, and an explicit higher-order graph-building VJP subset (including rank-two matrix products and supported view/indexing transforms).
 - Native `Parameter`, `Module`, deterministic `Linear`, `ReLU`, `Tanh`, `Sequential`, and MSE loss primitives.
-- First-order custom VJP/JVP registration, atomic SGD updates, and an explicit single-batch training helper.
+- Custom VJP/JVP registration with optional differentiable custom VJPs, atomic SGD/Adam updates, and an explicit single-batch training helper.
 - Portable tensor serialization and engine-managed logical memory accounting.
 
 This is a research-stage core, not a complete RID V3 AI runtime or a stable public API. It does not claim higher-order autodiff, Adam, transformer execution, a no-grad inference context, accelerator backends, or production release readiness. Custom derivative rules and activation rules are first-order only.
@@ -73,4 +73,4 @@ from rid_v3.training import train_step
 from rid_v3.custom import custom_op
 ```
 
-The grad function is scalar-output only. Its differentiable VJP subset is explicit and fail-closed; unsupported nodes raise rather than silently claiming higher-order correctness. no_grad is context-local and exception-safe. Custom derivative rules currently provide first-order VJP/JVP only.
+The grad function is scalar-output only. Its differentiable VJP subset is explicit and fail-closed; unsupported nodes raise rather than silently claiming higher-order correctness. The supported subset includes elementwise arithmetic/transcendentals, reductions, rank-two matmul, and supported reshape/permute/slice/gather/broadcast transforms. Custom operations can opt into higher-order differentiation by supplying a Tensor-composed differentiable_vjp; otherwise they remain first-order-only. no_grad is context-local and exception-safe.
