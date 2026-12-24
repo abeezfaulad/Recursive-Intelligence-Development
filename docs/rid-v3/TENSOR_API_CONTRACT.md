@@ -361,3 +361,10 @@ oversized inputs, and trailing bytes are rejected with serialization errors.
   is not a substitute for measurements on a target developer machine.
 
 Before calling this a stable public API, RID v3 still needs an approved compatibility and deprecation policy, broader API documentation and compatibility tests, and reconciliation with the separately reported local package-bootstrap branch. Cross-version CI evidence does not by itself establish mathematical correctness or stable compatibility. Update this document alongside every approved API change.
+
+
+## Trainable parameter-space JVP qualification (Phase 25)
+
+A module's `Parameter.tensor` leaves can be supplied directly as the `primals` tuple to `jvp(..., create_graph=True)`. The directional derivative then propagates through the existing Tensor composition for Linear weight/bias, LayerNorm scale/shift, Embedding table entries, multi-head attention projections, and TransformerEncoder parameters. Parameter-direction tests compare analytic graph JVP against central finite differences, including an end-to-end encoder stack. Mixed-mode coverage includes reverse-over-forward and forward-over-reverse where the traversed operations have explicit graph-building rules.
+
+Training-mode dropout is differentiated conditional on its fixed realized inverted-dropout mask; the stochastic sampling operation is not differentiated. Attention masks and key-padding masks are boolean, fixed selections and receive no gradient. Repeated higher-order encoder steps check finite derivatives and graph isolation after local references are released. These tests do not imply differentiability with respect to token IDs, boolean masks, random draws, or universal support for arbitrary operations.
