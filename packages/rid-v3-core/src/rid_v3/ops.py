@@ -1223,6 +1223,9 @@ def slice_view(tensor: Tensor, key) -> Tensor:
                 (0.0 if tangents[0] is None else tangents[0][source_flat(coordinate)]
                  for coordinate in _coordinates(output_shape)),
             ),
+            differentiable_vjp=lambda upstream: (
+                _scatter_gradient(upstream, tensor, source_flat),
+            ),
         )
     return result
 
