@@ -256,7 +256,7 @@ contract.
 Gradients are defined only for float32 and float64 primals. Bool and integer
 tensors cannot be created with `requires_grad=True`. Gradient workspaces and
 published gradient tensors use float64, including when the primal is float32.
-The default packed backward path remains optimized for first-order gradients. Scalar grad(create_graph=True) supports a fail-closed subset: elementwise arithmetic and supported transcendental operations, reductions, rank-two and batched matrix multiplication, and supported reshape, permutation, slicing, gather, and broadcast transforms. Custom operations are higher-order differentiable only when they explicitly supply a Tensor-composed differentiable_vjp. Dot, unsupported indexing paths, and custom operations without that callback remain unsupported in graph-building mode.
+The default packed backward path remains optimized for first-order gradients. Scalar grad(create_graph=True) supports a fail-closed subset: elementwise arithmetic and supported transcendental operations, reductions, dot products, rank-two and batched matrix multiplication, and supported reshape, permutation, slicing, gather, and broadcast transforms. Custom operations are higher-order differentiable only when they explicitly supply a Tensor-composed differentiable_vjp. Dot, unsupported indexing paths, and custom operations without that callback remain unsupported in graph-building mode.
 
 For reverse mode:
 
@@ -319,7 +319,7 @@ oversized inputs, and trailing bytes are rejected with serialization errors.
 - CPU only; no GPU device or native SIMD/vectorized backend is claimed.
 - No in-place tensor mutation, operator overloads, advanced indexing, or
   new-axis indexing.
-- Higher-order graph-building differentiation is a documented subset, not a universal guarantee. In particular, dot, unsupported indexing paths, and custom operations without a differentiable VJP remain first-order-only.
+- Higher-order graph-building differentiation is a documented subset, not a universal guarantee. In particular, unsupported indexing paths, and custom operations without a differentiable VJP remain first-order-only.
 - `matmul` is rank-two only; generalized vector/batch matmul is exported as
   `batched_matmul` and implemented in `linalg.py`.
 - Timing and memory observations are environment-dependent. The CI benchmark
