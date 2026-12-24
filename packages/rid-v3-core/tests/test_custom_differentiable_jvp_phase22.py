@@ -87,5 +87,6 @@ def test_graph_jvp_requires_boolean_flag_and_graph_leaf_primals():
         jvp(output, (value,), (tangent,), create_graph=1)
 
     intermediate = add(value, value)
+    nested_output = _cube(engine)(intermediate)
     with pytest.raises(ValueError, match="graph leaves"):
-        jvp(output, (intermediate,), (tangent,), create_graph=True)
+        jvp(nested_output, (intermediate,), (tangent,), create_graph=True)
