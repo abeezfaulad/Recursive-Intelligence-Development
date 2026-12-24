@@ -17,7 +17,7 @@
       "source": "prototypes/rid_v3/autograd.py",
       "destination": "packages/rid-v3-core/src/rid_v3/autograd.py",
       "source_git_blob_sha256": "b858bfec5618530e843ea7f3c7d73751bb8ccd31fc17054f3928cf34de3e48cd",
-      "transformation": "namespace rewrite plus additive higher-order VJP extension; preserve all frozen definitions"
+      "transformation": "namespace rewrite plus additive higher-order VJP/JVP extensions; preserve all frozen definitions"
     },
     {
       "source": "prototypes/rid_v3/dtype.py",
