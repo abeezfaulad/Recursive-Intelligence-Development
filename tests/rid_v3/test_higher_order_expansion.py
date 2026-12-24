@@ -1,6 +1,15 @@
 """Installed-wheel qualification for RID v3 capability expansion."""
 import math
 
+import pytest
+
+# The storage-prototype workflow imports this directory as tests.rid_v3,
+# which intentionally shadows the installed rid_v3 package. This module is
+# copied to tests.qualification_tests by the package workflow, where it runs
+# against the clean installed wheel.
+if __package__ == "tests.rid_v3":
+    pytest.skip("installed-package-only qualification", allow_module_level=True)
+
 from rid_v3 import (
     DType, TensorEngine, batched_matmul, broadcast_to, broadcast_to_view,
     dot, gather, matmul, multiply, permute_view, slice_tensor, slice_view, sum,
