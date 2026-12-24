@@ -141,8 +141,8 @@ def test_interrupted_adam_training_resume_matches_uninterrupted():
     load_checkpoint(saved, resumed, resumed_opt)
     for _ in range(3):
         one_step(resumed, resumed_opt)
-    assert [p.tensor.to_flat_list() for p in full.parameters()] == pytest.approx(
-        [p.tensor.to_flat_list() for p in resumed.parameters()])
+    assert [v for p in full.parameters() for v in p.tensor.to_flat_list()] == pytest.approx(
+        [v for p in resumed.parameters() for v in p.tensor.to_flat_list()])
 
 
 def test_microbatch_accumulation_matches_combined_batch_and_clips():
@@ -158,7 +158,6 @@ def test_microbatch_accumulation_matches_combined_batch_and_clips():
     trainer = NativeTrainer(accumulated, opt_b, MSELoss(), accumulation_steps=2)
     trainer.train_micro_batches(((x1, y1), (x2, y2)))
     opt_a.zero_grad()
-    from rid_v3.ops import concatenate
     # Construct the equivalent full batch without relying on external arrays.
     x = e.tensor([1.0, 0.0, 0.0, 1.0, 2.0, 1.0, 1.0, 2.0], (4, 2))
     y = e.tensor([1.0, -1.0, 0.0, 2.0], (4, 1))
