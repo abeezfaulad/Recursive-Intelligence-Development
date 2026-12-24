@@ -29,7 +29,7 @@
       "source": "prototypes/rid_v3/kernels.py",
       "destination": "packages/rid-v3-core/src/rid_v3/kernels.py",
       "source_git_blob_sha256": "32535047b88dfcfcd1f6299a18ea9a13ae0956d1d8bebdd00f8985e939a2937a",
-      "transformation": "replace all prototypes.rid_v3 import prefixes with rid_v3"
+      "transformation": "namespace rewrite plus additive context-local CPU backend registry; preserve all frozen definitions"
     },
     {
       "source": "prototypes/rid_v3/linalg.py",

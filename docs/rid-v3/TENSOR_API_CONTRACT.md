@@ -149,6 +149,29 @@ Use `memory_snapshot()` for observations and use reservations only for
 engine-owned allocation/workspace lifetimes; callers must release any
 manually committed token when its payload is no longer live.
 
+## 3A. CPU kernel backend dispatch
+
+The scalar `rid-cpu-reference` backend is the default and only bundled
+backend. Its contract is deterministic CPU execution over RID tensor dtypes
+and logical strided views. The internal extension interface is available from
+`rid_v3.kernels`:
+
+- `register_backend(name, backend)` registers an implementation of the
+  `KernelBackend` protocol. The backend must report `KernelCapabilities`
+  with `device="cpu"` and implement binary, unary, reduction, contraction,
+  dot, and rank-two matrix multiplication kernels.
+- `select_backend(name)` selects a registered backend in the current
+  execution context and returns the previously selected name.
+- `use_backend(name)` is a context manager for scoped selection. Nested
+  contexts and exception exits restore the prior backend.
+- `available_backends()` returns registered names; `get_backend()` returns
+  the current CPU backend.
+
+The registry is synchronized and selection uses context-local state, so
+independent threads/tasks do not share temporary backend choices. No optional
+numerical runtime is imported by the core. No native SIMD, accelerator, or
+bundled vectorized backend is claimed at this stage.
+
 ## 4. Elementwise and reduction operations
 
 All binary elementwise operations use right-aligned shape broadcasting:
