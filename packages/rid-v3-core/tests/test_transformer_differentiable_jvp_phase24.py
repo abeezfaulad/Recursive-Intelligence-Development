@@ -155,6 +155,12 @@ def test_attention_intermediate_graph_jvps_remain_finite():
     attended = batched_matmul(probabilities, vh)
     dattended = jvp(attended, (x,), (tangent,), create_graph=True)
     assert all(math.isfinite(value) for value in dattended.to_flat_list())
+    merged = reshape(permute(attended, (0, 2, 1, 3)), (1, 3, 2))
+    dmerged = jvp(merged, (x,), (tangent,), create_graph=True)
+    assert all(math.isfinite(value) for value in dmerged.to_flat_list())
+    projected = module.output(merged)
+    dprojected = jvp(projected, (x,), (tangent,), create_graph=True)
+    assert all(math.isfinite(value) for value in dprojected.to_flat_list())
 
 def test_attention_graph_jvp_masked_and_unmasked_paths_match_finite_difference():
     engine = _engine()
