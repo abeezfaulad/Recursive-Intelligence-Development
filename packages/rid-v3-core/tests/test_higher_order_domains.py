@@ -96,3 +96,20 @@ def test_batched_matmul_broadcast_second_derivative():
     second = grad(sum(first), left, create_graph=True)
     assert first.to_flat_list() == [66.0, 88.0, 60.0, 80.0]
     assert second.to_flat_list() == [42.0, 56.0, 42.0, 56.0]
+
+
+def test_materialized_slice_and_broadcast_support_second_derivatives():
+    from rid_v3 import broadcast_to, multiply, slice_tensor, sum
+
+    engine = TensorEngine(2_000_000)
+    sliced_input = engine.tensor([1.0, 2.0, 3.0, 4.0], (2, 2), requires_grad=True)
+    selected = slice_tensor(sliced_input, (0, slice(None)))
+    first_slice = grad(sum(multiply(selected, selected)), sliced_input, create_graph=True)
+    second_slice = grad(sum(first_slice), sliced_input, create_graph=True)
+    assert second_slice.to_flat_list() == [2.0, 2.0, 0.0, 0.0]
+
+    broadcast_input = engine.tensor([2.0, 3.0], (1, 2), requires_grad=True)
+    expanded = broadcast_to(broadcast_input, (3, 2))
+    first_broadcast = grad(sum(multiply(expanded, expanded)), broadcast_input, create_graph=True)
+    second_broadcast = grad(sum(first_broadcast), broadcast_input, create_graph=True)
+    assert second_broadcast.to_flat_list() == [6.0, 6.0]
