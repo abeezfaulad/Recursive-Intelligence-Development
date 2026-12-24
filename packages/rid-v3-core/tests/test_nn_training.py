@@ -33,7 +33,7 @@ def test_native_activations_propagate_first_order_gradients():
     assert x.grad.to_flat_list() == [0.0, 0.0, 1.0]
 
     y = engine.tensor([0.0, 0.5], (2,), requires_grad=True)
-    Tanh()(y).sum().backward()
+    sum(Tanh()(y)).backward()
     assert y.grad is not None
     assert abs(y.grad.to_flat_list()[0] - 1.0) < 1e-12
 
@@ -52,7 +52,7 @@ def test_custom_operation_validates_and_applies_vjp_and_jvp():
 
     x = engine.tensor([2.0], (1,), requires_grad=True)
     result = triple(x)
-    result.sum().backward(retain_graph=True)
+    sum(result).backward(retain_graph=True)
     assert x.grad.to_flat_list() == [3.0]
 
     tangent = engine.tensor([4.0], (1,))
