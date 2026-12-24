@@ -37,13 +37,13 @@ def test_unary_graph_jvp_and_second_derivative(operation, value, tangent, expect
     y = operation(x)
     directional = _graph_jvp(y, x, v)
     assert directional.item() == pytest.approx(expected, rel=1e-10)
-    assert grad(directional, x).item() == pytest.approx(
-        (math.exp(value) if operation is exp else
+    assert grad(directional, x, create_graph=True).item() == pytest.approx(
+        (tangent * math.exp(value) if operation is exp else
          -tangent / value**2 if operation is log else
          -tangent / (4.0 * value**1.5)),
         rel=1e-9,
     )
-    assert grad(directional, v).item() == pytest.approx(
+    assert grad(directional, v, create_graph=True).item() == pytest.approx(
         math.exp(value) if operation is exp else
         1.0 / value if operation is log else
         1.0 / (2.0 * math.sqrt(value)),
@@ -95,8 +95,8 @@ def test_dot_and_rank_two_matmul_graph_jvp_and_mixed_modes():
     first = grad(scalar, z, create_graph=True)
     second_direction = _graph_jvp(first, z, direction)
     assert second_direction.to_flat_list() == pytest.approx([
-        1.5 * math.exp(0.08) * (2 + 4 * 0.2**2),
-        -0.5 * math.exp(0.18) * (2 + 4 * 0.3**2),
+        1.5 * math.exp(0.2**2) * (2 + 4 * 0.2**2),
+        -0.5 * math.exp(0.3**2) * (2 + 4 * 0.3**2),
     ], rel=1e-8)
 
     # Reverse-over-forward: differentiate a graph-building JVP with respect to x.
@@ -104,10 +104,10 @@ def test_dot_and_rank_two_matmul_graph_jvp_and_mixed_modes():
     t2 = _tensor(engine, [2.0], (), grad_enabled=True)
     f2 = exp(multiply(x2, x2))
     j2 = _graph_jvp(f2, x2, t2)
-    assert grad(j2, x2).item() == pytest.approx(
+    assert grad(j2, x2, create_graph=True).item() == pytest.approx(
         2.0 * math.exp(0.25**2) * (1 + 2 * 0.25**2), rel=1e-8
     )
-    assert grad(j2, t2).item() == pytest.approx(
+    assert grad(j2, t2, create_graph=True).item() == pytest.approx(
         2 * 0.25 * math.exp(0.25**2), rel=1e-8
     )
 
