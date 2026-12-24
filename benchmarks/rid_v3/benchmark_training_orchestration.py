@@ -30,8 +30,16 @@ def main():
     validation = DataLoader(dataset, 48, shuffle=False)
     model = Linear(features, outputs, engine=engine, seed=28)
     trainer = NativeTrainer(model, Adam(model.parameters(), 0.01), MSELoss())
+    epoch_durations = []
+    epoch_start = [0.0]
+    def timing_hook(event, run, epoch, logs):
+        if event == "on_epoch_begin":
+            epoch_start[0] = time.perf_counter()
+        elif event == "on_epoch_end":
+            epoch_durations.append(time.perf_counter() - epoch_start[0])
     loop = NativeTrainingLoop(trainer, ExperimentConfig(
-        epochs=5, monitor="val_loss", restore_best_weights=True))
+        epochs=5, monitor="val_loss", restore_best_weights=True),
+        callbacks=(timing_hook,))
     start = time.perf_counter()
     history = loop.fit(train, validation)
     elapsed = time.perf_counter() - start
@@ -45,8 +53,8 @@ def main():
         "final_validation_loss": history.epochs[-1]["val_loss"],
         "best_validation_loss": loop.early_stopping.best,
         "loss_reduced": history.epochs[-1]["val_loss"] < history.epochs[0]["val_loss"],
-        "epoch_seconds": [elapsed / max(1, loop.completed_epochs)] * loop.completed_epochs,
-        "median_epoch_seconds": statistics.median([elapsed / max(1, loop.completed_epochs)]),
+        "epoch_seconds": epoch_durations,
+        "median_epoch_seconds": statistics.median(epoch_durations),
         "total_seconds": elapsed,
         "samples_per_second": (count * loop.completed_epochs / elapsed) if elapsed else 0.0,
         "history_records": len(history.epochs),
