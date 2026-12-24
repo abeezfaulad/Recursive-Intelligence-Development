@@ -37,7 +37,9 @@ def custom_op(
         @wraps(function)
         def wrapped(*inputs, **kwargs):
             if not inputs or any(not isinstance(item, Tensor) for item in inputs):
-                raise TypeError(f"{operation_name} inputs must be Tensors")
+                raise TypeError(f"{operation_name} inputs must be positional Tensors")
+            if any(isinstance(value, Tensor) for value in kwargs.values()):
+                raise TypeError(f"{operation_name} Tensor inputs must be passed positionally")
             engine = inputs[0].engine
             if any(item.engine is not engine for item in inputs):
                 raise ValueError(f"{operation_name} inputs must share one TensorEngine")
@@ -59,28 +61,34 @@ def custom_op(
                             f"{operation_name} VJP must return one Tensor or None per input"
                         )
                     packed = []
-                    for index, (parent, gradient) in enumerate(zip(inputs, gradients, strict=True)):
-                        if not parent.requires_grad:
-                            if gradient is not None:
+                    try:
+                        for index, (parent, gradient) in enumerate(zip(inputs, gradients, strict=True)):
+                            if not parent.requires_grad:
+                                if gradient is not None:
+                                    raise RuntimeError(
+                                        f"{operation_name} VJP returned a gradient for non-grad input {index}"
+                                    )
+                                packed.append(None)
+                                continue
+                            if not isinstance(gradient, Tensor):
                                 raise RuntimeError(
-                                    f"{operation_name} VJP returned a gradient for non-grad input {index}"
+                                    f"{operation_name} VJP must return a Tensor for grad input {index}"
                                 )
-                            packed.append(None)
-                            continue
-                        if not isinstance(gradient, Tensor):
-                            raise RuntimeError(
-                                f"{operation_name} VJP must return a Tensor for grad input {index}"
-                            )
-                        if (gradient.shape != parent.shape or gradient.engine is not engine
-                                or gradient.dtype is not parent.dtype):
-                            raise RuntimeError(
-                                f"{operation_name} VJP gradient {index} has invalid shape or engine"
-                            )
-                        packed.append(_Float64Workspace.from_values(
-                            engine, gradient.numel,
-                            (gradient._read_flat(i) for i in range(gradient.numel)),
-                        ))
-                    return tuple(packed)
+                            if (gradient.shape != parent.shape or gradient.engine is not engine
+                                    or gradient.dtype is not parent.dtype):
+                                raise RuntimeError(
+                                    f"{operation_name} VJP gradient {index} has invalid shape, engine, or dtype"
+                                )
+                            packed.append(_Float64Workspace.from_values(
+                                engine, gradient.numel,
+                                (gradient._read_flat(i) for i in range(gradient.numel)),
+                            ))
+                        return tuple(packed)
+                    except BaseException:
+                        for workspace in packed:
+                            if workspace is not None:
+                                workspace.release()
+                        raise
 
                 def packed_jvp(tangents):
                     if jvp is None:
@@ -98,7 +106,7 @@ def custom_op(
                         raise RuntimeError(f"{operation_name} JVP must return a Tensor")
                     if (result.shape != output.shape or result.engine is not engine
                             or result.dtype is not output.dtype):
-                        raise RuntimeError(f"{operation_name} JVP result has invalid shape or engine")
+                        raise RuntimeError(f"{operation_name} JVP result has invalid shape, engine, or dtype")
                     return _Float64Workspace.from_values(
                         engine, result.numel,
                         (result._read_flat(i) for i in range(result.numel)),
