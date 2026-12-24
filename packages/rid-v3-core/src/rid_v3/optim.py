@@ -24,6 +24,40 @@ class Optimizer:
     def step(self) -> None:
         raise NotImplementedError
 
+    def _graph_gradients(self, loss):
+        """Build graph-preserving gradients for an explicitly unrolled update."""
+        from .autograd import grad
+        if not isinstance(loss, Tensor) or loss.rank != 0:
+            raise ValueError("differentiable optimizer step requires a scalar loss Tensor")
+        if loss.engine is not self.parameters[0].tensor.engine:
+            raise ValueError("loss and optimizer parameters must share one TensorEngine")
+        return grad(
+            loss, tuple(parameter.tensor for parameter in self.parameters),
+            create_graph=True, retain_graph=True,
+        )
+
+    @staticmethod
+    def _publish_graph_candidates(parameters, candidates):
+        """Validate every update before publishing any parameter replacement."""
+        from math import isfinite
+        for candidate in candidates:
+            if any(not isfinite(float(value)) for value in candidate.to_flat_list()):
+                raise FloatingPointError("differentiable optimizer update produced non-finite values")
+        for parameter, candidate in zip(parameters, candidates, strict=True):
+            parameter._tensor = candidate
+            parameter._grad = None
+        return tuple(candidates)
+
+    def detach_graph(self) -> None:
+        """Truncate unrolled differentiation history while preserving parameter values."""
+        for parameter in self.parameters:
+            current = parameter.tensor
+            parameter._tensor = Tensor.from_flat(
+                current.to_flat_list(), current.shape, requires_grad=True,
+                engine=current.engine, dtype=current.dtype,
+            )
+            parameter._grad = None
+
 
 class SGD(Optimizer):
     """Plain SGD; candidate tensors are fully built before any parameter is replaced."""
@@ -34,6 +68,19 @@ class SGD(Optimizer):
         if type(learning_rate) not in (int, float) or not isfinite(learning_rate) or learning_rate <= 0:
             raise ValueError("learning_rate must be a positive finite number")
         self.learning_rate = float(learning_rate)
+
+    def differentiable_step(self, loss: Tensor) -> tuple[Tensor, ...]:
+        """Apply one graph-preserving SGD update from a scalar loss."""
+        from .ops import multiply, subtract
+        gradients = self._graph_gradients(loss)
+        candidates = []
+        for parameter, gradient in zip(self.parameters, gradients, strict=True):
+            current = parameter.tensor
+            rate = Tensor.from_flat(
+                [self.learning_rate], (), engine=current.engine, dtype=current.dtype,
+            )
+            candidates.append(subtract(current, multiply(gradient, rate)))
+        return self._publish_graph_candidates(self.parameters, candidates)
 
     def step(self) -> None:
         candidates: list[tuple[Parameter, Tensor, Tensor]] = []
@@ -102,6 +149,51 @@ class Adam(Optimizer):
     @property
     def step_count(self) -> int:
         return self._step
+
+    def differentiable_step(self, loss: Tensor) -> tuple[Tensor, ...]:
+        """Apply graph-preserving Adam, including differentiable moment state."""
+        from .ops import add, divide, multiply, sqrt, subtract
+        gradients = self._graph_gradients(loss)
+        next_step = self._step + 1
+        next_first = dict(getattr(self, "_graph_first_moment", {}))
+        next_second = dict(getattr(self, "_graph_second_moment", {}))
+        candidates = []
+        for parameter, gradient in zip(self.parameters, gradients, strict=True):
+            current = parameter.tensor
+            key = id(parameter)
+            first = next_first.get(key)
+            second = next_second.get(key)
+            if first is None:
+                first = Tensor.from_flat([0.0] * current.numel, current.shape,
+                                         engine=current.engine, dtype=current.dtype)
+                second = Tensor.from_flat([0.0] * current.numel, current.shape,
+                                          engine=current.engine, dtype=current.dtype)
+            beta1 = Tensor.from_flat([self.beta1], (), engine=current.engine, dtype=current.dtype)
+            beta2 = Tensor.from_flat([self.beta2], (), engine=current.engine, dtype=current.dtype)
+            one_minus_beta1 = Tensor.from_flat([1.0 - self.beta1], (), engine=current.engine, dtype=current.dtype)
+            one_minus_beta2 = Tensor.from_flat([1.0 - self.beta2], (), engine=current.engine, dtype=current.dtype)
+            first = add(multiply(first, beta1), multiply(gradient, one_minus_beta1))
+            second = add(multiply(second, beta2),
+                         multiply(multiply(gradient, gradient), one_minus_beta2))
+            corrected_first = multiply(
+                first, Tensor.from_flat([1.0 / (1.0 - self.beta1 ** next_step)], (),
+                                        engine=current.engine, dtype=current.dtype),
+            )
+            corrected_second = multiply(
+                second, Tensor.from_flat([1.0 / (1.0 - self.beta2 ** next_step)], (),
+                                         engine=current.engine, dtype=current.dtype),
+            )
+            epsilon = Tensor.from_flat([self.epsilon], (), engine=current.engine, dtype=current.dtype)
+            rate = Tensor.from_flat([self.learning_rate], (), engine=current.engine, dtype=current.dtype)
+            update = divide(multiply(corrected_first, rate), add(sqrt(corrected_second), epsilon))
+            candidates.append(subtract(current, update))
+            next_first[key] = first
+            next_second[key] = second
+        published = self._publish_graph_candidates(self.parameters, candidates)
+        self._graph_first_moment = next_first
+        self._graph_second_moment = next_second
+        self._step = next_step
+        return published
 
     def step(self) -> None:
         from math import isfinite, sqrt
