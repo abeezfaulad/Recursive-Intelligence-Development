@@ -401,7 +401,12 @@ def broadcast_to(tensor: Tensor, shape) -> Tensor:
                 (0.0 if tangent is None else tangent[source_index(coordinate)]
                  for coordinate in _coordinates(output_shape)),
             )
-        record_operation(result, (tensor,), broadcast_vjp, broadcast_jvp)
+        record_operation(
+            result, (tensor,), broadcast_vjp, broadcast_jvp,
+            differentiable_vjp=lambda upstream: (
+                _scatter_gradient(upstream, tensor, source_index),
+            ),
+        )
     return result
 
 
@@ -1067,6 +1072,9 @@ def slice_tensor(tensor: Tensor, key) -> Tensor:
                 tensor.engine, _element_count(normalized_output_shape),
                 (0.0 if tangents[0] is None else tangents[0][source_flat(coordinate)]
                  for coordinate in _coordinates(normalized_output_shape)),
+            ),
+            differentiable_vjp=lambda upstream: (
+                _scatter_gradient(upstream, tensor, source_flat),
             ),
         )
     return result
