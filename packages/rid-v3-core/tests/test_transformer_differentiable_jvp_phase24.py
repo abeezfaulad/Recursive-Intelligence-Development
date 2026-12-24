@@ -42,14 +42,12 @@ def test_softmax_graph_jvp_matches_closed_form_and_finite_difference():
     output = module(x)
     directional = jvp(output, (x,), (tangent,), create_graph=True)
     probabilities = output.to_flat_list()
+    weighted_tangent = math.fsum(
+        p * v for p, v in zip(probabilities, tangent.to_flat_list(), strict=True)
+    )
     expected = [
-        p * (v - sum_value)
-        for p, v in zip(
-            probabilities, tangent.to_flat_list(), strict=True
-        )
-        for sum_value in [sum(
-            multiply(output, tangent).to_flat_list()
-        ).item()]
+        p * (v - weighted_tangent)
+        for p, v in zip(probabilities, tangent.to_flat_list(), strict=True)
     ]
     assert directional.to_flat_list() == pytest.approx(expected, rel=1e-9)
     numerical = _finite_difference(module, engine, [0.2, -0.4, 1.1], [0.7, -0.2, 0.5], (3,))
@@ -77,12 +75,12 @@ def test_activation_graph_jvp_analytical_finite_difference_and_reverse(module, v
     assert dy.to_flat_list() == pytest.approx(numerical, rel=1e-6, abs=1e-8)
     scalar = sum(y)
     reverse = grad(scalar, x, create_graph=True)
-    assert reverse.to_flat_list() == pytest.approx(
-        [1.0 if (value > 0.0 if isinstance(module, ReLU) else True) else 0.0
-         for value in values] if isinstance(module, ReLU)
-        else [1 - math.tanh(value)**2 for value in values],
-        rel=1e-8,
+    expected_reverse = (
+        [1.0 if value > 0.0 else 0.0 for value in values]
+        if isinstance(module, ReLU)
+        else [1 - math.tanh(value)**2 for value in values]
     )
+    assert reverse.to_flat_list() == pytest.approx(expected_reverse, rel=1e-8)
 
 
 def test_layer_norm_graph_jvp_finite_difference_and_mixed_mode():
