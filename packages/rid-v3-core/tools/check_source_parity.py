@@ -19,6 +19,7 @@ EXPECTED_MODULES = {
 }
 NAMESPACE_REWRITE = "replace all prototypes.rid_v3 import prefixes with rid_v3"
 EXTENSION_TRANSFORMATIONS = {
+    "prototypes/rid_v3/__init__.py": "namespace rewrite plus additive public facade exports; preserve all frozen imports",
     "prototypes/rid_v3/autograd.py": "namespace rewrite plus additive higher-order VJP extension; preserve all frozen definitions",
     "prototypes/rid_v3/ops.py": "namespace rewrite plus additive differentiable VJP rules; preserve all frozen definitions",
 }
@@ -78,7 +79,7 @@ def main() -> None:
         "distribution": "rid-v3-core",
         "version": "0.1.0",
         "import_package": "rid_v3",
-        "strategy": "reviewed-copy; only internal namespace prefix rewritten from prototypes.rid_v3 to rid_v3",
+        "strategy": "reviewed-copy; internal namespace rewrite with additive, provenance-checked package extensions",
     }
     for key, expected in expected_header.items():
         if manifest.get(key) != expected:
