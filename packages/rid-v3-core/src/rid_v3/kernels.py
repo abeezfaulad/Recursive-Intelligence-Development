@@ -227,6 +227,9 @@ def register_backend(name: str, backend: KernelBackend, *, replace: bool = False
     required = ("binary", "unary", "reduce_sum", "contract", "dot", "matmul")
     if any(not callable(getattr(backend, method, None)) for method in required):
         raise TypeError("backend does not implement the RID KernelBackend protocol")
+    backend_name = getattr(backend, "name", None)
+    if backend_name != name:
+        raise ValueError("registered backend name must match backend.name")
     capabilities = backend.capabilities
     if not isinstance(capabilities, KernelCapabilities):
         raise TypeError("backend.capabilities must be KernelCapabilities")
