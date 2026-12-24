@@ -387,8 +387,14 @@ class NativeTrainer:
 
     def train_micro_batches(self, batches) -> float:
         micro = tuple(batches)
-        if len(micro) != self.accumulation_steps:
-            raise ValueError("micro-batch count must equal accumulation_steps")
+        if not 1 <= len(micro) <= self.accumulation_steps:
+            raise ValueError("micro-batch count must be between one and accumulation_steps")
+        if any(not isinstance(inputs, Tensor) or not isinstance(targets, Tensor)
+               or inputs.engine is not targets.engine for inputs, targets in micro):
+            raise ValueError("micro-batch tensors must share one TensorEngine")
+        total_samples = sum(inputs.shape[0] for inputs, _ in micro)
+        if total_samples <= 0:
+            raise ValueError("micro-batches must contain samples")
         self.model.zero_grad()
         total = 0.0
         for inputs, targets in micro:
@@ -397,13 +403,13 @@ class NativeTrainer:
             if loss.rank != 0 or not math.isfinite(float(loss.item())):
                 raise FloatingPointError("training loss must be a finite scalar")
             from .ops import multiply
-            scale = Tensor.from_flat([1.0 / self.accumulation_steps], (), engine=loss.engine, dtype=loss.dtype)
+            scale = Tensor.from_flat([inputs.shape[0] / total_samples], (), engine=loss.engine, dtype=loss.dtype)
             multiply(loss, scale).backward()
             total += float(loss.item())
         if self.max_grad_norm is not None:
             clip_grad_norm_(self.model.parameters(), self.max_grad_norm)
         self.optimizer.step()
-        value = total / self.accumulation_steps
+        value = total / len(micro)
         self.history.losses.append(value)
         self.history.steps += 1
         return value
