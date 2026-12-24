@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import hmac
 import json
 import math
 import re
@@ -198,7 +199,7 @@ def load_model(data: bytes, engine: TensorEngine) -> tuple[Module, ModelMetadata
         raise ModelFormatError("invalid model envelope")
     payload = envelope["payload"]
     digest = hashlib.sha256(_canonical(payload)).hexdigest()
-    if not isinstance(envelope["sha256"], str) or not hashlib.compare_digest(
+    if not isinstance(envelope["sha256"], str) or not hmac.compare_digest(
         digest, envelope["sha256"]
     ):
         raise ModelFormatError("model artifact integrity check failed")
@@ -248,7 +249,7 @@ def create_inference_bundle(model_artifact: bytes) -> bytes:
     payload = envelope.get("payload")
     if not isinstance(payload, dict) or payload.get("format") != MODEL_FORMAT:
         raise ModelFormatError("inference bundle requires a native model artifact")
-    if not hashlib.compare_digest(hashlib.sha256(_canonical(payload)).hexdigest(),
+    if not hmac.compare_digest(hashlib.sha256(_canonical(payload)).hexdigest(),
                                   str(envelope.get("sha256", ""))):
         raise ModelFormatError("model artifact integrity check failed")
     bundle_payload = {"format": BUNDLE_FORMAT,
@@ -265,7 +266,7 @@ def load_inference_bundle(data: bytes, engine: TensorEngine) -> tuple[Module, Mo
     if not isinstance(payload, dict) or payload.get("format") != BUNDLE_FORMAT:
         raise ModelFormatError("unsupported inference bundle")
     digest = hashlib.sha256(_canonical(payload)).hexdigest()
-    if not isinstance(envelope.get("sha256"), str) or not hashlib.compare_digest(
+    if not isinstance(envelope.get("sha256"), str) or not hmac.compare_digest(
         digest, envelope["sha256"]
     ):
         raise ModelFormatError("inference bundle integrity check failed")
