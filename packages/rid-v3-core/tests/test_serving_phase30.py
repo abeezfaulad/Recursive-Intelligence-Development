@@ -120,6 +120,7 @@ def test_bounded_queue_rejects_overload_and_close_is_terminal():
     try:
         first = server.submit("slow", x)
         assert entered.wait(1)
+        assert not first.cancel()  # RUNNING work cannot be unsafely interrupted.
         second = server.submit("slow", x)
         with pytest.raises(ServingError, match="queue is full"):
             server.submit("slow", x)
