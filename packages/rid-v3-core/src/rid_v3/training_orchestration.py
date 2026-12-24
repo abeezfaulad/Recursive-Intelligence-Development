@@ -242,7 +242,8 @@ class NativeTrainingLoop:
                                if key != "loss"})
             self.history.epochs.append(record)
             self.history.steps = self.global_step
-            monitor_value = record.get(self.config.monitor)
+            monitor_key = "train_loss" if self.config.monitor == "loss" else self.config.monitor
+            monitor_value = record.get(monitor_key)
             if monitor_value is None:
                 raise ValueError(f"monitored metric {self.config.monitor!r} is unavailable")
             improved = self.early_stopping.update(monitor_value)
@@ -315,7 +316,10 @@ def save_training_checkpoint(loop: NativeTrainingLoop, train_data: DataLoader) -
                            step=loop.global_step, sampler=train_data.sampler)
     state = json.loads(base.decode("utf-8"))
     state["orchestration"] = loop.state_dict()
-    return json.dumps(state, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")
+    payload = json.dumps(state, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")
+    if len(payload) > 64 * 1024 * 1024:
+        raise ValueError("training checkpoint exceeds the 64 MiB limit")
+    return payload
 
 
 def load_training_checkpoint(data: bytes, loop: NativeTrainingLoop,
@@ -323,13 +327,21 @@ def load_training_checkpoint(data: bytes, loop: NativeTrainingLoop,
     """Restore all loop state at a completed-epoch boundary before continuing fit()."""
     if not isinstance(loop, NativeTrainingLoop) or not isinstance(train_data, DataLoader):
         raise TypeError("load_training_checkpoint requires a loop and DataLoader")
+    if not isinstance(data, bytes) or len(data) > 64 * 1024 * 1024:
+        raise ValueError("training checkpoint must be bytes no larger than 64 MiB")
     try:
         state = json.loads(data.decode("utf-8"))
+        if not isinstance(state, dict):
+            raise ValueError("checkpoint root must be an object")
         orchestration = state["orchestration"]
         base = {key: value for key, value in state.items() if key != "orchestration"}
         payload = json.dumps(base, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")
-    except (UnicodeDecodeError, json.JSONDecodeError, KeyError, AttributeError) as exc:
+    except (UnicodeDecodeError, json.JSONDecodeError, KeyError, AttributeError, TypeError) as exc:
         raise ValueError("invalid orchestration checkpoint") from exc
+    # Preflight run-state before model and optimizer tensors are changed.
+    probe = NativeTrainingLoop(loop.trainer, loop.config, scheduler=loop.scheduler,
+                               metrics=loop.metrics, callbacks=())
+    probe.load_state_dict(orchestration)
     progress = load_checkpoint(payload, loop.trainer.model, loop.trainer.optimizer,
                                scheduler=loop.scheduler, sampler=train_data.sampler)
     if progress["epoch"] != orchestration.get("completed_epochs") or progress["step"] != orchestration.get("global_step"):
