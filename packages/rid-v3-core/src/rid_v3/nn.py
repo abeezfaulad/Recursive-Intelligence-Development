@@ -23,6 +23,9 @@ class Parameter:
             raise TypeError("Parameter requires a Tensor")
         if tensor.engine is None:
             raise ValueError("Parameter requires a Tensor owned by a TensorEngine")
+        from .dtype import DType
+        if tensor.dtype not in (DType.FLOAT32, DType.FLOAT64):
+            raise TypeError("Parameter requires a FLOAT32 or FLOAT64 tensor")
         self._grad = None
         self._tensor = Tensor.from_flat(
             tensor.to_flat_list(), tensor.shape, requires_grad=True,
