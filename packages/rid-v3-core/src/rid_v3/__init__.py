@@ -36,6 +36,8 @@ from .ops import (
 )
 from .linalg import matmul as batched_matmul
 from rid_v3.autograd import jvp
+from .nn import Linear, MSELoss, Module, Parameter, ReLU, Sequential, Tanh, mse_loss
+from .optim import Optimizer, SGD
 from .serialization import (
     SerializationError,
     UnsupportedFormatError,
@@ -50,6 +52,16 @@ __all__ = (
     "Reservation",
     "Tensor",
     "TensorEngine",
+    "Parameter",
+    "Module",
+    "Linear",
+    "ReLU",
+    "Tanh",
+    "Sequential",
+    "MSELoss",
+    "mse_loss",
+    "Optimizer",
+    "SGD",
     "add",
     "subtract",
     "multiply",
