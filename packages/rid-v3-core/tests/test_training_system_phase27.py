@@ -13,7 +13,7 @@ from rid_v3.training_system import (
     BatchSampler, CosineAnnealingLR, DataLoader, ExponentialLR, NativeTrainer,
     StepLR, TensorDataset, clip_grad_norm_, load_checkpoint, save_checkpoint,
 )
-from rid_v3.transformer import TransformerEncoder
+from rid_v3.transformer import Dropout, TransformerEncoder
 
 
 def engine():
@@ -198,3 +198,40 @@ def test_checkpoint_rejects_corrupt_payload_without_parameter_mutation():
     with pytest.raises(ValueError):
         load_checkpoint(b"{broken", model, opt)
     assert before == [p.tensor.to_flat_list() for p in model.parameters()]
+
+
+
+class DropoutRegressor(Module):
+    def __init__(self, e):
+        super().__init__()
+        self.linear = Linear(2, 2, engine=e, seed=19)
+        self.dropout = Dropout(0.5, seed=91)
+
+    def forward(self, x):
+        return self.dropout(self.linear(x))
+
+
+def test_checkpoint_restores_dropout_prng_exactly():
+    e = engine()
+    model = DropoutRegressor(e)
+    optimizer = SGD(model.parameters(), 0.01)
+    x = e.tensor([1.0, 2.0, 3.0, 4.0], (2, 2))
+    model(x)  # Advance the generator before the checkpoint boundary.
+    checkpoint = save_checkpoint(model, optimizer, epoch=1, step=4)
+    clone = DropoutRegressor(e)
+    clone_optimizer = SGD(clone.parameters(), 0.01)
+    load_checkpoint(checkpoint, clone, clone_optimizer)
+    assert model(x).to_flat_list() == clone(x).to_flat_list()
+
+
+def test_checkpoint_rejects_scheduler_configuration_mismatch():
+    e = engine()
+    model = TinyRegressor(e)
+    optimizer = SGD(model.parameters(), 0.1)
+    scheduler = StepLR(optimizer, 2, 0.5)
+    checkpoint = save_checkpoint(model, optimizer, scheduler=scheduler)
+    clone = TinyRegressor(e)
+    clone_optimizer = SGD(clone.parameters(), 0.1)
+    incompatible = StepLR(clone_optimizer, 2, 0.25)
+    with pytest.raises(ValueError, match="configuration"):
+        load_checkpoint(checkpoint, clone, clone_optimizer, scheduler=incompatible)
