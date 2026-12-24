@@ -725,9 +725,19 @@ def grad(output, inputs, *, create_graph=False, retain_graph=False):
                 )
                 return (upstream if value.requires_grad else None, zero)
 
+            def zero_differentiable_jvp(tangents):
+                tangent = tangents[0]
+                return (
+                    Tensor.from_flat(
+                        (0.0 for _ in range(wrapped.numel)), wrapped.shape,
+                        engine=wrapped.engine, dtype=wrapped.dtype,
+                    ) if tangent is None else tangent
+                )
+
             record_operation(
                 wrapped, (value, parent), zero_vjp, zero_jvp,
                 differentiable_vjp=zero_differentiable_vjp,
+                differentiable_jvp=zero_differentiable_jvp,
             )
             return wrapped
 
