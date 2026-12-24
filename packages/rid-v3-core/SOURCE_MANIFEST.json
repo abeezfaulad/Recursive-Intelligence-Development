@@ -35,7 +35,7 @@
       "source": "prototypes/rid_v3/linalg.py",
       "destination": "packages/rid-v3-core/src/rid_v3/linalg.py",
       "source_git_blob_sha256": "6bd09ec8766b520df821a5f71a1d64c057e7c874be44cfe819ef9673337daefc",
-      "transformation": "replace all prototypes.rid_v3 import prefixes with rid_v3"
+      "transformation": "namespace rewrite plus additive differentiable batched-matmul VJP; preserve all frozen definitions"
     },
     {
       "source": "prototypes/rid_v3/memory.py",
