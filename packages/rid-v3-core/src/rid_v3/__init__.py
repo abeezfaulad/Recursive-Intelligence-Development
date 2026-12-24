@@ -35,6 +35,10 @@ from .ops import (
     unsqueeze,
 )
 from .linalg import matmul as batched_matmul
+from .transformer import (
+    Embedding, LayerNorm, MultiHeadSelfAttention, Softmax,
+    TransformerEncoder, TransformerEncoderLayer,
+)
 from rid_v3.autograd import jvp
 from .serialization import (
     SerializationError,
@@ -76,6 +80,12 @@ __all__ = (
     "slice_view",
     "broadcast_to_view",
     "jvp",
+    "Softmax",
+    "LayerNorm",
+    "Embedding",
+    "MultiHeadSelfAttention",
+    "TransformerEncoderLayer",
+    "TransformerEncoder",
     "serialize_tensor",
     "deserialize_tensor",
     "SerializationError",
