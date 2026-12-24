@@ -3,7 +3,7 @@ import math
 
 from rid_v3 import (
     DType, TensorEngine, batched_matmul, broadcast_to, broadcast_to_view,
-    dot, matmul, multiply, permute_view, slice_tensor, slice_view, sum,
+    dot, gather, matmul, multiply, permute_view, slice_tensor, slice_view, sum,
 )
 from rid_v3.autograd import grad
 from rid_v3.custom import custom_op
@@ -78,6 +78,11 @@ def test_slice_gather_broadcast_and_permute_second_derivatives():
         first = grad(sum(multiply(selected, selected)), value, create_graph=True)
         second = grad(sum(first), value, create_graph=True)
         assert second.to_flat_list() == [2.0, 2.0, 0.0, 0.0]
+
+    gathered = gather(value, [0], axis=0)
+    first = grad(sum(multiply(gathered, gathered)), value, create_graph=True)
+    second = grad(sum(first), value, create_graph=True)
+    assert second.to_flat_list() == [2.0, 2.0, 0.0, 0.0]
 
     transposed = permute_view(value, (1, 0))
     first = grad(sum(multiply(transposed, transposed)), value, create_graph=True)
