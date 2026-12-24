@@ -287,7 +287,7 @@ contract.
 Gradients are defined only for float32 and float64 primals. Bool and integer
 tensors cannot be created with `requires_grad=True`. Gradient workspaces and
 published gradient tensors use float64, including when the primal is float32.
-The default packed backward path remains optimized for first-order gradients. Scalar grad(create_graph=True) supports a fail-closed subset: elementwise arithmetic and supported transcendental operations, reductions, dot products, rank-two and batched matrix multiplication, and supported reshape, permutation, slicing, gather, and broadcast transforms. Custom operations are higher-order differentiable only when they explicitly supply a Tensor-composed differentiable_vjp. Dot, unsupported indexing paths, and custom operations without that callback remain unsupported in graph-building mode.
+The default packed backward path remains optimized for first-order gradients. Scalar grad(create_graph=True) supports a fail-closed subset: elementwise arithmetic and supported transcendental operations, reductions, dot products, rank-two and batched matrix multiplication, and supported reshape, permutation, slicing, gather, and broadcast transforms. Custom operations support graph-building reverse mode only with `differentiable_vjp`, and graph-building forward mode only with `differentiable_jvp`. The current graph-building JVP subset includes custom operations that supply that callback and binary add/subtract/multiply/divide composition. Other operations remain unsupported in `create_graph=True` JVP mode until they register a differentiable rule.
 
 For reverse mode:
 
