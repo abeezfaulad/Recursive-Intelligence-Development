@@ -19,7 +19,6 @@ EXPECTED_MODULES = {
 }
 NAMESPACE_REWRITE = "replace all prototypes.rid_v3 import prefixes with rid_v3"
 EXTENSION_TRANSFORMATIONS = {
-    "prototypes/rid_v3/__init__.py": "namespace rewrite plus additive public facade exports; preserve all frozen imports",
     "prototypes/rid_v3/autograd.py": "namespace rewrite plus additive higher-order VJP extension; preserve all frozen definitions",
     "prototypes/rid_v3/ops.py": "namespace rewrite plus additive differentiable VJP rules; preserve all frozen definitions",
     "prototypes/rid_v3/linalg.py": "namespace rewrite plus additive differentiable batched-matmul VJP; preserve all frozen definitions",
