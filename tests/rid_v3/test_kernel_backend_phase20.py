@@ -72,3 +72,22 @@ def test_backend_context_is_nested_and_restores_after_exceptions():
             assert get_backend().name == "test-reference-adapter"
             raise RuntimeError("sentinel")
     assert get_backend().name == "rid-cpu-reference"
+
+
+def test_backend_selection_is_isolated_by_context_copy():
+    from contextvars import copy_context
+
+    register_backend(
+        "test-reference-adapter", _ReferenceBackendAdapter(), replace=True,
+    )
+    select_backend("reference")
+    isolated = copy_context()
+    isolated.run(select_backend, "test-reference-adapter")
+    assert isolated.run(lambda: get_backend().name) == "test-reference-adapter"
+    assert get_backend().name == "rid-cpu-reference"
+
+
+def test_registry_requires_name_to_match_backend_identity():
+    backend = _ReferenceBackendAdapter()
+    with pytest.raises(ValueError, match="match backend.name"):
+        register_backend("different-name", backend)
