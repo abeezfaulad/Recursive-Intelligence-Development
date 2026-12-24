@@ -1,6 +1,6 @@
 from rid_v3 import (
     Linear, MSELoss, ReLU, SGD, Sequential, Tanh, TensorEngine,
-    custom_op, multiply, train_step,
+    custom_op, multiply, train_step, sum, jvp,
 )
 
 
@@ -27,7 +27,7 @@ def test_native_activations_propagate_first_order_gradients():
     x = engine.tensor([-2.0, 0.0, 3.0], (3,), requires_grad=True)
     relu = ReLU()(x)
     assert relu.to_flat_list() == [0.0, 0.0, 3.0]
-    relu.sum().backward()
+    sum(relu).backward()
     assert x.grad.to_flat_list() == [0.0, 0.0, 1.0]
 
     y = engine.tensor([0.0, 0.5], (2,), requires_grad=True)
@@ -54,5 +54,4 @@ def test_custom_operation_validates_and_applies_vjp_and_jvp():
     assert x.grad.to_flat_list() == [3.0]
 
     tangent = engine.tensor([4.0], (1,))
-    from rid_v3 import jvp
     assert jvp(result, (x,), (tangent,)).to_flat_list() == [12.0]
