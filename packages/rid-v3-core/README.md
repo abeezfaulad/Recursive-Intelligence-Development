@@ -134,3 +134,19 @@ Graph-preserving JVP may use trainable parameter leaf tensors as primals, not on
 The native SGD and Adam optimizers expose `differentiable_step(loss)` for explicitly unrolled training. The scalar loss is differentiated with RID's graph-building reverse-mode path; SGD parameter updates and Adam first/second-moment updates are composed from RID Tensor operations and remain connected to the preceding update graph. This enables higher-order derivatives through a finite sequence of training steps where every traversed operation has a differentiable VJP rule.
 
 The ordinary `step()` methods remain eager, validate-before-publish updates. Eager and graph-preserving update modes cannot be mixed on one optimizer instance. `detach_graph()` deliberately truncates the unrolled history while preserving parameter values (and Adam's moment values); it is the explicit boundary for bounded training windows. Differentiable unrolling retains the graph by design and is not claimed to have bounded memory for an unbounded number of steps. No external numerical or autodiff runtime is required.
+
+
+### Native data and training system (Phase 27)
+
+The experimental `rid_v3.training_system` module adds deterministic `TensorDataset` and `DataLoader` batching, epoch-addressable seeded `BatchSampler`, `StepLR`, `ExponentialLR`, and `CosineAnnealingLR`, global gradient-norm clipping, eager micro-batch gradient accumulation, and bounded JSON training checkpoints. Checkpoints restore model parameter values, module train/eval flags, native dropout PRNG states, eager SGD/Adam state (including Adam moments and step), scheduler state, sampler epoch, and progress counters. Checkpoints are data-only (never pickle) and validate model/optimizer/scheduler/sampler topology before publishing restored parameters.
+
+Example imports:
+
+```python
+from rid_v3.training_system import (
+    TensorDataset, DataLoader, NativeTrainer, StepLR,
+    clip_grad_norm_, save_checkpoint, load_checkpoint,
+)
+```
+
+Use `NativeTrainer.train_micro_batches` when `accumulation_steps > 1`; each supplied micro-batch loss is normalized before backward so the accumulated gradient matches the mean micro-batch objective. `train_batch` is the single-batch path. Graph-preserving differentiable optimizer unrolls are intentionally not checkpointed: call `detach_graph()` and use eager optimizer state before saving. Checkpointing is bounded to 64 MiB and restores only into an already-constructed model with an exactly matching parameter layout. No third-party numerical or autodiff runtime is required.
