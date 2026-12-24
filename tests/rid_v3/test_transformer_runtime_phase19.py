@@ -104,3 +104,36 @@ def test_transformer_encoder_integrates_dropout_and_eval_mode():
     evaluated = model(inputs).to_flat_list()
     assert len(trained) == len(evaluated) == 24
     assert all(math.isfinite(value) for value in trained + evaluated)
+
+
+def test_masked_attention_supports_graph_building_derivatives():
+    from rid_v3.autograd import grad
+
+    engine = TensorEngine(16_000_000)
+    inputs = engine.tensor(
+        [0.1 * (i + 1) for i in range(16)], (1, 2, 8), requires_grad=True,
+    )
+    mask = engine.tensor(
+        [True, False, True, True], (2, 2), dtype=DType.BOOL,
+    )
+    attention = MultiHeadSelfAttention(8, 2, engine=engine, seed=27)
+    loss = sum(attention(inputs, attention_mask=mask))
+    first = grad(loss, inputs, create_graph=True)
+    second = grad(sum(first), inputs, create_graph=True)
+    assert first.shape == second.shape == inputs.shape
+    assert all(math.isfinite(value) for value in first.to_flat_list() + second.to_flat_list())
+
+
+def test_transformer_encoder_propagates_attention_masks():
+    engine = TensorEngine(16_000_000)
+    inputs = engine.tensor([0.1 * (i + 1) for i in range(24)], (1, 3, 8))
+    mask = engine.tensor(
+        [True, True, False, True, True, False, True, True, True],
+        (3, 3), dtype=DType.BOOL,
+    )
+    padding = engine.tensor([False, False, True], (1, 3), dtype=DType.BOOL)
+    model = TransformerEncoder(1, 8, 2, engine=engine, seed=33, feedforward_dim=16)
+    output = model(
+        inputs, attention_mask=mask, key_padding_mask=padding, is_causal=True,
+    )
+    assert output.shape == inputs.shape
