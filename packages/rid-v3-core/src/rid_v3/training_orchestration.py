@@ -239,7 +239,7 @@ class NativeTrainingLoop:
                 self.best_checkpoint = save_checkpoint(
                     self.trainer.model, self.trainer.optimizer,
                     scheduler=self.scheduler, epoch=epoch + 1,
-                    step=self.global_step, sampler=train_data.sampler,
+                    step=self.global_step,
                 )
             if self.scheduler is not None:
                 self.scheduler.step()
@@ -248,8 +248,22 @@ class NativeTrainingLoop:
             self._emit("on_epoch_end", epoch=epoch, logs=record)
             stopped = self.early_stopping.stopped
         if self.config.restore_best_weights and self.best_checkpoint is not None:
-            load_checkpoint(self.best_checkpoint, self.trainer.model,
-                            self.trainer.optimizer, scheduler=self.scheduler)
+            # Restore only best model tensors; keep final optimizer/scheduler progress.
+            best_state = json.loads(self.best_checkpoint.decode("utf-8"))
+            parameters = self.trainer.model.parameters()
+            records = best_state.get("model", [])
+            if len(records) != len(parameters):
+                raise ValueError("best checkpoint model layout mismatch")
+            candidates = []
+            for parameter, record in zip(parameters, records, strict=True):
+                if record.get("shape") != list(parameter.tensor.shape):
+                    raise ValueError("best checkpoint tensor shape mismatch")
+                candidates.append(Tensor.from_flat(
+                    record["values"], parameter.tensor.shape, requires_grad=True,
+                    engine=parameter.tensor.engine, dtype=parameter.tensor.dtype,
+                ))
+            for parameter, candidate in zip(parameters, candidates, strict=True):
+                parameter._tensor, parameter._grad = candidate, None
         self._emit("on_train_end", epoch=self.completed_epochs,
                    logs={"stopped_early": stopped, "epochs_completed": self.completed_epochs})
         return self.history
