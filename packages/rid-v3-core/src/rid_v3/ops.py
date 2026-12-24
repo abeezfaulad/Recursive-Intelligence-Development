@@ -778,7 +778,7 @@ def squeeze(tensor: Tensor, axis: int | None = None) -> Tensor:
     return reshape(tensor, shape)
 
 
-def _unary(tensor: Tensor, operation: str, function, derivative) -> Tensor:
+def _unary(tensor: Tensor, operation: str, function, derivative, differentiable_vjp=None) -> Tensor:
     _require_tensor(tensor, "tensor")
     result = Tensor.from_flat(
         execute_unary(tensor, function),
@@ -810,7 +810,13 @@ def _unary(tensor: Tensor, operation: str, function, derivative) -> Tensor:
                      tensor._read_flat(index), function(tensor._read_flat(index))
                  ) for index in range(tensor.numel)),
             )
-        record_operation(result, (tensor,), unary_vjp, unary_jvp)
+        record_operation(
+            result, (tensor,), unary_vjp, unary_jvp,
+            differentiable_vjp=(
+                None if differentiable_vjp is None else
+                lambda upstream: (differentiable_vjp(upstream, tensor, result),)
+            ),
+        )
     return result
 
 
@@ -821,7 +827,10 @@ def exp(tensor: Tensor) -> Tensor:
             return math.exp(value)
         except OverflowError:
             return math.inf
-    return _unary(tensor, "exp", exponential, lambda _x, y: y)
+    return _unary(
+        tensor, "exp", exponential, lambda _x, y: y,
+        lambda upstream, _input, output: multiply(upstream, output),
+    )
 
 
 def log(tensor: Tensor) -> Tensor:
@@ -832,7 +841,10 @@ def log(tensor: Tensor) -> Tensor:
         return math.log(value)
     def logarithm_derivative(value, _result):
         return 1.0 / value
-    return _unary(tensor, "log", logarithm, logarithm_derivative)
+    return _unary(
+        tensor, "log", logarithm, logarithm_derivative,
+        lambda upstream, input_tensor, _output: divide(upstream, input_tensor),
+    )
 
 
 def sqrt(tensor: Tensor) -> Tensor:
@@ -849,7 +861,15 @@ def sqrt(tensor: Tensor) -> Tensor:
         if result == 0.0:
             raise ValueError("sqrt derivative is undefined at zero")
         return 0.5 / result
-    return _unary(tensor, "sqrt", square_root, square_root_derivative)
+    return _unary(
+        tensor, "sqrt", square_root, square_root_derivative,
+        lambda upstream, _input, output: divide(
+            upstream,
+            multiply(
+                Tensor.from_flat([2.0], (), engine=output.engine), output,
+            ),
+        ),
+    )
 
 
 def slice_tensor(tensor: Tensor, key) -> Tensor:
