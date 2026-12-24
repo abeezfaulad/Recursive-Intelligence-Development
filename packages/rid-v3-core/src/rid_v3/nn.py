@@ -165,11 +165,9 @@ def _activation(tensor: Tensor, name: str) -> Tensor:
     if name == "relu":
         values = [max(0.0, float(tensor._read_flat(i))) for i in range(tensor.numel)]
         derivative = lambda x: 1.0 if x > 0.0 else 0.0
-        second = lambda x: 0.0
     else:
         values = [math.tanh(float(tensor._read_flat(i))) for i in range(tensor.numel)]
         derivative = lambda x: 1.0 - math.tanh(x) ** 2
-        second = lambda x: -2.0 * math.tanh(x) * (1.0 - math.tanh(x) ** 2)
     result = Tensor.from_flat(
         values, tensor.shape, requires_grad=tensor.requires_grad,
         engine=tensor.engine, dtype=tensor.dtype,
@@ -226,7 +224,8 @@ class MSELoss(Module):
             raise ValueError("MSELoss inputs must have equal shapes")
         if prediction.engine is not target.engine:
             raise ValueError("MSELoss inputs must share a TensorEngine")
-        return mean(multiply(subtract(prediction, target), subtract(prediction, target)))
+        difference = subtract(prediction, target)
+        return mean(multiply(difference, difference))
 
 
 def mse_loss(prediction: Tensor, target: Tensor) -> Tensor:
