@@ -34,3 +34,39 @@ def test_division_second_and_third_derivatives():
     assert abs(first + 0.25) < 1e-12
     assert abs(second - 0.25) < 1e-12
     assert abs(third + 0.375) < 1e-12
+
+
+def test_slice_view_second_derivative_scatter():
+    from rid_v3 import multiply, slice_view, sum
+
+    engine = TensorEngine(1_000_000)
+    value = engine.tensor([1.0, 2.0, 3.0, 4.0], (2, 2), requires_grad=True)
+    selected = slice_view(value, (0, slice(None)))
+    first = grad(sum(multiply(selected, selected)), value, create_graph=True)
+    second = grad(sum(first), value, create_graph=True)
+    assert first.to_flat_list() == [2.0, 4.0, 0.0, 0.0]
+    assert second.to_flat_list() == [2.0, 2.0, 0.0, 0.0]
+
+
+def test_broadcast_view_second_derivative_reduces_repeated_indices():
+    from rid_v3 import broadcast_to_view, multiply, sum
+
+    engine = TensorEngine(1_000_000)
+    value = engine.tensor([2.0, 3.0], (1, 2), requires_grad=True)
+    expanded = broadcast_to_view(value, (3, 2))
+    first = grad(sum(multiply(expanded, expanded)), value, create_graph=True)
+    second = grad(sum(first), value, create_graph=True)
+    assert first.to_flat_list() == [12.0, 18.0]
+    assert second.to_flat_list() == [6.0, 6.0]
+
+
+def test_permute_view_second_derivative_preserves_axis_mapping():
+    from rid_v3 import multiply, permute_view, sum
+
+    engine = TensorEngine(1_000_000)
+    value = engine.tensor([1.0, 2.0, 3.0, 4.0], (2, 2), requires_grad=True)
+    transposed = permute_view(value, (1, 0))
+    first = grad(sum(multiply(transposed, transposed)), value, create_graph=True)
+    second = grad(sum(first), value, create_graph=True)
+    assert first.to_flat_list() == [2.0, 4.0, 6.0, 8.0]
+    assert second.to_flat_list() == [2.0, 2.0, 2.0, 2.0]
