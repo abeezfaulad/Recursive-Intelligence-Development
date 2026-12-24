@@ -60,7 +60,7 @@ def test_backend_context_is_nested_and_restores_after_exceptions():
     from rid_v3.kernels import use_backend
 
     register_backend(
-        "test-reference-adapter", TestReferenceBackendAdapter(), replace=True,
+        "test-reference-adapter", _ReferenceBackendAdapter(), replace=True,
     )
     select_backend("reference")
     with pytest.raises(RuntimeError, match="sentinel"):
