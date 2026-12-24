@@ -289,8 +289,14 @@ The research package includes CPU reference modules in `rid_v3.transformer`:
 - `Softmax`: numerically shifted normalization over the final dimension.
 - `LayerNorm`: trainable scale and bias over the final feature dimension.
 - `Embedding`: lookup from integer token-ID tensors.
-- `MultiHeadSelfAttention`: unmasked self-attention for
-  `(batch, sequence, model_dim)` inputs.
+- `MultiHeadSelfAttention`: self-attention for `(batch, sequence, model_dim)`
+  inputs, with broadcastable boolean attention masks, key-padding masks, and
+  causal masking (`True` means an attention position is allowed; key-padding
+  mask `True` means the key is padding and is hidden). Every query row must
+  retain at least one visible key.
+- `PositionalEncoding`: deterministic sinusoidal encodings with an explicit
+  maximum sequence length and start-position offset.
+- `Dropout`: seeded inverted dropout that becomes an identity in evaluation mode.
 - `TransformerEncoderLayer`: post-normalized attention and feed-forward block.
 - `TransformerEncoder`: deterministic stack of encoder layers.
 
