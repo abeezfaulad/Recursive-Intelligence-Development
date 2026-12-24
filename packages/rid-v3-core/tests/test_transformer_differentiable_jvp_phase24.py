@@ -2,7 +2,7 @@ import math
 
 import pytest
 
-from rid_v3 import DType, TensorEngine, add, multiply, sum
+from rid_v3 import DType, TensorEngine, add, batched_matmul, multiply, permute, reshape, sum
 from rid_v3.autograd import grad, jvp
 from rid_v3.nn import ReLU, Tanh
 from rid_v3.transformer import (
@@ -126,6 +126,35 @@ def test_embedding_graph_jvp_gathers_weight_tangent_and_reverse_gradient():
         [0., 0., 2., 2., 0., 0., 1., 1., 0., 0.]
     )
 
+
+
+def test_attention_intermediate_graph_jvps_remain_finite():
+    engine = _engine()
+    module = MultiHeadSelfAttention(2, 1, engine=engine, seed=31, dropout=0.0)
+    module.eval()
+    x = _tensor(engine, [0.2, -0.1, 0.4, 0.7, -0.3, 0.5], (1, 3, 2))
+    tangent = _tensor(engine, [0.3, 0.2, -0.4, 0.1, 0.6, -0.2], (1, 3, 2))
+    q = module.query(x)
+    k = module.key(x)
+    v = module.value(x)
+    dq = jvp(q, (x,), (tangent,), create_graph=True)
+    dk = jvp(k, (x,), (tangent,), create_graph=True)
+    dv = jvp(v, (x,), (tangent,), create_graph=True)
+    assert all(math.isfinite(value) for value in dq.to_flat_list())
+    assert all(math.isfinite(value) for value in dk.to_flat_list())
+    assert all(math.isfinite(value) for value in dv.to_flat_list())
+    qh = permute(reshape(q, (1, 3, 1, 2)), (0, 2, 1, 3))
+    kh = permute(reshape(k, (1, 3, 1, 2)), (0, 2, 1, 3))
+    vh = permute(reshape(v, (1, 3, 1, 2)), (0, 2, 1, 3))
+    scores = batched_matmul(qh, permute(kh, (0, 1, 3, 2)))
+    dscores = jvp(scores, (x,), (tangent,), create_graph=True)
+    assert all(math.isfinite(value) for value in dscores.to_flat_list())
+    probabilities = module.softmax(scores)
+    dprobabilities = jvp(probabilities, (x,), (tangent,), create_graph=True)
+    assert all(math.isfinite(value) for value in dprobabilities.to_flat_list())
+    attended = batched_matmul(probabilities, vh)
+    dattended = jvp(attended, (x,), (tangent,), create_graph=True)
+    assert all(math.isfinite(value) for value in dattended.to_flat_list())
 
 def test_attention_graph_jvp_masked_and_unmasked_paths_match_finite_difference():
     engine = _engine()
