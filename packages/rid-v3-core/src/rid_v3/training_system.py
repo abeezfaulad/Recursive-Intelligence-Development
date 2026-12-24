@@ -405,11 +405,11 @@ class NativeTrainer:
             from .ops import multiply
             scale = Tensor.from_flat([inputs.shape[0] / total_samples], (), engine=loss.engine, dtype=loss.dtype)
             multiply(loss, scale).backward()
-            total += float(loss.item())
+            total += float(loss.item()) * inputs.shape[0]
         if self.max_grad_norm is not None:
             clip_grad_norm_(self.model.parameters(), self.max_grad_norm)
         self.optimizer.step()
-        value = total / len(micro)
+        value = total / total_samples
         self.history.losses.append(value)
         self.history.steps += 1
         return value
