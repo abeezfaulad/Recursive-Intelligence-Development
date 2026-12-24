@@ -179,3 +179,22 @@ def test_experiment_config_rejects_invalid_values():
         ExperimentConfig(epochs=2, mode="sideways")
     with pytest.raises(ValueError):
         ExperimentConfig(epochs=2, patience=-1)
+
+
+
+def test_fit_integrates_accumulation_and_handles_final_partial_group():
+    e = TensorEngine(64 * 1024 * 1024)
+    dataset = make_data(e)
+    train = DataLoader(dataset, 2, shuffle=False)
+    validation = DataLoader(dataset, 3, shuffle=False)
+    model = Regressor(e)
+    optimizer = SGD(model.parameters(), 0.001)
+    trainer = NativeTrainer(model, optimizer, MSELoss(), accumulation_steps=2)
+    loop = NativeTrainingLoop(
+        trainer, ExperimentConfig(epochs=2, monitor="val_loss", restore_best_weights=False)
+    )
+    history = loop.fit(train, validation)
+    # Three micro-batches per epoch -> one pair plus a final single micro-batch.
+    assert loop.global_step == 4
+    assert history.steps == 4
+    assert all(math.isfinite(row["val_loss"]) for row in history.epochs)
