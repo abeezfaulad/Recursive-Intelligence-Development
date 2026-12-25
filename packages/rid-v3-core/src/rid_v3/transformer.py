@@ -545,6 +545,8 @@ class MultiHeadCrossAttention(Module):
         scores = batched_matmul(query, permute(key, (0, 1, 3, 2)))
         allowed = [True] * scores.numel
         if attention_mask is not None:
+            if not isinstance(attention_mask, Tensor):
+                raise TypeError("attention_mask must be a BOOL Tensor")
             if attention_mask.engine is not self._engine:
                 raise ValueError("attention_mask must share the input TensorEngine")
             mask_values = _broadcast_mask_values(
