@@ -491,7 +491,197 @@ class TransformerEncoder(Module):
         return result
 
 
+class MultiHeadCrossAttention(Module):
+    """Native multi-head attention from decoder queries to encoder memory."""
+
+    def __init__(
+        self, model_dim: int, heads: int, *, engine: TensorEngine,
+        seed: int, dropout: float = 0.0,
+    ) -> None:
+        super().__init__()
+        if type(model_dim) is not int or model_dim <= 0:
+            raise ValueError("model_dim must be a positive integer")
+        if type(heads) is not int or heads <= 0 or model_dim % heads:
+            raise ValueError("heads must be positive and divide model_dim")
+        self.model_dim, self.heads = model_dim, heads
+        self.head_dim = model_dim // heads
+        self.query = Linear(model_dim, model_dim, engine=engine, seed=seed)
+        self.key = Linear(model_dim, model_dim, engine=engine, seed=seed + 1)
+        self.value = Linear(model_dim, model_dim, engine=engine, seed=seed + 2)
+        self.output = Linear(model_dim, model_dim, engine=engine, seed=seed + 3)
+        self.softmax = Softmax()
+        self.dropout = Dropout(dropout, seed=seed + 4)
+        self._engine = engine
+
+    def forward(
+        self, inputs: Tensor, memory: Tensor, *,
+        attention_mask: Tensor | None = None,
+        memory_padding_mask: Tensor | None = None,
+    ) -> Tensor:
+        if not isinstance(inputs, Tensor) or not isinstance(memory, Tensor):
+            raise TypeError("cross-attention inputs and memory must be Tensors")
+        if inputs.rank != 3 or memory.rank != 3:
+            raise ValueError("cross-attention expects batched rank-three tensors")
+        if inputs.engine is not self._engine or memory.engine is not self._engine:
+            raise ValueError("cross-attention tensors must share its TensorEngine")
+        if inputs.shape[0] != memory.shape[0]:
+            raise ValueError("query and memory batch dimensions must match")
+        if inputs.shape[-1] != self.model_dim or memory.shape[-1] != self.model_dim:
+            raise ValueError("query and memory feature dimensions must equal model_dim")
+        batch, target_length, _ = inputs.shape
+        memory_length = memory.shape[1]
+        if batch <= 0 or target_length <= 0 or memory_length <= 0:
+            raise ValueError("cross-attention requires non-empty batch and sequence dimensions")
+
+        def split_heads(value, length):
+            return permute(
+                reshape(value, (batch, length, self.heads, self.head_dim)),
+                (0, 2, 1, 3),
+            )
+
+        query = split_heads(self.query(inputs), target_length)
+        key = split_heads(self.key(memory), memory_length)
+        value = split_heads(self.value(memory), memory_length)
+        scores = batched_matmul(query, permute(key, (0, 1, 3, 2)))
+        allowed = [True] * scores.numel
+        if attention_mask is not None:
+            if not isinstance(attention_mask, Tensor):
+                raise TypeError("attention_mask must be a BOOL Tensor")
+            if attention_mask.engine is not self._engine:
+                raise ValueError("attention_mask must share the input TensorEngine")
+            mask_values = _broadcast_mask_values(
+                attention_mask, scores.shape, "attention_mask",
+            )
+            allowed = [
+                left and right
+                for left, right in zip(allowed, mask_values, strict=True)
+            ]
+        if memory_padding_mask is not None:
+            if not isinstance(memory_padding_mask, Tensor):
+                raise TypeError("memory_padding_mask must be a BOOL Tensor")
+            if memory_padding_mask.engine is not self._engine:
+                raise ValueError("memory_padding_mask must share the input TensorEngine")
+            if memory_padding_mask.dtype is not DType.BOOL:
+                raise TypeError("memory_padding_mask must use BOOL dtype")
+            if memory_padding_mask.shape != (batch, memory_length):
+                raise ValueError("memory_padding_mask must have shape (batch, memory_length)")
+            for batch_index in range(batch):
+                for head_index in range(self.heads):
+                    for query_index in range(target_length):
+                        row = (
+                            (batch_index * self.heads + head_index)
+                            * target_length + query_index
+                        ) * memory_length
+                        for key_index in range(memory_length):
+                            if bool(memory_padding_mask._read_flat(
+                                batch_index * memory_length + key_index
+                            )):
+                                allowed[row + key_index] = False
+        scores = _mask_attention_scores(scores, allowed)
+        scale = Tensor.from_flat(
+            [math.sqrt(self.head_dim)], (), engine=self._engine,
+        )
+        probabilities = self.dropout(self.softmax(divide(scores, scale)))
+        attended = batched_matmul(probabilities, value)
+        merged = reshape(
+            permute(attended, (0, 2, 1, 3)),
+            (batch, target_length, self.model_dim),
+        )
+        return self.output(merged)
+
+
+class TransformerDecoderLayer(Module):
+    """Post-norm decoder block with causal self-attention and encoder cross-attention."""
+
+    def __init__(
+        self, model_dim: int, heads: int, *, engine: TensorEngine,
+        seed: int, feedforward_dim: int | None = None, dropout: float = 0.0,
+    ) -> None:
+        super().__init__()
+        hidden = model_dim * 4 if feedforward_dim is None else feedforward_dim
+        if type(hidden) is not int or hidden <= 0:
+            raise ValueError("feedforward_dim must be a positive integer")
+        self.self_attention = MultiHeadSelfAttention(
+            model_dim, heads, engine=engine, seed=seed, dropout=dropout,
+        )
+        self.cross_attention = MultiHeadCrossAttention(
+            model_dim, heads, engine=engine, seed=seed + 10, dropout=dropout,
+        )
+        self.norm1 = LayerNorm(model_dim, engine=engine)
+        self.norm2 = LayerNorm(model_dim, engine=engine)
+        self.norm3 = LayerNorm(model_dim, engine=engine)
+        self.dropout1 = Dropout(dropout, seed=seed + 20)
+        self.dropout2 = Dropout(dropout, seed=seed + 21)
+        self.dropout3 = Dropout(dropout, seed=seed + 22)
+        self.feedforward = (
+            Linear(model_dim, hidden, engine=engine, seed=seed + 30),
+            ReLU(),
+            Linear(hidden, model_dim, engine=engine, seed=seed + 31),
+        )
+
+    def forward(
+        self, inputs: Tensor, memory: Tensor, *,
+        target_mask: Tensor | None = None,
+        target_padding_mask: Tensor | None = None,
+        memory_mask: Tensor | None = None,
+        memory_padding_mask: Tensor | None = None,
+    ) -> Tensor:
+        attended = self.self_attention(
+            inputs, attention_mask=target_mask,
+            key_padding_mask=target_padding_mask, is_causal=True,
+        )
+        first = self.norm1(add(inputs, self.dropout1(attended)))
+        crossed = self.cross_attention(
+            first, memory, attention_mask=memory_mask,
+            memory_padding_mask=memory_padding_mask,
+        )
+        second = self.norm2(add(first, self.dropout2(crossed)))
+        hidden = self.feedforward[0](second)
+        hidden = self.feedforward[1](hidden)
+        hidden = self.feedforward[2](hidden)
+        return self.norm3(add(second, self.dropout3(hidden)))
+
+
+class TransformerDecoder(Module):
+    """Deterministic stack of native causal decoder/cross-attention layers."""
+
+    def __init__(
+        self, layers: int, model_dim: int, heads: int, *,
+        engine: TensorEngine, seed: int, feedforward_dim: int | None = None,
+        dropout: float = 0.0,
+    ) -> None:
+        super().__init__()
+        if type(layers) is not int or layers <= 0:
+            raise ValueError("layers must be a positive integer")
+        self.layers = tuple(
+            TransformerDecoderLayer(
+                model_dim, heads, engine=engine, seed=seed + 100 * index,
+                feedforward_dim=feedforward_dim, dropout=dropout,
+            )
+            for index in range(layers)
+        )
+
+    def forward(
+        self, inputs: Tensor, memory: Tensor, *,
+        target_mask: Tensor | None = None,
+        target_padding_mask: Tensor | None = None,
+        memory_mask: Tensor | None = None,
+        memory_padding_mask: Tensor | None = None,
+    ) -> Tensor:
+        result = inputs
+        for layer in self.layers:
+            result = layer(
+                result, memory, target_mask=target_mask,
+                target_padding_mask=target_padding_mask,
+                memory_mask=memory_mask,
+                memory_padding_mask=memory_padding_mask,
+            )
+        return result
+
+
+
 __all__ = (
     "Dropout", "PositionalEncoding", "Softmax", "LogSoftmax", "LayerNorm", "Embedding", "MultiHeadSelfAttention",
     "TransformerEncoderLayer", "TransformerEncoder",
+    "MultiHeadCrossAttention", "TransformerDecoderLayer", "TransformerDecoder",
 )
