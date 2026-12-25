@@ -113,3 +113,38 @@ def test_distributed_checkpoint_rejects_non_json_worker_state(tmp_path):
     with pytest.raises(ValueError, match="canonical JSON"):
         save_distributed_checkpoint(tmp_path / "invalid.ridckpt", model, optimizer,
                                     worker_states=invalid)
+
+
+
+def test_distributed_checkpoint_rejects_duplicate_json_keys_before_restore(tmp_path):
+    path = tmp_path / "duplicate-keys.ridckpt"
+    model, optimizer, _, _ = components()
+    save_distributed_checkpoint(path, model, optimizer, worker_states=worker_states())
+    encoded = path.read_text(encoding="utf-8")
+    # Duplicate the format member. JSON parsers that silently accept the last
+    # occurrence make signed/canonical interpretation ambiguous.
+    encoded = encoded.replace('"format":"RIDV3-DIST-1"', '"format":"RIDV3-DIST-1","format":"RIDV3-DIST-1"', 1)
+    path.write_text(encoded, encoding="utf-8")
+    model.weight._tensor = model.weight.tensor.engine.tensor([7.0, 8.0], (2,))
+    before = model.weight.tensor.to_flat_list()
+    with pytest.raises(ValueError, match="duplicate checkpoint manifest key"):
+        load_distributed_checkpoint(path, model, optimizer)
+    assert model.weight.tensor.to_flat_list() == before
+
+
+def test_distributed_checkpoint_rejects_unrecognized_manifest_fields(tmp_path):
+    path = tmp_path / "unknown-field.ridckpt"
+    model, optimizer, _, _ = components()
+    save_distributed_checkpoint(path, model, optimizer, worker_states=worker_states())
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    manifest["unexpected"] = "ignored-data"
+    unsigned = {key: value for key, value in manifest.items() if key != "manifest_sha256"}
+    from rid_v3.distributed_checkpoint import _canonical
+    import hashlib
+    manifest["manifest_sha256"] = hashlib.sha256(_canonical(unsigned)).hexdigest()
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    model.weight._tensor = model.weight.tensor.engine.tensor([7.0, 8.0], (2,))
+    before = model.weight.tensor.to_flat_list()
+    with pytest.raises(ValueError, match="manifest fields are invalid"):
+        load_distributed_checkpoint(path, model, optimizer)
+    assert model.weight.tensor.to_flat_list() == before
