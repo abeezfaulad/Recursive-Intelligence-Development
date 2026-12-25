@@ -627,3 +627,61 @@ def test_resume_accepts_matching_replica_step_identity(tmp_path):
         resumed.resume()
     assert resumed.next_sequence == 1
     assert resumed_trainer.replicas[0].weight.tensor.to_flat_list() == pytest.approx([1.6, 2.4])
+
+
+
+def test_resume_rolls_back_all_replicas_and_training_state_when_broadcast_fails(tmp_path):
+    path = tmp_path / "atomic-resume.ridckpt"
+    source = _trainer()
+    source_scheduler = StepLR(source.optimizer, step_size=1, gamma=0.5)
+    with ProcessWorkerPool([WorkerDescriptor("replica-a"), WorkerDescriptor("replica-b")]) as pool:
+        source_coordinator = source.with_process_workers(
+            pool, _process_gradient, checkpoint_path=path, retry_safe=True,
+            scheduler=source_scheduler,
+        )
+        source_coordinator.train_batch(_batches())
+
+    target = _trainer()
+    target.optimizer.learning_rate = 0.7
+    target_scheduler = StepLR(target.optimizer, step_size=3, gamma=0.8)
+    for model in target.replicas:
+        model.weight._tensor = model.weight.tensor.engine.tensor([9.0, 8.0], (2,))
+    before_parameters = [
+        model.weight.tensor.to_flat_list() for model in target.replicas
+    ]
+    before_optimizer = target.optimizer.learning_rate, target.optimizer.step_count
+    before_scheduler = dict(vars(target_scheduler))
+
+    with ProcessWorkerPool([WorkerDescriptor("replica-a"), WorkerDescriptor("replica-b")]) as pool:
+        resumed = target.with_process_workers(
+            pool, _process_gradient, checkpoint_path=path, retry_safe=True,
+            scheduler=target_scheduler,
+        )
+        resumed.trainer.steps = 7
+        resumed.epoch = 3
+        resumed.completed_tasks = 12
+        resumed.next_sequence = 7
+        before_cursor = (
+            target.steps, resumed.epoch, resumed.completed_tasks,
+            resumed.next_sequence, resumed._pending, resumed._needs_restore,
+        )
+        original_sync = target.reducer.synchronize_parameters
+
+        def fail_after_partial_broadcast(replicas, *, source=0):
+            replicas[1].weight._tensor = replicas[1].weight.tensor.engine.tensor(
+                [-100.0, -200.0], (2,)
+            )
+            raise RuntimeError("injected replica broadcast failure")
+
+        target.reducer.synchronize_parameters = fail_after_partial_broadcast
+        with pytest.raises(RuntimeError, match="replica broadcast failure"):
+            resumed.resume()
+        target.reducer.synchronize_parameters = original_sync
+
+        assert [model.weight.tensor.to_flat_list() for model in target.replicas] == before_parameters
+        assert (target.optimizer.learning_rate, target.optimizer.step_count) == before_optimizer
+        assert vars(target_scheduler) == before_scheduler
+        assert (
+            target.steps, resumed.epoch, resumed.completed_tasks,
+            resumed.next_sequence, resumed._pending, resumed._needs_restore,
+        ) == before_cursor
