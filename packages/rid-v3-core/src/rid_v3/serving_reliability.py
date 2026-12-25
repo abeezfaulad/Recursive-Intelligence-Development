@@ -94,18 +94,26 @@ class ReliableInferenceServer(InferenceServer):
     """Serving with traces, queue shedding, circuit breaker and worker recovery."""
     def __init__(self, registry: ModelRegistry, *, max_queue_fraction: float = 1.0,
                  max_consecutive_failures: int = 5, min_memory_available_fraction: float = 0.0,
-                 trace_limit: int = 2048, **kwargs):
+                 trace_limit: int = 2048, overload_policy: str = "shed",
+                 backpressure_timeout_ms: float = 100.0, **kwargs):
         if not isinstance(max_queue_fraction, (int, float)) or not math.isfinite(max_queue_fraction) or not 0 < max_queue_fraction <= 1:
             raise ValueError("max_queue_fraction must be in (0, 1]")
         if type(max_consecutive_failures) is not int or max_consecutive_failures <= 0:
             raise ValueError("max_consecutive_failures must be positive")
         if not isinstance(min_memory_available_fraction, (int, float)) or not math.isfinite(min_memory_available_fraction) or not 0 <= min_memory_available_fraction <= 1:
             raise ValueError("min_memory_available_fraction must be in [0, 1]")
+        if overload_policy not in ("shed", "block", "reject"):
+            raise ValueError("overload_policy must be 'shed', 'block', or 'reject'")
+        if (not isinstance(backpressure_timeout_ms, (int, float))
+                or not math.isfinite(backpressure_timeout_ms) or backpressure_timeout_ms < 0):
+            raise ValueError("backpressure_timeout_ms must be non-negative and finite")
         super().__init__(registry, **kwargs)
         self.min_memory_available_fraction = float(min_memory_available_fraction)
         self.metrics = ServingMetrics(trace_limit)
         self.max_queue_fraction = float(max_queue_fraction)
         self.max_consecutive_failures = max_consecutive_failures
+        self.overload_policy = overload_policy
+        self.backpressure_timeout = float(backpressure_timeout_ms) / 1000.0
         self._reliability_lock = threading.RLock()
         self._consecutive_failures = 0
         self._breaker_open = False
@@ -117,11 +125,22 @@ class ReliableInferenceServer(InferenceServer):
             if self._breaker_open:
                 self.metrics.shed()
                 raise ServingError("serving failure budget exhausted; circuit is open")
-            depth = self._queue.qsize()
             watermark = max(1, math.ceil(self._queue.maxsize * self.max_queue_fraction))
-            if depth >= watermark:
-                self.metrics.shed()
-                raise ServingError("serving backpressure shed request at queue watermark")
+            if self.overload_policy == "block":
+                deadline = time.monotonic() + self.backpressure_timeout
+                while self._queue.qsize() >= watermark:
+                    if self._closed.is_set():
+                        raise ServingError("serving server is closing")
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        self.metrics.shed()
+                        raise ServingError("serving backpressure deadline expired at queue watermark")
+                    time.sleep(min(0.001, remaining))
+            elif self._queue.qsize() >= watermark:
+                if self.overload_policy == "shed":
+                    self.metrics.shed()
+                    raise ServingError("serving backpressure shed request at queue watermark")
+                raise ServingError("serving request rejected at queue watermark")
             if self.min_memory_available_fraction:
                 snapshot = self.registry.resolve(model_name, version)
                 memory = snapshot.engine.memory_snapshot()
@@ -173,6 +192,29 @@ class ReliableInferenceServer(InferenceServer):
                 self._breaker_open = self._consecutive_failures >= self.max_consecutive_failures
             elif traces:
                 self._consecutive_failures = 0
+
+    def _worker(self) -> None:
+        """Run one worker and replace it if it exits before server shutdown."""
+        current = threading.current_thread()
+        try:
+            super()._worker()
+        finally:
+            if not self._closed.is_set():
+                with self._lifecycle_lock:
+                    if self._closed.is_set():
+                        return
+                    try:
+                        index = self._threads.index(current)
+                    except ValueError:
+                        return
+                    replacement = threading.Thread(
+                        target=self._worker,
+                        name=f"rid-v3-inference-recovery-{self._worker_generation}",
+                        daemon=True,
+                    )
+                    self._worker_generation += 1
+                    self._threads[index] = replacement
+                    replacement.start()
 
     def reset_failure_budget(self):
         with self._reliability_lock:
