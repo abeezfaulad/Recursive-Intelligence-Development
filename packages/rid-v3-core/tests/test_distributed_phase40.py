@@ -5,6 +5,7 @@ import pytest
 
 from rid_v3 import SynchronousGradientReducer, TensorEngine
 from rid_v3.nn import Module, Parameter
+from rid_v3.optim import SGD
 
 
 class ScalarReplica(Module):
@@ -57,3 +58,16 @@ def test_parameter_synchronization_broadcasts_source_and_clears_stale_gradients(
     SynchronousGradientReducer().synchronize_parameters((primary, secondary))
     assert secondary.weight.tensor.to_flat_list() == [2.0, 3.0]
     assert secondary.weight.grad is None
+
+
+def test_reduced_gradients_drive_one_optimizer_step_and_can_be_broadcast():
+    primary = replica(TensorEngine(1024), [2.0, 4.0])
+    secondary = replica(TensorEngine(1024), [4.0, 6.0])
+    optimizer = SGD(primary.parameters(), learning_rate=0.1)
+    reducer = SynchronousGradientReducer()
+    reducer.reduce((primary, secondary), (1, 1))
+    optimizer.step()
+    reducer.synchronize_parameters((primary, secondary))
+    expected = [1.7, 2.5]
+    assert primary.weight.tensor.to_flat_list() == pytest.approx(expected)
+    assert secondary.weight.tensor.to_flat_list() == pytest.approx(expected)
