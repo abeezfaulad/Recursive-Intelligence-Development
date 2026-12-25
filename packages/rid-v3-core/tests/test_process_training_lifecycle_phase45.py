@@ -257,3 +257,52 @@ def test_scheduler_state_commits_and_restores_with_training_step(tmp_path):
         resumed.resume()
         assert resumed_scheduler.last_epoch == 0
         assert resumed_trainer.optimizer.learning_rate == pytest.approx(0.05)
+
+
+def test_governance_ledger_persists_and_restores_candidate_decisions(tmp_path):
+    ledger_path = tmp_path / "governance" / "decisions.ridgov"
+    gate = CandidatePromotionGate(PromotionPolicy(
+        primary_metric="validation_loss", minimum_improvement=0.05,
+        bootstrap_samples=200, seed=9,
+    ))
+    lifecycle = CandidateTrainingLifecycle(
+        gate, champion_id="champion-0", ledger_path=ledger_path,
+    )
+    lifecycle.run_candidate(
+        "candidate-persisted", _contract(),
+        train=lambda contract: {"artifact": "candidate-persisted"},
+        evaluate=lambda artifact, champion, contract: {
+            "validation_loss": _comparison(-0.2),
+        },
+        inspect=lambda artifact: _contract(),
+    )
+    restored = CandidateTrainingLifecycle(
+        gate, champion_id="candidate-persisted", ledger_path=ledger_path,
+    )
+    assert restored.ledger.verify()
+    assert restored.ledger.entries[0]["decision"]["candidate_id"] == "candidate-persisted"
+
+
+def test_governance_persistence_failure_does_not_promote_candidate(tmp_path):
+    gate = CandidatePromotionGate(PromotionPolicy(
+        primary_metric="validation_loss", bootstrap_samples=200, seed=9,
+    ))
+    lifecycle = CandidateTrainingLifecycle(
+        gate, champion_id="champion-0", ledger_path=tmp_path / "decisions.ridgov",
+    )
+
+    def fail_persist(ledger):
+        raise OSError("ledger disk failure")
+
+    lifecycle._persist_ledger = fail_persist
+    with pytest.raises(OSError, match="ledger disk failure"):
+        lifecycle.run_candidate(
+            "candidate-not-committed", _contract(),
+            train=lambda contract: {"artifact": "candidate"},
+            evaluate=lambda artifact, champion, contract: {
+                "validation_loss": _comparison(-0.2),
+            },
+            inspect=lambda artifact: _contract(),
+        )
+    assert lifecycle.champion_id == "champion-0"
+    assert lifecycle.ledger.entries == ()
