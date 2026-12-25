@@ -1,3 +1,4 @@
+import pytest
 from rid_v3 import TensorEngine, jvp, sum
 from rid_v3.nn import Linear, MSELoss, ReLU, Sequential, Tanh
 from rid_v3.optim import SGD
@@ -72,3 +73,33 @@ def test_tanh_supports_second_derivative():
     expected_second = -2.0 * math.tanh(0.5) * expected_first
     assert abs(first.item() - expected_first) < 1e-12
     assert abs(second.item() - expected_second) < 1e-12
+
+
+
+def test_native_sigmoid_leaky_relu_gelu_and_flatten_shapes_and_gradients():
+    from rid_v3.nn import Flatten, GELU, LeakyReLU, Sigmoid
+
+    engine = TensorEngine(1_000_000)
+    values = engine.tensor([-2.0, 0.0, 2.0], (3,), requires_grad=True)
+    sigmoid = Sigmoid()(values)
+    assert sigmoid.to_flat_list() == pytest.approx([0.119202922, 0.5, 0.880797078])
+    sum(sigmoid).backward()
+    assert values.grad is not None
+    assert values.grad.to_flat_list() == pytest.approx(
+        [0.104993585, 0.25, 0.104993585], rel=1e-6,
+    )
+
+    slopes = engine.tensor([-2.0, 0.0, 2.0], (3,))
+    assert LeakyReLU(0.2)(slopes).to_flat_list() == pytest.approx([-0.4, 0.0, 2.0])
+    assert GELU()(slopes).to_flat_list()[0] < 0.0
+    assert GELU()(slopes).to_flat_list()[2] == pytest.approx(1.9546, abs=0.001)
+
+    matrix = engine.tensor([float(i) for i in range(24)], (2, 3, 4))
+    assert Flatten()(matrix).shape == (2, 12)
+    assert Flatten(0, 1)(matrix).shape == (6, 4)
+
+
+def test_native_leaky_relu_rejects_invalid_slope():
+    from rid_v3.nn import LeakyReLU
+    with pytest.raises(ValueError):
+        LeakyReLU(-0.1)
