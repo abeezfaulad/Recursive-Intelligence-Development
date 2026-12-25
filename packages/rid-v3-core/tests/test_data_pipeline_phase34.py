@@ -187,3 +187,13 @@ def test_streaming_dataset_rejects_bad_sources_and_unknown_length_is_explicit():
     bad=StreamingTensorDataset(lambda: iter(((engine.tensor([1.],(1,)),),)),2)
     with pytest.raises(ValueError,match="field count"):
         list(bad)
+
+
+def test_streaming_dataset_rejects_mixed_engine_fields():
+    first=TensorEngine(4*1024*1024)
+    second=TensorEngine(4*1024*1024)
+    dataset=StreamingTensorDataset(
+        lambda: iter(((first.tensor([1.],(1,)),second.tensor([2.],(1,))),)),2
+    )
+    with pytest.raises(ValueError,match="share one TensorEngine"):
+        list(dataset)
