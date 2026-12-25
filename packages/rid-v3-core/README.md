@@ -323,3 +323,12 @@ training.
 ### Evaluation and reliability intelligence (Phase 36)
 
 The `rid_v3.evaluation` module provides regression and classification metrics, paired bootstrap model comparison with explicit inconclusive outcomes, per-feature population-stability drift reports, and a fail-closed configurable reliability policy. These are decision-support primitives; they do not automatically deploy candidates or replace workload-specific validation.
+
+
+### Multimodal foundations (Phase 37)
+
+The experimental `rid_v3.multimodal` module defines named modality contracts,
+validated per-sample tensor bundles, variable-length padded batches with boolean
+masks, and masked mean fusion into a shared feature vector. It is an architecture
+foundation only: tokenizers, image/audio/video codecs, pretrained encoders, and
+cross-modal attention are not included or implied by these containers.
