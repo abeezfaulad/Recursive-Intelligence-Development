@@ -285,41 +285,82 @@ class ProcessBackedSynchronousTrainer:
     def resume(self, *, scheduler=None, sampler=None):
         if self.checkpoint_path is None:
             raise ValueError("checkpoint_path was not configured")
+        selected_scheduler = self.scheduler if scheduler is None else scheduler
+        selected_sampler = self.sampler if sampler is None else sampler
+        from .training_system import save_checkpoint, load_checkpoint
+
+        # Keep a complete in-memory rollback point for the primary model,
+        # optimizer, scheduler and sampler, plus every replica and coordinator
+        # cursor. A failure during replica broadcast must not leave a mixed run.
+        primary = self.trainer.replicas[0]
+        rollback_payload = save_checkpoint(
+            primary, self.trainer.optimizer, scheduler=selected_scheduler,
+            sampler=selected_sampler, epoch=self.epoch, step=self.trainer.steps,
+        )
+        replica_snapshots = tuple(
+            tuple((parameter._tensor, parameter._grad) for parameter in model.parameters())
+            for model in self.trainer.replicas
+        )
+        coordinator_snapshot = (
+            self.trainer.steps, self.epoch, self.completed_tasks,
+            self.next_sequence, self._pending, self._needs_restore,
+        )
         worker_ids = tuple(sorted(self.worker_pool.snapshot()["recoveries"]))
-        restored = load_distributed_checkpoint(
-            self.checkpoint_path, self.trainer.replicas[0], self.trainer.optimizer,
-            scheduler=self.scheduler if scheduler is None else scheduler,
-            sampler=self.sampler if sampler is None else sampler,
-            expected_worker_ids=worker_ids,
-            require_consistent_worker_progress=True,
-            expected_worker_state={
-                "governance_contract_sha256": self.governance_contract_sha256,
-                "job_contract_sha256": self.job_contract_sha256,
-                "replica_step_sha256": self.replica_step_sha256,
-            },
-        )
-        self.trainer.reducer.synchronize_parameters(self.trainer.replicas, source=0)
-        self.trainer.steps, self.epoch = restored["step"], restored["epoch"]
-        self.completed_tasks = max(
-            (state["completed_tasks"] for state in restored["workers"].values()), default=0
-        )
-        self.next_sequence = max(
-            (state["next_sequence"] for state in restored["workers"].values()),
-            default=restored["step"],
-        )
-        states = tuple(restored["workers"].values())
-        if states:
-            reference_state = states[0]["state"]
-            if any(item["state"] != reference_state for item in states[1:]):
-                raise ValueError("worker checkpoint progress is inconsistent across replicas")
-            self._pending = reference_state.get("pending")
-            actual_parameter_digest = hashlib.sha256(
-                json.dumps(self._parameter_payload(), separators=(",", ":"), allow_nan=False).encode("utf-8")
-            ).hexdigest()
-            if actual_parameter_digest != reference_state.get("parameter_sha256"):
-                raise ValueError("restored model parameters do not match the distributed replica checkpoint")
-        self._needs_restore = False
-        return restored
+        try:
+            restored = load_distributed_checkpoint(
+                self.checkpoint_path, primary, self.trainer.optimizer,
+                scheduler=selected_scheduler, sampler=selected_sampler,
+                expected_worker_ids=worker_ids,
+                require_consistent_worker_progress=True,
+                expected_worker_state={
+                    "governance_contract_sha256": self.governance_contract_sha256,
+                    "job_contract_sha256": self.job_contract_sha256,
+                    "replica_step_sha256": self.replica_step_sha256,
+                },
+            )
+            self.trainer.reducer.synchronize_parameters(self.trainer.replicas, source=0)
+            # Verify the broadcast actually produced a consistent replica set.
+            self.trainer.reducer._replicas(self.trainer.replicas)
+            self.trainer.steps, self.epoch = restored["step"], restored["epoch"]
+            self.completed_tasks = max(
+                (state["completed_tasks"] for state in restored["workers"].values()), default=0
+            )
+            self.next_sequence = max(
+                (state["next_sequence"] for state in restored["workers"].values()),
+                default=restored["step"],
+            )
+            states = tuple(restored["workers"].values())
+            if states:
+                reference_state = states[0]["state"]
+                if any(item["state"] != reference_state for item in states[1:]):
+                    raise ValueError("worker checkpoint progress is inconsistent across replicas")
+                self._pending = reference_state.get("pending")
+                actual_parameter_digest = hashlib.sha256(
+                    json.dumps(self._parameter_payload(), separators=(",", ":"), allow_nan=False).encode("utf-8")
+                ).hexdigest()
+                if actual_parameter_digest != reference_state.get("parameter_sha256"):
+                    raise ValueError("restored model parameters do not match the distributed replica checkpoint")
+            self._needs_restore = False
+            return restored
+        except BaseException as restore_error:
+            rollback_errors = []
+            try:
+                load_checkpoint(
+                    rollback_payload, primary, self.trainer.optimizer,
+                    scheduler=selected_scheduler, sampler=selected_sampler,
+                )
+            except BaseException as exc:
+                rollback_errors.append(exc)
+            for model, snapshots in zip(self.trainer.replicas, replica_snapshots, strict=True):
+                for parameter, (tensor, gradient) in zip(model.parameters(), snapshots, strict=True):
+                    parameter._tensor, parameter._grad = tensor, gradient
+            (
+                self.trainer.steps, self.epoch, self.completed_tasks,
+                self.next_sequence, self._pending, self._needs_restore,
+            ) = coordinator_snapshot
+            if rollback_errors:
+                raise RuntimeError("distributed resume failed and primary rollback was incomplete") from restore_error
+            raise
 
     def resume_pending(self) -> float:
         """Replay the last uncommitted batch captured before worker dispatch."""
