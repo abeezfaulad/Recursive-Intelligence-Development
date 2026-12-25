@@ -22,6 +22,15 @@ FORMAT = "RIDV3-DIST-1"
 MAX_CHECKPOINT_BYTES = 96 * 1024 * 1024
 
 
+def _reject_duplicate_keys(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate checkpoint manifest key: {key}")
+        result[key] = value
+    return result
+
+
 def _canonical(value) -> bytes:
     return json.dumps(
         value, sort_keys=True, separators=(",", ":"), allow_nan=False,
@@ -144,11 +153,15 @@ def load_distributed_checkpoint(
         if size <= 0 or size > MAX_CHECKPOINT_BYTES:
             raise ValueError("distributed checkpoint size is invalid")
         encoded = source.read_bytes()
-        manifest = json.loads(encoded.decode("utf-8"))
+        manifest = json.loads(
+            encoded.decode("utf-8"), object_pairs_hook=_reject_duplicate_keys,
+        )
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise ValueError("unable to read distributed checkpoint") from exc
     if not isinstance(manifest, dict) or manifest.get("format") != FORMAT:
         raise ValueError("unsupported distributed checkpoint format")
+    if set(manifest) != {"format", "training_payload", "training_payload_sha256", "workers", "manifest_sha256"}:
+        raise ValueError("distributed checkpoint manifest fields are invalid")
     supplied_digest = manifest.get("manifest_sha256")
     unsigned = {key: value for key, value in manifest.items() if key != "manifest_sha256"}
     actual_digest = hashlib.sha256(_canonical(unsigned)).hexdigest()
