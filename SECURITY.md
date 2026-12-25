@@ -18,6 +18,6 @@ Do not include real credentials, private user data, or third-party dataset mater
 
 ## Supported release status
 
-The latest public Python distribution is RIDPy 1.0.0. RIDPy 2.x is under development and must not be treated as a published stable release until the repository's release gates are completed. Reports affecting the current development branch or a published release will be triaged; no response-time or remediation-time SLA is promised.
+RIDPy 2.0.0 is the published stable V2 release. RID v3 remains experimental and must not be treated as a stable replacement for the V2 package until its release criteria are completed. Reports affecting the current development branch or a published release will be triaged; no response-time or remediation-time SLA is promised.
 
 Security scans and passing CI are not substitutes for independent security review or a penetration test.
