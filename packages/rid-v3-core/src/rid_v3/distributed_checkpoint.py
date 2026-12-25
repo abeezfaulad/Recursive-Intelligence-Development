@@ -22,6 +22,10 @@ FORMAT = "RIDV3-DIST-1"
 MAX_CHECKPOINT_BYTES = 96 * 1024 * 1024
 
 
+def _reject_nonstandard_constant(value):
+    raise ValueError(f"non-standard JSON constant in checkpoint: {value}")
+
+
 def _reject_duplicate_keys(pairs):
     result = {}
     for key, value in pairs:
@@ -155,6 +159,7 @@ def load_distributed_checkpoint(
         encoded = source.read_bytes()
         manifest = json.loads(
             encoded.decode("utf-8"), object_pairs_hook=_reject_duplicate_keys,
+            parse_constant=_reject_nonstandard_constant,
         )
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise ValueError("unable to read distributed checkpoint") from exc
