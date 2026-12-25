@@ -85,3 +85,11 @@ def test_close_is_idempotent_and_rejects_new_submissions():
     pool.close()
     with pytest.raises(RuntimeError,match="closed"):
         pool.submit("late",_add,1,1)
+
+
+def test_idle_worker_heartbeat_is_refreshed_before_admission():
+    with ProcessWorkerPool([WorkerDescriptor("idle")],heartbeat_timeout_s=0.01) as pool:
+        assert pool.submit("first",_add,1,2).result(timeout=10) == 3
+        assert _wait_until(lambda: pool.active_tasks == 0)
+        time.sleep(0.03)
+        assert pool.submit("after-idle",_add,3,4).result(timeout=10) == 7
