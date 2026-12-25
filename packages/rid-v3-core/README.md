@@ -287,3 +287,14 @@ Graceful `drain(timeout=...)` closes admission, allows accepted requests to
 finish, and joins workers within the supplied deadline. A timeout returns
 `False`; it never claims to interrupt a running tensor kernel. Queue capacity
 remains finite, and overload decisions are made before accepting new work.
+
+### Distributed execution control-plane foundation (Phase 33)
+
+The experimental `rid_v3.distributed` module provides transport-agnostic worker
+capability registration, deterministic least-normalized-load placement, label
+and memory eligibility checks, heartbeat health gating, generation-pinned task
+leases, bounded lease expiry, and atomic capacity/memory reservation. It is a
+control-plane foundation only: it does not provide network transport, remote
+process execution, device collectives, or distributed training. Those require
+separate protocol and runtime qualification before any distributed capability
+is described as production-ready.

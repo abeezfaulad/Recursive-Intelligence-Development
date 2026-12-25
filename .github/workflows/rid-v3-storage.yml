@@ -118,6 +118,9 @@ jobs:
       - name: Run Phase 32 serving resilience tests
         run: python -m pytest -q packages/rid-v3-core/tests/test_serving_resilience_phase32.py
 
+      - name: Run Phase 33 distributed execution tests
+        run: python -m pytest -q packages/rid-v3-core/tests/test_distributed_execution_phase33.py
+
       - name: Run serving observability soak benchmark
         run: python -m benchmarks.rid_v3.benchmark_serving_reliability > rid-v3-serving-reliability-results.json
 
