@@ -9,7 +9,7 @@ import math
 import random
 from .autograd import record_operation
 from .linalg import matmul as batched_matmul
-from .ops import add, mean, multiply, subtract, transpose
+from .ops import add, divide, exp, flatten as tensor_flatten, mean, multiply, subtract, transpose
 from .tensor import Tensor, TensorEngine, _Float64Workspace
 
 
@@ -269,3 +269,105 @@ class MSELoss(Module):
 
 def mse_loss(prediction: Tensor, target: Tensor) -> Tensor:
     return MSELoss()(prediction, target)
+
+
+
+class Sigmoid(Module):
+    """Numerically stable elementwise logistic activation."""
+    def forward(self, inputs: Tensor) -> Tensor:
+        if not isinstance(inputs, Tensor) or inputs.engine is None:
+            raise TypeError("Sigmoid requires a TensorEngine-owned Tensor")
+        from .dtype import DType
+        if inputs.dtype not in (DType.FLOAT32, DType.FLOAT64):
+            raise TypeError("Sigmoid requires a floating-point Tensor")
+        values = []
+        for index in range(inputs.numel):
+            value = float(inputs._read_flat(index))
+            if value >= 0.0:
+                values.append(1.0 / (1.0 + math.exp(-value)))
+            else:
+                exponential = math.exp(value)
+                values.append(exponential / (1.0 + exponential))
+        result = Tensor.from_flat(
+            values, inputs.shape, requires_grad=inputs.requires_grad,
+            engine=inputs.engine, dtype=inputs.dtype,
+        )
+        if result.requires_grad:
+            def vjp(upstream):
+                return (_Float64Workspace.from_values(
+                    inputs.engine, inputs.numel,
+                    (upstream[i] * values[i] * (1.0 - values[i])
+                     for i in range(inputs.numel)),
+                ),)
+            def jvp(tangents):
+                tangent = tangents[0]
+                return _Float64Workspace.from_values(
+                    inputs.engine, inputs.numel,
+                    (0.0 if tangent is None else
+                     tangent[i] * values[i] * (1.0 - values[i])
+                     for i in range(inputs.numel)),
+                )
+            def differentiable_vjp(upstream):
+                output = result
+                one = Tensor.from_flat([1.0], (), engine=inputs.engine, dtype=inputs.dtype)
+                return (multiply(upstream, multiply(output, subtract(one, output))),)
+            record_operation(
+                result, (inputs,), vjp, jvp,
+                differentiable_vjp=differentiable_vjp,
+            )
+        return result
+
+
+class LeakyReLU(Module):
+    """Leaky rectifier with a configurable non-negative negative-side slope."""
+    def __init__(self, negative_slope: float = 0.01) -> None:
+        super().__init__()
+        if type(negative_slope) not in (int, float) or not math.isfinite(negative_slope) or negative_slope < 0:
+            raise ValueError("negative_slope must be finite and non-negative")
+        self.negative_slope = float(negative_slope)
+
+    def forward(self, inputs: Tensor) -> Tensor:
+        positive = _activation(inputs, "relu")
+        scaled = multiply(inputs, Tensor.from_flat(
+            [self.negative_slope], (), engine=inputs.engine, dtype=inputs.dtype,
+        ))
+        correction = multiply(positive, Tensor.from_flat(
+            [1.0 - self.negative_slope], (), engine=inputs.engine, dtype=inputs.dtype,
+        ))
+        return add(scaled, correction)
+
+
+class GELU(Module):
+    """Gaussian Error Linear Unit using the standard tanh approximation."""
+    def forward(self, inputs: Tensor) -> Tensor:
+        if not isinstance(inputs, Tensor) or inputs.engine is None:
+            raise TypeError("GELU requires a TensorEngine-owned Tensor")
+        cubic = multiply(multiply(inputs, inputs), inputs)
+        inner = add(inputs, multiply(
+            cubic, Tensor.from_flat([0.044715], (), engine=inputs.engine, dtype=inputs.dtype),
+        ))
+        scaled = multiply(
+            inner, Tensor.from_flat([math.sqrt(2.0 / math.pi)], (), engine=inputs.engine, dtype=inputs.dtype),
+        )
+        activated = Tanh()(scaled)
+        one = Tensor.from_flat([1.0], (), engine=inputs.engine, dtype=inputs.dtype)
+        half = Tensor.from_flat([0.5], (), engine=inputs.engine, dtype=inputs.dtype)
+        return multiply(multiply(inputs, half), add(one, activated))
+
+
+class Flatten(Module):
+    """Flatten an inclusive range of tensor dimensions."""
+    def __init__(self, start_dim: int = 1, end_dim: int = -1) -> None:
+        super().__init__()
+        if type(start_dim) is not int or type(end_dim) is not int:
+            raise TypeError("flatten dimensions must be integers")
+        self.start_dim, self.end_dim = start_dim, end_dim
+
+    def forward(self, inputs: Tensor) -> Tensor:
+        return tensor_flatten(inputs, self.start_dim, self.end_dim)
+
+
+__all__ = (
+    "Parameter", "Module", "Linear", "ReLU", "Tanh", "Sigmoid",
+    "LeakyReLU", "GELU", "Flatten", "Sequential", "MSELoss", "mse_loss",
+)
