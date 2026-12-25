@@ -205,3 +205,31 @@ def test_checkpoint_rejects_divergent_replica_progress_before_restoring_model(tm
             require_consistent_worker_progress=True,
         )
     assert model.weight.tensor.to_flat_list() == before
+
+
+def test_failed_commit_requires_restore_before_replay(tmp_path):
+    path = tmp_path / "commit-failure.ridckpt"
+    trainer = _trainer()
+    with ProcessWorkerPool([WorkerDescriptor("replica-a"), WorkerDescriptor("replica-b")]) as pool:
+        coordinator = trainer.with_process_workers(pool, _process_gradient, checkpoint_path=path)
+        save = coordinator.save_checkpoint
+        calls = 0
+
+        def fail_second_checkpoint(*args, **kwargs):
+            nonlocal calls
+            calls += 1
+            if calls == 2:
+                raise OSError("simulated durable commit failure")
+            return save(*args, **kwargs)
+
+        coordinator.save_checkpoint = fail_second_checkpoint
+        with pytest.raises(OSError, match="durable commit failure"):
+            coordinator.train_batch(_batches())
+        with pytest.raises(RuntimeError, match="restore the last checkpoint"):
+            coordinator.train_batch(_batches())
+        coordinator.save_checkpoint = save
+        coordinator.resume()
+        assert coordinator._pending is not None
+        coordinator.resume_pending()
+        assert trainer.steps == 1
+        assert trainer.replicas[0].weight.tensor.to_flat_list() == pytest.approx([1.6, 2.4])
