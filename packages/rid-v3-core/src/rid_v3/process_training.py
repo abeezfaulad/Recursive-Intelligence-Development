@@ -11,6 +11,7 @@ from concurrent.futures.process import BrokenProcessPool
 import hashlib
 import json
 import math
+from collections.abc import Mapping
 from typing import Callable
 
 from .distributed import SynchronousDataParallelTrainer
@@ -43,7 +44,7 @@ class ProcessBackedSynchronousTrainer:
         self, trainer: SynchronousDataParallelTrainer, worker_pool: ProcessWorkerPool,
         replica_step: Callable, *, checkpoint_path=None, max_attempts: int = 3,
         task_timeout: float | None = None, retry_safe: bool = False,
-        scheduler=None, sampler=None,
+        scheduler=None, sampler=None, governance_contract=None,
     ):
         if not isinstance(trainer, SynchronousDataParallelTrainer):
             raise TypeError("trainer must be a SynchronousDataParallelTrainer")
@@ -68,6 +69,22 @@ class ProcessBackedSynchronousTrainer:
         if sampler is not None and not isinstance(sampler, BatchSampler):
             raise TypeError("sampler must be an RID BatchSampler or None")
         self.scheduler, self.sampler = scheduler, sampler
+        self.governance_contract = None
+        self.governance_contract_sha256 = None
+        if governance_contract is not None:
+            required = {"architecture", "model_schema", "optimizer", "training"}
+            if not isinstance(governance_contract, Mapping) or set(governance_contract) != required:
+                raise ValueError("governance_contract must define architecture, model_schema, optimizer, and training")
+            try:
+                normalized_contract = json.loads(json.dumps(
+                    dict(governance_contract), sort_keys=True, separators=(",", ":"), allow_nan=False,
+                ))
+            except (TypeError, ValueError) as exc:
+                raise ValueError("governance_contract must be finite JSON data") from exc
+            self.governance_contract = normalized_contract
+            self.governance_contract_sha256 = hashlib.sha256(json.dumps(
+                normalized_contract, sort_keys=True, separators=(",", ":"), allow_nan=False,
+            ).encode("utf-8")).hexdigest()
         self.max_attempts, self.task_timeout, self.retry_safe = max_attempts, task_timeout, retry_safe
         self.completed_tasks = 0
         self.next_sequence = 0
@@ -225,6 +242,8 @@ class ProcessBackedSynchronousTrainer:
                 "state": {
                     "last_committed_step": self.trainer.steps,
                     "parameter_sha256": parameter_digest,
+                    "governance_contract_sha256": self.governance_contract_sha256,
+                    "governance_contract": self.governance_contract,
                     "pending": self._pending,
                 },
             }
@@ -252,6 +271,9 @@ class ProcessBackedSynchronousTrainer:
             sampler=self.sampler if sampler is None else sampler,
             expected_worker_ids=worker_ids,
             require_consistent_worker_progress=True,
+            expected_worker_state={
+                "governance_contract_sha256": self.governance_contract_sha256,
+            },
         )
         self.trainer.reducer.synchronize_parameters(self.trainer.replicas, source=0)
         self.trainer.steps, self.epoch = restored["step"], restored["epoch"]
