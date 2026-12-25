@@ -5,7 +5,7 @@ import time
 import pytest
 from concurrent.futures.process import BrokenProcessPool
 
-from rid_v3.distributed import WorkerDescriptor
+from rid_v3.distributed import NoEligibleWorkerError, WorkerDescriptor
 from rid_v3.process_workers import ProcessWorkerPool
 
 
@@ -55,7 +55,7 @@ def test_task_failure_releases_lease_and_worker_remains_usable():
 def test_worker_capacity_and_label_admission_are_enforced():
     with ProcessWorkerPool([WorkerDescriptor("one",capacity=1,labels=frozenset({"cpu"}))]) as pool:
         first=pool.submit("first",_add,1,2,required_labels={"cpu"})
-        with pytest.raises(Exception):
+        with pytest.raises(NoEligibleWorkerError):
             pool.submit("second",_add,2,3,required_labels={"cpu"})
         with pytest.raises(Exception):
             pool.submit("wrong-label",_add,2,3,required_labels={"gpu"})
