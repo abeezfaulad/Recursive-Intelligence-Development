@@ -342,6 +342,9 @@ class GELU(Module):
     def forward(self, inputs: Tensor) -> Tensor:
         if not isinstance(inputs, Tensor) or inputs.engine is None:
             raise TypeError("GELU requires a TensorEngine-owned Tensor")
+        from .dtype import DType
+        if inputs.dtype not in (DType.FLOAT32, DType.FLOAT64):
+            raise TypeError("GELU requires a floating-point Tensor")
         cubic = multiply(multiply(inputs, inputs), inputs)
         inner = add(inputs, multiply(
             cubic, Tensor.from_flat([0.044715], (), engine=inputs.engine, dtype=inputs.dtype),
