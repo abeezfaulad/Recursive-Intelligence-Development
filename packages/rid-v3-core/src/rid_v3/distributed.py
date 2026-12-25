@@ -415,5 +415,22 @@ class SynchronousDataParallelTrainer:
             for model in self.replicas:
                 model.zero_grad()
 
+    def with_process_workers(
+        self, worker_pool, replica_step, *, checkpoint_path=None,
+        max_attempts=3, task_timeout=None, retry_safe=True,
+    ):
+        """Create a process-backed coordinator for this trainer.
+
+        The returned coordinator dispatches picklable replica-step functions
+        through ProcessWorkerPool while keeping optimizer updates in this
+        trainer's parent process.
+        """
+        from .process_training import ProcessBackedSynchronousTrainer
+        return ProcessBackedSynchronousTrainer(
+            self, worker_pool, replica_step, checkpoint_path=checkpoint_path,
+            max_attempts=max_attempts, task_timeout=task_timeout,
+            retry_safe=retry_safe,
+        )
+
 
 __all__ = ("SynchronousGradientReducer", "SynchronousDataParallelTrainer")
