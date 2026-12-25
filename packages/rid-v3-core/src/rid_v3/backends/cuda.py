@@ -107,6 +107,7 @@ class CudaBackend:
         self._module = ctypes.c_void_p()
         self._functions: dict[str, ctypes.c_void_p] = {}
         self._closed = False
+        self._owner_thread_id = threading.get_ident()
         self._initialize()
 
     @staticmethod
@@ -219,6 +220,8 @@ class CudaBackend:
         return pointer
 
     def _binary(self, kernel: str, left: Sequence[float], right: Sequence[float]) -> list[float]:
+        if threading.get_ident() != self._owner_thread_id:
+            raise RuntimeError("CUDA backend operations must run on the thread that created the backend")
         if self._closed:
             raise RuntimeError("CUDA backend is closed")
         a = self._values(left, "left")
@@ -282,6 +285,8 @@ class CudaBackend:
         return self._binary("rid_mul_f64", left, right)
 
     def close(self) -> None:
+        if threading.get_ident() != self._owner_thread_id:
+            raise RuntimeError("CUDA backend must be closed on the thread that created the backend")
         if self._closed:
             return
         with self._lock:
