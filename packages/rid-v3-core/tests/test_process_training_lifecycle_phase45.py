@@ -760,3 +760,13 @@ def test_streaming_training_requires_a_durable_checkpoint():
     coordinator.sampler = object()
     with pytest.raises(ValueError, match="checkpoint_path"):
         coordinator.run_streaming((), total_steps=0)
+
+
+def test_streaming_training_requires_immutable_source_identity():
+    from rid_v3.process_training import ProcessBackedSynchronousTrainer
+
+    coordinator = object.__new__(ProcessBackedSynchronousTrainer)
+    coordinator.checkpoint_path = "checkpoint.json"
+    coordinator.sampler = object()
+    with pytest.raises(ValueError, match="immutable.*source_id"):
+        coordinator.run_streaming((), total_steps=0)
