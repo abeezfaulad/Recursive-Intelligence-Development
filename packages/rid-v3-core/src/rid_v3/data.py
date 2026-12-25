@@ -12,7 +12,7 @@ from collections.abc import Callable, Iterable, Sequence
 from typing import Any
 
 from .tensor import Tensor
-from .training_system import TensorDataset
+from .training_system import DataLoader, TensorDataset
 
 
 def _validate_indices(indices: Iterable[int], size: int) -> tuple[int, ...]:
@@ -289,8 +289,152 @@ class DistributedBatchSampler:
         self.epoch = epoch
 
 
+class StreamingTensorDataset:
+    """Re-iterable bounded-memory source of tensor sample tuples."""
+
+    def __init__(self, source_factory: Callable[[], Iterable], field_count: int, *,
+                 max_samples: int | None = None) -> None:
+        if not callable(source_factory):
+            raise TypeError("source_factory must be callable")
+        if type(field_count) is not int or field_count <= 0:
+            raise ValueError("field_count must be a positive integer")
+        if max_samples is not None and (type(max_samples) is not int or max_samples <= 0):
+            raise ValueError("max_samples must be a positive integer or None")
+        self.source_factory, self.field_count = source_factory, field_count
+        self.max_samples = max_samples
+
+    def __iter__(self):
+        source = self.source_factory()
+        try:
+            iterator = iter(source)
+        except TypeError as exc:
+            raise TypeError("source_factory must return an iterable") from exc
+        for index, sample in enumerate(iterator):
+            if self.max_samples is not None and index >= self.max_samples:
+                break
+            if not isinstance(sample, (tuple, list)) or len(sample) != self.field_count:
+                raise ValueError("stream sample field count does not match field_count")
+            values = tuple(sample)
+            if any(not isinstance(value, Tensor) or value.engine is None for value in values):
+                raise TypeError("stream samples must contain engine-owned RID Tensors")
+            if len({id(value.engine) for value in values}) != 1:
+                raise ValueError("all fields in a stream sample must share one TensorEngine")
+            yield values
+
+    def __len__(self) -> int:
+        if self.max_samples is None:
+            raise TypeError("stream length is unknown; configure max_samples to make it finite")
+        return self.max_samples
+
+
+class _StreamingSamplerState:
+    """Serializable epoch and rank state for streaming loader checkpointing."""
+
+    def __init__(self, *, batch_size: int, rank: int, world_size: int,
+                 drop_last: bool, max_samples: int | None) -> None:
+        self.batch_size, self.rank, self.world_size = batch_size, rank, world_size
+        self.drop_last, self.max_samples = drop_last, max_samples
+        self.epoch = 0
+
+    def set_epoch(self, epoch: int) -> None:
+        if type(epoch) is not int or epoch < 0:
+            raise ValueError("epoch must be a non-negative integer")
+        self.epoch = epoch
+
+    def state_dict(self) -> dict:
+        return {"batch_size": self.batch_size, "rank": self.rank,
+                "world_size": self.world_size, "drop_last": self.drop_last,
+                "max_samples": self.max_samples, "epoch": self.epoch}
+
+    def load_state_dict(self, state: dict) -> None:
+        expected = self.state_dict()
+        for key in ("batch_size", "rank", "world_size", "drop_last", "max_samples"):
+            if state.get(key) != expected[key]:
+                raise ValueError(f"streaming sampler checkpoint mismatch for {key}")
+        epoch = state.get("epoch")
+        if type(epoch) is not int or epoch < 0:
+            raise ValueError("invalid streaming sampler epoch")
+        self.epoch = epoch
+
+
+def _collate_stream_samples(samples: list[tuple[Tensor, ...]]) -> tuple[Tensor, ...]:
+    if not samples:
+        raise ValueError("cannot collate an empty streaming batch")
+    field_count = len(samples[0])
+    if any(len(sample) != field_count for sample in samples):
+        raise ValueError("stream batch field counts do not match")
+    result = []
+    for field in range(field_count):
+        values = [sample[field] for sample in samples]
+        first = values[0]
+        if any(value.engine is not first.engine or value.shape != first.shape
+               or value.dtype != first.dtype for value in values):
+            raise ValueError("stream batch tensors must share engine, shape, and dtype per field")
+        flat = []
+        for value in values:
+            flat.extend(value.to_flat_list())
+        result.append(Tensor.from_flat(
+            flat, (len(values),) + first.shape, engine=first.engine, dtype=first.dtype
+        ))
+    return tuple(result)
+
+
+class StreamingDataLoader(DataLoader):
+    """Bounded-memory streaming loader compatible with RID training/evaluation loops.
+
+    Samples are sharded by source index modulo world_size. This guarantees
+    disjoint rank ownership without padding or duplicating stream samples.
+    """
+
+    def __init__(self, dataset: StreamingTensorDataset, batch_size: int, *,
+                 drop_last: bool = False, rank: int = 0, world_size: int = 1) -> None:
+        if not isinstance(dataset, StreamingTensorDataset):
+            raise TypeError("dataset must be a StreamingTensorDataset")
+        if type(batch_size) is not int or batch_size <= 0:
+            raise ValueError("batch_size must be a positive integer")
+        if type(world_size) is not int or world_size <= 0:
+            raise ValueError("world_size must be a positive integer")
+        if type(rank) is not int or not 0 <= rank < world_size:
+            raise ValueError("rank must be in [0, world_size)")
+        if type(drop_last) is not bool:
+            raise TypeError("drop_last must be a boolean")
+        self.dataset = dataset
+        self.batch_size, self.drop_last = batch_size, drop_last
+        self.rank, self.world_size = rank, world_size
+        self.sampler = _StreamingSamplerState(
+            batch_size=batch_size, rank=rank, world_size=world_size,
+            drop_last=drop_last, max_samples=dataset.max_samples,
+        )
+
+    def __iter__(self):
+        pending: list[tuple[Tensor, ...]] = []
+        for index, sample in enumerate(self.dataset):
+            if index % self.world_size != self.rank:
+                continue
+            pending.append(sample)
+            if len(pending) == self.batch_size:
+                yield _collate_stream_samples(pending)
+                pending = []
+        if pending and not self.drop_last:
+            yield _collate_stream_samples(pending)
+
+    def __len__(self) -> int:
+        if self.dataset.max_samples is None:
+            raise TypeError("stream length is unknown; configure max_samples")
+        local_count = max(0, (self.dataset.max_samples - self.rank + self.world_size - 1)
+                          // self.world_size)
+        if self.drop_last:
+            return local_count // self.batch_size
+        return math.ceil(local_count / self.batch_size)
+
+    def set_epoch(self, epoch: int) -> None:
+        self.sampler.set_epoch(epoch)
+
+
+
+
 __all__ = (
     "SubsetTensorDataset", "ConcatTensorDataset", "TransformTensorDataset",
     "Normalize", "Compose", "random_split", "WeightedRandomSampler",
-    "DistributedBatchSampler",
+    "DistributedBatchSampler", "StreamingTensorDataset", "StreamingDataLoader",
 )

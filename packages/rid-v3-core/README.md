@@ -372,3 +372,12 @@ concurrency admission, task error envelopes, and optional TLS contexts. It never
 unpickles remote input or accepts arbitrary remote code. HMAC alone does not
 encrypt traffic; use TLS or a trusted network. This transport is independent of
 the local process-worker backend.
+
+
+### Streaming data path (Phase 34 follow-up)
+
+`StreamingTensorDataset` and `StreamingDataLoader` provide re-iterable bounded-memory
+sample ingestion, finite epoch caps, partial-batch handling, rank-index sharding
+without duplicate padding, and sampler epoch checkpoint state. The loader subclasses
+the native DataLoader interface and can be consumed by existing evaluation/training
+loops. Source factories are responsible for reopening their underlying stream each epoch.
