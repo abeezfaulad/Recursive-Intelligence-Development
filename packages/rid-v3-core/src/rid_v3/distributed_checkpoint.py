@@ -135,6 +135,7 @@ def load_distributed_checkpoint(
     sampler: BatchSampler | None = None,
     expected_worker_ids=None,
     require_consistent_worker_progress: bool = False,
+    expected_worker_state: Mapping | None = None,
 ) -> dict:
     """Verify the complete manifest before restoring model and worker progress."""
     source = Path(path)
@@ -172,6 +173,16 @@ def load_distributed_checkpoint(
             raise ValueError("distributed checkpoint worker topology mismatch")
     if type(require_consistent_worker_progress) is not bool:
         raise TypeError("require_consistent_worker_progress must be a boolean")
+    if expected_worker_state is not None:
+        if not isinstance(expected_worker_state, Mapping):
+            raise TypeError("expected_worker_state must be a mapping or None")
+        try:
+            expected_state = json.loads(_canonical(dict(expected_worker_state)).decode("utf-8"))
+        except (TypeError, ValueError) as exc:
+            raise ValueError("expected worker state must be finite canonical JSON data") from exc
+        for worker_id, record in workers.items():
+            if any(record["state"].get(key) != value for key, value in expected_state.items()):
+                raise ValueError(f"distributed checkpoint worker state mismatch for {worker_id}")
     if require_consistent_worker_progress and workers:
         def recovery_cursor(record):
             return (record["completed_tasks"], record["next_sequence"], record["state"])
