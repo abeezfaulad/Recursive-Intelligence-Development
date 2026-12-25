@@ -85,8 +85,9 @@ def _quantile(values: list[float], probability: float) -> float:
 def compare_regression_models(candidate: Tensor, champion: Tensor, targets: Tensor, *,
                               confidence: float = 0.95, bootstrap_samples: int = 2000,
                               seed: int = 0) -> dict:
-    if any(not isinstance(t, Tensor) or t.shape != targets.shape
-           for t in (candidate, champion, targets)) or not targets.numel:
+    if (not all(isinstance(t, Tensor) for t in (candidate, champion, targets))
+            or candidate.shape != targets.shape or champion.shape != targets.shape
+            or not targets.numel):
         raise ValueError("candidate, champion, and targets must have equal non-empty shapes")
     if (type(bootstrap_samples) is not int or bootstrap_samples < 100
             or type(seed) is not int or type(confidence) not in (int, float)
