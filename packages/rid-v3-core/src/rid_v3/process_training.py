@@ -1,0 +1,205 @@
+"""Process-backed synchronous training and durable step commits for RID v3.
+
+Workers receive plain parameter values and caller-owned batch payloads, then
+return finite gradient arrays. Live Modules, TensorEngines, optimizers, and
+autograd graphs never cross process boundaries. The coordinator alone applies
+optimizer updates and commits steps.
+"""
+from __future__ import annotations
+
+from concurrent.futures.process import BrokenProcessPool
+import math
+from typing import Callable
+
+from .distributed import SynchronousDataParallelTrainer
+from .distributed_checkpoint import load_distributed_checkpoint, save_distributed_checkpoint
+from .process_workers import ProcessWorkerPool
+from .tensor import Tensor
+
+
+def _finite_number(value, name):
+    if type(value) not in (int, float) or not math.isfinite(value):
+        raise ValueError(f"{name} must contain only finite numbers")
+    return float(value)
+
+
+class ProcessBackedSynchronousTrainer:
+    """Execute replica gradient work in OS processes and commit in the parent.
+
+    replica_step must be a module-level/picklable callable accepting
+    (replica_index, parameter_values, batch_payload) and returning a mapping
+    with loss, sample_count, and gradients. Gradients are per-example means;
+    the coordinator combines them using sample counts.
+
+    The wrapped trainer owns the authoritative model, optimizer, and replicas.
+    Checkpoints are written only after a complete optimizer update and parameter
+    broadcast. Failed or partial replica batches never mutate parent training
+    state and can therefore be replayed from the preceding committed step.
+    """
+
+    def __init__(
+        self, trainer: SynchronousDataParallelTrainer, worker_pool: ProcessWorkerPool,
+        replica_step: Callable, *, checkpoint_path=None, max_attempts: int = 3,
+        task_timeout: float | None = None, retry_safe: bool = True,
+    ):
+        if not isinstance(trainer, SynchronousDataParallelTrainer):
+            raise TypeError("trainer must be a SynchronousDataParallelTrainer")
+        if not isinstance(worker_pool, ProcessWorkerPool):
+            raise TypeError("worker_pool must be a ProcessWorkerPool")
+        if not callable(replica_step):
+            raise TypeError("replica_step must be callable")
+        if type(max_attempts) is not int or not 1 <= max_attempts <= 10:
+            raise ValueError("max_attempts must be between 1 and 10")
+        if task_timeout is not None and (
+            type(task_timeout) not in (int, float)
+            or not math.isfinite(task_timeout) or task_timeout <= 0
+        ):
+            raise ValueError("task_timeout must be positive and finite")
+        if type(retry_safe) is not bool:
+            raise TypeError("retry_safe must be a boolean")
+        self.trainer, self.worker_pool, self.replica_step = trainer, worker_pool, replica_step
+        self.checkpoint_path = checkpoint_path
+        self.max_attempts, self.task_timeout, self.retry_safe = max_attempts, task_timeout, retry_safe
+        self.completed_tasks = 0
+        self.next_sequence = 0
+        self.epoch = 0
+
+    def _parameter_payload(self):
+        return tuple(
+            (tuple(parameter.tensor.shape),
+             tuple(float(value) for value in parameter.tensor.to_flat_list()),
+             str(parameter.tensor.dtype))
+            for parameter in self.trainer.optimizer.parameters
+        )
+
+    def _validate_result(self, result, parameter_payload, replica_index):
+        if not isinstance(result, dict):
+            raise TypeError(f"replica {replica_index} result must be a dictionary")
+        loss = _finite_number(result.get("loss"), "replica loss")
+        count = result.get("sample_count")
+        if type(count) is not int or count <= 0:
+            raise ValueError("replica sample_count must be a positive integer")
+        gradients = result.get("gradients")
+        if not isinstance(gradients, (tuple, list)) or len(gradients) != len(parameter_payload):
+            raise ValueError(f"replica {replica_index} gradient parameter count mismatch")
+        normalized = []
+        for index, (gradient, (shape, _, _)) in enumerate(zip(gradients, parameter_payload, strict=True)):
+            if not isinstance(gradient, (tuple, list)):
+                raise TypeError(f"replica {replica_index} gradient {index} must be a sequence")
+            values = tuple(_finite_number(value, "gradient") for value in gradient)
+            if len(values) != math.prod(shape):
+                raise ValueError(f"replica {replica_index} gradient {index} shape mismatch")
+            normalized.append(values)
+        return loss, count, tuple(normalized)
+
+    def train_batch(self, batches, *, step_id: str | None = None) -> float:
+        values = tuple(batches)
+        if len(values) != len(self.trainer.replicas):
+            raise ValueError("one serializable batch payload is required per replica")
+        if not self.retry_safe:
+            raise ValueError("process replay requires retry_safe=True")
+        identity = step_id or f"train-step-{self.next_sequence}"
+        if not isinstance(identity, str) or not identity.strip() or len(identity) > 160:
+            raise ValueError("step_id must be a non-empty string of at most 160 characters")
+        parameter_payload = self._parameter_payload()
+        tasks = tuple(
+            (f"{identity}:replica-{index}", self.replica_step,
+             (index, parameter_payload, batch), {})
+            for index, batch in enumerate(values)
+        )
+        submitted = self.worker_pool.submit_many(tasks)
+        results = [None] * len(submitted)
+        failures = []
+        for index, task in enumerate(submitted):
+            try:
+                results[index] = task.result(timeout=self.task_timeout)
+            except BrokenProcessPool:
+                failures.append(index)
+            except BaseException:
+                for pending in submitted:
+                    pending.cancel()
+                raise
+        for index in failures:
+            results[index] = self.worker_pool.run_recoverable(
+                f"{identity}:replica-{index}:replay", self.replica_step,
+                index, parameter_payload, values[index], max_attempts=self.max_attempts,
+                timeout=self.task_timeout, retry_safe=True,
+            )
+
+        validated = tuple(
+            self._validate_result(result, parameter_payload, index)
+            for index, result in enumerate(results)
+        )
+        total_samples = sum(item[1] for item in validated)
+        parameters = self.trainer.optimizer.parameters
+        candidates = []
+        for parameter_index, parameter in enumerate(parameters):
+            aggregate = []
+            for element in range(parameter.tensor.numel):
+                value = math.fsum(
+                    validated[replica][2][parameter_index][element] * validated[replica][1]
+                    for replica in range(len(validated))
+                ) / total_samples
+                if not math.isfinite(value):
+                    raise FloatingPointError("aggregated gradient is non-finite")
+                aggregate.append(value)
+            candidates.append(Tensor.from_flat(
+                aggregate, parameter.tensor.shape, engine=parameter.tensor.engine,
+                dtype=parameter.tensor.dtype,
+            ))
+
+        # Nothing mutates until every worker result and aggregate is validated.
+        for parameter, gradient in zip(parameters, candidates, strict=True):
+            parameter._grad = gradient
+        self.trainer.optimizer.step()
+        self.trainer.reducer.synchronize_parameters(self.trainer.replicas, source=0)
+        self.trainer.steps += 1
+        self.completed_tasks += len(validated)
+        self.next_sequence += 1
+        mean_loss = math.fsum(loss * count for loss, count, _ in validated) / total_samples
+        if self.checkpoint_path is not None:
+            self.save_checkpoint()
+        return mean_loss
+
+    def _worker_progress(self):
+        snapshot = self.worker_pool.snapshot()
+        workers = {}
+        for item in snapshot["scheduler"]["workers"]:
+            workers[item["worker_id"]] = {
+                "generation": item["generation"],
+                "completed_tasks": self.completed_tasks,
+                "next_sequence": self.next_sequence,
+                "state": {"last_committed_step": self.trainer.steps},
+            }
+        return workers
+
+    def save_checkpoint(self, *, scheduler=None, sampler=None):
+        if self.checkpoint_path is None:
+            raise ValueError("checkpoint_path was not configured")
+        return save_distributed_checkpoint(
+            self.checkpoint_path, self.trainer.replicas[0], self.trainer.optimizer,
+            scheduler=scheduler, sampler=sampler, epoch=self.epoch,
+            step=self.trainer.steps, worker_states=self._worker_progress(),
+        )
+
+    def resume(self, *, scheduler=None, sampler=None):
+        if self.checkpoint_path is None:
+            raise ValueError("checkpoint_path was not configured")
+        worker_ids = tuple(sorted(self.worker_pool.snapshot()["recoveries"]))
+        restored = load_distributed_checkpoint(
+            self.checkpoint_path, self.trainer.replicas[0], self.trainer.optimizer,
+            scheduler=scheduler, sampler=sampler, expected_worker_ids=worker_ids,
+        )
+        self.trainer.reducer.synchronize_parameters(self.trainer.replicas, source=0)
+        self.trainer.steps, self.epoch = restored["step"], restored["epoch"]
+        self.completed_tasks = max(
+            (state["completed_tasks"] for state in restored["workers"].values()), default=0
+        )
+        self.next_sequence = max(
+            (state["next_sequence"] for state in restored["workers"].values()),
+            default=restored["step"],
+        )
+        return restored
+
+
+__all__ = ("ProcessBackedSynchronousTrainer",)
