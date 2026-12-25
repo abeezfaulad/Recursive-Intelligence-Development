@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import math
 import socket
 import socketserver
 import ssl
@@ -236,7 +237,7 @@ class RemoteWorkerClient:
             raise ValueError("host must be a non-empty string")
         if type(port) is not int or not 0 < port < 65536:
             raise ValueError("port must be in [1, 65535]")
-        if (type(timeout) not in (int, float) or not __import__("math").isfinite(timeout)
+        if (type(timeout) not in (int, float) or not math.isfinite(timeout)
                 or timeout <= 0):
             raise ValueError("timeout must be positive and finite")
         if ssl_context is not None and not isinstance(ssl_context, ssl.SSLContext):
