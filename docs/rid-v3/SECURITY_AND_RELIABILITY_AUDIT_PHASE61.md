@@ -55,7 +55,8 @@ The streaming trainer documented an atomic model/optimizer/sampler-cursor commit
 
 Correction:
 - `run_streaming()` now requires `checkpoint_path` before consuming or acknowledging any batch.
-- Added a regression test for the invalid no-checkpoint configuration.
+- It also requires an immutable, non-empty `source_id` on the sampler or its dataset so a resumed cursor cannot silently bind to a different stream.
+- Added regression tests for missing checkpoint and missing source identity.
 
 ### 5. CUDA close/execute race — fixed in source; hardware test pending
 
