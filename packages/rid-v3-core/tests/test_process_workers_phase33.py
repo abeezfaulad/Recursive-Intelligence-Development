@@ -93,3 +93,8 @@ def test_idle_worker_heartbeat_is_refreshed_before_admission():
         assert _wait_until(lambda: pool.active_tasks == 0)
         time.sleep(0.03)
         assert pool.submit("after-idle",_add,3,4).result(timeout=10) == 7
+
+
+def test_process_pool_requires_one_slot_per_worker_descriptor():
+    with pytest.raises(ValueError,match="capacity=1"):
+        ProcessWorkerPool([WorkerDescriptor("multi-slot",capacity=2)])
