@@ -262,3 +262,13 @@ if health["status"] == "degraded":
 ```
 
 The monitor is advisory: it does not shed traffic, restart workers, or claim process-wide telemetry. Throughput is computed over the timestamp span represented by retained successful and failed traces. Insufficient samples are reported explicitly rather than treated as a healthy SLO.
+
+
+### Serving metrics and SLO ingestion hardening (Phase 32)
+
+Serving admission timestamps are captured before queue publication so a fast
+worker cannot produce a completion timestamp earlier than the metrics start
+window. Completion aggregation is monotonic across out-of-order worker finishes.
+The rolling SLO monitor validates a complete trace snapshot before ingesting
+any of it and rejects future monotonic timestamps, preventing partial updates
+from malformed telemetry.

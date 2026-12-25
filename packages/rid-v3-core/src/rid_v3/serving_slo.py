@@ -67,23 +67,30 @@ class SLOMonitor:
             raise TypeError("snapshot must be a metrics dictionary")
         traces = snapshot.get("traces", ())
         now = time.monotonic()
+        # Validate the complete input before mutating deduplication or sample
+        # state. A malformed late trace must not partially ingest its snapshot.
+        validated = []
+        for trace in traces:
+            request_id = getattr(trace, "request_id", None)
+            finished = getattr(trace, "finished_at", None)
+            status = getattr(trace, "status", None)
+            queue_wait = getattr(trace, "queue_wait_ms", None)
+            service = getattr(trace, "service_ms", None)
+            if (not isinstance(request_id, str) or not request_id
+                    or not isinstance(finished, (int, float))
+                    or not math.isfinite(finished) or finished > now + 1e-6
+                    or status not in ("success", "error", "cancelled")
+                    or not isinstance(queue_wait, (int, float))
+                    or not isinstance(service, (int, float))
+                    or not math.isfinite(queue_wait) or not math.isfinite(service)
+                    or queue_wait < 0 or service < 0):
+                raise ValueError("snapshot contains an invalid serving trace")
+            validated.append((request_id, float(finished), float(queue_wait + service),
+                              status == "success"))
+
         accepted = 0
         with self._lock:
-            for trace in traces:
-                request_id = getattr(trace, "request_id", None)
-                finished = getattr(trace, "finished_at", None)
-                status = getattr(trace, "status", None)
-                queue_wait = getattr(trace, "queue_wait_ms", None)
-                service = getattr(trace, "service_ms", None)
-                if (not isinstance(request_id, str) or not request_id
-                        or not isinstance(finished, (int, float))
-                        or not math.isfinite(finished)
-                        or status not in ("success", "error", "cancelled")
-                        or not isinstance(queue_wait, (int, float))
-                        or not isinstance(service, (int, float))
-                        or not math.isfinite(queue_wait) or not math.isfinite(service)
-                        or queue_wait < 0 or service < 0):
-                    raise ValueError("snapshot contains an invalid serving trace")
+            for request_id, finished, latency, success in validated:
                 if request_id in self._seen:
                     continue
                 if len(self._seen_order) == self._seen_order.maxlen:
@@ -91,8 +98,7 @@ class SLOMonitor:
                     self._seen.discard(expired_id)
                 self._seen.add(request_id)
                 self._seen_order.append(request_id)
-                self._samples.append((float(finished), float(queue_wait + service),
-                                      status == "success"))
+                self._samples.append((finished, latency, success))
                 accepted += 1
             return self._evaluate_locked(now, accepted)
 

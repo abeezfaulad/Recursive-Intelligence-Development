@@ -113,6 +113,8 @@ jobs:
 
       - name: Run Phase 32 serving SLO tests
         run: python -m pytest -q packages/rid-v3-core/tests/test_serving_slo_phase32.py
+      - name: Run Phase 32 serving metrics and SLO hardening tests
+        run: python -m pytest -q packages/rid-v3-core/tests/test_serving_hardening_phase32.py
 
       - name: Run serving observability soak benchmark
         run: python -m benchmarks.rid_v3.benchmark_serving_reliability > rid-v3-serving-reliability-results.json
