@@ -92,7 +92,7 @@ def test_native_sigmoid_leaky_relu_gelu_and_flatten_shapes_and_gradients():
     slopes = engine.tensor([-2.0, 0.0, 2.0], (3,))
     assert LeakyReLU(0.2)(slopes).to_flat_list() == pytest.approx([-0.4, 0.0, 2.0])
     assert GELU()(slopes).to_flat_list()[0] < 0.0
-    assert GELU()(slopes).to_flat_list()[2] == pytest.approx(2.0, abs=0.01)
+    assert GELU()(slopes).to_flat_list()[2] == pytest.approx(1.954597694087775, abs=1e-12)
 
     matrix = engine.tensor([float(i) for i in range(24)], (2, 3, 4))
     assert Flatten()(matrix).shape == (2, 12)
