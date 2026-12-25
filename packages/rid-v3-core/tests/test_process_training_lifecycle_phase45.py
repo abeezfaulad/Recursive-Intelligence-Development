@@ -750,3 +750,61 @@ def test_stream_cursor_is_not_acknowledged_when_worker_update_fails(tmp_path):
                 _batches(), on_commit=lambda: sampler.acknowledge_batch(0),
             )
     assert sampler.committed == 0
+
+
+
+def test_run_streaming_commits_real_replica_group_with_distributed_checkpoint(tmp_path):
+    from rid_v3.data import (
+        StreamingDataLoader, StreamingReplicaGroup, StreamingTensorDataset,
+    )
+    from rid_v3.process_training import ProcessBackedSynchronousTrainer
+
+    engine = TensorEngine(8 * 1024 * 1024)
+
+    def source():
+        for index in range(8):
+            yield (engine.tensor([float(index)], (1,)),)
+
+    dataset = StreamingTensorDataset(
+        source, 1, max_samples=8, source_id="process-stream-v1",
+    )
+    group = StreamingReplicaGroup(tuple(
+        StreamingDataLoader(dataset, 2, rank=rank, world_size=2)
+        for rank in range(2)
+    ))
+    path = tmp_path / "replica-stream.ridckpt"
+    trainer = _trainer()
+
+    def encode(batch):
+        values = batch[0].to_flat_list()
+        return {
+            "loss": sum(values),
+            "sample_count": len(values),
+            "gradients": [[1.0, 3.0]],
+        }
+
+    with ProcessWorkerPool([WorkerDescriptor("replica-a"), WorkerDescriptor("replica-b")]) as pool:
+        coordinator = ProcessBackedSynchronousTrainer(
+            trainer, pool, _process_gradient, checkpoint_path=path,
+            retry_safe=True, sampler=group,
+        )
+        losses = coordinator.run_streaming(
+            group.iter_indexed(), total_steps=2, encode_batch=encode,
+        )
+        assert len(losses) == 2
+        assert trainer.steps == 2
+        assert [loader.sampler.committed_batches for loader in group.loaders] == [2, 2]
+
+    restored_group = StreamingReplicaGroup(tuple(
+        StreamingDataLoader(dataset, 2, rank=rank, world_size=2)
+        for rank in range(2)
+    ))
+    restored_trainer = _trainer()
+    with ProcessWorkerPool([WorkerDescriptor("replica-a"), WorkerDescriptor("replica-b")]) as pool:
+        restored = ProcessBackedSynchronousTrainer(
+            restored_trainer, pool, _process_gradient, checkpoint_path=path,
+            retry_safe=True, sampler=restored_group,
+        )
+        restored.resume()
+        assert restored_trainer.steps == 2
+        assert [loader.sampler.committed_batches for loader in restored_group.loaders] == [2, 2]
