@@ -109,6 +109,8 @@ class ProcessBackedSynchronousTrainer:
 
     def train_batch(self, batches, *, step_id: str | None = None) -> float:
         self._ensure_usable()
+        if self._pending is not None:
+            raise RuntimeError("an uncommitted step exists; resume it before submitting another batch")
         values = tuple(batches)
         if len(values) != len(self.trainer.replicas):
             raise ValueError("one serializable batch payload is required per replica")
@@ -279,7 +281,13 @@ class ProcessBackedSynchronousTrainer:
         if self._pending is None:
             raise ValueError("there is no interrupted in-flight training step to resume")
         pending = self._pending
-        return self.train_batch(pending["batches"], step_id=pending["step_id"])
+        self._pending = None
+        try:
+            return self.train_batch(pending["batches"], step_id=pending["step_id"])
+        except BaseException:
+            if self._pending is None:
+                self._pending = pending
+            raise
 
     def run_steps(self, batch_provider, total_steps: int, *, after_step=None) -> tuple[float, ...]:
         """Run or resume a deterministic job through a committed step boundary.
