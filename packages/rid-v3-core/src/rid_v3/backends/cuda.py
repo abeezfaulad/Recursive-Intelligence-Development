@@ -233,6 +233,11 @@ class CudaBackend:
         host_out = (ctypes.c_double * count)()
         allocated: list[ctypes.c_uint64] = []
         with self._lock:
+            # close() uses the same lock. Recheck after acquiring it so a
+            # concurrent close cannot destroy the context between the initial
+            # fast-path check and the first driver call.
+            if self._closed:
+                raise RuntimeError("CUDA backend is closed")
             try:
                 ptr_a = self._allocate(count); allocated.append(ptr_a)
                 ptr_b = self._allocate(count); allocated.append(ptr_b)
