@@ -1,0 +1,134 @@
+"""Phase 45 process training and governed candidate lifecycle tests."""
+from __future__ import annotations
+
+import pytest
+
+from rid_v3 import (
+    CandidateTrainingLifecycle, CandidatePromotionGate, MetricComparison,
+    PromotionPolicy, SynchronousDataParallelTrainer, TensorEngine,
+)
+from rid_v3.distributed import WorkerDescriptor
+from rid_v3.nn import Module, Parameter
+from rid_v3.optim import SGD
+from rid_v3.process_workers import ProcessWorkerPool
+
+
+class _Replica(Module):
+    def __init__(self, engine):
+        super().__init__()
+        self.weight = Parameter(engine.tensor([2.0, 3.0], (2,)))
+
+    def forward(self, inputs):
+        return inputs
+
+
+def _process_gradient(replica_index, parameter_values, batch):
+    return {
+        "loss": batch["loss"],
+        "sample_count": batch["sample_count"],
+        "gradients": batch["gradients"],
+    }
+
+
+def _trainer():
+    replicas = (_Replica(TensorEngine(4096)), _Replica(TensorEngine(4096)))
+    optimizer = SGD(replicas[0].parameters(), learning_rate=0.1)
+    return SynchronousDataParallelTrainer(replicas, optimizer, lambda prediction, target: prediction)
+
+
+def _batches():
+    return (
+        {"loss": 2.0, "sample_count": 1, "gradients": [[1.0, 3.0]]},
+        {"loss": 4.0, "sample_count": 3, "gradients": [[5.0, 7.0]]},
+    )
+
+
+def test_process_backed_trainer_reduces_worker_gradients_and_checkpoints(tmp_path):
+    path = tmp_path / "training.ridckpt"
+    trainer = _trainer()
+    with ProcessWorkerPool([WorkerDescriptor("replica-a"), WorkerDescriptor("replica-b")]) as pool:
+        coordinator = trainer.with_process_workers(
+            pool, _process_gradient, checkpoint_path=path,
+        )
+        loss = coordinator.train_batch(_batches())
+        assert loss == pytest.approx(3.5)
+        assert trainer.steps == 1
+        assert trainer.replicas[0].weight.tensor.to_flat_list() == pytest.approx([1.6, 2.4])
+        assert trainer.replicas[1].weight.tensor.to_flat_list() == pytest.approx([1.6, 2.4])
+        assert path.exists()
+
+
+def test_process_training_checkpoint_captures_interrupted_batch_for_replay(tmp_path):
+    path = tmp_path / "interrupted.ridckpt"
+    trainer = _trainer()
+    with ProcessWorkerPool([WorkerDescriptor("replica-a"), WorkerDescriptor("replica-b")]) as pool:
+        coordinator = trainer.with_process_workers(pool, _process_gradient, checkpoint_path=path)
+        coordinator._pending = {"step_id": "interrupted-step", "batches": list(_batches())}
+        coordinator.save_checkpoint()
+
+    resumed_trainer = _trainer()
+    with ProcessWorkerPool([WorkerDescriptor("replica-a"), WorkerDescriptor("replica-b")]) as pool:
+        resumed = resumed_trainer.with_process_workers(
+            pool, _process_gradient, checkpoint_path=path,
+        )
+        resumed.resume()
+        assert resumed._pending is not None
+        resumed.resume_pending()
+        assert resumed_trainer.steps == 1
+        assert resumed_trainer.replicas[0].weight.tensor.to_flat_list() == pytest.approx([1.6, 2.4])
+
+
+def _comparison(delta):
+    champion = tuple(float(i) for i in range(40))
+    candidate = tuple(value + delta for value in champion)
+    return MetricComparison(candidate, champion)
+
+
+def _contract():
+    return {
+        "architecture": {"layers": ["linear", "relu", "linear"]},
+        "model_schema": {"parameters": [{"shape": [4, 2]}, {"shape": [2]}]},
+        "optimizer": {"name": "Adam", "learning_rate": 0.001},
+        "training": {"seed": 17, "batch_size": 16, "epochs": 5},
+    }
+
+
+def test_candidate_lifecycle_promotes_only_evidence_backed_candidate():
+    gate = CandidatePromotionGate(PromotionPolicy(
+        primary_metric="validation_loss", minimum_improvement=0.05,
+        bootstrap_samples=200, seed=9,
+    ))
+    lifecycle = CandidateTrainingLifecycle(gate, champion_id="champion-0")
+    record = lifecycle.run_candidate(
+        "candidate-1", _contract(),
+        train=lambda contract: {"artifact": "candidate-1"},
+        evaluate=lambda artifact, champion, contract: {
+            "validation_loss": _comparison(-0.2),
+        },
+    )
+    assert record["decision"] == "promote"
+    assert lifecycle.champion_id == "candidate-1"
+    assert lifecycle.ledger.verify()
+
+
+def test_candidate_lifecycle_rejects_architecture_or_optimizer_contract_mutation():
+    lifecycle = CandidateTrainingLifecycle(
+        CandidatePromotionGate(PromotionPolicy(
+            primary_metric="validation_loss", bootstrap_samples=200,
+        )),
+        champion_id="champion-0",
+    )
+
+    def mutate(contract):
+        contract["architecture"]["layers"].append("unapproved-layer")
+        return object()
+
+    with pytest.raises(RuntimeError, match="changed a governed"):
+        lifecycle.run_candidate(
+            "candidate-mutated", _contract(), train=mutate,
+            evaluate=lambda artifact, champion, contract: {
+                "validation_loss": _comparison(-0.3),
+            },
+        )
+    assert lifecycle.champion_id == "champion-0"
+    assert lifecycle.ledger.entries == ()
