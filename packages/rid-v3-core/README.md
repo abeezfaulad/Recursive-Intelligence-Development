@@ -343,3 +343,13 @@ execution lease before allocating. Long-running custom loops can call
 `execution_checkpoint()` for cooperative cancellation/deadline enforcement.
 This is not an OS process sandbox: it cannot forcibly interrupt arbitrary
 Python code or a running kernel that does not reach a checkpoint.
+
+
+### Integration and release governance (Phase 39)
+
+The `tools/release_readiness.py` audit checks the isolated V3 package identity,
+experimental version and Python floor, absence of mandatory runtime dependencies,
+exact Python module inventory, required package documents, phase qualification
+registration, and preservation of the released RIDPy 2.0.0 root distribution and
+manifest boundary. A passing result means the tree is ready for a release-candidate
+review, not that it is stable, merged, published, or production-ready.
