@@ -41,6 +41,8 @@ class MultimodalSample:
             raise ValueError("modality names must be non-empty strings")
         if any(not isinstance(tensor, Tensor) or tensor.rank < 1 for tensor in modalities.values()):
             raise TypeError("each modality value must be a non-scalar Tensor")
+        if any(tensor.engine is None for tensor in modalities.values()):
+            raise ValueError("multimodal tensors must be owned by a TensorEngine")
         engines = {id(tensor.engine) for tensor in modalities.values()}
         if len(engines) != 1:
             raise ValueError("all modalities in one sample must share a TensorEngine")
