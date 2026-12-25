@@ -85,7 +85,7 @@ def test_failure_budget_opens_and_can_be_reset():
         server.close()
 
 def test_managed_memory_pressure_sheds_and_drain_is_terminal():
-    engine, server = setup(min_memory_available_fraction=0.99)
+    engine, server = setup(min_memory_available_fraction=0.99999)
     try:
         reservation = engine.memory_budget.reserve(64)
         reservation.commit(__import__("rid_v3.memory", fromlist=["AllocationCategory"]).AllocationCategory.PERSISTENT)
