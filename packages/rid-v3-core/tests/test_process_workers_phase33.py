@@ -98,3 +98,18 @@ def test_idle_worker_heartbeat_is_refreshed_before_admission():
 def test_process_pool_requires_one_slot_per_worker_descriptor():
     with pytest.raises(ValueError,match="capacity=1"):
         ProcessWorkerPool([WorkerDescriptor("multi-slot",capacity=2)])
+
+
+def test_broken_worker_recovery_is_idempotent_when_submit_races_callback():
+    with ProcessWorkerPool([WorkerDescriptor("race-recoverable")]) as pool:
+        crashed = pool.submit("race-crash", _crash)
+        with pytest.raises(BrokenProcessPool):
+            crashed.result(timeout=10)
+
+        # Either the completion callback or submit's BrokenProcessPool path
+        # may observe the failed executor first.
+        recovered = pool.submit("race-after-crash", _add, 20, 22)
+        assert recovered.result(timeout=10) == 42
+        assert _wait_until(lambda: pool.active_tasks == 0)
+        assert pool.snapshot()["recoveries"]["race-recoverable"] == 1
+        assert pool.snapshot()["scheduler"]["active_leases"] == 0
