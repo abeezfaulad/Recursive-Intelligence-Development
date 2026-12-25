@@ -382,3 +382,148 @@ def test_training_resume_rejects_architecture_or_config_drift_before_restore(tmp
         with pytest.raises(ValueError, match="worker state mismatch"):
             resumed.resume()
     assert resumed_trainer.replicas[0].weight.tensor.to_flat_list() == before
+
+
+def _crash_once_then_gradient(replica_index, parameter_values, batch):
+    # A durable marker makes exactly one child generation terminate abruptly.
+    # The replacement worker can then replay the same idempotent task.
+    from pathlib import Path
+    import os
+
+    marker = Path(batch["crash_marker"])
+    if replica_index == 0 and not marker.exists():
+        marker.write_text("crashed", encoding="utf-8")
+        os._exit(73)
+    return _process_gradient(replica_index, parameter_values, batch)
+
+
+def test_real_process_exit_is_recovered_and_step_is_committed_once(tmp_path):
+    marker = tmp_path / "worker-crash.marker"
+    batches = tuple(
+        {**batch, "crash_marker": str(marker)} for batch in _batches()
+    )
+    trainer = _trainer()
+    checkpoint = tmp_path / "crash-recovery.ridckpt"
+    with ProcessWorkerPool([
+        WorkerDescriptor("replica-a"), WorkerDescriptor("replica-b"),
+    ]) as pool:
+        coordinator = trainer.with_process_workers(
+            pool, _crash_once_then_gradient, checkpoint_path=checkpoint,
+            retry_safe=True, max_attempts=3,
+        )
+        loss = coordinator.train_batch(batches)
+        assert marker.exists()
+        assert pool.snapshot()["recoveries"]["replica-a"] + pool.snapshot()["recoveries"]["replica-b"] >= 1
+        assert loss == pytest.approx(3.5)
+        assert trainer.steps == 1
+        assert coordinator.next_sequence == 1
+        assert trainer.replicas[0].weight.tensor.to_flat_list() == pytest.approx([1.6, 2.4])
+        assert trainer.replicas[1].weight.tensor.to_flat_list() == pytest.approx([1.6, 2.4])
+
+
+def test_multistep_job_matches_uninterrupted_execution_across_restart(tmp_path):
+    checkpoint = tmp_path / "multi-step.ridckpt"
+
+    def batches_for(sequence):
+        scale = float(sequence + 1)
+        return tuple({
+            "loss": batch["loss"] * scale,
+            "sample_count": batch["sample_count"],
+            "gradients": [[value * scale for value in batch["gradients"][0]]],
+        } for batch in _batches())
+
+    interrupted_trainer = _trainer()
+    with ProcessWorkerPool([
+        WorkerDescriptor("replica-a"), WorkerDescriptor("replica-b"),
+    ]) as pool:
+        first = interrupted_trainer.with_process_workers(
+            pool, _process_gradient, checkpoint_path=checkpoint, retry_safe=True,
+        )
+        first_losses = first.run_steps(batches_for, total_steps=2)
+        assert len(first_losses) == 2
+        assert first.next_sequence == 2
+
+    resumed_trainer = _trainer()
+    with ProcessWorkerPool([
+        WorkerDescriptor("replica-a"), WorkerDescriptor("replica-b"),
+    ]) as pool:
+        resumed = resumed_trainer.with_process_workers(
+            pool, _process_gradient, checkpoint_path=checkpoint, retry_safe=True,
+        )
+        resumed.resume()
+        resumed_losses = resumed.run_steps(batches_for, total_steps=5)
+        assert len(resumed_losses) == 3
+        assert resumed.next_sequence == 5
+        assert resumed_trainer.steps == 5
+        assert resumed.completed_tasks == 10
+
+    reference_trainer = _trainer()
+    with ProcessWorkerPool([
+        WorkerDescriptor("replica-a"), WorkerDescriptor("replica-b"),
+    ]) as pool:
+        reference = reference_trainer.with_process_workers(
+            pool, _process_gradient, retry_safe=True,
+        )
+        reference.run_steps(batches_for, total_steps=5)
+
+    expected = reference_trainer.replicas[0].weight.tensor.to_flat_list()
+    assert resumed_trainer.replicas[0].weight.tensor.to_flat_list() == pytest.approx(expected)
+    assert resumed_trainer.replicas[1].weight.tensor.to_flat_list() == pytest.approx(expected)
+
+
+def _run_process_candidate(tmp_path, candidate_id, delta):
+    gate = CandidatePromotionGate(PromotionPolicy(
+        primary_metric="validation_loss", minimum_improvement=0.05,
+        bootstrap_samples=200, seed=9,
+    ))
+    lifecycle = CandidateTrainingLifecycle(
+        gate, champion_id="champion-0",
+        ledger_path=tmp_path / f"{candidate_id}.ridgov",
+    )
+
+    def train(contract):
+        trainer = _trainer()
+        with ProcessWorkerPool([
+            WorkerDescriptor("replica-a"), WorkerDescriptor("replica-b"),
+        ]) as pool:
+            coordinator = trainer.with_process_workers(
+                pool, _process_gradient,
+                checkpoint_path=tmp_path / f"{candidate_id}.ridckpt",
+                retry_safe=True, governance_contract=contract,
+            )
+            coordinator.run_steps(lambda sequence: _batches(), total_steps=3)
+        return {
+            "steps": trainer.steps,
+            "weights": trainer.replicas[0].weight.tensor.to_flat_list(),
+        }
+
+    record = lifecycle.run_candidate(
+        candidate_id, _contract(), train=train,
+        evaluate=lambda artifact, champion, contract: {
+            "validation_loss": _comparison(delta),
+        },
+        inspect=lambda artifact: _contract(),
+    )
+    return lifecycle, record
+
+
+def test_end_to_end_process_training_promotes_candidate_and_persists_champion(tmp_path):
+    lifecycle, record = _run_process_candidate(tmp_path, "process-promote", -0.2)
+    assert record["decision"] == "promote"
+    assert lifecycle.champion_id == "process-promote"
+    assert lifecycle.champion_artifact["steps"] == 3
+    assert lifecycle.ledger.verify()
+    restored = CandidateTrainingLifecycle(
+        lifecycle.gate, champion_id="process-promote",
+        ledger_path=tmp_path / "process-promote.ridgov",
+    )
+    assert restored.ledger.verify()
+
+
+def test_end_to_end_process_training_rejects_candidate_and_keeps_champion(tmp_path):
+    lifecycle, record = _run_process_candidate(tmp_path, "process-reject", 0.2)
+    assert record["decision"] == "retain_champion"
+    assert lifecycle.champion_id == "champion-0"
+    assert lifecycle.champion_artifact is None
+    assert lifecycle.ledger.verify()
+    assert lifecycle.ledger.entries[-1]["decision"]["champion_after"] == "champion-0"
