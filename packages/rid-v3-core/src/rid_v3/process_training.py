@@ -278,6 +278,13 @@ class ProcessBackedSynchronousTrainer:
             raise ValueError(
                 "run_streaming requires checkpoint_path so model, optimizer, and sampler cursor commit atomically"
             )
+        source_id = getattr(self.sampler, "source_id", None)
+        if source_id is None:
+            source_id = getattr(getattr(self.sampler, "dataset", None), "source_id", None)
+        if not isinstance(source_id, str) or not source_id.strip():
+            raise ValueError(
+                "run_streaming requires an immutable non-empty source_id for durable replay"
+            )
         if not callable(getattr(self.sampler, "acknowledge_batch", None)):
             raise TypeError("run_streaming requires a checkpointable sampler with acknowledge_batch")
         if type(total_steps) is not int or total_steps < 0:
