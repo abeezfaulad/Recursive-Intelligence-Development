@@ -362,3 +362,13 @@ bounded local worker processes (one in-flight slot per descriptor), uses the det
 releases leases on completion/failure/cancellation, drains on close, and replaces
 a broken process pool. This is process-based local execution, not a network
 transport or OS security sandbox.
+
+
+### Authenticated remote worker transport (Phase 33 follow-up)
+
+`rid_v3.remote_workers` adds bounded TCP JSON-RPC for explicitly registered
+callables, HMAC request authentication, strict JSON framing and size limits,
+concurrency admission, task error envelopes, and optional TLS contexts. It never
+unpickles remote input or accepts arbitrary remote code. HMAC alone does not
+encrypt traffic; use TLS or a trusted network. This transport is independent of
+the local process-worker backend.
