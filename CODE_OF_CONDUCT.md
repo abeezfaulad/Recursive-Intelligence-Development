@@ -1,9 +1,32 @@
 # Code of Conduct
 
-We are committed to a welcoming, respectful, and harassment-free community for participants of all backgrounds and experience levels.
+## Our commitment
 
-Expected behavior: communicate respectfully, give constructive feedback, be patient with newcomers, take responsibility, and respect privacy. Harassment, discrimination, threats, intimidation, personal attacks, doxxing, sexualized misconduct, and sustained disruption are unacceptable.
+RID is an open research and software project. We want participation to be constructive, technically rigorous, respectful, and accessible to people with different backgrounds and levels of experience.
 
-This policy applies to issues, pull requests, discussions, reviews, and project-related spaces where participants represent the project.
+## Expected behaviour
 
-Report concerns privately to the maintainer through the contact route on the maintainer's GitHub profile. Do not post reports publicly. Maintainers will review reports fairly and confidentially where possible and may remove content or restrict participation. Retaliation for good-faith reports is prohibited.
+- Be respectful and assume good faith while remaining willing to challenge technical claims.
+- Critique ideas, code, evidence, and decisions rather than attacking people.
+- Explain disagreements with reproducible evidence where possible.
+- Accept corrections and acknowledge uncertainty.
+- Respect privacy, licensing, attribution, and the boundaries of third-party projects and datasets.
+- Keep discussions relevant and help maintain a welcoming environment.
+
+## Unacceptable behaviour
+
+- Harassment, threats, discrimination, intimidation, or personal attacks.
+- Publishing another person's private information without consent.
+- Deliberately disrupting project discussions or contribution workflows.
+- Misrepresenting research results, test outcomes, provenance, or project capabilities.
+- Posting credentials, private data, or suspected security vulnerabilities publicly.
+
+## Scope
+
+This code applies to project spaces, issue and pull-request discussions, community channels used for RID work, and public representation of the project.
+
+## Reporting and enforcement
+
+Report conduct concerns privately through the repository maintainer's GitHub profile. Do not use public issues for sensitive reports. The maintainer may edit, hide, or remove content and restrict participation when needed to protect contributors and project spaces.
+
+Security vulnerabilities must follow [SECURITY.md](SECURITY.md), not this conduct-reporting route.
