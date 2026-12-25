@@ -79,3 +79,9 @@ def test_boolean_modality_padding_uses_boolean_storage_values():
     batch=MultimodalBatch.collate(samples,(ModalitySpec("mask","other",dtype=DType.BOOL),))
     assert batch.tensors["mask"].to_flat_list() == [True,False,True,False]
     assert batch.masks["mask"].to_flat_list() == [True,True,True,False]
+
+
+def test_samples_reject_unmanaged_tensor_storage():
+    from rid_v3.tensor import Tensor
+    with pytest.raises(ValueError,match="TensorEngine"):
+        MultimodalSample({"text":Tensor.from_flat([1.0],(1,))})
