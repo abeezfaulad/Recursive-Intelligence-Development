@@ -175,7 +175,9 @@ class ProcessBackedSynchronousTrainer:
         for parameter, gradient in zip(parameters, candidates, strict=True):
             parameter._grad = gradient
         pending = self._pending
+        update_started = False
         try:
+            update_started = True
             self.trainer.optimizer.step()
             self.trainer.reducer.synchronize_parameters(self.trainer.replicas, source=0)
             self.trainer.steps += 1
@@ -196,7 +198,7 @@ class ProcessBackedSynchronousTrainer:
         except BaseException:
             # Any failure after publishing an optimizer update requires loading
             # the last durable checkpoint before another step can be attempted.
-            if self.trainer.steps > 0 and self._pending is not None:
+            if update_started and self._pending is not None:
                 self._needs_restore = True
             raise
         finally:
