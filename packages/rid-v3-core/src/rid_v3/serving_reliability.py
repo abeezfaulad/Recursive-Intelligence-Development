@@ -79,12 +79,16 @@ class ServingMetrics:
 class ReliableInferenceServer(InferenceServer):
     """Serving with traces, queue shedding, circuit breaker and worker recovery."""
     def __init__(self, registry: ModelRegistry, *, max_queue_fraction: float = 1.0,
-                 max_consecutive_failures: int = 5, trace_limit: int = 2048, **kwargs):
+                 max_consecutive_failures: int = 5, min_memory_available_fraction: float = 0.0,
+                 trace_limit: int = 2048, **kwargs):
         if not isinstance(max_queue_fraction, (int, float)) or not math.isfinite(max_queue_fraction) or not 0 < max_queue_fraction <= 1:
             raise ValueError("max_queue_fraction must be in (0, 1]")
         if type(max_consecutive_failures) is not int or max_consecutive_failures <= 0:
             raise ValueError("max_consecutive_failures must be positive")
+        if not isinstance(min_memory_available_fraction, (int, float)) or not math.isfinite(min_memory_available_fraction) or not 0 <= min_memory_available_fraction <= 1:
+            raise ValueError("min_memory_available_fraction must be in [0, 1]")
         super().__init__(registry, **kwargs)
+        self.min_memory_available_fraction = float(min_memory_available_fraction)
         self.metrics = ServingMetrics(trace_limit)
         self.max_queue_fraction = float(max_queue_fraction)
         self.max_consecutive_failures = max_consecutive_failures
@@ -104,6 +108,13 @@ class ReliableInferenceServer(InferenceServer):
             if depth >= watermark:
                 self.metrics.shed()
                 raise ServingError("serving backpressure shed request at queue watermark")
+            if self.min_memory_available_fraction:
+                snapshot = self.registry.resolve(model_name, version)
+                memory = snapshot.engine.memory_snapshot()
+                limit = memory["limit"]
+                if limit and memory["available"] / limit < self.min_memory_available_fraction:
+                    self.metrics.shed()
+                    raise ServingError("serving request shed due to RID engine memory pressure")
             future = super().submit(model_name, inputs, version=version, timeout_ms=timeout_ms)
             self.metrics.submit(self._queue.qsize())
             return future
