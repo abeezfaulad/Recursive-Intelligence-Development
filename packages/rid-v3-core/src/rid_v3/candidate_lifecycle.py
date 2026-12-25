@@ -1,0 +1,101 @@
+"""End-to-end evidence-gated candidate training and retention lifecycle."""
+from __future__ import annotations
+
+import hashlib
+import json
+from collections.abc import Callable, Mapping
+
+from .governance import CandidatePromotionGate, GovernanceLedger, MetricComparison
+
+
+_REQUIRED_CONTRACT_SECTIONS = frozenset({
+    "architecture", "model_schema", "optimizer", "training",
+})
+
+
+def _canonical(value) -> bytes:
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")
+
+
+class CandidateTrainingLifecycle:
+    """Train candidates, evaluate paired evidence, and govern champion retention.
+
+    The contract freezes architecture, model schema, optimizer configuration,
+    and training configuration for a candidate run. Train/evaluate callbacks may
+    update model weights but may not mutate this governance contract. Promotion
+    is automatic only through CandidatePromotionGate; all other outcomes retain
+    the current champion and are recorded in the append-only ledger.
+    """
+
+    def __init__(
+        self, gate: CandidatePromotionGate, *, champion_id: str,
+        ledger: GovernanceLedger | None = None,
+    ):
+        if not isinstance(gate, CandidatePromotionGate):
+            raise TypeError("gate must be a CandidatePromotionGate")
+        if not isinstance(champion_id, str) or not champion_id.strip():
+            raise ValueError("champion_id must be a non-empty string")
+        if ledger is not None and not isinstance(ledger, GovernanceLedger):
+            raise TypeError("ledger must be a GovernanceLedger")
+        self.gate = gate
+        self.champion_id = champion_id
+        self.ledger = ledger or GovernanceLedger()
+
+    @staticmethod
+    def _contract_snapshot(contract: Mapping) -> tuple[dict, str]:
+        if not isinstance(contract, Mapping) or set(contract) != _REQUIRED_CONTRACT_SECTIONS:
+            raise ValueError(
+                "contract must define exactly architecture, model_schema, optimizer, and training"
+            )
+        try:
+            normalized = json.loads(_canonical(dict(contract)).decode("utf-8"))
+        except (TypeError, ValueError) as exc:
+            raise ValueError("governance contract must be finite canonical JSON data") from exc
+        digest = hashlib.sha256(_canonical(normalized)).hexdigest()
+        return normalized, digest
+
+    def run_candidate(
+        self, candidate_id: str, contract: Mapping, *,
+        train: Callable[[dict], object],
+        evaluate: Callable[[object, str, dict], Mapping[str, MetricComparison]],
+    ) -> dict:
+        if not isinstance(candidate_id, str) or not candidate_id.strip() or len(candidate_id) > 256:
+            raise ValueError("candidate_id must be a non-empty string of at most 256 characters")
+        if not callable(train) or not callable(evaluate):
+            raise TypeError("train and evaluate must be callable")
+        frozen_contract, contract_digest = self._contract_snapshot(contract)
+        working_contract = json.loads(_canonical(frozen_contract).decode("utf-8"))
+        champion_before = self.champion_id
+
+        artifact = train(working_contract)
+        _, after_training = self._contract_snapshot(working_contract)
+        if after_training != contract_digest:
+            raise RuntimeError(
+                "candidate training changed a governed architecture/model/optimizer/training contract"
+            )
+
+        comparisons = evaluate(artifact, champion_before, working_contract)
+        _, after_evaluation = self._contract_snapshot(working_contract)
+        if after_evaluation != contract_digest:
+            raise RuntimeError("candidate evaluation changed the governance contract")
+        if not isinstance(comparisons, Mapping) or any(
+            not isinstance(value, MetricComparison) for value in comparisons.values()
+        ):
+            raise TypeError("evaluation must return named MetricComparison evidence")
+
+        decision = self.gate.evaluate(candidate_id, comparisons)
+        record = {
+            **decision,
+            "champion_before": champion_before,
+            "champion_after": candidate_id if decision["decision"] == "promote" else champion_before,
+            "contract_sha256": contract_digest,
+            "contract": frozen_contract,
+            "lifecycle": "candidate_train_evaluate_retain",
+        }
+        self.ledger.append(record)
+        if decision["decision"] == "promote":
+            self.champion_id = candidate_id
+        return record
+
+
+__all__ = ("CandidateTrainingLifecycle",)
