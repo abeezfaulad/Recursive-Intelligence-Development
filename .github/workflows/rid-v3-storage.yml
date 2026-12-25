@@ -130,6 +130,9 @@ jobs:
       - name: Run Phase 36 evaluation and reliability tests
         run: python -m pytest -q packages/rid-v3-core/tests/test_evaluation_reliability_phase36.py
 
+      - name: Run Phase 37 multimodal foundations tests
+        run: python -m pytest -q packages/rid-v3-core/tests/test_multimodal_phase37.py
+
       - name: Run serving observability soak benchmark
         run: python -m benchmarks.rid_v3.benchmark_serving_reliability > rid-v3-serving-reliability-results.json
 
