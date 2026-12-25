@@ -3,6 +3,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+from pathlib import Path
+import tempfile
 from collections.abc import Callable, Mapping
 
 from .governance import CandidatePromotionGate, GovernanceLedger, MetricComparison
@@ -31,6 +34,7 @@ class CandidateTrainingLifecycle:
         self, gate: CandidatePromotionGate, *, champion_id: str,
         ledger: GovernanceLedger | None = None,
         retain_artifact: Callable[[str, object], object] | None = None,
+        ledger_path: str | os.PathLike | None = None,
     ):
         if not isinstance(gate, CandidatePromotionGate):
             raise TypeError("gate must be a CandidatePromotionGate")
@@ -40,9 +44,17 @@ class CandidateTrainingLifecycle:
             raise TypeError("ledger must be a GovernanceLedger")
         if retain_artifact is not None and not callable(retain_artifact):
             raise TypeError("retain_artifact must be callable or None")
+        if ledger_path is not None and not isinstance(ledger_path, (str, os.PathLike)):
+            raise TypeError("ledger_path must be path-like or None")
         self.gate = gate
         self.champion_id = champion_id
-        self.ledger = ledger or GovernanceLedger()
+        self.ledger_path = Path(ledger_path) if ledger_path is not None else None
+        if self.ledger_path is not None and self.ledger_path.exists():
+            if ledger is not None:
+                raise ValueError("provide either ledger or an existing ledger_path, not both")
+            self.ledger = GovernanceLedger.from_bytes(self.ledger_path.read_bytes())
+        else:
+            self.ledger = ledger or GovernanceLedger()
         self.retain_artifact = retain_artifact
         self.champion_artifact = None
 
@@ -58,6 +70,39 @@ class CandidateTrainingLifecycle:
             raise ValueError("governance contract must be finite canonical JSON data") from exc
         digest = hashlib.sha256(_canonical(normalized)).hexdigest()
         return normalized, digest
+
+
+    def _persist_ledger(self, ledger: GovernanceLedger) -> None:
+        if self.ledger_path is None:
+            return
+        destination = self.ledger_path
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        temporary_path = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                mode="wb", dir=destination.parent, prefix=f".{destination.name}.",
+                suffix=".tmp", delete=False,
+            ) as stream:
+                temporary_path = Path(stream.name)
+                stream.write(ledger.to_bytes())
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(temporary_path, destination)
+            temporary_path = None
+            try:
+                directory_fd = os.open(destination.parent, os.O_RDONLY)
+                try:
+                    os.fsync(directory_fd)
+                finally:
+                    os.close(directory_fd)
+            except OSError:
+                pass
+        finally:
+            if temporary_path is not None:
+                try:
+                    temporary_path.unlink()
+                except FileNotFoundError:
+                    pass
 
     def run_candidate(
         self, candidate_id: str, contract: Mapping, *,
@@ -113,7 +158,10 @@ class CandidateTrainingLifecycle:
             )
             if retained_artifact is None:
                 retained_artifact = artifact
-        self.ledger.append(record)
+        next_ledger = GovernanceLedger.from_bytes(self.ledger.to_bytes())
+        next_ledger.append(record)
+        self._persist_ledger(next_ledger)
+        self.ledger = next_ledger
         if decision["decision"] == "promote":
             self.champion_id = candidate_id
             self.champion_artifact = retained_artifact
