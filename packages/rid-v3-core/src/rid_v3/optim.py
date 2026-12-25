@@ -272,3 +272,121 @@ class Adam(Optimizer):
         self._second_moment = next_second
         self._step = next_step
         self._mark_update_mode("eager")
+
+
+class AdamW(Adam):
+    """Adam with decoupled weight decay and atomic eager updates."""
+
+    def __init__(self, parameters, learning_rate: float = 0.001, *,
+                 beta1: float = 0.9, beta2: float = 0.999,
+                 epsilon: float = 1e-8, weight_decay: float = 0.01) -> None:
+        if (type(weight_decay) not in (int, float) or not __import__("math").isfinite(weight_decay)
+                or weight_decay < 0):
+            raise ValueError("weight_decay must be finite and non-negative")
+        super().__init__(parameters, learning_rate, beta1=beta1, beta2=beta2, epsilon=epsilon)
+        self.weight_decay = float(weight_decay)
+
+    def differentiable_step(self, loss: Tensor) -> tuple[Tensor, ...]:
+        raise NotImplementedError("AdamW currently supports eager updates only")
+
+    def step(self) -> None:
+        self._require_update_mode("eager")
+        from math import isfinite, sqrt
+        next_step = self._step + 1
+        next_first = {key: values.copy() for key, values in self._first_moment.items()}
+        next_second = {key: values.copy() for key, values in self._second_moment.items()}
+        candidates = []
+        for parameter in self.parameters:
+            current, gradient = parameter.tensor, parameter.grad
+            if gradient is None:
+                continue
+            if gradient.shape != current.shape or gradient.engine is not current.engine:
+                raise RuntimeError("parameter gradient metadata is inconsistent")
+            first, second = next_first[id(parameter)], next_second[id(parameter)]
+            values = []
+            for index in range(current.numel):
+                g = float(gradient._read_flat(index))
+                old = float(current._read_flat(index))
+                if not isfinite(g) or not isfinite(old):
+                    raise FloatingPointError("AdamW requires finite parameters and gradients")
+                first[index] = self.beta1 * first[index] + (1.0 - self.beta1) * g
+                second[index] = self.beta2 * second[index] + (1.0 - self.beta2) * g * g
+                m_hat = first[index] / (1.0 - self.beta1 ** next_step)
+                v_hat = second[index] / (1.0 - self.beta2 ** next_step)
+                updated = old * (1.0 - self.learning_rate * self.weight_decay)
+                updated -= self.learning_rate * m_hat / (sqrt(v_hat) + self.epsilon)
+                if not isfinite(updated):
+                    raise FloatingPointError("AdamW update produced a non-finite parameter")
+                values.append(updated)
+            candidate = Tensor.from_flat(values, current.shape, requires_grad=True,
+                                          engine=current.engine, dtype=current.dtype)
+            candidates.append((parameter, candidate, gradient))
+        if not candidates:
+            return
+        for parameter, candidate, gradient in candidates:
+            parameter._tensor, parameter._grad = candidate, gradient
+        self._first_moment, self._second_moment = next_first, next_second
+        self._step = next_step
+        self._mark_update_mode("eager")
+
+
+class Adagrad(Optimizer):
+    """Native Adagrad with per-parameter accumulators and atomic publication."""
+
+    def __init__(self, parameters, learning_rate: float = 0.01, *,
+                 initial_accumulator_value: float = 0.0, epsilon: float = 1e-10) -> None:
+        super().__init__(parameters)
+        from math import isfinite
+        from .dtype import DType
+        for name, value in (("learning_rate", learning_rate),
+                            ("initial_accumulator_value", initial_accumulator_value),
+                            ("epsilon", epsilon)):
+            if type(value) not in (int, float) or not isfinite(value):
+                raise ValueError(f"{name} must be finite")
+        if learning_rate <= 0 or initial_accumulator_value < 0 or epsilon <= 0:
+            raise ValueError("invalid Adagrad hyperparameters")
+        if any(p.tensor.dtype not in (DType.FLOAT32, DType.FLOAT64) for p in self.parameters):
+            raise TypeError("Adagrad supports only FLOAT32 and FLOAT64 parameters")
+        self.learning_rate = float(learning_rate)
+        self.initial_accumulator_value = float(initial_accumulator_value)
+        self.epsilon = float(epsilon)
+        self._accumulator = {
+            id(parameter): [self.initial_accumulator_value] * parameter.tensor.numel
+            for parameter in self.parameters
+        }
+
+    def differentiable_step(self, loss: Tensor) -> tuple[Tensor, ...]:
+        raise NotImplementedError("Adagrad currently supports eager updates only")
+
+    def step(self) -> None:
+        self._require_update_mode("eager")
+        from math import isfinite, sqrt
+        next_accumulator = {key: values.copy() for key, values in self._accumulator.items()}
+        candidates = []
+        for parameter in self.parameters:
+            current, gradient = parameter.tensor, parameter.grad
+            if gradient is None:
+                continue
+            if gradient.shape != current.shape or gradient.engine is not current.engine:
+                raise RuntimeError("parameter gradient metadata is inconsistent")
+            accumulator = next_accumulator[id(parameter)]
+            values = []
+            for index in range(current.numel):
+                g = float(gradient._read_flat(index))
+                old = float(current._read_flat(index))
+                if not isfinite(g) or not isfinite(old):
+                    raise FloatingPointError("Adagrad requires finite parameters and gradients")
+                accumulator[index] += g * g
+                updated = old - self.learning_rate * g / (sqrt(accumulator[index]) + self.epsilon)
+                if not isfinite(updated) or not isfinite(accumulator[index]):
+                    raise FloatingPointError("Adagrad update produced non-finite state")
+                values.append(updated)
+            candidate = Tensor.from_flat(values, current.shape, requires_grad=True,
+                                          engine=current.engine, dtype=current.dtype)
+            candidates.append((parameter, candidate, gradient))
+        if not candidates:
+            return
+        for parameter, candidate, gradient in candidates:
+            parameter._tensor, parameter._grad = candidate, gradient
+        self._accumulator = next_accumulator
+        self._mark_update_mode("eager")
