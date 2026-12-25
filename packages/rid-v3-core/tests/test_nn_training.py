@@ -103,3 +103,12 @@ def test_native_leaky_relu_rejects_invalid_slope():
     from rid_v3.nn import LeakyReLU
     with pytest.raises(ValueError):
         LeakyReLU(-0.1)
+
+
+def test_gelu_rejects_non_floating_tensor_inputs():
+    from rid_v3.nn import GELU
+
+    engine = TensorEngine(100_000)
+    integer_values = engine.tensor([1, 2, 3], (3,), dtype=__import__("rid_v3").DType.INT64)
+    with pytest.raises(TypeError, match="floating-point"):
+        GELU()(integer_values)
