@@ -57,7 +57,7 @@ No full green matrix is claimed until all five Python versions and the storage w
 
 ## Earlier tensor/package PR reconciliation
 
-A commit-ancestry comparison against the current autodiff-runtime base branch found these earlier PR heads to be ancestors of that branch (their commits are already present in the current ancestry):
+The older tensor-engine work is represented in the current implementation ancestry through the integrated qualification snapshot PR #262 and its later descendants:
 
 - #250 native scalar dtype foundation
 - #254 tensor package API facade
@@ -67,19 +67,22 @@ A commit-ancestry comparison against the current autodiff-runtime base branch fo
 
 PR #265's recorded exact-head workflows were successful on the recorded run. The current autodiff-runtime base is one commit ahead of #265's head, so #265 is part of the ancestry used by the newer implementation chain.
 
-The following older PR heads diverge from the current autodiff-runtime base and are not ancestors of it:
+The following component PR heads are not direct ancestors of the current base, but their work is explicitly aggregated in PR #262's integration snapshot. PR #262's changed-file inventory includes their implementation, tests, documentation, and benchmark paths; its description also lists the combined feature set. They are therefore redundant standalone merge candidates unless a future comparison finds a component-specific change missing from #262:
 
-- #251 independent CPU kernel conformance audit
-- #252 dtype/gradient/memory audit
+- #251 independent CPU kernel conformance audit (test and workflow changes)
+- #252 dtype/gradient/memory/serialization audit suite
 - #253 tensor API contract documentation
 - #255 batched-matmul profiling baseline
 - #256 contiguous batched-matmul indexing optimization
 - #257 independent batched-matmul conformance audit
 - #259 JVP workspace failure-atomicity
 - #260 constant-space slice metadata
-- #263 tensor-engine qualification tests
+- #261 direct-storage contiguous batched-matmul kernel and bounded scratch tiling
+- #263 additional tensor-engine qualification tests
 
-These are not automatically safe to merge. Their unique changes need a targeted comparison against current implementations and tests before deciding whether they are superseded, should be ported, or should remain historical. #261's head could not be compared using the recorded SHA in this audit and needs a fresh branch/PR ref check.
+PR #262's recorded exact-head CI passed: Python 3.10–3.14 compatibility, 619 focused RID v3 + batched-matmul tests, and 1,526 full-repository tests with 11 optional Torch-dependent skips. Its benchmark and storage workflows also passed. This is historical exact-head evidence, not a claim about the current integrated head.
+
+Operational recommendation: preserve these component PRs as historical evidence while the active chain is qualified. Do not merge them individually on top of the newer stack; first compare any desired component commit against #262 and current code. No component PR has been closed during this audit.
 
 ## Older research and architecture PRs
 
