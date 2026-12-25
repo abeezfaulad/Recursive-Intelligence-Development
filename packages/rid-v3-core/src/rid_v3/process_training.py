@@ -276,8 +276,10 @@ class ProcessBackedSynchronousTrainer:
         """
         if not callable(getattr(self.sampler, "acknowledge_batch", None)):
             raise TypeError("run_streaming requires a checkpointable sampler with acknowledge_batch")
-        if type(total_steps) is not int or total_steps < 0:
-            raise ValueError("total_steps must be a non-negative integer")
+        if self.checkpoint_path is None:
+            raise ValueError("run_streaming requires checkpoint_path for transactional recovery")
+        if type(total_steps) is not int or total_steps < self.trainer.steps:
+            raise ValueError("total_steps must be an integer at or beyond the current trainer step")
         if encode_batch is not None and not callable(encode_batch):
             raise TypeError("encode_batch must be callable or None")
         losses = []
