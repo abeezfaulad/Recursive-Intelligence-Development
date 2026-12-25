@@ -8,6 +8,7 @@ optimizer updates and commits steps.
 from __future__ import annotations
 
 from concurrent.futures.process import BrokenProcessPool
+import hashlib
 import json
 import math
 from typing import Callable
@@ -176,6 +177,11 @@ class ProcessBackedSynchronousTrainer:
                 model.zero_grad()
 
     def _worker_progress(self):
+        # Refuse to checkpoint if any in-memory replica has drifted.
+        self.trainer.reducer._replicas(self.trainer.replicas)
+        parameter_digest = hashlib.sha256(
+            json.dumps(self._parameter_payload(), separators=(",", ":"), allow_nan=False).encode("utf-8")
+        ).hexdigest()
         snapshot = self.worker_pool.snapshot()
         workers = {}
         for item in snapshot["scheduler"]["workers"]:
@@ -185,6 +191,7 @@ class ProcessBackedSynchronousTrainer:
                 "next_sequence": self.next_sequence,
                 "state": {
                     "last_committed_step": self.trainer.steps,
+                    "parameter_sha256": parameter_digest,
                     "pending": self._pending,
                 },
             }
@@ -223,6 +230,11 @@ class ProcessBackedSynchronousTrainer:
             if any(item["state"] != reference_state for item in states[1:]):
                 raise ValueError("worker checkpoint progress is inconsistent across replicas")
             self._pending = reference_state.get("pending")
+            actual_parameter_digest = hashlib.sha256(
+                json.dumps(self._parameter_payload(), separators=(",", ":"), allow_nan=False).encode("utf-8")
+            ).hexdigest()
+            if actual_parameter_digest != reference_state.get("parameter_sha256"):
+                raise ValueError("restored model parameters do not match the distributed replica checkpoint")
         return restored
 
     def resume_pending(self) -> float:
