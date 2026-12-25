@@ -197,3 +197,58 @@ def test_streaming_dataset_rejects_mixed_engine_fields():
     )
     with pytest.raises(ValueError,match="share one TensorEngine"):
         list(dataset)
+
+
+def test_streaming_loader_resumes_from_last_acknowledged_batch():
+    engine = TensorEngine(8 *  1024 * 1024)
+
+    def source():
+        for index in range(8):
+            yield (engine.tensor([float(index)], (1,)),)
+
+    dataset = StreamingTensorDataset(source, 1, max_samples=8, source_id="fixture-v1")
+    loader = StreamingDataLoader(dataset, batch_size=2)
+    iterator = loader.iter_indexed()
+    first_index, first_batch = next(iterator)
+    assert first_index == 0
+    assert first_batch[0].to_flat_list() == [0.0, 1.0]
+
+    # A yielded batch is not committed until the caller confirms its update.
+    state_before_ack = loader.sampler.state_dict()
+    assert state_before_ack["committed_batches"] == 0
+    loader.acknowledge_batch(first_index)
+    state = loader.sampler.state_dict()
+    assert state["committed_batches"] == 1
+    assert state["source_id"] == "fixture-v1"
+
+    restored = StreamingDataLoader(dataset, batch_size=2)
+    restored.sampler.load_state_dict(state)
+    remaining = list(restored.iter_indexed())
+    assert [index for index, _batch in remaining] == [1, 2, 3]
+    assert [value for _index, batch in remaining
+            for value in batch[0].to_flat_list()] == [2.0, 3.0, 4.0, 5.0, 6.0, 7.0]
+
+
+def test_streaming_resume_rejects_source_contract_mismatch_and_bad_ack():
+    engine = TensorEngine(4 * 1024 * 1024)
+
+    def source():
+        for index in range(4):
+            yield (engine.tensor([float(index)], (1,)),)
+
+    original = StreamingDataLoader(
+        StreamingTensorDataset(source, 1, max_samples=4, source_id="dataset-a"),
+        batch_size=2,
+    )
+    state = original.sampler.state_dict()
+    incompatible = StreamingDataLoader(
+        StreamingTensorDataset(source, 1, max_samples=4, source_id="dataset-b"),
+        batch_size=2,
+    )
+    with pytest.raises(ValueError, match="source_id"):
+        incompatible.sampler.load_state_dict(state)
+    with pytest.raises(ValueError, match="expected acknowledgement"):
+        original.acknowledge_batch(1)
+    original.acknowledge_batch(0)
+    with pytest.raises(ValueError, match="expected acknowledgement"):
+        original.acknowledge_batch(0)
