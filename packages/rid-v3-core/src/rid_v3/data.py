@@ -317,6 +317,8 @@ class StreamingTensorDataset:
             values = tuple(sample)
             if any(not isinstance(value, Tensor) or value.engine is None for value in values):
                 raise TypeError("stream samples must contain engine-owned RID Tensors")
+            if len({id(value.engine) for value in values}) != 1:
+                raise ValueError("all fields in a stream sample must share one TensorEngine")
             yield values
 
     def __len__(self) -> int:
