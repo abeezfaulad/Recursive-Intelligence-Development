@@ -216,7 +216,7 @@ def test_failed_commit_requires_restore_before_replay(tmp_path):
     path = tmp_path / "commit-failure.ridckpt"
     trainer = _trainer()
     with ProcessWorkerPool([WorkerDescriptor("replica-a"), WorkerDescriptor("replica-b")]) as pool:
-        coordinator = trainer.with_process_workers(pool, _process_gradient, checkpoint_path=path)
+        coordinator = trainer.with_process_workers(pool, _process_gradient, checkpoint_path=path, retry_safe=True)
         save = coordinator.save_checkpoint
         calls = 0
 
