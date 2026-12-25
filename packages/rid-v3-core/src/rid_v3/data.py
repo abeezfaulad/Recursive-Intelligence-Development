@@ -498,6 +498,91 @@ class StreamingDataLoader(DataLoader):
         self.sampler.set_epoch(epoch)
 
 
+class StreamingReplicaGroup:
+    """Lockstep sharded streaming loaders with one durable distributed cursor."""
+
+    def __init__(self, loaders) -> None:
+        loaders = tuple(loaders)
+        if len(loaders) < 2 or any(not isinstance(item, StreamingDataLoader) for item in loaders):
+            raise ValueError("StreamingReplicaGroup requires at least two StreamingDataLoader instances")
+        first = loaders[0]
+        if len(loaders) != first.sampler.world_size:
+            raise ValueError("loader count must equal the configured streaming world_size")
+        if tuple(sorted(item.sampler.rank for item in loaders)) != tuple(range(len(loaders))):
+            raise ValueError("streaming replica loaders must provide each rank exactly once")
+        for item in loaders:
+            if (
+                item.dataset.source_id != first.dataset.source_id
+                or item.dataset.max_samples != first.dataset.max_samples
+                or item.dataset.field_count != first.dataset.field_count
+                or item.sampler.batch_size != first.sampler.batch_size
+                or item.sampler.world_size != first.sampler.world_size
+                or item.sampler.drop_last != first.sampler.drop_last
+            ):
+                raise ValueError("streaming replica loaders must share one source and batching contract")
+        cursors = {item.sampler.committed_batches for item in loaders}
+        epochs = {item.sampler.epoch for item in loaders}
+        if len(cursors) != 1 or len(epochs) != 1:
+            raise ValueError("streaming replica loaders must begin at a consistent cursor and epoch")
+        self.loaders = tuple(sorted(loaders, key=lambda item: item.sampler.rank))
+
+    def state_dict(self) -> dict:
+        return {
+            "format": "RIDV3-STREAM-REPLICAS-1",
+            "loaders": [loader.state_dict() for loader in self.loaders],
+        }
+
+    def load_state_dict(self, state: dict) -> None:
+        if not isinstance(state, dict) or state.get("format") != "RIDV3-STREAM-REPLICAS-1":
+            raise ValueError("invalid streaming replica group checkpoint")
+        states = state.get("loaders")
+        if not isinstance(states, list) or len(states) != len(self.loaders):
+            raise ValueError("streaming replica group checkpoint loader count mismatch")
+        snapshots = [loader.state_dict() for loader in self.loaders]
+        try:
+            for loader, loader_state in zip(self.loaders, states, strict=True):
+                loader.load_state_dict(loader_state)
+            cursors = {loader.sampler.committed_batches for loader in self.loaders}
+            epochs = {loader.sampler.epoch for loader in self.loaders}
+            if len(cursors) != 1 or len(epochs) != 1:
+                raise ValueError("streaming replica checkpoint cursors or epochs diverge")
+        except BaseException:
+            for loader, snapshot in zip(self.loaders, snapshots, strict=True):
+                loader.load_state_dict(snapshot)
+            raise
+
+    def acknowledge_batch(self, batch_index: int) -> None:
+        cursors = {loader.sampler.committed_batches for loader in self.loaders}
+        if len(cursors) != 1 or batch_index not in cursors:
+            raise ValueError("streaming replica acknowledgement is out of order or cursors diverged")
+        for loader in self.loaders:
+            loader.acknowledge_batch(batch_index)
+
+    def iter_indexed(self):
+        iterators = [iter(loader.iter_indexed()) for loader in self.loaders]
+        for replica_batches in zip(*iterators, strict=True):
+            indices = tuple(item[0] for item in replica_batches)
+            if len(set(indices)) != 1:
+                raise ValueError("streaming replica batch indices diverged")
+            yield indices[0], tuple(item[1] for item in replica_batches)
+
+    def __iter__(self):
+        for _index, batches in self.iter_indexed():
+            yield batches
+
+    def __len__(self) -> int:
+        lengths = {len(loader) for loader in self.loaders}
+        if len(lengths) != 1:
+            raise ValueError("streaming replica loaders have different batch counts")
+        return next(iter(lengths))
+
+    def set_epoch(self, epoch: int) -> None:
+        for loader in self.loaders:
+            loader.set_epoch(epoch)
+
+
+
+
 
 __all__ = (
     "SubsetTensorDataset", "ConcatTensorDataset", "TransformTensorDataset",
