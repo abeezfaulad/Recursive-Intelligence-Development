@@ -158,7 +158,9 @@ def test_streaming_loader_shards_without_duplicates_and_serializes_epoch():
 
 def test_streaming_loader_integrates_with_native_evaluation_loop():
     from rid_v3.nn import Linear, MSELoss
-    from rid_v3.training_orchestration import evaluate
+    from rid_v3.optim import SGD
+    from rid_v3.training_system import NativeTrainer
+    from rid_v3.training_orchestration import ExperimentConfig, NativeTrainingLoop, evaluate
     engine=TensorEngine(8*1024*1024)
     model=Linear(1,1,engine=engine,seed=11)
     def source():
@@ -168,6 +170,11 @@ def test_streaming_loader_integrates_with_native_evaluation_loop():
     loader=StreamingDataLoader(StreamingTensorDataset(source,2,max_samples=4),2)
     result=evaluate(model,loader,MSELoss())
     assert result["loss"] >= 0
+    trainer=NativeTrainer(model,SGD(model.parameters(),learning_rate=0.01),MSELoss())
+    loop=NativeTrainingLoop(trainer,ExperimentConfig(epochs=1,monitor="train_loss"))
+    history=loop.fit(loader)
+    assert len(history.epochs) == 1
+    assert history.epochs[0]["train_loss"] >= 0
 
 
 def test_streaming_dataset_rejects_bad_sources_and_unknown_length_is_explicit():
