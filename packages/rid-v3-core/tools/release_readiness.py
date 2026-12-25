@@ -6,18 +6,22 @@ import re
 import sys
 from pathlib import Path
 
-from audit_artifacts import PACKAGE_FILES
+try:
+    from audit_artifacts import PACKAGE_FILES
+except ModuleNotFoundError:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from audit_artifacts import PACKAGE_FILES
 
 
 def _project_section(source: str) -> str:
-    match = re.search(r"(?ms)^\\[project\\]\\s*(.*?)(?=^\\[|\\Z)", source)
+    match = re.search(r"(?ms)^\[project\]\s*(.*?)(?=^\[|\Z)", source)
     if not match:
         raise ValueError("missing [project] metadata section")
     return match.group(1)
 
 
 def _field(section: str, name: str) -> str:
-    match = re.search(rf'(?m)^{re.escape(name)}\\s*=\\s*"([^"]+)"', section)
+    match = re.search(rf'(?m)^{re.escape(name)}\s*=\s*"([^"]+)"', section)
     if not match:
         raise ValueError(f"missing project field: {name}")
     return match.group(1)
@@ -38,7 +42,7 @@ def audit_release_tree(root: Path) -> dict:
         "v3_experimental_version": _field(package_project, "version") == "0.1.0",
         "v3_python_floor": _field(package_project, "requires-python") == ">=3.10",
         "v3_has_no_mandatory_runtime_dependencies": not re.search(
-            r"(?m)^dependencies\\s*=", package_project
+            r"(?m)^dependencies\s*=", package_project
         ),
         "v2_distribution_identity_preserved": (
             _field(root_project, "name") == "ridpy"
