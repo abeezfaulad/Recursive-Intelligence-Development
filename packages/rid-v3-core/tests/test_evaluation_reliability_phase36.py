@@ -60,8 +60,8 @@ def test_classification_calibration_and_brier_score_are_reported():
     probabilities=e.tensor([0.9,0.1,0.2,0.8,0.6,0.4,0.1,0.9],(4,2))
     targets=e.tensor([0.,1.,0.,1.],(4,))
     result=classification_calibration(probabilities,targets,bins=5)
-    assert result["ece"] == pytest.approx(0.15)
-    assert result["brier_score"] == pytest.approx(0.085)
+    assert result["ece"] == pytest.approx(0.2)
+    assert result["brier_score"] == pytest.approx(0.11)
     logits=e.tensor([2.,0.,0.,2.],(2,2))
     assert classification_calibration(logits,e.tensor([0.,1.],(2,)),logits=True)["ece"] > 0
 
