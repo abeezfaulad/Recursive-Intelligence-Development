@@ -54,3 +54,8 @@ The implementation PR stack has been restacked in dependency order so each phase
 - The Phase 57–60 branches were rebuilt from their current parent trees while retaining only each phase's own changed files.
 - This repairs the earlier stale-parent divergence. It does not itself constitute test evidence or approval to merge.
 - Release status remains **HOLD / NOT RELEASE READY** until exact-head CI, artifact/build qualification, dependency and SBOM audits, clean-install tests, recovery fault-injection, and CUDA hardware limitations are resolved and documented.
+
+
+## Final cumulative qualification trigger
+
+The Phase 60 branch is the cumulative integration head. Its package and storage workflows must pass on the exact current head before this evidence ledger can be changed from HOLD. The branch intentionally remains a draft and no release artifact is authorized by this document.
