@@ -10,6 +10,7 @@ from rid_v3 import (
 from rid_v3.distributed import WorkerDescriptor
 from rid_v3.nn import Module, Parameter
 from rid_v3.optim import SGD
+from rid_v3.training_system import StepLR
 from rid_v3.process_workers import ProcessWorkerPool
 from rid_v3.distributed_checkpoint import load_distributed_checkpoint, save_distributed_checkpoint
 
@@ -233,3 +234,26 @@ def test_failed_commit_requires_restore_before_replay(tmp_path):
         coordinator.resume_pending()
         assert trainer.steps == 1
         assert trainer.replicas[0].weight.tensor.to_flat_list() == pytest.approx([1.6, 2.4])
+
+
+def test_scheduler_state_commits_and_restores_with_training_step(tmp_path):
+    path = tmp_path / "scheduler.ridckpt"
+    trainer = _trainer()
+    scheduler = StepLR(trainer.optimizer, step_size=1, gamma=0.5)
+    with ProcessWorkerPool([WorkerDescriptor("replica-a"), WorkerDescriptor("replica-b")]) as pool:
+        coordinator = trainer.with_process_workers(
+            pool, _process_gradient, checkpoint_path=path, scheduler=scheduler,
+        )
+        coordinator.train_batch(_batches())
+        assert trainer.optimizer.learning_rate == pytest.approx(0.05)
+        assert scheduler.last_epoch == 0
+
+    resumed_trainer = _trainer()
+    resumed_scheduler = StepLR(resumed_trainer.optimizer, step_size=1, gamma=0.5)
+    with ProcessWorkerPool([WorkerDescriptor("replica-a"), WorkerDescriptor("replica-b")]) as pool:
+        resumed = resumed_trainer.with_process_workers(
+            pool, _process_gradient, checkpoint_path=path, scheduler=resumed_scheduler,
+        )
+        resumed.resume()
+        assert resumed_scheduler.last_epoch == 0
+        assert resumed_trainer.optimizer.learning_rate == pytest.approx(0.05)
