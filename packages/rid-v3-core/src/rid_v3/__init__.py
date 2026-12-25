@@ -35,6 +35,7 @@ from .ops import (
     unsqueeze,
 )
 from .linalg import matmul as batched_matmul
+from .distributed import SynchronousGradientReducer
 from rid_v3.autograd import jvp
 from .serialization import (
     SerializationError,
@@ -45,6 +46,7 @@ from .serialization import (
 
 __all__ = (
     "DType",
+    "SynchronousGradientReducer",
     "AllocationCategory",
     "MemoryBudget",
     "Reservation",

@@ -245,3 +245,100 @@ class DistributedScheduler:
                 "active_leases": len(self._leases),
                 "lease_task_ids": tuple(sorted(self._leases)),
             }
+
+
+class SynchronousGradientReducer:
+    """Sample-weighted gradient reduction for native RID model replicas.
+
+    Replica execution and transport remain caller-owned. This reducer validates
+    identical starting parameters, accepts gradients from distinct TensorEngines,
+    and publishes a weighted mean only after every candidate has been validated.
+    """
+
+    @staticmethod
+    def _replicas(replicas, *, allow_parameter_divergence=False):
+        from .nn import Module
+        models = tuple(replicas)
+        if len(models) < 2 or any(not isinstance(model, Module) for model in models):
+            raise ValueError("synchronous reduction requires at least two Module replicas")
+        parameters = tuple(model.parameters() for model in models)
+        if not parameters[0]:
+            raise ValueError("replicas must contain trainable parameters")
+        layout = tuple((item.tensor.shape, item.tensor.dtype) for item in parameters[0])
+        values = tuple(tuple(item.tensor.to_flat_list()) for item in parameters[0])
+        for index, items in enumerate(parameters[1:], start=1):
+            if tuple((item.tensor.shape, item.tensor.dtype) for item in items) != layout:
+                raise ValueError(f"replica {index} parameter layout mismatch")
+            replica_values = tuple(tuple(item.tensor.to_flat_list()) for item in items)
+            if not allow_parameter_divergence and replica_values != values:
+                raise ValueError(f"replica {index} parameters diverged before reduction")
+        return models, parameters
+
+    def reduce(self, replicas, sample_counts) -> tuple:
+        """Install sample-weighted mean gradients on replica zero."""
+        from .tensor import Tensor
+        _, parameters = self._replicas(replicas)
+        counts = tuple(sample_counts)
+        if (len(counts) != len(parameters)
+                or any(type(count) is not int or count <= 0 for count in counts)):
+            raise ValueError("sample_counts must contain one positive integer per replica")
+        total = sum(counts)
+        local = []
+        for replica_index, items in enumerate(parameters):
+            gradients = []
+            for parameter_index, parameter in enumerate(items):
+                gradient = parameter.grad
+                if (not isinstance(gradient, Tensor)
+                        or gradient.shape != parameter.tensor.shape
+                        or gradient.engine is not parameter.tensor.engine
+                        or gradient.dtype != parameter.tensor.dtype):
+                    raise ValueError(
+                        f"replica {replica_index} parameter {parameter_index} has no valid gradient"
+                    )
+                values = tuple(float(value) for value in gradient.to_flat_list())
+                if any(not math.isfinite(value) for value in values):
+                    raise FloatingPointError("replica gradients must be finite")
+                gradients.append(gradient)
+            local.append(tuple(gradients))
+
+        candidates = []
+        for parameter_index, parameter in enumerate(parameters[0]):
+            values = []
+            for element_index in range(parameter.tensor.numel):
+                value = math.fsum(
+                    float(local[replica_index][parameter_index]._read_flat(element_index))
+                    * counts[replica_index]
+                    for replica_index in range(len(parameters))
+                ) / total
+                if not math.isfinite(value):
+                    raise FloatingPointError("gradient reduction produced a non-finite value")
+                values.append(value)
+            candidates.append(Tensor.from_flat(
+                values, parameter.tensor.shape, engine=parameter.tensor.engine,
+                dtype=parameter.tensor.dtype,
+            ))
+
+        for parameter, gradient in zip(parameters[0], candidates, strict=True):
+            parameter.zero_grad()
+            parameter._grad = gradient
+        return tuple(candidates)
+
+    def synchronize_parameters(self, replicas, *, source=0) -> None:
+        """Broadcast one replica's parameters to peers, clearing stale gradients."""
+        from .tensor import Tensor
+        models, parameters = self._replicas(replicas, allow_parameter_divergence=True)
+        if type(source) is not int or not 0 <= source < len(models):
+            raise ValueError("source must identify an existing replica")
+        candidates = []
+        for index, items in enumerate(parameters):
+            if index == source:
+                continue
+            for source_parameter, destination in zip(parameters[source], items, strict=True):
+                candidates.append((destination, Tensor.from_flat(
+                    source_parameter.tensor.to_flat_list(), destination.tensor.shape,
+                    requires_grad=True, engine=destination.tensor.engine,
+                    dtype=destination.tensor.dtype,
+                )))
+        for destination, candidate in candidates:
+            destination._tensor = candidate
+            destination._grad = None
