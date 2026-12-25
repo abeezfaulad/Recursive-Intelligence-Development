@@ -43,6 +43,7 @@ class ProcessBackedSynchronousTrainer:
         self, trainer: SynchronousDataParallelTrainer, worker_pool: ProcessWorkerPool,
         replica_step: Callable, *, checkpoint_path=None, max_attempts: int = 3,
         task_timeout: float | None = None, retry_safe: bool = True,
+        scheduler=None, sampler=None,
     ):
         if not isinstance(trainer, SynchronousDataParallelTrainer):
             raise TypeError("trainer must be a SynchronousDataParallelTrainer")
@@ -61,6 +62,12 @@ class ProcessBackedSynchronousTrainer:
             raise TypeError("retry_safe must be a boolean")
         self.trainer, self.worker_pool, self.replica_step = trainer, worker_pool, replica_step
         self.checkpoint_path = checkpoint_path
+        from .training_system import BatchSampler, LRScheduler
+        if scheduler is not None and not isinstance(scheduler, LRScheduler):
+            raise TypeError("scheduler must be an RID LRScheduler or None")
+        if sampler is not None and not isinstance(sampler, BatchSampler):
+            raise TypeError("sampler must be an RID BatchSampler or None")
+        self.scheduler, self.sampler = scheduler, sampler
         self.max_attempts, self.task_timeout, self.retry_safe = max_attempts, task_timeout, retry_safe
         self.completed_tasks = 0
         self.next_sequence = 0
@@ -200,9 +207,11 @@ class ProcessBackedSynchronousTrainer:
     def save_checkpoint(self, *, scheduler=None, sampler=None):
         if self.checkpoint_path is None:
             raise ValueError("checkpoint_path was not configured")
+        selected_scheduler = self.scheduler if scheduler is None else scheduler
+        selected_sampler = self.sampler if sampler is None else sampler
         return save_distributed_checkpoint(
             self.checkpoint_path, self.trainer.replicas[0], self.trainer.optimizer,
-            scheduler=scheduler, sampler=sampler, epoch=self.epoch,
+            scheduler=selected_scheduler, sampler=selected_sampler, epoch=self.epoch,
             step=self.trainer.steps, worker_states=self._worker_progress(),
         )
 
@@ -212,7 +221,9 @@ class ProcessBackedSynchronousTrainer:
         worker_ids = tuple(sorted(self.worker_pool.snapshot()["recoveries"]))
         restored = load_distributed_checkpoint(
             self.checkpoint_path, self.trainer.replicas[0], self.trainer.optimizer,
-            scheduler=scheduler, sampler=sampler, expected_worker_ids=worker_ids,
+            scheduler=self.scheduler if scheduler is None else scheduler,
+            sampler=self.sampler if sampler is None else sampler,
+            expected_worker_ids=worker_ids,
             require_consistent_worker_progress=True,
         )
         self.trainer.reducer.synchronize_parameters(self.trainer.replicas, source=0)
