@@ -274,6 +274,10 @@ class ProcessBackedSynchronousTrainer:
         restores the previous model and cursor, so the same batch is replayed.
         A crash after it resumes at the next batch.
         """
+        if self.checkpoint_path is None:
+            raise ValueError(
+                "run_streaming requires checkpoint_path so model, optimizer, and sampler cursor commit atomically"
+            )
         if not callable(getattr(self.sampler, "acknowledge_batch", None)):
             raise TypeError("run_streaming requires a checkpointable sampler with acknowledge_batch")
         if type(total_steps) is not int or total_steps < 0:
