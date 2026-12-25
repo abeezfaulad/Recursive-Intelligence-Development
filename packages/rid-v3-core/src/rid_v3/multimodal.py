@@ -125,15 +125,17 @@ class MultimodalBatch:
         first = self.tensors[names[0]]
         engine, batch_size = first.engine, first.shape[0]
         fused: list[float] = []
+        prepared = []
         for name in names:
             tensor, mask = self.tensors[name], self.masks[name]
             if tensor.engine is not engine or tensor.shape[0] != batch_size:
                 raise ValueError("fusion inputs must share engine and batch size")
             length = tensor.shape[1]
             width = tensor.numel // (batch_size * length)
-            values = tensor.to_flat_list()
-            mask_values = mask.to_flat_list()
-            for batch_index in range(batch_size):
+            prepared.append((tensor.to_flat_list(), mask.to_flat_list(), length, width))
+        # Keep each sample's modality vectors adjacent: [sample0 modalities..., sample1...].
+        for batch_index in range(batch_size):
+            for values, mask_values, length, width in prepared:
                 valid = [index for index in range(length)
                          if mask_values[batch_index * length + index]]
                 if not valid:
