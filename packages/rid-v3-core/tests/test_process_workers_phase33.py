@@ -148,3 +148,43 @@ def test_submit_many_validates_duplicate_ids_before_dispatch():
             ))
         assert pool.active_tasks == 0
 
+
+
+def _crash_once_then_add(marker_path, left, right):
+    try:
+        descriptor = os.open(marker_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    except FileExistsError:
+        return left + right
+    else:
+        os.close(descriptor)
+        os._exit(29)
+
+
+def test_recoverable_task_retries_after_worker_process_loss(tmp_path):
+    marker = str(tmp_path / "first-attempt.marker")
+    with ProcessWorkerPool([WorkerDescriptor("retry-worker")]) as pool:
+        result = pool.run_recoverable(
+            "replica-gradient", _crash_once_then_add, marker, 20, 22,
+            max_attempts=3, retry_safe=True, timeout=10,
+        )
+        assert result == 42
+        assert pool.snapshot()["recoveries"]["retry-worker"] == 1
+        assert _wait_until(lambda: pool.active_tasks == 0)
+        assert pool.snapshot()["scheduler"]["active_leases"] == 0
+
+
+def test_recoverable_task_requires_explicit_retry_safety():
+    with ProcessWorkerPool([WorkerDescriptor("worker")]) as pool:
+        with pytest.raises(ValueError, match="retry_safe=True"):
+            pool.run_recoverable("unsafe", _add, 1, 2)
+
+
+def test_recoverable_task_does_not_retry_application_exceptions():
+    with ProcessWorkerPool([WorkerDescriptor("worker")]) as pool:
+        with pytest.raises(ValueError, match="task failure"):
+            pool.run_recoverable(
+                "application-failure", _fail, max_attempts=3, retry_safe=True,
+            )
+        assert _wait_until(lambda: pool.active_tasks == 0)
+        assert pool.snapshot()["recoveries"]["worker"] == 0
+
