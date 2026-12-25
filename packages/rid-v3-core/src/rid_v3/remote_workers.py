@@ -12,6 +12,9 @@ import json
 import math
 import socket
 import socketserver
+import secrets
+import time
+from collections import OrderedDict
 import ssl
 import struct
 import threading
@@ -98,7 +101,27 @@ class _RemoteServer(socketserver.ThreadingMixIn, socketserver.TCPServer):
         self.max_frame_bytes = max_frame_bytes
         self.slots = threading.BoundedSemaphore(max_concurrent)
         self.ssl_context = ssl_context
+        self.nonce_lock = threading.Lock()
+        self.nonces: OrderedDict[str, float] = OrderedDict()
+        self.nonce_ttl_seconds = 60.0
+        self.max_cached_nonces = 100_000
         super().__init__(address, handler)
+
+    def claim_nonce(self, nonce: str, issued_at: float) -> None:
+        now = time.time()
+        if abs(now - issued_at) > self.nonce_ttl_seconds:
+            raise PermissionError("request timestamp is outside the replay window")
+        with self.nonce_lock:
+            while self.nonces:
+                oldest, timestamp = next(iter(self.nonces.items()))
+                if now - timestamp <= self.nonce_ttl_seconds:
+                    break
+                self.nonces.pop(oldest)
+            if nonce in self.nonces:
+                raise PermissionError("request replay detected")
+            if len(self.nonces) >= self.max_cached_nonces:
+                raise RemoteExecutionError("worker replay cache is full")
+            self.nonces[nonce] = now
 
     def get_request(self):
         request, address = super().get_request()
@@ -154,10 +177,15 @@ class _RequestHandler(socketserver.StreamRequestHandler):
                 raise PermissionError("request authentication failed")
             task_id = payload.get("task_id")
             name, args, kwargs = payload.get("task"), payload.get("args"), payload.get("kwargs")
-            if (not isinstance(task_id, str) or not task_id or len(task_id) > 256
+            nonce, issued_at = payload.get("nonce"), payload.get("issued_at")
+            if (set(payload) != {"task_id", "task", "args", "kwargs", "nonce", "issued_at"}
+                    or not isinstance(task_id, str) or not task_id or len(task_id) > 256
                     or not isinstance(name, str) or not isinstance(args, list)
-                    or not isinstance(kwargs, dict)):
+                    or not isinstance(kwargs, dict) or not isinstance(nonce, str)
+                    or len(nonce) != 32 or any(ch not in "0123456789abcdef" for ch in nonce)
+                    or type(issued_at) not in (int, float) or not math.isfinite(issued_at)):
                 raise ValueError("invalid task request fields")
+            self.server.claim_nonce(nonce, float(issued_at))
             function = self.server.registry.resolve(name)
             result = function(*args, **kwargs)
             response = {"id": task_id, "ok": True, "result": result}
@@ -254,7 +282,8 @@ class RemoteWorkerClient:
             raise ValueError("task_id must be a non-empty string of at most 256 characters")
         if not isinstance(task, str) or not task:
             raise ValueError("task must be a registered task name")
-        payload = {"task_id": task_id, "task": task, "args": list(args), "kwargs": kwargs}
+        payload = {"task_id": task_id, "task": task, "args": list(args), "kwargs": kwargs,
+                   "nonce": secrets.token_hex(16), "issued_at": time.time()}
         signature = hmac.new(self.token, _canonical(payload), hashlib.sha256).hexdigest()
         request = _canonical({"payload": payload, "signature": signature})
         if len(request) > self.max_frame_bytes:

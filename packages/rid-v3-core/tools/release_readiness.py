@@ -67,6 +67,15 @@ def audit_release_tree(root: Path) -> dict:
         checks[f"phase_{phase}_qualification_registered"] = (
             f"Run Phase {phase}" in workflow
         )
+    checks["phase_33_process_workers_qualified"] = (
+        "Run Phase 33 process execution tests" in workflow
+    )
+    checks["phase_33_remote_transport_qualified"] = (
+        "Run Phase 33 remote worker transport tests" in workflow
+    )
+    checks["phase_34_streaming_data_qualified"] = (
+        "Run Phase 34 streaming data pipeline tests" in workflow
+    )
 
     failures = tuple(name for name, passed in checks.items() if not passed)
     return {
