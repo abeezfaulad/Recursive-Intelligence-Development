@@ -299,7 +299,7 @@ def test_streaming_replica_group_rejects_uneven_or_divergent_shards():
         for index in range(7):
             yield (engine.tensor([float(index)], (1,)),)
 
-    dataset = StreamingTensorDataset(source, 1, max_samples=7, source_id="uneven-v1")
+    dataset = StreamingTensorDataset(source, 1, max_samples=5, source_id="uneven-v1")
     loaders = tuple(
         StreamingDataLoader(dataset, 2, rank=rank, world_size=2)
         for rank in range(2)
