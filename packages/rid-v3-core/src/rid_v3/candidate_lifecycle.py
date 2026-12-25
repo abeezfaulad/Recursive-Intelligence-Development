@@ -30,6 +30,7 @@ class CandidateTrainingLifecycle:
     def __init__(
         self, gate: CandidatePromotionGate, *, champion_id: str,
         ledger: GovernanceLedger | None = None,
+        retain_artifact: Callable[[str, object], object] | None = None,
     ):
         if not isinstance(gate, CandidatePromotionGate):
             raise TypeError("gate must be a CandidatePromotionGate")
@@ -37,9 +38,13 @@ class CandidateTrainingLifecycle:
             raise ValueError("champion_id must be a non-empty string")
         if ledger is not None and not isinstance(ledger, GovernanceLedger):
             raise TypeError("ledger must be a GovernanceLedger")
+        if retain_artifact is not None and not callable(retain_artifact):
+            raise TypeError("retain_artifact must be callable or None")
         self.gate = gate
         self.champion_id = champion_id
         self.ledger = ledger or GovernanceLedger()
+        self.retain_artifact = retain_artifact
+        self.champion_artifact = None
 
     @staticmethod
     def _contract_snapshot(contract: Mapping) -> tuple[dict, str]:
@@ -58,25 +63,28 @@ class CandidateTrainingLifecycle:
         self, candidate_id: str, contract: Mapping, *,
         train: Callable[[dict], object],
         evaluate: Callable[[object, str, dict], Mapping[str, MetricComparison]],
+        inspect: Callable[[object], Mapping],
     ) -> dict:
         if not isinstance(candidate_id, str) or not candidate_id.strip() or len(candidate_id) > 256:
             raise ValueError("candidate_id must be a non-empty string of at most 256 characters")
-        if not callable(train) or not callable(evaluate):
-            raise TypeError("train and evaluate must be callable")
+        if not callable(train) or not callable(evaluate) or not callable(inspect):
+            raise TypeError("train, evaluate, and inspect must be callable")
         frozen_contract, contract_digest = self._contract_snapshot(contract)
         working_contract = json.loads(_canonical(frozen_contract).decode("utf-8"))
         champion_before = self.champion_id
 
         artifact = train(working_contract)
         _, after_training = self._contract_snapshot(working_contract)
-        if after_training != contract_digest:
+        _, observed_after_training = self._contract_snapshot(inspect(artifact))
+        if after_training != contract_digest or observed_after_training != contract_digest:
             raise RuntimeError(
                 "candidate training changed a governed architecture/model/optimizer/training contract"
             )
 
         comparisons = evaluate(artifact, champion_before, working_contract)
         _, after_evaluation = self._contract_snapshot(working_contract)
-        if after_evaluation != contract_digest:
+        _, observed_after_evaluation = self._contract_snapshot(inspect(artifact))
+        if after_evaluation != contract_digest or observed_after_evaluation != contract_digest:
             raise RuntimeError("candidate evaluation changed the governance contract")
         if not isinstance(comparisons, Mapping) or any(
             not isinstance(value, MetricComparison) for value in comparisons.values()
@@ -92,9 +100,16 @@ class CandidateTrainingLifecycle:
             "contract": frozen_contract,
             "lifecycle": "candidate_train_evaluate_retain",
         }
+        retained_artifact = None
+        if decision["decision"] == "promote":
+            retained_artifact = (
+                self.retain_artifact(candidate_id, artifact)
+                if self.retain_artifact is not None else artifact
+            )
         self.ledger.append(record)
         if decision["decision"] == "promote":
             self.champion_id = candidate_id
+            self.champion_artifact = retained_artifact
         return record
 
 
