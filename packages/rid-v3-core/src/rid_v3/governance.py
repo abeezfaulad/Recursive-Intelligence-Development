@@ -162,9 +162,6 @@ class CandidatePromotionGate:
         else:
             decision = "inconclusive"
             reasons.append("primary_metric_confidence_interval_crosses_decision_boundary")
-        else:
-            decision = "inconclusive"
-            reasons.append("primary_metric_confidence_interval_crosses_threshold")
 
         return {
             "candidate_id": candidate_id,
