@@ -54,6 +54,8 @@ class ProcessWorkerPool:
             raise ValueError("at least one worker descriptor is required")
         if any(not isinstance(item, WorkerDescriptor) for item in workers):
             raise TypeError("workers must contain WorkerDescriptor instances")
+        if any(item.capacity != 1 for item in workers):
+            raise ValueError("each process worker descriptor must have capacity=1; add worker descriptors to scale out")
         if len({item.worker_id for item in workers}) != len(workers):
             raise ValueError("worker IDs must be unique")
         self._lock = RLock()
@@ -158,7 +160,6 @@ class ProcessWorkerPool:
             if self._closed:
                 return
             worker_id = lease.worker_id
-            descriptor = self._descriptors[worker_id]
             if broken:
                 self._replace_worker(worker_id)
             else:
