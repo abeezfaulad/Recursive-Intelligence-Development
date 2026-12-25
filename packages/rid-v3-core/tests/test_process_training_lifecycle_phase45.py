@@ -155,3 +155,26 @@ def test_candidate_lifecycle_detects_runtime_architecture_mutation():
         )
     assert lifecycle.champion_id == "champion-0"
     assert lifecycle.champion_artifact is None
+
+
+def test_training_job_resumes_from_last_committed_step(tmp_path):
+    path = tmp_path / "job-resume.ridckpt"
+    first_trainer = _trainer()
+    with ProcessWorkerPool([WorkerDescriptor("replica-a"), WorkerDescriptor("replica-b")]) as pool:
+        first = first_trainer.with_process_workers(
+            pool, _process_gradient, checkpoint_path=path,
+        )
+        first.train_batch(_batches())
+        assert first.next_sequence == 1
+
+    resumed_trainer = _trainer()
+    with ProcessWorkerPool([WorkerDescriptor("replica-a"), WorkerDescriptor("replica-b")]) as pool:
+        resumed = resumed_trainer.with_process_workers(
+            pool, _process_gradient, checkpoint_path=path,
+        )
+        resumed.resume()
+        losses = resumed.run_steps(lambda sequence: _batches(), total_steps=2)
+        assert len(losses) == 1
+        assert resumed_trainer.steps == 2
+        assert resumed.next_sequence == 2
+        assert resumed_trainer.replicas[0].weight.tensor.to_flat_list() == pytest.approx([1.2, 1.8])
