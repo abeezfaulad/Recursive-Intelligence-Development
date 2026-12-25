@@ -96,7 +96,7 @@ def test_transformer_decoder_rejects_incompatible_memory_and_masks():
     target = engine.tensor([0.1] * 8, (1, 2, 4))
     memory = engine.tensor([0.2] * 12, (1, 3, 4))
     with pytest.raises(ValueError, match="batch dimensions"):
-        layer(target, engine.tensor([0.2] * 12, (2, 3, 4)))
+        layer(target, engine.tensor([0.2] * 24, (2, 3, 4)))
     wrong_mask = engine.tensor([False, True], (1, 2), dtype=DType.BOOL)
     with pytest.raises(ValueError, match="memory_padding_mask"):
         layer(target, memory, memory_padding_mask=wrong_mask)
