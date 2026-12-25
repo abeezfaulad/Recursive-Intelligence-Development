@@ -643,7 +643,7 @@ def test_resume_rolls_back_all_replicas_and_training_state_when_broadcast_fails(
 
     target = _trainer()
     target.optimizer.learning_rate = 0.7
-    target_scheduler = StepLR(target.optimizer, step_size=3, gamma=0.8)
+    target_scheduler = StepLR(target.optimizer, step_size=1, gamma=0.5)
     for model in target.replicas:
         model.weight._tensor = model.weight.tensor.engine.tensor([9.0, 8.0], (2,))
     before_parameters = [
