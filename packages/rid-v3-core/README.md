@@ -308,3 +308,13 @@ weighted sampling, and deterministic rank-based batch partitioning. The existing
 `TensorDataset` / `DataLoader` remain the tensor-backed batching primitives.
 Distributed sharding here partitions sample indices only; it does not claim
 remote data transport or synchronized distributed training.
+
+
+### Advanced optimization (Phase 35)
+
+The native training stack adds decoupled AdamW weight decay, Adagrad adaptive
+accumulation, and a serializable linear-warmup/cosine-decay learning-rate
+schedule. Eager optimizer updates validate complete candidate state before
+publishing parameters. AdamW and Adagrad currently do not support graph-preserving
+unrolled optimizer steps; their supported execution mode is explicit eager
+training.

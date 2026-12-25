@@ -124,6 +124,9 @@ jobs:
       - name: Run Phase 34 native data pipeline tests
         run: python -m pytest -q packages/rid-v3-core/tests/test_data_pipeline_phase34.py
 
+      - name: Run Phase 35 advanced optimizer tests
+        run: python -m pytest -q packages/rid-v3-core/tests/test_advanced_training_phase35.py
+
       - name: Run serving observability soak benchmark
         run: python -m benchmarks.rid_v3.benchmark_serving_reliability > rid-v3-serving-reliability-results.json
 

@@ -11,7 +11,7 @@ import random
 from dataclasses import dataclass
 
 from .nn import Module, Parameter
-from .optim import Adam, Optimizer, SGD
+from .optim import Adagrad, Adam, AdamW, Optimizer, SGD
 from .tensor import Tensor
 
 
@@ -222,6 +222,13 @@ def _optimizer_state(optimizer: Optimizer) -> dict:
                          [optimizer._first_moment[id(p)] for p in optimizer.parameters])},
                      second={str(i): v for i, v in enumerate(
                          [optimizer._second_moment[id(p)] for p in optimizer.parameters])})
+        if isinstance(optimizer, AdamW):
+            state["weight_decay"] = optimizer.weight_decay
+    elif isinstance(optimizer, Adagrad):
+        state.update(initial_accumulator_value=optimizer.initial_accumulator_value,
+                     epsilon=optimizer.epsilon,
+                     accumulator={str(i): v for i, v in enumerate(
+                         [optimizer._accumulator[id(p)] for p in optimizer.parameters])})
     return state
 
 
@@ -251,6 +258,23 @@ def _restore_optimizer(optimizer: Optimizer, state: dict) -> None:
             optimizer._first_moment[id(parameter)] = [float(x) for x in first[str(i)]]
             optimizer._second_moment[id(parameter)] = [float(x) for x in second[str(i)]]
         optimizer._step = step
+        if isinstance(optimizer, AdamW) and state.get("weight_decay") != optimizer.weight_decay:
+            raise ValueError("AdamW checkpoint weight decay mismatch")
+    elif isinstance(optimizer, Adagrad):
+        accumulator = state.get("accumulator")
+        if (state.get("initial_accumulator_value") != optimizer.initial_accumulator_value
+                or state.get("epsilon") != optimizer.epsilon or not isinstance(accumulator, dict)):
+            raise ValueError("invalid Adagrad checkpoint configuration")
+        expected = {str(i) for i in range(len(optimizer.parameters))}
+        if set(accumulator) != expected:
+            raise ValueError("Adagrad checkpoint parameter layout mismatch")
+        for i, parameter in enumerate(optimizer.parameters):
+            values = accumulator[str(i)]
+            if (not isinstance(values, list) or len(values) != parameter.tensor.numel
+                    or any(not isinstance(x, (int, float)) or not math.isfinite(x) or x < 0 for x in values)):
+                raise ValueError("invalid Adagrad accumulator values")
+        for i, parameter in enumerate(optimizer.parameters):
+            optimizer._accumulator[id(parameter)] = [float(x) for x in accumulator[str(i)]]
     optimizer.learning_rate = float(rate)
     optimizer._update_mode = state.get("update_mode")
 
@@ -416,5 +440,29 @@ class NativeTrainer:
 
 
 __all__ = ("TensorDataset", "BatchSampler", "DataLoader", "LRScheduler", "StepLR",
-           "ExponentialLR", "CosineAnnealingLR", "clip_grad_norm_", "save_checkpoint",
+           "ExponentialLR", "CosineAnnealingLR", "WarmupCosineLR", "clip_grad_norm_", "save_checkpoint",
            "load_checkpoint", "NativeTrainer", "TrainingHistory")
+
+
+class WarmupCosineLR(LRScheduler):
+    """Linear warmup followed by cosine decay to a configured minimum rate."""
+
+    def __init__(self, optimizer: Optimizer, warmup_steps: int, total_steps: int,
+                 min_rate: float = 0.0) -> None:
+        super().__init__(optimizer)
+        if (type(warmup_steps) is not int or type(total_steps) is not int
+                or warmup_steps <= 0 or total_steps <= warmup_steps):
+            raise ValueError("total_steps must be greater than positive warmup_steps")
+        if (type(min_rate) not in (int, float) or not math.isfinite(min_rate)
+                or min_rate < 0 or min_rate >= self.base_rate):
+            raise ValueError("min_rate must be finite, non-negative, and below base rate")
+        self.warmup_steps, self.total_steps = warmup_steps, total_steps
+        self.min_rate = float(min_rate)
+
+    def get_lr(self) -> float:
+        step = max(0, self.last_epoch + 1)
+        if step <= self.warmup_steps:
+            return self.base_rate * step / self.warmup_steps
+        progress = min(step - self.warmup_steps, self.total_steps - self.warmup_steps)
+        progress /= self.total_steps - self.warmup_steps
+        return self.min_rate + (self.base_rate - self.min_rate) * (1 + math.cos(math.pi * progress)) / 2
