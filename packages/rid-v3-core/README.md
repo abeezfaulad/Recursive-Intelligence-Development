@@ -332,3 +332,14 @@ validated per-sample tensor bundles, variable-length padded batches with boolean
 masks, and masked mean fusion into a shared feature vector. It is an architecture
 foundation only: tokenizers, image/audio/video codecs, pretrained encoders, and
 cross-modal attention are not included or implied by these containers.
+
+
+### Cooperative runtime governance (Phase 38)
+
+The native runtime adds explicit execution policies for per-allocation and
+cumulative tensor allocation bytes, allocation counts, wall-time deadlines,
+and concurrent execution admission. Tensor construction checks the active
+execution lease before allocating. Long-running custom loops can call
+`execution_checkpoint()` for cooperative cancellation/deadline enforcement.
+This is not an OS process sandbox: it cannot forcibly interrupt arbitrary
+Python code or a running kernel that does not reach a checkpoint.
