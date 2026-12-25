@@ -314,8 +314,12 @@ def load_checkpoint(data: bytes, model: Module, optimizer: Optimizer, *,
         state = json.loads(data.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise ValueError("invalid training checkpoint encoding") from exc
-    if state.get("format") != "RIDV3-TRAIN-1":
+    if not isinstance(state, dict) or state.get("format") != "RIDV3-TRAIN-1":
         raise ValueError("unsupported training checkpoint format")
+    # Validate progress before publishing any restored training state.
+    epoch, step = state.get("epoch"), state.get("step")
+    if type(epoch) is not int or epoch < 0 or type(step) is not int or step < 0:
+        raise ValueError("invalid checkpoint progress counters")
     parameters, modules = model.parameters(), model.modules()
     records = state.get("model")
     if not isinstance(records, list) or len(records) != len(parameters):
@@ -358,9 +362,6 @@ def load_checkpoint(data: bytes, model: Module, optimizer: Optimizer, *,
         module.training = training
         if rng_state is not None:
             module._generator.setstate(_to_tuple_tree(rng_state))
-    epoch, step = state.get("epoch"), state.get("step")
-    if type(epoch) is not int or epoch < 0 or type(step) is not int or step < 0:
-        raise ValueError("invalid checkpoint progress counters")
     return {"epoch": epoch, "step": step}
 
 
