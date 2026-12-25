@@ -52,3 +52,21 @@ def test_invalid_shapes_and_classes_rejected():
         regression_metrics(e.tensor([1.],(1,)),e.tensor([1.,2.],(2,)))
     with pytest.raises(ValueError):
         classification_metrics(e.tensor([-1.],(1,)),e.tensor([0.],(1,)))
+
+
+def test_classification_calibration_and_brier_score_are_reported():
+    from rid_v3.evaluation import classification_calibration
+    e=TensorEngine(4*1024*1024)
+    probabilities=e.tensor([0.9,0.1,0.2,0.8,0.6,0.4,0.1,0.9],(4,2))
+    targets=e.tensor([0.,1.,0.,1.],(4,))
+    result=classification_calibration(probabilities,targets,bins=5)
+    assert result["ece"] == pytest.approx(0.15)
+    assert result["brier_score"] == pytest.approx(0.085)
+    logits=e.tensor([2.,0.,0.,2.],(2,2))
+    assert classification_calibration(logits,e.tensor([0.,1.],(2,)),logits=True)["ece"] > 0
+
+
+def test_reliability_policy_can_gate_calibration_metrics():
+    policy=ReliabilityPolicy(maximum_ece=0.1,maximum_brier_score=0.2)
+    assert policy.assess({"ece":0.05,"brier_score":0.1})["passed"]
+    assert not policy.assess({"ece":0.2,"brier_score":0.1})["passed"]
