@@ -1,4 +1,5 @@
 """Phase 33 authenticated remote-worker transport tests."""
+import socket
 import threading
 import time
 import pytest
@@ -17,12 +18,13 @@ def _slow():
     return "done"
 
 
-def make_server(*, max_concurrent=2, max_frame_bytes=4096):
+def make_server(*, max_concurrent=2, max_frame_bytes=4096, request_timeout_s=10.0):
     registry=RemoteTaskRegistry()
     registry.register("add",_add)
     registry.register("slow",_slow)
     server=RemoteWorkerServer(registry,token="a-secret-token-that-is-long-enough",
-        max_concurrent=max_concurrent,max_frame_bytes=max_frame_bytes)
+        max_concurrent=max_concurrent,max_frame_bytes=max_frame_bytes,
+        request_timeout_s=request_timeout_s)
     server.start()
     client=RemoteWorkerClient(*server.address,token="a-secret-token-that-is-long-enough",
         max_frame_bytes=max_frame_bytes)
@@ -155,3 +157,24 @@ def test_concurrent_duplicate_nonce_claim_has_exactly_one_winner():
         assert sorted(outcomes) == ["accepted", "rejected"]
     finally:
         server.close()
+
+
+def test_incomplete_unauthenticated_frame_times_out_and_releases_capacity():
+    server, _ = make_server(max_concurrent=1, request_timeout_s=0.1)
+    connection = socket.create_connection(server.address, timeout=1)
+    try:
+        # Send only part of the length prefix; never authenticate or complete a frame.
+        connection.sendall(b"\\x00")
+        time.sleep(0.25)
+        assert server._server.slots.acquire(blocking=False)
+        server._server.slots.release()
+    finally:
+        connection.close()
+        server.close()
+
+
+def test_server_rejects_invalid_request_timeout():
+    registry = RemoteTaskRegistry()
+    with pytest.raises(ValueError, match="request_timeout_s"):
+        RemoteWorkerServer(registry, token="a-secret-token-that-is-long-enough",
+                           request_timeout_s=0)
