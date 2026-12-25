@@ -63,11 +63,14 @@ class ProcessBackedSynchronousTrainer:
             raise TypeError("retry_safe must be a boolean")
         self.trainer, self.worker_pool, self.replica_step = trainer, worker_pool, replica_step
         self.checkpoint_path = checkpoint_path
-        from .training_system import BatchSampler, LRScheduler
+        from .training_system import LRScheduler
         if scheduler is not None and not isinstance(scheduler, LRScheduler):
             raise TypeError("scheduler must be an RID LRScheduler or None")
-        if sampler is not None and not isinstance(sampler, BatchSampler):
-            raise TypeError("sampler must be an RID BatchSampler or None")
+        if sampler is not None and not (
+            callable(getattr(sampler, "state_dict", None))
+            and callable(getattr(sampler, "load_state_dict", None))
+        ):
+            raise TypeError("sampler must expose state_dict/load_state_dict for durable recovery")
         self.scheduler, self.sampler = scheduler, sampler
         self.governance_contract = None
         self.governance_contract_sha256 = None
@@ -142,7 +145,18 @@ class ProcessBackedSynchronousTrainer:
             normalized.append(values)
         return loss, count, tuple(normalized)
 
-    def train_batch(self, batches, *, step_id: str | None = None) -> float:
+    def train_batch(
+        self, batches, *, step_id: str | None = None, on_commit: Callable[[], None] | None = None,
+    ) -> float:
+        """Run one synchronous update; on_commit advances input state inside its checkpoint transaction.
+
+        The callback runs only after optimizer update and replica broadcast succeed,
+        but before the durable checkpoint is written. If it or checkpoint writing
+        fails, the run is marked for restore from the preceding durable checkpoint.
+        Callbacks must only mutate state represented by the configured sampler.
+        """
+        if on_commit is not None and not callable(on_commit):
+            raise TypeError("on_commit must be callable or None")
         self._ensure_usable()
         if self._pending is not None:
             raise RuntimeError("an uncommitted step exists; resume it before submitting another batch")
@@ -219,6 +233,8 @@ class ProcessBackedSynchronousTrainer:
             if self.scheduler is not None:
                 self.scheduler.step()
             self.trainer.reducer.synchronize_parameters(self.trainer.replicas, source=0)
+            if on_commit is not None:
+                on_commit()
             self.trainer.steps += 1
             self.completed_tasks += len(validated)
             self.next_sequence += 1
@@ -243,6 +259,45 @@ class ProcessBackedSynchronousTrainer:
         finally:
             for model in self.trainer.replicas:
                 model.zero_grad()
+
+    def run_streaming(
+        self, indexed_batches, total_steps: int, *, encode_batch: Callable | None = None,
+    ) -> tuple[float, ...]:
+        """Train from an indexed checkpointable stream inside the distributed commit boundary.
+
+        indexed_batches yields (batch_index, replica_batches). Each replica batch
+        is converted to the JSON-safe worker payload by encode_batch (or passed
+        through unchanged). The configured sampler must expose acknowledge_batch
+        and durable state methods. Acknowledgement occurs after optimizer update
+        and replica synchronization, immediately before the checkpoint containing
+        both model/optimizer and cursor state. A crash before that checkpoint
+        restores the previous model and cursor, so the same batch is replayed.
+        A crash after it resumes at the next batch.
+        """
+        if not callable(getattr(self.sampler, "acknowledge_batch", None)):
+            raise TypeError("run_streaming requires a checkpointable sampler with acknowledge_batch")
+        if type(total_steps) is not int or total_steps < 0:
+            raise ValueError("total_steps must be a non-negative integer")
+        if encode_batch is not None and not callable(encode_batch):
+            raise TypeError("encode_batch must be callable or None")
+        losses = []
+        iterator = iter(indexed_batches)
+        while self.trainer.steps < total_steps:
+            try:
+                batch_index, replica_batches = next(iterator)
+            except StopIteration:
+                break
+            encoded = tuple(
+                encode_batch(batch) if encode_batch is not None else batch
+                for batch in replica_batches
+            )
+            loss = self.train_batch(
+                encoded,
+                step_id=f"stream-batch-{batch_index}",
+                on_commit=lambda index=batch_index: self.sampler.acknowledge_batch(index),
+            )
+            losses.append(loss)
+        return tuple(losses)
 
     def _worker_progress(self):
         # Refuse to checkpoint if any in-memory replica has drifted.
