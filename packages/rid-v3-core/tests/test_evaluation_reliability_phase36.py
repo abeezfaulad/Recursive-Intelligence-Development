@@ -31,8 +31,8 @@ def test_paired_bootstrap_is_reproducible_and_directional():
 
 def test_feature_drift_detects_shifted_feature():
     e=TensorEngine(4*1024*1024)
-    ref=e.tensor([float(i) for i in range(20)]+[1.]*20,(20,2))
-    cur=e.tensor([float(i)+30 for i in range(20)]+[1.]*20,(20,2))
+    ref=e.tensor([v for i in range(20) for v in (float(i), 1.0)],(20,2))
+    cur=e.tensor([v for i in range(20) for v in (float(i)+30, 1.0)],(20,2))
     report=feature_drift(ref,cur,bins=5,threshold=.2)
     assert 0 in report["drifted_features"]
     assert 1 not in report["drifted_features"]
