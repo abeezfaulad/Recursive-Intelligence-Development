@@ -423,4 +423,5 @@ release gate.
 RID v3 remains experimental at version `0.1.0`. Do not treat this package as
 stable or production-ready. The [Phase 60 evidence ledger](../../docs/rid-v3/RELEASE_READINESS_PHASE60.md)
 records the required exact-head CI, artifact, recovery, dependency, and hardware
-gates. A completed CPU CI matrix does not substitute for CUDA hardware evidence.
+gates. The [Phase 61 security and reliability audit](../../docs/rid-v3/SECURITY_AND_RELIABILITY_AUDIT_PHASE61.md)
+records source-review findings and the corrections awaiting exact-head verification. A completed CPU CI matrix does not substitute for CUDA hardware evidence.
