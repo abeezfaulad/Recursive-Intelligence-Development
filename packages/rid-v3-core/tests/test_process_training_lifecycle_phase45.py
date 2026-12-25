@@ -68,7 +68,7 @@ def test_process_training_checkpoint_captures_interrupted_batch_for_replay(tmp_p
     path = tmp_path / "interrupted.ridckpt"
     trainer = _trainer()
     with ProcessWorkerPool([WorkerDescriptor("replica-a"), WorkerDescriptor("replica-b")]) as pool:
-        coordinator = trainer.with_process_workers(pool, _process_gradient, checkpoint_path=path)
+        coordinator = trainer.with_process_workers(pool, _process_gradient, checkpoint_path=path, retry_safe=True)
         coordinator._pending = {"step_id": "interrupted-step", "batches": list(_batches())}
         coordinator.save_checkpoint()
 
