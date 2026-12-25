@@ -95,6 +95,8 @@ jobs:
 
           import rid_v3
           from rid_v3 import DType, TensorEngine, add, batched_matmul, sum
+          from rid_v3.backends import CudaBackend
+          assert isinstance(CudaBackend.is_available(), bool)
           assert importlib.metadata.version("rid-v3-core") == "0.1.0"
           assert not ({"rid", "numpy", "torch", "tensorflow", "jax", "scipy"} & set(sys.modules))
           engine = TensorEngine(4096)
@@ -117,6 +119,8 @@ jobs:
           import importlib.metadata
           import rid_v3
           from rid_v3 import DType, TensorEngine, add, sum
+          from rid_v3.backends import CudaBackend
+          assert isinstance(CudaBackend.is_available(), bool)
           assert importlib.metadata.version("rid-v3-core") == "0.1.0"
           engine = TensorEngine(4096)
           value = engine.tensor([2.0], (), requires_grad=True, dtype=DType.FLOAT64)
