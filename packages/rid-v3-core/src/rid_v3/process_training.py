@@ -73,6 +73,11 @@ class ProcessBackedSynchronousTrainer:
         self.next_sequence = 0
         self.epoch = 0
         self._pending = None
+        self._needs_restore = False
+
+    def _ensure_usable(self):
+        if self._needs_restore:
+            raise RuntimeError("training state is uncommitted; restore the last checkpoint before continuing")
 
     def _parameter_payload(self):
         return tuple(
@@ -103,6 +108,7 @@ class ProcessBackedSynchronousTrainer:
         return loss, count, tuple(normalized)
 
     def train_batch(self, batches, *, step_id: str | None = None) -> float:
+        self._ensure_usable()
         values = tuple(batches)
         if len(values) != len(self.trainer.replicas):
             raise ValueError("one serializable batch payload is required per replica")
@@ -168,6 +174,7 @@ class ProcessBackedSynchronousTrainer:
         # Nothing mutates until every worker result and aggregate is validated.
         for parameter, gradient in zip(parameters, candidates, strict=True):
             parameter._grad = gradient
+        pending = self._pending
         try:
             self.trainer.optimizer.step()
             self.trainer.reducer.synchronize_parameters(self.trainer.replicas, source=0)
@@ -175,10 +182,23 @@ class ProcessBackedSynchronousTrainer:
             self.completed_tasks += len(validated)
             self.next_sequence += 1
             mean_loss = math.fsum(loss * count for loss, count, _ in validated) / total_samples
-            self._pending = None
             if self.checkpoint_path is not None:
-                self.save_checkpoint()
+                self._pending = None
+                try:
+                    self.save_checkpoint()
+                except BaseException:
+                    self._pending = pending
+                    self._needs_restore = True
+                    raise
+            else:
+                self._pending = None
             return mean_loss
+        except BaseException:
+            # Any failure after publishing an optimizer update requires loading
+            # the last durable checkpoint before another step can be attempted.
+            if self.trainer.steps > 0 and self._pending is not None:
+                self._needs_restore = True
+            raise
         finally:
             for model in self.trainer.replicas:
                 model.zero_grad()
@@ -205,6 +225,7 @@ class ProcessBackedSynchronousTrainer:
         return workers
 
     def save_checkpoint(self, *, scheduler=None, sampler=None):
+        self._ensure_usable()
         if self.checkpoint_path is None:
             raise ValueError("checkpoint_path was not configured")
         selected_scheduler = self.scheduler if scheduler is None else scheduler
@@ -246,6 +267,7 @@ class ProcessBackedSynchronousTrainer:
             ).hexdigest()
             if actual_parameter_digest != reference_state.get("parameter_sha256"):
                 raise ValueError("restored model parameters do not match the distributed replica checkpoint")
+        self._needs_restore = False
         return restored
 
     def resume_pending(self) -> float:
