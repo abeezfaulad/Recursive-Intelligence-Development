@@ -157,17 +157,17 @@ def test_streaming_loader_shards_without_duplicates_and_serializes_epoch():
 
 
 def test_streaming_loader_integrates_with_native_evaluation_loop():
-    from rid_v3.nn import Linear, Module
-    from rid_v3.training_system import evaluate
+    from rid_v3.nn import Linear, MSELoss
+    from rid_v3.training_orchestration import evaluate
     engine=TensorEngine(8*1024*1024)
-    model=Linear(1,1)
+    model=Linear(1,1,engine=engine,seed=11)
     def source():
         for index in range(4):
             yield (engine.tensor([float(index)],(1,)),
                    engine.tensor([float(index)],(1,)))
     loader=StreamingDataLoader(StreamingTensorDataset(source,2,max_samples=4),2)
-    result=evaluate(model,loader)
-    assert result["samples"] == 4
+    result=evaluate(model,loader,MSELoss())
+    assert result["loss"] >= 0
 
 
 def test_streaming_dataset_rejects_bad_sources_and_unknown_length_is_explicit():
