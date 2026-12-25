@@ -353,3 +353,12 @@ exact Python module inventory, required package documents, phase qualification
 registration, and preservation of the released RIDPy 2.0.0 root distribution and
 manifest boundary. A passing result means the tree is ready for a release-candidate
 review, not that it is stable, merged, published, or production-ready.
+
+
+### Local process-worker execution (Phase 33 follow-up)
+
+`rid_v3.process_workers.ProcessWorkerPool` executes picklable callables in
+bounded local worker processes, uses the deterministic scheduler for placement,
+releases leases on completion/failure/cancellation, drains on close, and replaces
+a broken process pool. This is process-based local execution, not a network
+transport or OS security sandbox.
