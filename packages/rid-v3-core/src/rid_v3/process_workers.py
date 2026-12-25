@@ -64,7 +64,7 @@ class ProcessWorkerPool:
             heartbeat_timeout_s=heartbeat_timeout_s, lease_timeout_s=lease_timeout_s
         )
         self._executors: dict[str, ProcessPoolExecutor] = {}
-        self._active: dict[str, tuple[WorkerLease, Future]] = {}
+        self._active: dict[str, tuple[WorkerLease, Future, ProcessPoolExecutor]] = {}
         self._recoveries = {item.worker_id: 0 for item in workers}
         self._closed = False
         try:
@@ -115,7 +115,10 @@ class ProcessWorkerPool:
                 future = executor.submit(_invoke, function, tuple(args), dict(kwargs))
             except BrokenProcessPool:
                 self._scheduler.complete(lease)
-                self._replace_worker(lease.worker_id)
+                # A completion callback may already have replaced this executor.
+                # Compare identity so one broken generation is recovered once.
+                if self._executors[lease.worker_id] is executor:
+                    self._replace_worker(lease.worker_id)
                 lease = self._scheduler.schedule(
                     task_id, required_labels=required_labels,
                     memory_bytes=memory_bytes, now=monotonic(),
@@ -129,8 +132,10 @@ class ProcessWorkerPool:
             except BaseException:
                 self._scheduler.complete(lease)
                 raise
-            self._active[task_id] = (lease, future)
-            future.add_done_callback(lambda completed: self._finish(task_id, lease, completed))
+            self._active[task_id] = (lease, future, executor)
+            future.add_done_callback(
+                lambda completed: self._finish(task_id, lease, executor, completed)
+            )
             return ProcessTask(task_id, lease, future)
 
     def _replace_worker(self, worker_id: str) -> None:
@@ -141,7 +146,8 @@ class ProcessWorkerPool:
         self._scheduler.register_worker(descriptor, now=monotonic())
         self._recoveries[worker_id] += 1
 
-    def _finish(self, task_id: str, lease: WorkerLease, future: Future) -> None:
+    def _finish(self, task_id: str, lease: WorkerLease,
+                executor: ProcessPoolExecutor, future: Future) -> None:
         try:
             failure = future.exception()
         except BaseException as exc:
@@ -149,7 +155,7 @@ class ProcessWorkerPool:
         broken = isinstance(failure, BrokenProcessPool)
         with self._lock:
             active = self._active.get(task_id)
-            if active is None or active[0] != lease:
+            if active is None or active[0] != lease or active[2] is not executor:
                 return
             del self._active[task_id]
             try:
@@ -161,8 +167,11 @@ class ProcessWorkerPool:
                 return
             worker_id = lease.worker_id
             if broken:
-                self._replace_worker(worker_id)
-            else:
+                # Do not replace a newer executor if submit() already recovered
+                # this failed generation while the callback was being scheduled.
+                if self._executors[worker_id] is executor:
+                    self._replace_worker(worker_id)
+            elif self._executors[worker_id] is executor:
                 self._scheduler.heartbeat(worker_id, now=monotonic())
 
     def close(self, *, wait: bool = True, cancel_pending: bool = False) -> None:
