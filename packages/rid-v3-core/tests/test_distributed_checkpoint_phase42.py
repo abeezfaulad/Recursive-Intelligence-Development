@@ -205,3 +205,46 @@ def test_partial_checkpoint_write_cleans_temp_and_preserves_previous_file(tmp_pa
 
     assert path.read_bytes() == previous
     assert list(tmp_path.glob(".latest.ridckpt.*.tmp")) == []
+
+
+
+def test_invalid_training_progress_is_rejected_before_any_state_restore(tmp_path):
+    import base64
+    import hashlib
+    from rid_v3.distributed_checkpoint import _canonical
+
+    path = tmp_path / "invalid-progress.ridckpt"
+    model, optimizer, _, _ = components()
+    save_distributed_checkpoint(path, model, optimizer, worker_states=worker_states())
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    payload = json.loads(base64.b64decode(manifest["training_payload"]))
+    payload["epoch"] = -1
+    encoded_payload = _canonical(payload)
+    manifest["training_payload"] = base64.b64encode(encoded_payload).decode("ascii")
+    manifest["training_payload_sha256"] = hashlib.sha256(encoded_payload).hexdigest()
+    unsigned = {key: value for key, value in manifest.items() if key != "manifest_sha256"}
+    manifest["manifest_sha256"] = hashlib.sha256(_canonical(unsigned)).hexdigest()
+    path.write_bytes(_canonical(manifest))
+
+    model.weight._tensor = model.weight.tensor.engine.tensor([7.0, 8.0], (2,))
+    optimizer.learning_rate = 0.73
+    before = model.weight.tensor.to_flat_list()
+    with pytest.raises(ValueError, match="progress counters"):
+        load_distributed_checkpoint(path, model, optimizer)
+
+    assert model.weight.tensor.to_flat_list() == before
+    assert optimizer.learning_rate == 0.73
+
+
+def test_distributed_checkpoint_rejects_nonstandard_json_constants(tmp_path):
+    path = tmp_path / "nonstandard-json.ridckpt"
+    model, optimizer, _, _ = components()
+    save_distributed_checkpoint(path, model, optimizer, worker_states=worker_states())
+    encoded = path.read_text(encoding="utf-8")
+    encoded = encoded.replace('"format":"RIDV3-DIST-1"', '"format":"RIDV3-DIST-1","extra":NaN', 1)
+    path.write_text(encoded, encoding="utf-8")
+    model.weight._tensor = model.weight.tensor.engine.tensor([7.0, 8.0], (2,))
+    before = model.weight.tensor.to_flat_list()
+    with pytest.raises(ValueError, match="non-standard JSON constant"):
+        load_distributed_checkpoint(path, model, optimizer)
+    assert model.weight.tensor.to_flat_list() == before
