@@ -134,6 +134,7 @@ def load_distributed_checkpoint(
     scheduler: LRScheduler | None = None,
     sampler: BatchSampler | None = None,
     expected_worker_ids=None,
+    require_consistent_worker_progress: bool = False,
 ) -> dict:
     """Verify the complete manifest before restoring model and worker progress."""
     source = Path(path)
@@ -169,6 +170,14 @@ def load_distributed_checkpoint(
         expected = tuple(expected_worker_ids)
         if (len(set(expected)) != len(expected) or set(expected) != set(workers)):
             raise ValueError("distributed checkpoint worker topology mismatch")
+    if type(require_consistent_worker_progress) is not bool:
+        raise TypeError("require_consistent_worker_progress must be a boolean")
+    if require_consistent_worker_progress and workers:
+        def recovery_cursor(record):
+            return (record["completed_tasks"], record["next_sequence"], record["state"])
+        reference = recovery_cursor(next(iter(workers.values())))
+        if any(recovery_cursor(record) != reference for record in tuple(workers.values())[1:]):
+            raise ValueError("distributed checkpoint worker progress is inconsistent")
     progress = load_checkpoint(
         payload, model, optimizer, scheduler=scheduler, sampler=sampler,
     )
