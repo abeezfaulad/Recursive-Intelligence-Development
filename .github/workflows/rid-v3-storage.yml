@@ -108,6 +108,15 @@ jobs:
       - name: Run native serving load and memory benchmark
         run: python -m benchmarks.rid_v3.benchmark_serving_runtime > rid-v3-serving-results.json
 
+      - name: Run Phase 31 serving reliability tests
+        run: python -m pytest -q packages/rid-v3-core/tests/test_serving_reliability_phase31.py
+
+      - name: Run serving observability soak benchmark
+        run: python -m benchmarks.rid_v3.benchmark_serving_reliability > rid-v3-serving-reliability-results.json
+
+      - name: Print serving reliability benchmark results for audit log
+        run: cat rid-v3-serving-reliability-results.json
+
       - name: Print native training benchmark results for audit log
         run: cat rid-v3-training-system-results.json
 
@@ -194,6 +203,14 @@ jobs:
         with:
           name: rid-v3-model-lifecycle-results
           path: rid-v3-model-lifecycle-results.json
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload serving reliability benchmark results
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: rid-v3-serving-reliability-results
+          path: rid-v3-serving-reliability-results.json
           if-no-files-found: error
           retention-days: 30
 

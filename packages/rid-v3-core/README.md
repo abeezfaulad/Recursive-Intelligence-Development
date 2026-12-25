@@ -216,3 +216,28 @@ with InferenceServer(registry, max_queue_size=256, max_batch_size=16,
 Timeouts/cancellation are cooperative: requests cancelled or expired before execution are skipped. Python cannot safely interrupt an already-running native tensor operation; a caller timeout does not terminate a kernel already in progress. Queue overload fails immediately with `ServingError`. A hot swap affects new submissions only; version-pinned and already queued requests continue on their original snapshot. The module provides no network listener, authentication, or external transport.
 
 The serving API remains experimental. Static batching waits up to a bounded flush interval for the target batch; dynamic batching coalesces arrivals during the configured batch window. Both may dispatch a partial batch at the end of that interval to preserve bounded latency.
+
+
+### Native serving observability and reliability (Phase 31)
+
+The experimental `rid_v3.serving_reliability` module layers bounded structured request traces and operational controls over the Phase 30 in-process server. It exposes request completion/error/shed counters, queue depth and high-watermark, batch efficiency, latency aggregates, bounded per-request trace records, health/readiness snapshots, and graceful draining with a deadline.
+
+`ReliableInferenceServer` supports configurable queue-watermark shedding, RID engine-managed memory-pressure shedding, a consecutive-failure circuit breaker with explicit reset, and replacement of unexpectedly terminated worker threads when admission is attempted. The memory guard measures only the engine's `MemoryBudget`; it is not a process-RSS monitor. Traces are retained in a bounded ring buffer and all metrics are in-process; no telemetry exporter or external dependency is introduced.
+
+```python
+from rid_v3.serving_reliability import ReliableInferenceServer
+
+server = ReliableInferenceServer(
+    registry, workers=2, max_queue_size=256,
+    max_queue_fraction=0.8, max_consecutive_failures=5,
+    min_memory_available_fraction=0.05,
+)
+try:
+    prediction = server.predict("classifier", sample, timeout_ms=1000)
+    metrics = server.metrics_snapshot()
+    health = server.health()
+finally:
+    server.drain(timeout=5)
+```
+
+The failure budget is intentionally a simple consecutive-failure circuit breaker, not a statistically inferred SLO. Draining stops admission and waits for accepted work; timeout returns `False` rather than terminating an in-progress Python tensor operation. Soak and deterministic fault-injection tests run in the Phase 31 CI workflow.
