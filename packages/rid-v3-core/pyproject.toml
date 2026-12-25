@@ -26,5 +26,5 @@ include-package-data = false
 
 [tool.setuptools.packages.find]
 where = ["src"]
-include = ["rid_v3"]
+include = ["rid_v3", "rid_v3.*"]
 namespaces = false
