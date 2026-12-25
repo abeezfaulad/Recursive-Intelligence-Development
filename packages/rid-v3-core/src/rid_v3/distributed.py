@@ -342,3 +342,78 @@ class SynchronousGradientReducer:
         for destination, candidate in candidates:
             destination._tensor = candidate
             destination._grad = None
+
+
+class SynchronousDataParallelTrainer:
+    """Train in-process replicas with sample-weighted gradient synchronization.
+
+    Each replica computes its local mean loss and backward pass on its own
+    TensorEngine. The leader optimizer applies one update from the weighted
+    global gradient, then the updated parameters are broadcast to every replica.
+    This class does not create processes or provide network transport.
+    """
+
+    def __init__(self, replicas, optimizer, loss_fn, *, reducer=None):
+        from .optim import Optimizer
+        if not isinstance(optimizer, Optimizer):
+            raise TypeError("optimizer must be an RID Optimizer")
+        if not callable(loss_fn):
+            raise TypeError("loss_fn must be callable")
+        models, parameters = SynchronousGradientReducer._replicas(replicas)
+        if {id(item) for item in parameters[0]} != {id(item) for item in optimizer.parameters}:
+            raise ValueError("optimizer must own exactly the primary replica parameters")
+        if reducer is not None and not isinstance(reducer, SynchronousGradientReducer):
+            raise TypeError("reducer must be a SynchronousGradientReducer")
+        self.replicas = models
+        self.optimizer = optimizer
+        self.loss_fn = loss_fn
+        self.reducer = reducer or SynchronousGradientReducer()
+        self.steps = 0
+
+    def train_batch(self, batches) -> float:
+        """Run one synchronized update from one local batch per replica."""
+        from .tensor import Tensor
+        values = tuple(batches)
+        if len(values) != len(self.replicas):
+            raise ValueError("one (inputs, targets) batch is required per replica")
+        _, parameters = self.reducer._replicas(self.replicas)
+        sample_counts = []
+        losses = []
+        try:
+            for model, local_batch, local_parameters in zip(
+                self.replicas, values, parameters, strict=True
+            ):
+                if not isinstance(local_batch, (tuple, list)) or len(local_batch) != 2:
+                    raise ValueError("each replica batch must contain inputs and targets")
+                inputs, targets = local_batch
+                if (not isinstance(inputs, Tensor) or not isinstance(targets, Tensor)
+                        or inputs.rank < 1 or inputs.shape[0] <= 0
+                        or inputs.engine is not local_parameters[0].tensor.engine
+                        or targets.engine is not inputs.engine):
+                    raise ValueError("replica inputs and targets must be non-empty and use its TensorEngine")
+                model.zero_grad()
+                model.train(True)
+                prediction = model(inputs)
+                loss = self.loss_fn(prediction, targets)
+                if not isinstance(loss, Tensor) or loss.rank != 0 or loss.engine is not inputs.engine:
+                    raise ValueError("loss_fn must return a scalar Tensor on the replica engine")
+                loss_value = float(loss.item())
+                if not math.isfinite(loss_value):
+                    raise FloatingPointError("replica loss must be finite")
+                loss.backward()
+                losses.append(loss_value)
+                sample_counts.append(inputs.shape[0])
+
+            self.reducer.reduce(self.replicas, sample_counts)
+            self.optimizer.step()
+            self.reducer.synchronize_parameters(self.replicas, source=0)
+            self.steps += 1
+            return math.fsum(loss * count for loss, count in zip(
+                losses, sample_counts, strict=True
+            )) / sum(sample_counts)
+        finally:
+            for model in self.replicas:
+                model.zero_grad()
+
+
+__all__ = ("SynchronousGradientReducer", "SynchronousDataParallelTrainer")
