@@ -86,7 +86,14 @@ Operational recommendation: preserve these component PRs as historical evidence 
 
 ## Older research and architecture PRs
 
-The open PR family #212–#246 contains RID architecture, mathematical-foundation, tensor-shape, and FLIS research work. These are separate research workstreams rather than direct members of the current #321–#330 process-training chain. They should be reconciled against the RID architecture recovery register before any merge or closure decision; do not mix FLIS or other research work into the RID v3 core package stack without an explicit design decision.
+Commit ancestry against the current autodiff-runtime base distinguishes the earlier work:
+
+- #224 (rectangular matmul VJP verification) and #246 (tensor shape/view/broadcast/indexing expansion) are direct ancestors of the current base.
+- #212–#221, #222, #225, and #226 are divergent from the current base by commit ancestry. Some of their concepts may have been reconstructed or superseded in later snapshots, but they should not be assumed integrated solely from their titles.
+- #227–#239 are FLIS mathematical/research branches and remain separate from the RID v3 core implementation chain.
+- #215 is a separate main-based foundations validation PR.
+
+These older architecture and research PRs need a dedicated recovery/knowledge audit against the RID architecture register before any merge or closure decision. Do not mix FLIS or other research work into the RID v3 core package stack without an explicit design decision.
 
 ## Review and governance status
 
