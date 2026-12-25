@@ -255,5 +255,38 @@ class ProcessBackedSynchronousTrainer:
         pending = self._pending
         return self.train_batch(pending["batches"], step_id=pending["step_id"])
 
+    def run_steps(self, batch_provider, total_steps: int, *, after_step=None) -> tuple[float, ...]:
+        """Run or resume a deterministic job through a committed step boundary.
+
+        batch_provider(sequence) must return one JSON-safe payload per replica.
+        After restart, call resume() and then run_steps() with the same provider;
+        an interrupted pending step is replayed first, then generation continues
+        from next_sequence. after_step may update scheduler/metrics; its state is
+        checkpointed immediately after the callback returns.
+        """
+        if not callable(batch_provider):
+            raise TypeError("batch_provider must be callable")
+        if type(total_steps) is not int or total_steps < self.next_sequence:
+            raise ValueError("total_steps must be an integer at or beyond the current sequence")
+        if after_step is not None and not callable(after_step):
+            raise TypeError("after_step must be callable or None")
+        losses = []
+        if self._pending is not None:
+            loss = self.resume_pending()
+            losses.append(loss)
+            if after_step is not None:
+                after_step(self, loss)
+            if self.checkpoint_path is not None:
+                self.save_checkpoint()
+        while self.next_sequence < total_steps:
+            sequence = self.next_sequence
+            loss = self.train_batch(batch_provider(sequence))
+            losses.append(loss)
+            if after_step is not None:
+                after_step(self, loss)
+            if self.checkpoint_path is not None:
+                self.save_checkpoint()
+        return tuple(losses)
+
 
 __all__ = ("ProcessBackedSynchronousTrainer",)
