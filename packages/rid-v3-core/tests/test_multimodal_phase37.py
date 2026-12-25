@@ -68,3 +68,14 @@ def test_dtype_contract_is_enforced():
     sample=MultimodalSample({"text":e.tensor([1.],(1,1))})
     with pytest.raises(TypeError):
         MultimodalBatch.collate((sample,),(ModalitySpec("text","text",dtype=DType.INT64),))
+
+
+def test_boolean_modality_padding_uses_boolean_storage_values():
+    e=TensorEngine(4*1024*1024)
+    samples=(
+        MultimodalSample({"mask":e.tensor([True,False],(2,),dtype=DType.BOOL)}),
+        MultimodalSample({"mask":e.tensor([True],(1,),dtype=DType.BOOL)}),
+    )
+    batch=MultimodalBatch.collate(samples,(ModalitySpec("mask","other",dtype=DType.BOOL),))
+    assert batch.tensors["mask"].to_flat_list() == [True,False,True,False]
+    assert batch.masks["mask"].to_flat_list() == [True,True,True,False]
