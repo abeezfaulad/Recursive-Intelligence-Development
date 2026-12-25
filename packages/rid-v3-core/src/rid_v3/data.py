@@ -383,6 +383,16 @@ class _StreamingSamplerState:
             raise ValueError("invalid streaming sampler epoch")
         if type(committed) is not int or committed < 0:
             raise ValueError("invalid committed streaming batch cursor")
+        if self.max_samples is not None:
+            local_count = max(
+                0, (self.max_samples - self.rank + self.world_size - 1) // self.world_size
+            )
+            batch_count = (
+                local_count // self.batch_size if self.drop_last
+                else math.ceil(local_count / self.batch_size)
+            )
+            if committed > batch_count:
+                raise ValueError("committed streaming batch cursor exceeds the epoch length")
         self.epoch = epoch
         self.committed_batches = committed
 
@@ -466,6 +476,14 @@ class StreamingDataLoader(DataLoader):
     def acknowledge_batch(self, batch_index: int) -> None:
         """Acknowledge a batch only after its model/optimizer update succeeds."""
         self.sampler.acknowledge_batch(batch_index)
+
+    def state_dict(self) -> dict:
+        """Return the stream contract and last committed batch cursor."""
+        return self.sampler.state_dict()
+
+    def load_state_dict(self, state: dict) -> None:
+        """Restore a compatible stream contract before iterating."""
+        self.sampler.load_state_dict(state)
 
     def __len__(self) -> int:
         if self.dataset.max_samples is None:
