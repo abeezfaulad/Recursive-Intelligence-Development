@@ -62,7 +62,7 @@ def test_worker_capacity_and_label_admission_are_enforced():
         first=pool.submit("first",_hold,required_labels={"cpu"})
         with pytest.raises(NoEligibleWorkerError):
             pool.submit("second",_add,2,3,required_labels={"cpu"})
-        with pytest.raises(Exception):
+        with pytest.raises(NoEligibleWorkerError):
             pool.submit("wrong-label",_add,2,3,required_labels={"gpu"})
         assert first.result(timeout=10) is True
 
