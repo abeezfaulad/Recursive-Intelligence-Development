@@ -357,7 +357,7 @@ def load_checkpoint(data: bytes, model: Module, optimizer: Optimizer, *,
     # Snapshot every mutable participant.  Rollback restores object dictionaries
     # directly so a faulty load_state_dict implementation cannot defeat recovery.
     old_opt = _optimizer_state(optimizer)
-    old_scheduler = copy.deepcopy(vars(scheduler)) if scheduler is not None else None
+    old_scheduler = ({key: copy.deepcopy(value) for key, value in vars(scheduler).items() if key != "optimizer"} if scheduler is not None else None)
     old_sampler = copy.deepcopy(vars(sampler)) if sampler is not None else None
     old_rng = [
         module._generator.getstate() if hasattr(module, "_generator") else None
@@ -381,8 +381,14 @@ def load_checkpoint(data: bytes, model: Module, optimizer: Optimizer, *,
         for participant, snapshot in ((scheduler, old_scheduler), (sampler, old_sampler)):
             if participant is not None:
                 try:
-                    vars(participant).clear()
-                    vars(participant).update(copy.deepcopy(snapshot))
+                    if participant is scheduler:
+                        optimizer_ref = participant.optimizer
+                        vars(participant).clear()
+                        vars(participant).update(copy.deepcopy(snapshot))
+                        participant.optimizer = optimizer_ref
+                    else:
+                        vars(participant).clear()
+                        vars(participant).update(copy.deepcopy(snapshot))
                 except Exception as exc:
                     rollback_errors.append(exc)
         for module, rng_state in zip(modules, old_rng, strict=True):
