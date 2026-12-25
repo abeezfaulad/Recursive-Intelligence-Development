@@ -7,7 +7,6 @@ picklable by the multiprocessing runtime.
 from __future__ import annotations
 
 from concurrent.futures import Future, ProcessPoolExecutor
-from multiprocessing import get_context
 import math
 from concurrent.futures.process import BrokenProcessPool
 from threading import RLock
@@ -75,9 +74,12 @@ class ProcessWorkerPool:
                 if descriptor.capacity <= 0:
                     raise ValueError("worker capacity must be positive")
                 self._scheduler.register_worker(descriptor, now=monotonic())
+                # Use the platform's multiprocessing default. Forcing spawn
+                # here made the complete process-backed qualification hang on
+                # Python 3.12+ runners; callers needing a specific start method
+                # should configure multiprocessing before creating the pool.
                 self._executors[descriptor.worker_id] = ProcessPoolExecutor(
                     max_workers=descriptor.capacity,
-                    mp_context=get_context("spawn"),
                 )
         except BaseException:
             for executor in self._executors.values():
@@ -255,7 +257,6 @@ class ProcessWorkerPool:
         old_executor.shutdown(wait=False, cancel_futures=True)
         self._executors[worker_id] = ProcessPoolExecutor(
             max_workers=descriptor.capacity,
-            mp_context=get_context("spawn"),
         )
         self._scheduler.register_worker(descriptor, now=monotonic())
         self._recoveries[worker_id] += 1
