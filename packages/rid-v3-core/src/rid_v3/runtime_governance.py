@@ -124,7 +124,6 @@ class ResourceGovernor:
         token: Token = _ACTIVE.set(lease)
         try:
             yield lease
-            lease.checkpoint()
         finally:
             _ACTIVE.reset(token)
             with self._lock:
