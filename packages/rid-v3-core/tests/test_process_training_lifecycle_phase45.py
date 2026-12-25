@@ -54,7 +54,7 @@ def test_process_backed_trainer_reduces_worker_gradients_and_checkpoints(tmp_pat
     trainer = _trainer()
     with ProcessWorkerPool([WorkerDescriptor("replica-a"), WorkerDescriptor("replica-b")]) as pool:
         coordinator = trainer.with_process_workers(
-            pool, _process_gradient, checkpoint_path=path,
+            pool, _process_gradient, checkpoint_path=path, retry_safe=True,
         )
         loss = coordinator.train_batch(_batches())
         assert loss == pytest.approx(3.5)
@@ -75,7 +75,7 @@ def test_process_training_checkpoint_captures_interrupted_batch_for_replay(tmp_p
     resumed_trainer = _trainer()
     with ProcessWorkerPool([WorkerDescriptor("replica-a"), WorkerDescriptor("replica-b")]) as pool:
         resumed = resumed_trainer.with_process_workers(
-            pool, _process_gradient, checkpoint_path=path,
+            pool, _process_gradient, checkpoint_path=path, retry_safe=True,
         )
         resumed.resume()
         assert resumed._pending is not None
@@ -168,7 +168,7 @@ def test_training_job_resumes_from_last_committed_step(tmp_path):
     first_trainer = _trainer()
     with ProcessWorkerPool([WorkerDescriptor("replica-a"), WorkerDescriptor("replica-b")]) as pool:
         first = first_trainer.with_process_workers(
-            pool, _process_gradient, checkpoint_path=path,
+            pool, _process_gradient, checkpoint_path=path, retry_safe=True,
         )
         first.train_batch(_batches())
         assert first.next_sequence == 1
@@ -176,7 +176,7 @@ def test_training_job_resumes_from_last_committed_step(tmp_path):
     resumed_trainer = _trainer()
     with ProcessWorkerPool([WorkerDescriptor("replica-a"), WorkerDescriptor("replica-b")]) as pool:
         resumed = resumed_trainer.with_process_workers(
-            pool, _process_gradient, checkpoint_path=path,
+            pool, _process_gradient, checkpoint_path=path, retry_safe=True,
         )
         resumed.resume()
         losses = resumed.run_steps(lambda sequence: _batches(), total_steps=2)
@@ -246,7 +246,7 @@ def test_scheduler_state_commits_and_restores_with_training_step(tmp_path):
     scheduler = StepLR(trainer.optimizer, step_size=1, gamma=0.5)
     with ProcessWorkerPool([WorkerDescriptor("replica-a"), WorkerDescriptor("replica-b")]) as pool:
         coordinator = trainer.with_process_workers(
-            pool, _process_gradient, checkpoint_path=path, scheduler=scheduler,
+            pool, _process_gradient, checkpoint_path=path, retry_safe=True, scheduler=scheduler,
         )
         coordinator.train_batch(_batches())
         assert trainer.optimizer.learning_rate == pytest.approx(0.05)
@@ -256,7 +256,7 @@ def test_scheduler_state_commits_and_restores_with_training_step(tmp_path):
     resumed_scheduler = StepLR(resumed_trainer.optimizer, step_size=1, gamma=0.5)
     with ProcessWorkerPool([WorkerDescriptor("replica-a"), WorkerDescriptor("replica-b")]) as pool:
         resumed = resumed_trainer.with_process_workers(
-            pool, _process_gradient, checkpoint_path=path, scheduler=resumed_scheduler,
+            pool, _process_gradient, checkpoint_path=path, retry_safe=True, scheduler=resumed_scheduler,
         )
         resumed.resume()
         assert resumed_scheduler.last_epoch == 0
@@ -317,7 +317,7 @@ def test_failed_replica_step_must_be_replayed_before_new_batch(tmp_path):
     trainer = _trainer()
     with ProcessWorkerPool([WorkerDescriptor("replica-a"), WorkerDescriptor("replica-b")]) as pool:
         coordinator = trainer.with_process_workers(
-            pool, _failing_process_gradient, checkpoint_path=path,
+            pool, _failing_process_gradient, checkpoint_path=path, retry_safe=True,
         )
         with pytest.raises(RuntimeError, match="simulated replica computation failure"):
             coordinator.train_batch(_batches())
@@ -345,3 +345,14 @@ def test_governance_restart_rejects_champion_mismatch(tmp_path):
     )
     with pytest.raises(ValueError, match="does not match the durable governance ledger"):
         CandidateTrainingLifecycle(gate, champion_id="champion-0", ledger_path=ledger_path)
+
+
+def test_process_trainer_requires_explicit_replay_safety_opt_in(tmp_path):
+    trainer = _trainer()
+    with ProcessWorkerPool([WorkerDescriptor("replica-a"), WorkerDescriptor("replica-b")]) as pool:
+        coordinator = trainer.with_process_workers(
+            pool, _process_gradient, checkpoint_path=tmp_path / "safe.ridckpt",
+            retry_safe=False,
+        )
+        with pytest.raises(ValueError, match="retry_safe=True"):
+            coordinator.train_batch(_batches())
