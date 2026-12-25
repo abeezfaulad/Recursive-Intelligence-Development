@@ -264,6 +264,7 @@ class ProcessBackedSynchronousTrainer:
                     "governance_contract": self.governance_contract,
                     "job_contract_sha256": self.job_contract_sha256,
                     "job_contract": self.job_contract,
+                    "replica_step_sha256": self.replica_step_sha256,
                     "pending": self._pending,
                 },
             }
@@ -294,6 +295,7 @@ class ProcessBackedSynchronousTrainer:
             expected_worker_state={
                 "governance_contract_sha256": self.governance_contract_sha256,
                 "job_contract_sha256": self.job_contract_sha256,
+                "replica_step_sha256": self.replica_step_sha256,
             },
         )
         self.trainer.reducer.synchronize_parameters(self.trainer.replicas, source=0)
@@ -338,8 +340,9 @@ class ProcessBackedSynchronousTrainer:
         batch_provider(sequence) must return one JSON-safe payload per replica.
         After restart, call resume() and then run_steps() with the same provider.
         For durable jobs, configure job_contract with stable dataset, preprocessing,
-        sampler/order, and provider-version identifiers; its digest is checked before
-        checkpoint restoration, preventing accidental resume against another source.
+        sampler/order, and provider-version identifiers, and replica_step_id with a
+        stable worker implementation/version identifier. Both are checked before
+        checkpoint restoration to prevent accidental execution-contract drift.
         An interrupted pending step is replayed first, then generation continues from
         next_sequence. after_step is post-commit bookkeeping.
         """
