@@ -11,7 +11,7 @@ PACKAGE_FILES = {
     for name in (
         "__init__.py", "autograd.py", "dtype.py", "kernels.py", "linalg.py",
         "memory.py", "ops.py", "serialization.py", "storage_comparison.py",
-        "tensor.py", "custom.py", "nn.py", "optim.py", "training.py", "training_system.py", "training_orchestration.py", "model_lifecycle.py", "serving.py", "transformer.py",
+        "tensor.py", "custom.py", "nn.py", "optim.py", "training.py", "training_system.py", "training_orchestration.py", "model_lifecycle.py", "serving.py", "serving_reliability.py", "transformer.py",
     )
 }
 
