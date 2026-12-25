@@ -44,3 +44,13 @@
 
 **HOLD.** Do not publish RID v3 as stable until every required gate above is backed by completed, successful evidence. The present version remains experimental and isolated from RIDPy v2.
 
+
+
+## Phase 60 stack-integrity update
+
+The implementation PR stack has been restacked in dependency order so each phase is based on the immediately preceding phase's current head:
+
+- Phase 55 → Phase 56 → Phase 57 → Phase 58 → Phase 59 → Phase 60.
+- The Phase 57–60 branches were rebuilt from their current parent trees while retaining only each phase's own changed files.
+- This repairs the earlier stale-parent divergence. It does not itself constitute test evidence or approval to merge.
+- Release status remains **HOLD / NOT RELEASE READY** until exact-head CI, artifact/build qualification, dependency and SBOM audits, clean-install tests, recovery fault-injection, and CUDA hardware limitations are resolved and documented.
