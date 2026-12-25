@@ -136,6 +136,12 @@ jobs:
       - name: Run Phase 38 runtime governance tests
         run: python -m pytest -q packages/rid-v3-core/tests/test_runtime_governance_phase38.py
 
+      - name: Run Phase 39 release-readiness audit
+        run: python packages/rid-v3-core/tools/release_readiness.py .
+
+      - name: Run Phase 39 release-governance tests
+        run: python -m pytest -q packages/rid-v3-core/tests/test_release_readiness_phase39.py
+
       - name: Run serving observability soak benchmark
         run: python -m benchmarks.rid_v3.benchmark_serving_reliability > rid-v3-serving-reliability-results.json
 
