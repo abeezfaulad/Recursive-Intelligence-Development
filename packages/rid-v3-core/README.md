@@ -272,3 +272,18 @@ window. Completion aggregation is monotonic across out-of-order worker finishes.
 The rolling SLO monitor validates a complete trace snapshot before ingesting
 any of it and rejects future monotonic timestamps, preventing partial updates
 from malformed telemetry.
+
+### Serving overload control and worker lifecycle hardening (Phase 32 follow-up)
+
+`ReliableInferenceServer` supports explicit overload policies at its queue
+watermark: immediate shedding (the default), immediate rejection without
+counting a shed, or bounded backpressure waiting with a configurable deadline.
+The bounded wait allows queue consumers to make progress and sheds when its
+deadline expires. Worker threads that exit unexpectedly are replaced
+automatically while the server is accepting work; explicit recovery remains
+available for workers that were already dead before supervision could run.
+
+Graceful `drain(timeout=...)` closes admission, allows accepted requests to
+finish, and joins workers within the supplied deadline. A timeout returns
+`False`; it never claims to interrupt a running tensor kernel. Queue capacity
+remains finite, and overload decisions are made before accepting new work.
