@@ -308,7 +308,7 @@ def test_checkpoint_restore_rolls_back_partial_sampler_failure():
 def test_invalid_checkpoint_rng_state_is_rejected_before_any_mutation():
     e, _, _, _, _, payload = _checkpoint_restore_fixture()
     state = json.loads(payload.decode("utf-8"))
-    state["rng"][1] = [1]
+    state["rng"][2] = [1]
     corrupted = json.dumps(state).encode("utf-8")
     target = DropoutRegressor(e)
     optimizer = Adam(target.parameters(), 0.02)
