@@ -750,3 +750,13 @@ def test_stream_cursor_is_not_acknowledged_when_worker_update_fails(tmp_path):
                 _batches(), on_commit=lambda: sampler.acknowledge_batch(0),
             )
     assert sampler.committed == 0
+
+
+def test_streaming_training_requires_a_durable_checkpoint():
+    from rid_v3.process_training import ProcessBackedSynchronousTrainer
+
+    coordinator = object.__new__(ProcessBackedSynchronousTrainer)
+    coordinator.checkpoint_path = None
+    coordinator.sampler = object()
+    with pytest.raises(ValueError, match="checkpoint_path"):
+        coordinator.run_streaming((), total_steps=0)
