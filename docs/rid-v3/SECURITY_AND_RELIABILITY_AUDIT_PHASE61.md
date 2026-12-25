@@ -36,6 +36,7 @@ The worker pool forced the `spawn` multiprocessing context across all platforms 
 
 Correction:
 - Removed the forced start method and now respect the platform's multiprocessing default.
+- Added verbose test output and faulthandler stack dumps to the package and process-worker qualification steps so any remaining stall identifies the active test and Python stack.
 - The existing crash/recovery and process-backed training tests are the regression suite.
 - Exact-head CI must confirm that the prior timeouts are resolved before this is considered closed.
 
@@ -53,7 +54,7 @@ CUDA operations checked the backend's closed state before acquiring the same loc
 
 Correction:
 - Recheck the closed state after acquiring the operation lock.
-- This serializes close against in-flight operations at the Python wrapper level.
+- Bind each backend instance to its creating thread and reject cross-thread use/close, matching CUDA driver context current-thread semantics.
 - Actual driver/context behavior still requires a compatible NVIDIA hardware runner.
 
 ## Documentation and project hygiene
