@@ -506,6 +506,8 @@ class StreamingReplicaGroup:
         if len(loaders) < 2 or any(not isinstance(item, StreamingDataLoader) for item in loaders):
             raise ValueError("StreamingReplicaGroup requires at least two StreamingDataLoader instances")
         first = loaders[0]
+        if not first.dataset.source_id:
+            raise ValueError("distributed streaming recovery requires a stable dataset source_id")
         if len(loaders) != first.sampler.world_size:
             raise ValueError("loader count must equal the configured streaming world_size")
         if tuple(sorted(item.sampler.rank for item in loaders)) != tuple(range(len(loaders))):
