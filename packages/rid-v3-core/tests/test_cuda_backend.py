@@ -1,4 +1,5 @@
 """Optional CUDA backend qualification; hardware execution is conditional."""
+import threading
 import pytest
 
 from rid_v3.backends.cuda import CudaBackend, CudaUnavailableError
@@ -31,3 +32,24 @@ def test_cuda_backend_runs_real_device_kernels_when_available():
             [4.0, -10.0, -5.25],
         )
         assert backend.add([], []) == []
+
+
+def test_cuda_backend_rejects_cross_thread_use_and_close():
+    backend = object.__new__(CudaBackend)
+    backend._closed = False
+    backend._owner_thread_id = threading.get_ident()
+    errors = []
+
+    def misuse():
+        for operation in (lambda: backend.add([1.0], [2.0]), backend.close):
+            try:
+                operation()
+            except RuntimeError as exc:
+                errors.append(str(exc))
+
+    worker = threading.Thread(target=misuse)
+    worker.start()
+    worker.join(timeout=2)
+    assert not worker.is_alive()
+    assert len(errors) == 2
+    assert all("thread that created the backend" in error for error in errors)
