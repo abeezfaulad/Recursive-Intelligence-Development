@@ -148,3 +148,60 @@ def test_distributed_checkpoint_rejects_unrecognized_manifest_fields(tmp_path):
     with pytest.raises(ValueError, match="manifest fields are invalid"):
         load_distributed_checkpoint(path, model, optimizer)
     assert model.weight.tensor.to_flat_list() == before
+
+
+
+def test_failed_atomic_replace_preserves_previous_checkpoint_and_cleans_temp(tmp_path, monkeypatch):
+    import rid_v3.distributed_checkpoint as checkpoint_module
+
+    path = tmp_path / "latest.ridckpt"
+    model, optimizer, _, _ = components()
+    save_distributed_checkpoint(path, model, optimizer, worker_states=worker_states())
+    previous = path.read_bytes()
+
+    def fail_replace(source, destination):
+        raise OSError("simulated atomic replace failure")
+
+    monkeypatch.setattr(checkpoint_module.os, "replace", fail_replace)
+    with pytest.raises(OSError, match="simulated atomic replace failure"):
+        save_distributed_checkpoint(path, model, optimizer, worker_states=worker_states())
+
+    assert path.read_bytes() == previous
+    assert list(tmp_path.glob(".latest.ridckpt.*.tmp")) == []
+
+
+def test_partial_checkpoint_write_cleans_temp_and_preserves_previous_file(tmp_path, monkeypatch):
+    import rid_v3.distributed_checkpoint as checkpoint_module
+
+    path = tmp_path / "latest.ridckpt"
+    model, optimizer, _, _ = components()
+    save_distributed_checkpoint(path, model, optimizer, worker_states=worker_states())
+    previous = path.read_bytes()
+    original_named_temporary_file = checkpoint_module.tempfile.NamedTemporaryFile
+
+    class PartialWriter:
+        def __init__(self, *args, **kwargs):
+            self.stream = original_named_temporary_file(*args, **kwargs)
+
+        def __enter__(self):
+            self.stream.__enter__()
+            return self
+
+        def __exit__(self, *args):
+            return self.stream.__exit__(*args)
+
+        def write(self, data):
+            self.stream.write(data[: max(1, len(data) // 3)])
+            raise OSError("simulated storage exhaustion")
+
+        def __getattr__(self, name):
+            return getattr(self.stream, name)
+
+    monkeypatch.setattr(
+        checkpoint_module.tempfile, "NamedTemporaryFile", PartialWriter,
+    )
+    with pytest.raises(OSError, match="simulated storage exhaustion"):
+        save_distributed_checkpoint(path, model, optimizer, worker_states=worker_states())
+
+    assert path.read_bytes() == previous
+    assert list(tmp_path.glob(".latest.ridckpt.*.tmp")) == []
