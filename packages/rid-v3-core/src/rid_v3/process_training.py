@@ -44,7 +44,7 @@ class ProcessBackedSynchronousTrainer:
         self, trainer: SynchronousDataParallelTrainer, worker_pool: ProcessWorkerPool,
         replica_step: Callable, *, checkpoint_path=None, max_attempts: int = 3,
         task_timeout: float | None = None, retry_safe: bool = False,
-        scheduler=None, sampler=None, governance_contract=None, job_contract=None,
+        scheduler=None, sampler=None, governance_contract=None, job_contract=None, replica_step_id=None,
     ):
         if not isinstance(trainer, SynchronousDataParallelTrainer):
             raise TypeError("trainer must be a SynchronousDataParallelTrainer")
@@ -99,6 +99,10 @@ class ProcessBackedSynchronousTrainer:
             self.job_contract_sha256 = hashlib.sha256(json.dumps(
                 self.job_contract, sort_keys=True, separators=(",", ":"), allow_nan=False,
             ).encode("utf-8")).hexdigest()
+        if replica_step_id is not None and (not isinstance(replica_step_id, str) or not replica_step_id.strip() or len(replica_step_id) > 256):
+            raise ValueError("replica_step_id must be a non-empty stable identifier of at most 256 characters")
+        self.replica_step_id = replica_step_id
+        self.replica_step_sha256 = hashlib.sha256(replica_step_id.encode("utf-8")).hexdigest() if replica_step_id is not None else None
         self.max_attempts, self.task_timeout, self.retry_safe = max_attempts, task_timeout, retry_safe
         self.completed_tasks = 0
         self.next_sequence = 0
