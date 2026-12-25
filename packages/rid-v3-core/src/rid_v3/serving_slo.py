@@ -103,8 +103,12 @@ class SLOMonitor:
 
     def _evaluate_locked(self, now: float, newly_observed: int) -> dict[str, Any]:
         cutoff = now - float(self.policy.window_seconds)
-        while self._samples and self._samples[0][0] < cutoff:
-            self._samples.popleft()
+        # Worker threads can finish out of submission order, so expire every
+        # stale sample rather than assuming the deque is timestamp-sorted.
+        self._samples = deque(
+            (sample for sample in self._samples if sample[0] >= cutoff),
+            maxlen=self._samples.maxlen,
+        )
         samples = tuple(self._samples)
         count = len(samples)
         failures = sum(not success for _, _, success in samples)
@@ -112,7 +116,8 @@ class SLOMonitor:
         latencies = sorted(latency for _, latency, _ in samples)
         p95 = latencies[min(count - 1, math.ceil(count * 0.95) - 1)] if count else 0.0
         if count > 1:
-            span = max(0.0, samples[-1][0] - samples[0][0])
+            timestamps = [sample[0] for sample in samples]
+            span = max(timestamps) - min(timestamps)
         else:
             span = 0.0
         throughput = count / span if span > 0 else 0.0
