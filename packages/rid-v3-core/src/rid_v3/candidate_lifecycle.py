@@ -69,6 +69,11 @@ class CandidateTrainingLifecycle:
             raise ValueError("candidate_id must be a non-empty string of at most 256 characters")
         if not callable(train) or not callable(evaluate) or not callable(inspect):
             raise TypeError("train, evaluate, and inspect must be callable")
+        if any(
+            entry["decision"].get("candidate_id") == candidate_id
+            for entry in self.ledger.entries
+        ):
+            raise ValueError("candidate decision already exists in the ledger")
         frozen_contract, contract_digest = self._contract_snapshot(contract)
         working_contract = json.loads(_canonical(frozen_contract).decode("utf-8"))
         champion_before = self.champion_id
@@ -104,8 +109,10 @@ class CandidateTrainingLifecycle:
         if decision["decision"] == "promote":
             retained_artifact = (
                 self.retain_artifact(candidate_id, artifact)
-                if self.retain_artifact is not None else artifact
+                if self.retain_artifact is not None else None
             )
+            if retained_artifact is None:
+                retained_artifact = artifact
         self.ledger.append(record)
         if decision["decision"] == "promote":
             self.champion_id = candidate_id
