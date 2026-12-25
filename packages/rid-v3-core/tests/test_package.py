@@ -36,6 +36,10 @@ def test_no_external_framework_is_loaded_by_importing_package():
 def test_public_api_exports_complete_contract():
     expected = {
         "DType", "AllocationCategory", "MemoryBudget", "Reservation",
+        "SynchronousGradientReducer", "SynchronousDataParallelTrainer",
+        "ProcessBackedSynchronousTrainer", "save_distributed_checkpoint",
+        "load_distributed_checkpoint", "MetricComparison", "PromotionPolicy",
+        "CandidatePromotionGate", "GovernanceLedger", "CandidateTrainingLifecycle",
         "Tensor", "TensorEngine",
         "add", "subtract", "multiply", "divide", "negate",
         "exp", "log", "sqrt", "sum", "mean", "dot", "matmul",
