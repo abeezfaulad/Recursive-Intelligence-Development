@@ -417,7 +417,7 @@ class SynchronousDataParallelTrainer:
 
     def with_process_workers(
         self, worker_pool, replica_step, *, checkpoint_path=None,
-        max_attempts=3, task_timeout=None, retry_safe=True,
+        max_attempts=3, task_timeout=None, retry_safe=False,
         scheduler=None, sampler=None,
     ):
         """Create a process-backed coordinator for this trainer.
