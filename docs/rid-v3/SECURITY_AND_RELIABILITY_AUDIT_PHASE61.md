@@ -39,6 +39,7 @@ Correction:
 - Added verbose test output and faulthandler stack dumps to the package and process-worker qualification steps so any remaining stall identifies the active test and Python stack.
 - The existing crash/recovery and process-backed training tests are the regression suite.
 - Exact-head CI must confirm that the prior timeouts are resolved before this is considered closed.
+- The package workflow now includes Ruff correctness lint and a pinned pip-audit scan of installed build/test tooling.
 
 ### 3. GELU accepted non-floating tensors — fixed in source
 
@@ -48,7 +49,15 @@ Correction:
 - GELU now accepts only FLOAT32 and FLOAT64 tensors.
 - Added a regression test asserting that integer input is rejected.
 
-### 4. CUDA close/execute race — fixed in source; hardware test pending
+### 4. Streaming cursor could advance without a durable model checkpoint — fixed in source
+
+The streaming trainer documented an atomic model/optimizer/sampler-cursor commit, but allowed `run_streaming()` when no checkpoint path was configured. In that configuration, the sampler acknowledgement could advance without a durable model/optimizer checkpoint.
+
+Correction:
+- `run_streaming()` now requires `checkpoint_path` before consuming or acknowledging any batch.
+- Added a regression test for the invalid no-checkpoint configuration.
+
+### 5. CUDA close/execute race — fixed in source; hardware test pending
 
 CUDA operations checked the backend's closed state before acquiring the same lock used by `close()`. A concurrent close could therefore destroy the context between the initial check and the driver calls.
 
