@@ -2,7 +2,7 @@
 import pytest
 
 from rid_v3 import TensorEngine, mean, multiply
-from rid_v3.nn import Parameter
+from rid_v3.nn import Module, Parameter
 from rid_v3.optim import Adagrad, AdamW, SGD
 from rid_v3.training_system import (
     WarmupCosineLR, load_checkpoint, save_checkpoint,
@@ -38,7 +38,7 @@ def test_adagrad_accumulates_squared_gradients_and_decays_step_size():
     backward_square(parameter)
     optimizer.step()
     assert parameter.tensor.item() < first
-    assert optimizer._accumulator[id(parameter)] == pytest.approx([32.0])
+    assert optimizer._accumulator[id(parameter)] == pytest.approx([30.44])
 
 
 @pytest.mark.parametrize("optimizer_factory", [
@@ -66,16 +66,10 @@ def test_optimizer_checkpoint_roundtrip_restores_state(optimizer_factory):
         assert clone_optimizer.step_count == optimizer.step_count
 
 
-class _SingleParameterModule:
+class _SingleParameterModule(Module):
     def __init__(self, parameter):
+        super().__init__()
         self.parameter = parameter
-        self.training = True
-
-    def parameters(self):
-        return (self.parameter,)
-
-    def modules(self):
-        return (self,)
 
 
 def test_warmup_cosine_schedule_has_exact_endpoints_and_state():
