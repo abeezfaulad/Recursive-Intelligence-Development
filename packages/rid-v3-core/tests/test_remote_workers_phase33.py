@@ -82,3 +82,14 @@ def test_registry_rejects_duplicate_and_invalid_task_names():
         registry.register("sum",_add)
     with pytest.raises(ValueError):
         registry.register("",_add)
+
+
+def test_remote_worker_rejects_replayed_authenticated_request(monkeypatch):
+    server,client=make_server()
+    try:
+        monkeypatch.setattr("rid_v3.remote_workers.secrets.token_hex",lambda size:"a"*32)
+        assert client.call("first","add",1,2) == 3
+        with pytest.raises(RemoteExecutionError,match="replay"):
+            client.call("second","add",1,2)
+    finally:
+        server.close()
