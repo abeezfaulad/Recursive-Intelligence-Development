@@ -11,6 +11,7 @@ from rid_v3.distributed import WorkerDescriptor
 from rid_v3.nn import Module, Parameter
 from rid_v3.optim import SGD
 from rid_v3.process_workers import ProcessWorkerPool
+from rid_v3.distributed_checkpoint import load_distributed_checkpoint, save_distributed_checkpoint
 
 
 class _Replica(Module):
@@ -178,3 +179,29 @@ def test_training_job_resumes_from_last_committed_step(tmp_path):
         assert resumed_trainer.steps == 2
         assert resumed.next_sequence == 2
         assert resumed_trainer.replicas[0].weight.tensor.to_flat_list() == pytest.approx([1.2, 1.8])
+
+
+def test_checkpoint_rejects_divergent_replica_progress_before_restoring_model(tmp_path):
+    model = _Replica(TensorEngine(4096))
+    optimizer = SGD(model.parameters(), learning_rate=0.1)
+    path = tmp_path / "inconsistent-workers.ridckpt"
+    worker_states = {
+        "replica-a": {
+            "generation": 1, "completed_tasks": 4, "next_sequence": 4,
+            "state": {"last_committed_step": 4},
+        },
+        "replica-b": {
+            "generation": 1, "completed_tasks": 3, "next_sequence": 3,
+            "state": {"last_committed_step": 3},
+        },
+    }
+    save_distributed_checkpoint(path, model, optimizer, worker_states=worker_states, step=4)
+    model.weight._tensor = model.weight.tensor.engine.tensor([9.0, 9.0], (2,))
+    before = model.weight.tensor.to_flat_list()
+    with pytest.raises(ValueError, match="progress is inconsistent"):
+        load_distributed_checkpoint(
+            path, model, optimizer,
+            expected_worker_ids=("replica-a", "replica-b"),
+            require_consistent_worker_progress=True,
+        )
+    assert model.weight.tensor.to_flat_list() == before
