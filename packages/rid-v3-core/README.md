@@ -318,3 +318,8 @@ schedule. Eager optimizer updates validate complete candidate state before
 publishing parameters. AdamW and Adagrad currently do not support graph-preserving
 unrolled optimizer steps; their supported execution mode is explicit eager
 training.
+
+
+### Evaluation and reliability intelligence (Phase 36)
+
+The `rid_v3.evaluation` module provides regression and classification metrics, paired bootstrap model comparison with explicit inconclusive outcomes, per-feature population-stability drift reports, and a fail-closed configurable reliability policy. These are decision-support primitives; they do not automatically deploy candidates or replace workload-specific validation.
