@@ -7,6 +7,7 @@ picklable by the multiprocessing runtime.
 from __future__ import annotations
 
 from concurrent.futures import Future, ProcessPoolExecutor
+import math
 from concurrent.futures.process import BrokenProcessPool
 from threading import RLock
 from time import monotonic, sleep
@@ -203,7 +204,7 @@ class ProcessWorkerPool:
             raise ValueError("retry_safe=True is required for process-loss retries")
         if timeout is not None and (
             not isinstance(timeout, (int, float)) or isinstance(timeout, bool)
-            or timeout <= 0
+            or not math.isfinite(timeout) or timeout <= 0
         ):
             raise ValueError("timeout must be positive or None")
 
