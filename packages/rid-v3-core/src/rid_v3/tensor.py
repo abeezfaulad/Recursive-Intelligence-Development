@@ -337,6 +337,8 @@ class Tensor:
         expected = _element_count(normalized_shape)
         dtype = dtype_info(dtype).dtype
         itemsize = dtype_info(dtype).itemsize
+        from .runtime_governance import check_tensor_allocation
+        check_tensor_allocation(expected * itemsize)
         if expected > MAX_TENSOR_BYTES // itemsize:
             raise MemoryError(
                 f"tensor allocation exceeds the {MAX_TENSOR_BYTES}-byte prototype limit"

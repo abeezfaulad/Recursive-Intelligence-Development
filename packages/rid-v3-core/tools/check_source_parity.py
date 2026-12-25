@@ -23,6 +23,7 @@ EXTENSION_TRANSFORMATIONS = {
     "prototypes/rid_v3/kernels.py": "namespace rewrite plus additive context-local CPU backend registry; preserve all frozen definitions",
     "prototypes/rid_v3/ops.py": "namespace rewrite plus additive differentiable VJP/JVP rules; preserve all frozen definitions",
     "prototypes/rid_v3/linalg.py": "namespace rewrite plus additive differentiable batched-matmul VJP/JVP rules; preserve all frozen definitions",
+    "prototypes/rid_v3/tensor.py": "namespace rewrite plus additive cooperative runtime allocation governance hook; preserve all frozen definitions",
 }
 
 
