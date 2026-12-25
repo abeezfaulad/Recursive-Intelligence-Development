@@ -358,7 +358,7 @@ review, not that it is stable, merged, published, or production-ready.
 ### Local process-worker execution (Phase 33 follow-up)
 
 `rid_v3.process_workers.ProcessWorkerPool` executes picklable callables in
-bounded local worker processes, uses the deterministic scheduler for placement,
+bounded local worker processes (one in-flight slot per descriptor), uses the deterministic scheduler for placement,
 releases leases on completion/failure/cancellation, drains on close, and replaces
 a broken process pool. This is process-based local execution, not a network
 transport or OS security sandbox.
