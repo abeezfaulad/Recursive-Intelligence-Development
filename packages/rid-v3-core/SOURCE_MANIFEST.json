@@ -65,7 +65,7 @@
       "source": "prototypes/rid_v3/tensor.py",
       "destination": "packages/rid-v3-core/src/rid_v3/tensor.py",
       "source_git_blob_sha256": "80b5a18e4a2d20c22d50078d693173e24a1570c9ccb5826d7a00fd3097b113d6",
-      "transformation": "replace all prototypes.rid_v3 import prefixes with rid_v3"
+      "transformation": "namespace rewrite plus additive cooperative runtime allocation governance hook; preserve all frozen definitions"
     }
   ]
 }
