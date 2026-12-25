@@ -55,6 +55,11 @@ class CandidateTrainingLifecycle:
             self.ledger = GovernanceLedger.from_bytes(self.ledger_path.read_bytes())
         else:
             self.ledger = ledger or GovernanceLedger()
+        if self.ledger.entries:
+            last_decision = self.ledger.entries[-1]["decision"]
+            recorded_champion = last_decision.get("champion_after")
+            if recorded_champion != champion_id:
+                raise ValueError("champion_id does not match the durable governance ledger")
         self.retain_artifact = retain_artifact
         self.champion_artifact = None
 
