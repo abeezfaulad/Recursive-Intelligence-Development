@@ -527,3 +527,59 @@ def test_end_to_end_process_training_rejects_candidate_and_keeps_champion(tmp_pa
     assert lifecycle.champion_artifact is None
     assert lifecycle.ledger.verify()
     assert lifecycle.ledger.entries[-1]["decision"]["champion_after"] == "champion-0"
+
+
+def test_resume_rejects_changed_training_job_contract_before_state_mutation(tmp_path):
+    path = tmp_path / "job-contract.ridckpt"
+    original = _trainer()
+    contract = {
+        "dataset_sha256": "a" * 64,
+        "preprocessing_version": "v1",
+        "batch_order_seed": 17,
+        "provider_version": "1",
+    }
+    with ProcessWorkerPool([WorkerDescriptor("replica-a"), WorkerDescriptor("replica-b")]) as pool:
+        first = original.with_process_workers(
+            pool, _process_gradient, checkpoint_path=path, retry_safe=True,
+            job_contract=contract,
+        )
+        first.train_batch(_batches())
+
+    changed = _trainer()
+    changed.replicas[0].weight._tensor = changed.replicas[0].weight.tensor.engine.tensor([9.0, 9.0], (2,))
+    before = changed.replicas[0].weight.tensor.to_flat_list()
+    with ProcessWorkerPool([WorkerDescriptor("replica-a"), WorkerDescriptor("replica-b")]) as pool:
+        resumed = changed.with_process_workers(
+            pool, _process_gradient, checkpoint_path=path, retry_safe=True,
+            job_contract={**contract, "dataset_sha256": "b" * 64},
+        )
+        with pytest.raises(ValueError, match="worker state mismatch"):
+            resumed.resume()
+    assert changed.replicas[0].weight.tensor.to_flat_list() == before
+
+
+def test_resume_accepts_identical_training_job_contract(tmp_path):
+    path = tmp_path / "job-contract-identical.ridckpt"
+    contract = {
+        "dataset_sha256": "c" * 64,
+        "preprocessing_version": "v2",
+        "batch_order_seed": 23,
+        "provider_version": "2",
+    }
+    first_trainer = _trainer()
+    with ProcessWorkerPool([WorkerDescriptor("replica-a"), WorkerDescriptor("replica-b")]) as pool:
+        first = first_trainer.with_process_workers(
+            pool, _process_gradient, checkpoint_path=path, retry_safe=True,
+            job_contract=contract,
+        )
+        first.train_batch(_batches())
+
+    resumed_trainer = _trainer()
+    with ProcessWorkerPool([WorkerDescriptor("replica-a"), WorkerDescriptor("replica-b")]) as pool:
+        resumed = resumed_trainer.with_process_workers(
+            pool, _process_gradient, checkpoint_path=path, retry_safe=True,
+            job_contract=contract,
+        )
+        resumed.resume()
+    assert resumed.next_sequence == 1
+    assert resumed_trainer.replicas[0].weight.tensor.to_flat_list() == pytest.approx([1.6, 2.4])
