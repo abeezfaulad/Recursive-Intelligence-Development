@@ -115,16 +115,20 @@ class ReliableInferenceServer(InferenceServer):
         self.overload_policy = overload_policy
         self.backpressure_timeout = float(backpressure_timeout_ms) / 1000.0
         self._reliability_lock = threading.RLock()
+        self._admission_lock = threading.Lock()
         self._consecutive_failures = 0
         self._breaker_open = False
         self._worker_generation = len(self._threads)
 
     def submit(self, model_name, inputs, *, version=None, timeout_ms=None):
         self.recover_workers()
-        with self._reliability_lock:
-            if self._breaker_open:
-                self.metrics.shed()
-                raise ServingError("serving failure budget exhausted; circuit is open")
+        # Serialize admission decisions without holding the reliability lock
+        # while waiting: workers need that lock to publish completion state.
+        with self._admission_lock:
+            with self._reliability_lock:
+                if self._breaker_open:
+                    self.metrics.shed()
+                    raise ServingError("serving failure budget exhausted; circuit is open")
             watermark = max(1, math.ceil(self._queue.maxsize * self.max_queue_fraction))
             if self.overload_policy == "block":
                 deadline = time.monotonic() + self.backpressure_timeout
@@ -148,6 +152,10 @@ class ReliableInferenceServer(InferenceServer):
                 if limit and memory["available"] / limit < self.min_memory_available_fraction:
                     self.metrics.shed()
                     raise ServingError("serving request shed due to RID engine memory pressure")
+            with self._reliability_lock:
+                if self._breaker_open:
+                    self.metrics.shed()
+                    raise ServingError("serving failure budget exhausted; circuit is open")
             # Capture admission time before the request becomes visible to a
             # worker. A very fast worker may finish before this method resumes.
             admitted_at = time.monotonic()
@@ -201,20 +209,20 @@ class ReliableInferenceServer(InferenceServer):
         finally:
             if not self._closed.is_set():
                 with self._lifecycle_lock:
-                    if self._closed.is_set():
-                        return
-                    try:
-                        index = self._threads.index(current)
-                    except ValueError:
-                        return
-                    replacement = threading.Thread(
-                        target=self._worker,
-                        name=f"rid-v3-inference-recovery-{self._worker_generation}",
-                        daemon=True,
-                    )
-                    self._worker_generation += 1
-                    self._threads[index] = replacement
-                    replacement.start()
+                    if not self._closed.is_set():
+                        try:
+                            index = self._threads.index(current)
+                        except ValueError:
+                            index = None
+                        if index is not None:
+                            replacement = threading.Thread(
+                                target=self._worker,
+                                name=f"rid-v3-inference-recovery-{self._worker_generation}",
+                                daemon=True,
+                            )
+                            self._worker_generation += 1
+                            self._threads[index] = replacement
+                            replacement.start()
 
     def reset_failure_budget(self):
         with self._reliability_lock:
