@@ -525,6 +525,8 @@ class StreamingReplicaGroup:
         if len(cursors) != 1 or len(epochs) != 1:
             raise ValueError("streaming replica loaders must begin at a consistent cursor and epoch")
         self.loaders = tuple(sorted(loaders, key=lambda item: item.sampler.rank))
+        if len({len(item) for item in self.loaders}) != 1:
+            raise ValueError("streaming replica loaders must produce equal batch counts")
 
     def state_dict(self) -> dict:
         return {
