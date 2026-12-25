@@ -685,3 +685,68 @@ def test_resume_rolls_back_all_replicas_and_training_state_when_broadcast_fails(
             target.steps, resumed.epoch, resumed.completed_tasks,
             resumed.next_sequence, resumed._pending, resumed._needs_restore,
         ) == before_cursor
+
+
+
+class _CommittedStreamState:
+    def __init__(self):
+        self.committed = 0
+
+    def acknowledge_batch(self, index):
+        if index != self.committed:
+            raise ValueError("stream cursor acknowledgement is out of order")
+        self.committed += 1
+
+    def state_dict(self):
+        return {"committed": self.committed}
+
+    def load_state_dict(self, state):
+        if set(state) != {"committed"} or type(state["committed"]) is not int or state["committed"] < 0:
+            raise ValueError("invalid stream cursor state")
+        self.committed = state["committed"]
+
+
+def test_stream_cursor_and_distributed_update_share_one_checkpoint_commit(tmp_path):
+    from rid_v3.process_training import ProcessBackedSynchronousTrainer
+
+    path = tmp_path / "stream-transaction.ridckpt"
+    trainer = _trainer()
+    sampler = _CommittedStreamState()
+    with ProcessWorkerPool([WorkerDescriptor("replica-a"), WorkerDescriptor("replica-b")]) as pool:
+        coordinator = ProcessBackedSynchronousTrainer(
+            trainer, pool, _process_gradient, checkpoint_path=path,
+            retry_safe=True, sampler=sampler,
+        )
+        loss = coordinator.train_batch(
+            _batches(), on_commit=lambda: sampler.acknowledge_batch(0),
+        )
+        assert loss == pytest.approx(3.5)
+        assert sampler.committed == 1
+        assert trainer.steps == 1
+
+    restored_trainer = _trainer()
+    restored_sampler = _CommittedStreamState()
+    with ProcessWorkerPool([WorkerDescriptor("replica-a"), WorkerDescriptor("replica-b")]) as pool:
+        restored = ProcessBackedSynchronousTrainer(
+            restored_trainer, pool, _process_gradient, checkpoint_path=path,
+            retry_safe=True, sampler=restored_sampler,
+        )
+        restored.resume()
+        assert restored_sampler.committed == 1
+        assert restored_trainer.steps == 1
+
+
+def test_stream_cursor_is_not_acknowledged_when_worker_update_fails(tmp_path):
+    from rid_v3.process_training import ProcessBackedSynchronousTrainer
+
+    trainer = _trainer()
+    sampler = _CommittedStreamState()
+    with ProcessWorkerPool([WorkerDescriptor("replica-a"), WorkerDescriptor("replica-b")]) as pool:
+        coordinator = ProcessBackedSynchronousTrainer(
+            trainer, pool, _failing_process_gradient, retry_safe=True, sampler=sampler,
+        )
+        with pytest.raises(RuntimeError, match="simulated replica computation failure"):
+            coordinator.train_batch(
+                _batches(), on_commit=lambda: sampler.acknowledge_batch(0),
+            )
+    assert sampler.committed == 0
