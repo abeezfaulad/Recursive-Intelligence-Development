@@ -203,7 +203,7 @@ def test_streaming_dataset_rejects_mixed_engine_fields():
 def test_streaming_loader_resumes_from_checkpoint_cursor():
     engine = TensorEngine()
     samples = [
-        (Tensor.from_flat([float(i)], (1,), engine=engine),)
+        (engine.tensor([float(i)], (1,)),)
         for i in range(9)
     ]
     dataset = StreamingTensorDataset(lambda: iter(samples), 1, max_samples=9)
