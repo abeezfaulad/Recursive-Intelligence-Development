@@ -1,7 +1,24 @@
 # Support
 
-Start with the README and project documentation, then search existing issues. Use the Bug report form for reproducible defects and Feature request for proposed improvements. If Discussions are unavailable, open a clearly titled issue for a usage question.
+RID is an experimental research and software project. Support is best-effort; there is no guaranteed response or resolution time.
 
-Include the affected version or commit, environment, reproduction steps, and redacted logs. Never publish credentials, private data, or secrets. For vulnerabilities, follow [SECURITY.md](SECURITY.md) and report privately rather than opening a public issue.
+## Where to ask
 
-Support is best-effort; no response-time guarantee is offered.
+- **Usage questions:** open a GitHub issue with the smallest reproducible example.
+- **Confirmed bugs:** use the Bug report issue form and include the exact commit or installed package version.
+- **Feature proposals:** use the Feature request form and explain the research or user problem.
+- **Security vulnerabilities:** do not open a public issue. Follow [SECURITY.md](SECURITY.md).
+- **Conduct concerns:** follow [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+
+## Include in a useful report
+
+- Operating system and Python version.
+- Exact RID/RIDPy package or commit.
+- Installation method and optional extras.
+- Minimal reproduction steps and expected versus actual behaviour.
+- Full error traceback with secrets and private paths removed.
+- Whether the issue reproduces on the latest relevant commit.
+
+## Scope and limitations
+
+RID v3 is experimental and not a stable public API or production-ready AI framework. The project does not promise compatibility with every platform, accelerator, model, or workload. Passing CI is not a security audit, penetration test, scientific validation, or performance guarantee.
