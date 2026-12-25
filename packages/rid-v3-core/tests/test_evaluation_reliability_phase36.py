@@ -8,7 +8,7 @@ from rid_v3.evaluation import (ReliabilityPolicy, classification_metrics,
 def test_regression_metrics():
     e=TensorEngine(4*1024*1024)
     result=regression_metrics(e.tensor([1.,3.,2.],(3,)),e.tensor([1.,2.,4.],(3,)))
-    assert result["mae"] == pytest.approx(4/3)
+    assert result["mae"] == pytest.approx(1.0)
     assert result["mse"] == pytest.approx(5/3)
 
 
