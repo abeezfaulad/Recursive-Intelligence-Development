@@ -1,8 +1,9 @@
 """Native CPU transformer building blocks for RID v3.
 
 The implementation is composed entirely from RID Tensor operations. It is a
-research reference implementation: no fused kernels, causal masks, distributed
-execution, or accelerator backend are implied.
+research reference implementation with explicit causal and padding masks; it
+does not imply fused kernels, distributed execution, or TensorEngine accelerator
+dispatch.
 """
 from __future__ import annotations
 
