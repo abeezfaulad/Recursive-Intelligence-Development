@@ -138,6 +138,50 @@ class ProcessWorkerPool:
             )
             return ProcessTask(task_id, lease, future)
 
+    def submit_many(self, tasks) -> tuple[ProcessTask, ...]:
+        """Dispatch one task per available process worker.
+
+        Each entry is a four-tuple of task ID, callable, positional args, and
+        keyword args. Admission is serialized so concurrent submitters cannot
+        consume capacity between preflight and dispatch.
+        """
+        specifications = tuple(tasks)
+        if not specifications:
+            raise ValueError("submit_many requires at least one task")
+        normalized = []
+        task_ids = set()
+        for index, specification in enumerate(specifications):
+            if not isinstance(specification, (tuple, list)) or len(specification) != 4:
+                raise ValueError(f"task {index} must contain ID, function, args, kwargs")
+            task_id, function, args, kwargs = specification
+            if not isinstance(task_id, str) or not task_id.strip() or len(task_id) > 256:
+                raise ValueError(f"task {index} has an invalid task_id")
+            if task_id in task_ids:
+                raise ValueError("task IDs in a batch must be unique")
+            task_ids.add(task_id)
+            if not callable(function):
+                raise TypeError(f"task {task_id} function must be callable")
+            if not isinstance(args, (tuple, list)) or not isinstance(kwargs, dict):
+                raise TypeError(f"task {task_id} args/kwargs must be a sequence and dict")
+            normalized.append((task_id, function, tuple(args), dict(kwargs)))
+
+        with self._lock:
+            if self._closed:
+                raise RuntimeError("process worker pool is closed")
+            if len(normalized) > len(self._executors) - len(self._active):
+                raise NoEligibleWorkerError(
+                    "batch exceeds currently available process-worker capacity"
+                )
+            submitted = []
+            try:
+                for task_id, function, args, kwargs in normalized:
+                    submitted.append(self.submit(task_id, function, *args, **kwargs))
+            except BaseException:
+                for task in submitted:
+                    task.cancel()
+                raise
+            return tuple(submitted)
+
     def _replace_worker(self, worker_id: str) -> None:
         descriptor = self._descriptors[worker_id]
         old_executor = self._executors[worker_id]
