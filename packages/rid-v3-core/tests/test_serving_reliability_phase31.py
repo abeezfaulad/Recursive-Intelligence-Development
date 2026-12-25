@@ -101,10 +101,14 @@ def test_worker_recovery_replaces_a_terminated_worker():
     engine, server = setup()
     try:
         worker = server._threads[0]
-        server._queue.put_nowait(None)
+        server._queue.put_nowait(None)  # deterministic worker-exit fault injection
         worker.join(timeout=1)
+        deadline = __import__("time").monotonic() + 1
+        while server._threads[0] is worker or not server._threads[0].is_alive():
+            if __import__("time").monotonic() >= deadline:
+                raise AssertionError("worker supervisor did not replace the exited worker")
+            __import__("time").sleep(0.001)
         assert not worker.is_alive()
-        assert server.recover_workers() == 1
         assert server.health()["workers_alive"] == 1
         assert server.predict("test", engine.tensor([7, 8], (2,))).to_flat_list() == [7, 8]
     finally:
