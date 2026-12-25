@@ -146,22 +146,92 @@ def feature_drift(reference: Tensor, current: Tensor, *, bins: int = 10,
             "threshold": float(threshold), "bins": bins}
 
 
+
+
+def classification_calibration(probabilities: Tensor, targets: Tensor, *,
+                                bins: int = 10, logits: bool = False) -> dict:
+    """Return multiclass expected calibration error and Brier score."""
+    if not isinstance(probabilities, Tensor) or not isinstance(targets, Tensor):
+        raise TypeError("probabilities and targets must be Tensors")
+    if (probabilities.rank != 2 or targets.rank != 1
+            or probabilities.shape[0] != targets.shape[0]
+            or probabilities.shape[0] == 0 or probabilities.shape[1] < 2):
+        raise ValueError("probabilities/logits must be (samples, classes) and targets (samples,)")
+    if type(bins) is not int or bins < 2:
+        raise ValueError("bins must be an integer >= 2")
+    raw = _finite(probabilities, "probabilities")
+    labels_raw = _finite(targets, "targets")
+    if any(not value.is_integer() or value < 0 or value >= probabilities.shape[1]
+           for value in labels_raw):
+        raise ValueError("targets must be valid non-negative class IDs")
+    samples, classes = probabilities.shape
+    rows = []
+    for row in range(samples):
+        values = raw[row * classes:(row + 1) * classes]
+        if logits:
+            maximum = max(values)
+            exponents = [math.exp(value - maximum) for value in values]
+            total = sum(exponents)
+            row_values = [value / total for value in exponents]
+        else:
+            if any(value < 0 or value > 1 for value in values):
+                raise ValueError("probabilities must lie in [0, 1]")
+            if not math.isclose(sum(values), 1.0, rel_tol=1e-5, abs_tol=1e-5):
+                raise ValueError("each probability row must sum to one")
+            row_values = values
+        rows.append(row_values)
+    labels = [int(value) for value in labels_raw]
+    counts = [0] * bins
+    confidence_sum = [0.0] * bins
+    correct_sum = [0.0] * bins
+    brier_total = 0.0
+    for row, label in zip(rows, labels, strict=True):
+        predicted = max(range(classes), key=lambda index: row[index])
+        confidence = row[predicted]
+        bucket = min(bins - 1, int(confidence * bins))
+        counts[bucket] += 1
+        confidence_sum[bucket] += confidence
+        correct_sum[bucket] += float(predicted == label)
+        brier_total += sum((value - float(index == label)) ** 2
+                           for index, value in enumerate(row))
+    ece = 0.0
+    records = []
+    for index, count in enumerate(counts):
+        if count:
+            accuracy = correct_sum[index] / count
+            average_confidence = confidence_sum[index] / count
+            ece += count / samples * abs(accuracy - average_confidence)
+        else:
+            accuracy = average_confidence = 0.0
+        records.append({"bin": index, "count": count, "accuracy": accuracy,
+                        "confidence": average_confidence})
+    return {"ece": ece, "brier_score": brier_total / samples,
+            "bins": tuple(records), "support": samples}
+
+
 class ReliabilityPolicy:
     """Explicit threshold policy; missing metrics fail closed."""
 
     def __init__(self, *, minimum_accuracy: float | None = None,
                  maximum_mae: float | None = None,
-                 maximum_drift_psi: float | None = None) -> None:
+                 maximum_drift_psi: float | None = None,
+                 maximum_ece: float | None = None,
+                 maximum_brier_score: float | None = None) -> None:
         for name, value in (("minimum_accuracy", minimum_accuracy),
                             ("maximum_mae", maximum_mae),
-                            ("maximum_drift_psi", maximum_drift_psi)):
+                            ("maximum_drift_psi", maximum_drift_psi),
+                            ("maximum_ece", maximum_ece),
+                            ("maximum_brier_score", maximum_brier_score)):
             if value is not None and (type(value) not in (int, float)
                                       or not math.isfinite(value) or value < 0):
                 raise ValueError(f"{name} must be finite and non-negative")
         if minimum_accuracy is not None and minimum_accuracy > 1:
             raise ValueError("minimum_accuracy cannot exceed one")
+        if any(value is not None and value > 1 for value in (maximum_ece, maximum_brier_score)):
+            raise ValueError("calibration thresholds cannot exceed one")
         self.minimum_accuracy, self.maximum_mae = minimum_accuracy, maximum_mae
         self.maximum_drift_psi = maximum_drift_psi
+        self.maximum_ece, self.maximum_brier_score = maximum_ece, maximum_brier_score
 
     def assess(self, metrics: Mapping, drift: Mapping | None = None) -> dict:
         if not isinstance(metrics, Mapping):
@@ -181,9 +251,17 @@ class ReliabilityPolicy:
             checks["maximum_drift_psi"] = bool(vals) and all(
                 isinstance(v, (int, float)) and math.isfinite(v) and v <= self.maximum_drift_psi
                 for v in vals)
+        if self.maximum_ece is not None:
+            value = metrics.get("ece")
+            checks["maximum_ece"] = (isinstance(value, (int, float))
+                and math.isfinite(value) and value <= self.maximum_ece)
+        if self.maximum_brier_score is not None:
+            value = metrics.get("brier_score")
+            checks["maximum_brier_score"] = (isinstance(value, (int, float))
+                and math.isfinite(value) and value <= self.maximum_brier_score)
         return {"passed": all(checks.values()), "checks": checks,
                 "failed_checks": tuple(k for k, v in checks.items() if not v)}
 
 
 __all__ = ("regression_metrics", "classification_metrics", "compare_regression_models",
-           "feature_drift", "ReliabilityPolicy")
+           "feature_drift", "classification_calibration", "ReliabilityPolicy")
