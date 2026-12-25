@@ -682,5 +682,6 @@ class TransformerDecoder(Module):
 
 __all__ = (
     "Dropout", "PositionalEncoding", "Softmax", "LogSoftmax", "LayerNorm", "Embedding", "MultiHeadSelfAttention",
-    "TransformerEncoderLayer", "TransformerEncoder",\n    "MultiHeadCrossAttention", "TransformerDecoderLayer", "TransformerDecoder",
+    "TransformerEncoderLayer", "TransformerEncoder",
+    "MultiHeadCrossAttention", "TransformerDecoderLayer", "TransformerDecoder",
 )
