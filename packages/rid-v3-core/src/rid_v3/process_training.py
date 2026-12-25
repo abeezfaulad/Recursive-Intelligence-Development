@@ -8,6 +8,7 @@ optimizer updates and commits steps.
 from __future__ import annotations
 
 from concurrent.futures.process import BrokenProcessPool
+import json
 import math
 from typing import Callable
 
@@ -63,6 +64,7 @@ class ProcessBackedSynchronousTrainer:
         self.completed_tasks = 0
         self.next_sequence = 0
         self.epoch = 0
+        self._pending = None
 
     def _parameter_payload(self):
         return tuple(
@@ -102,6 +104,13 @@ class ProcessBackedSynchronousTrainer:
         if not isinstance(identity, str) or not identity.strip() or len(identity) > 160:
             raise ValueError("step_id must be a non-empty string of at most 160 characters")
         parameter_payload = self._parameter_payload()
+        try:
+            durable_batches = json.loads(json.dumps(values, allow_nan=False))
+        except (TypeError, ValueError) as exc:
+            raise ValueError("durable replica batches must be finite JSON data") from exc
+        self._pending = {"step_id": identity, "batches": durable_batches}
+        if self.checkpoint_path is not None:
+            self.save_checkpoint()
         tasks = tuple(
             (f"{identity}:replica-{index}", self.replica_step,
              (index, parameter_payload, batch), {})
@@ -151,15 +160,20 @@ class ProcessBackedSynchronousTrainer:
         # Nothing mutates until every worker result and aggregate is validated.
         for parameter, gradient in zip(parameters, candidates, strict=True):
             parameter._grad = gradient
-        self.trainer.optimizer.step()
-        self.trainer.reducer.synchronize_parameters(self.trainer.replicas, source=0)
-        self.trainer.steps += 1
-        self.completed_tasks += len(validated)
-        self.next_sequence += 1
-        mean_loss = math.fsum(loss * count for loss, count, _ in validated) / total_samples
-        if self.checkpoint_path is not None:
-            self.save_checkpoint()
-        return mean_loss
+        try:
+            self.trainer.optimizer.step()
+            self.trainer.reducer.synchronize_parameters(self.trainer.replicas, source=0)
+            self.trainer.steps += 1
+            self.completed_tasks += len(validated)
+            self.next_sequence += 1
+            mean_loss = math.fsum(loss * count for loss, count, _ in validated) / total_samples
+            self._pending = None
+            if self.checkpoint_path is not None:
+                self.save_checkpoint()
+            return mean_loss
+        finally:
+            for model in self.trainer.replicas:
+                model.zero_grad()
 
     def _worker_progress(self):
         snapshot = self.worker_pool.snapshot()
@@ -169,7 +183,10 @@ class ProcessBackedSynchronousTrainer:
                 "generation": item["generation"],
                 "completed_tasks": self.completed_tasks,
                 "next_sequence": self.next_sequence,
-                "state": {"last_committed_step": self.trainer.steps},
+                "state": {
+                    "last_committed_step": self.trainer.steps,
+                    "pending": self._pending,
+                },
             }
         return workers
 
@@ -199,7 +216,20 @@ class ProcessBackedSynchronousTrainer:
             (state["next_sequence"] for state in restored["workers"].values()),
             default=restored["step"],
         )
+        states = tuple(restored["workers"].values())
+        if states:
+            reference_state = states[0]["state"]
+            if any(item["state"] != reference_state for item in states[1:]):
+                raise ValueError("worker checkpoint progress is inconsistent across replicas")
+            self._pending = reference_state.get("pending")
         return restored
+
+    def resume_pending(self) -> float:
+        """Replay the last uncommitted batch captured before worker dispatch."""
+        if self._pending is None:
+            raise ValueError("there is no interrupted in-flight training step to resume")
+        pending = self._pending
+        return self.train_batch(pending["batches"], step_id=pending["step_id"])
 
 
 __all__ = ("ProcessBackedSynchronousTrainer",)
