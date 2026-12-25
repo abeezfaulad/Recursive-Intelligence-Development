@@ -4,7 +4,7 @@ import runpy
 
 
 def test_release_readiness_contract_is_explicit_and_v2_isolated():
-    root = Path(__file__).resolve().parents[4]
+    root = Path(__file__).resolve().parents[3]
     script = root / "packages/rid-v3-core/tools/release_readiness.py"
     namespace = runpy.run_path(str(script))
     report = namespace["audit_release_tree"](root)
@@ -14,7 +14,7 @@ def test_release_readiness_contract_is_explicit_and_v2_isolated():
 
 
 def test_release_readiness_is_not_a_publication_claim():
-    root = Path(__file__).resolve().parents[4]
+    root = Path(__file__).resolve().parents[3]
     script = root / "packages/rid-v3-core/tools/release_readiness.py"
     report = runpy.run_path(str(script))["audit_release_tree"](root)
     assert "no publication performed" in report["scope"]
