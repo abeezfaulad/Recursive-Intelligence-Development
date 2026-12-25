@@ -179,6 +179,8 @@ class ProcessBackedSynchronousTrainer:
         try:
             update_started = True
             self.trainer.optimizer.step()
+            if self.scheduler is not None:
+                self.scheduler.step()
             self.trainer.reducer.synchronize_parameters(self.trainer.replicas, source=0)
             self.trainer.steps += 1
             self.completed_tasks += len(validated)
@@ -285,8 +287,9 @@ class ProcessBackedSynchronousTrainer:
         batch_provider(sequence) must return one JSON-safe payload per replica.
         After restart, call resume() and then run_steps() with the same provider;
         an interrupted pending step is replayed first, then generation continues
-        from next_sequence. after_step may update scheduler/metrics; its state is
-        checkpointed immediately after the callback returns.
+        from next_sequence. A configured scheduler advances with each optimizer
+        update before the step checkpoint is committed. after_step is for caller
+        metrics or other deterministic post-commit bookkeeping.
         """
         if not callable(batch_provider):
             raise TypeError("batch_provider must be callable")
