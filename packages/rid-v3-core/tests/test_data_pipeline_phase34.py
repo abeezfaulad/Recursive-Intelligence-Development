@@ -197,3 +197,49 @@ def test_streaming_dataset_rejects_mixed_engine_fields():
     )
     with pytest.raises(ValueError,match="share one TensorEngine"):
         list(dataset)
+
+
+
+def test_streaming_loader_resumes_from_checkpoint_cursor():
+    engine = TensorEngine()
+    samples = [
+        (Tensor.from_flat([float(i)], (1,), engine=engine),)
+        for i in range(9)
+    ]
+    dataset = StreamingTensorDataset(lambda: iter(samples), 1, max_samples=9)
+    loader = StreamingDataLoader(dataset, batch_size=2)
+    iterator = iter(loader)
+    first = next(iterator)[0].to_flat_list()
+    second = next(iterator)[0].to_flat_list()
+    assert first == [0.0, 1.0]
+    assert second == [2.0, 3.0]
+    state = loader.state_dict()
+
+    restored = StreamingDataLoader(dataset, batch_size=2)
+    restored.load_state_dict(state)
+    remaining = [batch[0].to_flat_list() for batch in restored]
+    assert remaining == [[4.0, 5.0], [6.0, 7.0], [8.0]]
+
+
+def test_streaming_loader_cursor_is_rank_local_but_global_indexed():
+    engine = TensorEngine()
+    samples = [
+        (Tensor.from_flat([float(i)], (1,), engine=engine),)
+        for i in range(8)
+    ]
+    dataset = StreamingTensorDataset(lambda: iter(samples), 1, max_samples=8)
+    rank_one = StreamingDataLoader(dataset, batch_size=2, rank=1, world_size=2)
+    assert [batch[0].to_flat_list() for batch in rank_one] == [[1.0, 3.0], [5.0, 7.0]]
+    assert rank_one.state_dict()["next_source_index"] == 8
+
+
+def test_streaming_loader_rejects_incompatible_or_out_of_range_cursor():
+    engine = TensorEngine()
+    samples = [(Tensor.from_flat([float(i)], (1,), engine=engine),) for i in range(4)]
+    dataset = StreamingTensorDataset(lambda: iter(samples), 1, max_samples=4)
+    loader = StreamingDataLoader(dataset, batch_size=2)
+    state = loader.state_dict()
+    with pytest.raises(ValueError, match="batch_size"):
+        StreamingDataLoader(dataset, batch_size=1).load_state_dict(state)
+    with pytest.raises(ValueError, match="cursor exceeds"):
+        loader.load_state_dict({**state, "next_source_index": 5})
