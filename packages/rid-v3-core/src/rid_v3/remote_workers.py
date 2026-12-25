@@ -95,10 +95,12 @@ class _RemoteServer(socketserver.ThreadingMixIn, socketserver.TCPServer):
     block_on_close = True
 
     def __init__(self, address, handler, *, token: bytes, registry: RemoteTaskRegistry,
-                 max_frame_bytes: int, max_concurrent: int, ssl_context: ssl.SSLContext | None):
+                 max_frame_bytes: int, max_concurrent: int, request_timeout_s: float,
+                 ssl_context: ssl.SSLContext | None):
         self.token = token
         self.registry = registry
         self.max_frame_bytes = max_frame_bytes
+        self.request_timeout_s = float(request_timeout_s)
         self.slots = threading.BoundedSemaphore(max_concurrent)
         self.ssl_context = ssl_context
         self.nonce_lock = threading.Lock()
@@ -125,9 +127,13 @@ class _RemoteServer(socketserver.ThreadingMixIn, socketserver.TCPServer):
 
     def get_request(self):
         request, address = super().get_request()
+        # Bound both the TLS handshake and request-frame reads. Without a socket
+        # deadline, unauthenticated slow clients can occupy every worker slot.
+        request.settimeout(self.request_timeout_s)
         if self.ssl_context is not None:
             try:
                 request = self.ssl_context.wrap_socket(request, server_side=True)
+                request.settimeout(self.request_timeout_s)
             except BaseException:
                 request.close()
                 raise
@@ -204,6 +210,7 @@ class RemoteWorkerServer:
     def __init__(self, registry: RemoteTaskRegistry, *, token: str | bytes,
                  host: str = "127.0.0.1", port: int = 0,
                  max_frame_bytes: int = 1024 * 1024, max_concurrent: int = 4,
+                 request_timeout_s: float = 10.0,
                  ssl_context: ssl.SSLContext | None = None) -> None:
         if not isinstance(registry, RemoteTaskRegistry):
             raise TypeError("registry must be a RemoteTaskRegistry")
@@ -211,12 +218,16 @@ class RemoteWorkerServer:
             raise ValueError("max_frame_bytes must be an integer >= 1024")
         if type(max_concurrent) is not int or max_concurrent <= 0:
             raise ValueError("max_concurrent must be a positive integer")
+        if (type(request_timeout_s) not in (int, float)
+                or not math.isfinite(request_timeout_s) or request_timeout_s <= 0):
+            raise ValueError("request_timeout_s must be positive and finite")
         if ssl_context is not None and not isinstance(ssl_context, ssl.SSLContext):
             raise TypeError("ssl_context must be an SSLContext or None")
         self._server = _RemoteServer(
             (host, port), _RequestHandler, token=_token_bytes(token),
             registry=registry, max_frame_bytes=max_frame_bytes,
-            max_concurrent=max_concurrent, ssl_context=ssl_context,
+            max_concurrent=max_concurrent, request_timeout_s=request_timeout_s,
+            ssl_context=ssl_context,
         )
         self._thread: threading.Thread | None = None
         self._closed = False
