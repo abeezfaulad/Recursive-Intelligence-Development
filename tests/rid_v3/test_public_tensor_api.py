@@ -58,6 +58,16 @@ from prototypes.rid_v3.tensor import TensorEngine as ModuleTensorEngine
 
 EXPECTED_PUBLIC_EXPORTS = (
     "DType",
+    "SynchronousGradientReducer",
+    "SynchronousDataParallelTrainer",
+    "ProcessBackedSynchronousTrainer",
+    "save_distributed_checkpoint",
+    "load_distributed_checkpoint",
+    "MetricComparison",
+    "PromotionPolicy",
+    "CandidatePromotionGate",
+    "GovernanceLedger",
+    "CandidateTrainingLifecycle",
     "AllocationCategory",
     "MemoryBudget",
     "Reservation",
