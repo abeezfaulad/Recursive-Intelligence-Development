@@ -32,10 +32,14 @@ class ServingMetrics:
         self._submitted = self._completed = self._failed = self._shed = 0
         self._batches = self._batch_items = self._queue_high = self._inflight = 0
         self._latency_total = self._latency_max = 0.0
+        self._first_submit = self._last_finish = None
 
     def submit(self, depth: int):
         with self._lock:
             self._submitted += 1
+            now = time.monotonic()
+            if self._first_submit is None:
+                self._first_submit = now
             self._queue_high = max(self._queue_high, depth)
 
     def shed(self):
@@ -52,6 +56,7 @@ class ServingMetrics:
         with self._lock:
             self._inflight = max(0, self._inflight - len(traces))
             for trace in traces:
+                self._last_finish = trace.finished_at
                 self._traces.append(trace)
                 latency = trace.queue_wait_ms + trace.service_ms
                 self._latency_total += latency
@@ -73,6 +78,11 @@ class ServingMetrics:
                 "average_latency_ms": self._latency_total / done if done else 0.0,
                 "max_latency_ms": self._latency_max,
                 "error_rate": self._failed / done if done else 0.0,
+                "throughput_requests_per_second": (
+                    done / (self._last_finish - self._first_submit)
+                    if done and self._first_submit is not None and self._last_finish > self._first_submit
+                    else 0.0
+                ),
                 "traces": tuple(self._traces),
             }
 
