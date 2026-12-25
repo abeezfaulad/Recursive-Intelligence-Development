@@ -105,6 +105,7 @@ def test_candidate_lifecycle_promotes_only_evidence_backed_candidate():
         evaluate=lambda artifact, champion, contract: {
             "validation_loss": _comparison(-0.2),
         },
+        inspect=lambda artifact: _contract(),
     )
     assert record["decision"] == "promote"
     assert lifecycle.champion_id == "candidate-1"
@@ -129,6 +130,28 @@ def test_candidate_lifecycle_rejects_architecture_or_optimizer_contract_mutation
             evaluate=lambda artifact, champion, contract: {
                 "validation_loss": _comparison(-0.3),
             },
+            inspect=lambda artifact: _contract(),
         )
     assert lifecycle.champion_id == "champion-0"
     assert lifecycle.ledger.entries == ()
+
+
+def test_candidate_lifecycle_detects_runtime_architecture_mutation():
+    lifecycle = CandidateTrainingLifecycle(
+        CandidatePromotionGate(PromotionPolicy(
+            primary_metric="validation_loss", bootstrap_samples=200,
+        )), champion_id="champion-0",
+    )
+    artifact = {"contract": _contract()}
+
+    def evaluate(candidate, champion, contract):
+        candidate["contract"]["architecture"]["layers"].append("unapproved-runtime-layer")
+        return {"validation_loss": _comparison(-0.3)}
+
+    with pytest.raises(RuntimeError, match="changed the governance contract"):
+        lifecycle.run_candidate(
+            "runtime-mutated", _contract(), train=lambda contract: artifact,
+            evaluate=evaluate, inspect=lambda candidate: candidate["contract"],
+        )
+    assert lifecycle.champion_id == "champion-0"
+    assert lifecycle.champion_artifact is None
