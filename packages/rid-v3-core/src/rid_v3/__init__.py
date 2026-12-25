@@ -39,6 +39,7 @@ from .distributed import SynchronousDataParallelTrainer, SynchronousGradientRedu
 from .process_training import ProcessBackedSynchronousTrainer
 from .distributed_checkpoint import load_distributed_checkpoint, save_distributed_checkpoint
 from .governance import CandidatePromotionGate, GovernanceLedger, MetricComparison, PromotionPolicy
+from .candidate_lifecycle import CandidateTrainingLifecycle
 from rid_v3.autograd import jvp
 from .serialization import (
     SerializationError,
@@ -58,6 +59,7 @@ __all__ = (
     "PromotionPolicy",
     "CandidatePromotionGate",
     "GovernanceLedger",
+    "CandidateTrainingLifecycle",
     "AllocationCategory",
     "MemoryBudget",
     "Reservation",
