@@ -298,3 +298,13 @@ control-plane foundation only: it does not provide network transport, remote
 process execution, device collectives, or distributed training. Those require
 separate protocol and runtime qualification before any distributed capability
 is described as production-ready.
+
+
+### Native data pipeline (Phase 34)
+
+The experimental `rid_v3.data` module adds deterministic dataset composition,
+subsets and seeded splits, lazy field transforms, feature normalization,
+weighted sampling, and deterministic rank-based batch partitioning. The existing
+`TensorDataset` / `DataLoader` remain the tensor-backed batching primitives.
+Distributed sharding here partitions sample indices only; it does not claim
+remote data transport or synchronized distributed training.
