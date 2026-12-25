@@ -50,7 +50,6 @@ def test_lease_completion_releases_capacity_and_is_single_use():
     with pytest.raises(NoEligibleWorkerError):
         scheduler.schedule("two", now=2)
     scheduler.complete(lease)
-    scheduler.complete if False else None
     with pytest.raises(DistributedExecutionError, match="unknown, stale"):
         scheduler.complete(lease)
     next_lease = scheduler.schedule("two", memory_bytes=128, now=3)
