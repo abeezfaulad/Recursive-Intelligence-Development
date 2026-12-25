@@ -44,11 +44,16 @@ def _read_exact(stream, count: int) -> bytes:
     return bytes(chunks)
 
 
-def _write_frame(stream, value: dict, max_frame_bytes: int) -> None:
-    data = _canonical(value)
+def _write_frame(stream, value: dict, max_frame_bytes: int, token: bytes) -> None:
+    envelope = {"payload": value,
+                "signature": hmac.new(token, _canonical(value), hashlib.sha256).hexdigest()}
+    data = _canonical(envelope)
     if len(data) > max_frame_bytes:
-        data = _canonical({"ok": False, "id": value.get("id"),
-                           "error": {"type": "ResponseTooLarge", "message": "response exceeds frame limit"}})
+        value = {"ok": False, "id": value.get("id"),
+                 "error": {"type": "ResponseTooLarge", "message": "response exceeds frame limit"}}
+        envelope = {"payload": value,
+                    "signature": hmac.new(token, _canonical(value), hashlib.sha256).hexdigest()}
+        data = _canonical(envelope)
     stream.write(struct.pack("!I", len(data)) + data)
     stream.flush()
 
@@ -107,10 +112,11 @@ class _RemoteServer(socketserver.ThreadingMixIn, socketserver.TCPServer):
     def process_request(self, request, client_address):
         if not self.slots.acquire(blocking=False):
             try:
-                _write_frame(request.makefile("wb"), {
-                    "id": None, "ok": False,
-                    "error": {"type": "WorkerBusy", "message": "worker concurrency limit reached"},
-                }, self.max_frame_bytes)
+                with request.makefile("wb") as stream:
+                    _write_frame(stream, {
+                        "id": None, "ok": False,
+                        "error": {"type": "WorkerBusy", "message": "worker concurrency limit reached"},
+                    }, self.max_frame_bytes, self.token)
             finally:
                 self.shutdown_request(request)
             return
@@ -160,7 +166,7 @@ class _RequestHandler(socketserver.StreamRequestHandler):
                 "id": task_id, "ok": False,
                 "error": {"type": type(exc).__name__, "message": str(exc)[:512]},
             }
-        _write_frame(self.wfile, response, self.server.max_frame_bytes)
+        _write_frame(self.wfile, response, self.server.max_frame_bytes, self.server.token)
 
 
 class RemoteWorkerServer:
@@ -184,6 +190,7 @@ class RemoteWorkerServer:
             max_concurrent=max_concurrent, ssl_context=ssl_context,
         )
         self._thread: threading.Thread | None = None
+        self._closed = False
 
     @property
     def address(self) -> tuple[str, int]:
@@ -191,6 +198,8 @@ class RemoteWorkerServer:
         return str(host), int(port)
 
     def start(self) -> "RemoteWorkerServer":
+        if self._closed:
+            raise RuntimeError("remote worker server is closed")
         if self._thread is not None:
             raise RuntimeError("remote worker server has already been started")
         self._thread = threading.Thread(target=self._server.serve_forever,
@@ -199,6 +208,9 @@ class RemoteWorkerServer:
         return self
 
     def close(self) -> None:
+        if self._closed:
+            return
+        self._closed = True
         if self._thread is None:
             self._server.server_close()
             return
@@ -224,8 +236,11 @@ class RemoteWorkerClient:
             raise ValueError("host must be a non-empty string")
         if type(port) is not int or not 0 < port < 65536:
             raise ValueError("port must be in [1, 65535]")
-        if type(timeout) not in (int, float) or timeout <= 0:
-            raise ValueError("timeout must be positive")
+        if (type(timeout) not in (int, float) or not __import__("math").isfinite(timeout)
+                or timeout <= 0):
+            raise ValueError("timeout must be positive and finite")
+        if ssl_context is not None and not isinstance(ssl_context, ssl.SSLContext):
+            raise TypeError("ssl_context must be an SSLContext or None")
         if type(max_frame_bytes) is not int or max_frame_bytes < 1024:
             raise ValueError("max_frame_bytes must be an integer >= 1024")
         self.host, self.port = host, port
@@ -250,10 +265,23 @@ class RemoteWorkerClient:
             with connection:
                 connection.settimeout(self.timeout)
                 connection.sendall(struct.pack("!I", len(request)) + request)
-                size = struct.unpack("!I", _read_exact(connection.makefile("rb"), 4))[0]
+                reader = connection.makefile("rb")
+                size = struct.unpack("!I", _read_exact(reader, 4))[0]
                 if size <= 0 or size > self.max_frame_bytes:
                     raise RemoteExecutionError("remote response frame size is invalid")
-                response = json.loads(_read_exact(connection.makefile("rb"), size).decode("utf-8"))
+                envelope = json.loads(_read_exact(reader, size).decode("utf-8"))
+                reader.close()
+                if not isinstance(envelope, dict) or set(envelope) != {"payload", "signature"}:
+                    raise RemoteExecutionError("invalid remote response envelope")
+                response_payload, response_signature = envelope["payload"], envelope["signature"]
+                expected_signature = hmac.new(
+                    self.token, _canonical(response_payload), hashlib.sha256
+                ).hexdigest()
+                if not isinstance(response_signature, str) or not hmac.compare_digest(
+                    expected_signature, response_signature
+                ):
+                    raise RemoteExecutionError("remote response authentication failed")
+                response = response_payload
         finally:
             if raw.fileno() != -1:
                 raw.close()
