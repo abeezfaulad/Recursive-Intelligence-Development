@@ -9,12 +9,11 @@ from pathlib import Path, PurePosixPath
 PACKAGE_FILES = {
     "rid_v3/backends/__init__.py",
     "rid_v3/backends/cuda.py",
-    f"rid_v3/{name}"
-    for name in (
+    *(f"rid_v3/{name}" for name in (
         "__init__.py", "autograd.py", "candidate_lifecycle.py", "data.py", "distributed.py", "distributed_checkpoint.py", "governance.py", "process_training.py", "process_workers.py", "remote_workers.py", "dtype.py", "evaluation.py", "multimodal.py", "runtime_governance.py", "kernels.py", "linalg.py",
         "memory.py", "ops.py", "serialization.py", "storage_comparison.py",
         "tensor.py", "custom.py", "nn.py", "optim.py", "training.py", "training_system.py", "training_orchestration.py", "model_lifecycle.py", "serving.py", "serving_reliability.py", "serving_slo.py", "transformer.py",
-    )
+    )),
 }
 
 
