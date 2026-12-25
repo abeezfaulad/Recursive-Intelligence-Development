@@ -141,9 +141,12 @@ class MultimodalBatch:
                         for index in valid
                     ) / len(valid))
         feature_count = len(fused) // batch_size
+        output_dtype = first.dtype if (
+            all(self.tensors[n].dtype == first.dtype for n in names)
+            and first.dtype in (DType.FLOAT32, DType.FLOAT64)
+        ) else DType.FLOAT64
         return Tensor.from_flat(fused, (batch_size, feature_count), engine=engine,
-                                dtype=first.dtype if all(self.tensors[n].dtype == first.dtype for n in names)
-                                else DType.FLOAT64)
+                                dtype=output_dtype)
 
 
 __all__ = ("ModalitySpec", "MultimodalSample", "MultimodalBatch")
