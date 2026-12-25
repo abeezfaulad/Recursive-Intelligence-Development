@@ -24,6 +24,10 @@ class _Replica(Module):
         return inputs
 
 
+def _failing_process_gradient(replica_index, parameter_values, batch):
+    raise RuntimeError("simulated replica computation failure")
+
+
 def _process_gradient(replica_index, parameter_values, batch):
     return {
         "loss": batch["loss"],
@@ -306,3 +310,20 @@ def test_governance_persistence_failure_does_not_promote_candidate(tmp_path):
         )
     assert lifecycle.champion_id == "champion-0"
     assert lifecycle.ledger.entries == ()
+
+
+def test_failed_replica_step_must_be_replayed_before_new_batch(tmp_path):
+    path = tmp_path / "worker-failure.ridckpt"
+    trainer = _trainer()
+    with ProcessWorkerPool([WorkerDescriptor("replica-a"), WorkerDescriptor("replica-b")]) as pool:
+        coordinator = trainer.with_process_workers(
+            pool, _failing_process_gradient, checkpoint_path=path,
+        )
+        with pytest.raises(RuntimeError, match="simulated replica computation failure"):
+            coordinator.train_batch(_batches())
+        with pytest.raises(RuntimeError, match="uncommitted step exists"):
+            coordinator.train_batch(_batches())
+        coordinator.replica_step = _process_gradient
+        coordinator.resume_pending()
+        assert trainer.steps == 1
+        assert coordinator.next_sequence == 1
