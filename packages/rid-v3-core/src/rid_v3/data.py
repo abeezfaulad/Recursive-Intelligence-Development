@@ -591,5 +591,5 @@ class StreamingReplicaGroup:
 __all__ = (
     "SubsetTensorDataset", "ConcatTensorDataset", "TransformTensorDataset",
     "Normalize", "Compose", "random_split", "WeightedRandomSampler",
-    "DistributedBatchSampler", "StreamingTensorDataset", "StreamingDataLoader",
+    "DistributedBatchSampler", "StreamingTensorDataset", "StreamingDataLoader", "StreamingReplicaGroup",
 )
