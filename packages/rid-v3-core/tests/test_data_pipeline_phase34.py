@@ -224,7 +224,7 @@ def test_streaming_loader_resumes_from_checkpoint_cursor():
 def test_streaming_loader_cursor_is_rank_local_but_global_indexed():
     engine = TensorEngine()
     samples = [
-        (Tensor.from_flat([float(i)], (1,), engine=engine),)
+        (engine.tensor([float(i)], (1,)),)
         for i in range(8)
     ]
     dataset = StreamingTensorDataset(lambda: iter(samples), 1, max_samples=8)
@@ -235,7 +235,7 @@ def test_streaming_loader_cursor_is_rank_local_but_global_indexed():
 
 def test_streaming_loader_rejects_incompatible_or_out_of_range_cursor():
     engine = TensorEngine()
-    samples = [(Tensor.from_flat([float(i)], (1,), engine=engine),) for i in range(4)]
+    samples = [(engine.tensor([float(i)], (1,)),) for i in range(4)]
     dataset = StreamingTensorDataset(lambda: iter(samples), 1, max_samples=4)
     loader = StreamingDataLoader(dataset, batch_size=2)
     state = loader.state_dict()
