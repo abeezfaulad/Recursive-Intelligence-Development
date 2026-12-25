@@ -34,12 +34,15 @@ class ServingMetrics:
         self._latency_total = self._latency_max = 0.0
         self._first_submit = self._last_finish = None
 
-    def submit(self, depth: int):
+    def submit(self, depth: int, *, submitted_at: float | None = None):
+        """Record an admitted request using its pre-enqueue monotonic timestamp."""
+        timestamp = time.monotonic() if submitted_at is None else float(submitted_at)
+        if not math.isfinite(timestamp):
+            raise ValueError("submitted_at must be finite")
         with self._lock:
             self._submitted += 1
-            now = time.monotonic()
-            if self._first_submit is None:
-                self._first_submit = now
+            if self._first_submit is None or timestamp < self._first_submit:
+                self._first_submit = timestamp
             self._queue_high = max(self._queue_high, depth)
 
     def shed(self):
@@ -56,7 +59,8 @@ class ServingMetrics:
         with self._lock:
             self._inflight = max(0, self._inflight - len(traces))
             for trace in traces:
-                self._last_finish = trace.finished_at
+                if self._last_finish is None or trace.finished_at > self._last_finish:
+                    self._last_finish = trace.finished_at
                 self._traces.append(trace)
                 latency = trace.queue_wait_ms + trace.service_ms
                 self._latency_total += latency
@@ -125,8 +129,11 @@ class ReliableInferenceServer(InferenceServer):
                 if limit and memory["available"] / limit < self.min_memory_available_fraction:
                     self.metrics.shed()
                     raise ServingError("serving request shed due to RID engine memory pressure")
+            # Capture admission time before the request becomes visible to a
+            # worker. A very fast worker may finish before this method resumes.
+            admitted_at = time.monotonic()
             future = super().submit(model_name, inputs, version=version, timeout_ms=timeout_ms)
-            self.metrics.submit(self._queue.qsize())
+            self.metrics.submit(self._queue.qsize(), submitted_at=admitted_at)
             return future
 
     def _execute(self, batch: list[_Request]) -> None:
