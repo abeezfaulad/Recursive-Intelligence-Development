@@ -172,6 +172,17 @@ class ProcessWorkerPool:
         with self._lock:
             if self._closed:
                 raise RuntimeError("process worker pool is closed")
+
+            # Future.result() may raise before concurrent.futures has run its
+            # done callbacks. Reap completed generations synchronously before
+            # checking capacity so an immediate replay cannot observe workers
+            # as busy after their tasks have already finished.
+            for active_task_id, (active_lease, active_future, active_executor) in tuple(self._active.items()):
+                if active_future.done():
+                    self._finish(
+                        active_task_id, active_lease, active_executor, active_future
+                    )
+
             if len(normalized) > len(self._executors) - len(self._active):
                 raise NoEligibleWorkerError(
                     "batch exceeds currently available process-worker capacity"
