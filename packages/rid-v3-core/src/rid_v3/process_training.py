@@ -206,6 +206,7 @@ class ProcessBackedSynchronousTrainer:
         restored = load_distributed_checkpoint(
             self.checkpoint_path, self.trainer.replicas[0], self.trainer.optimizer,
             scheduler=scheduler, sampler=sampler, expected_worker_ids=worker_ids,
+            require_consistent_worker_progress=True,
         )
         self.trainer.reducer.synchronize_parameters(self.trainer.replicas, source=0)
         self.trainer.steps, self.epoch = restored["step"], restored["epoch"]
