@@ -16,8 +16,10 @@ Include:
 
 Do not include real credentials, private user data, or third-party dataset material in a report.
 
+There is currently no paid bug-bounty programme, guaranteed reward, or response-time SLA. Do not assume that a report is eligible for compensation.
+
 ## Supported release status
 
-RIDPy 2.0.0 is the published stable V2 release. RID v3 remains experimental and must not be treated as a stable replacement for the V2 package until its release criteria are completed. Reports affecting the current development branch or a published release will be triaged; no response-time or remediation-time SLA is promised.
+The latest public Python distribution is RIDPy 1.0.0. The repository's root package metadata targets 2.0.0, but that version is not published; it remains a source candidate subject to its separate release gates. RID v3 is an isolated experimental package and is not a stable replacement for V2. Reports affecting the current development branch or a published release will be triaged; no response-time or remediation-time SLA is promised.
 
 Security scans and passing CI are not substitutes for independent security review or a penetration test.
