@@ -33,6 +33,7 @@ def test_structured_traces_metrics_and_health():
         metrics = server.metrics_snapshot()
         assert metrics["submitted"] == metrics["completed"] == 4
         assert metrics["failed"] == 0
+        assert metrics["throughput_requests_per_second"] > 0
         assert metrics["batches"] >= 1
         assert metrics["batch_efficiency"] >= 1
         assert len(metrics["traces"]) == 4
@@ -95,3 +96,16 @@ def test_managed_memory_pressure_sheds_and_drain_is_terminal():
     finally:
         assert server.drain(timeout=2)
     assert not server.readiness()["ready"]
+
+def test_worker_recovery_replaces_a_terminated_worker():
+    engine, server = setup()
+    try:
+        worker = server._threads[0]
+        server._queue.put_nowait(None)
+        worker.join(timeout=1)
+        assert not worker.is_alive()
+        assert server.recover_workers() == 1
+        assert server.health()["workers_alive"] == 1
+        assert server.predict("test", engine.tensor([7, 8], (2,))).to_flat_list() == [7, 8]
+    finally:
+        server.close()
