@@ -649,7 +649,7 @@ def test_resume_rolls_back_all_replicas_and_training_state_when_broadcast_fails(
     before_parameters = [
         model.weight.tensor.to_flat_list() for model in target.replicas
     ]
-    before_optimizer = target.optimizer.learning_rate, target.optimizer.step_count
+    before_optimizer = target.optimizer.learning_rate, target.optimizer._update_mode
     before_scheduler = dict(vars(target_scheduler))
 
     with ProcessWorkerPool([WorkerDescriptor("replica-a"), WorkerDescriptor("replica-b")]) as pool:
@@ -679,7 +679,7 @@ def test_resume_rolls_back_all_replicas_and_training_state_when_broadcast_fails(
         target.reducer.synchronize_parameters = original_sync
 
         assert [model.weight.tensor.to_flat_list() for model in target.replicas] == before_parameters
-        assert (target.optimizer.learning_rate, target.optimizer.step_count) == before_optimizer
+        assert (target.optimizer.learning_rate, target.optimizer._update_mode) == before_optimizer
         assert vars(target_scheduler) == before_scheduler
         assert (
             target.steps, resumed.epoch, resumed.completed_tasks,
