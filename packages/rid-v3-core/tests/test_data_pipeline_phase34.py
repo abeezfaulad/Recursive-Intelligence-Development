@@ -5,7 +5,7 @@ from rid_v3 import TensorEngine
 from rid_v3.data import (
     Compose, ConcatTensorDataset, DistributedBatchSampler, Normalize,
     SubsetTensorDataset, TransformTensorDataset, WeightedRandomSampler, random_split,
-    StreamingTensorDataset, StreamingDataLoader,
+    StreamingTensorDataset, StreamingDataLoader, StreamingReplicaGroup,
 )
 from rid_v3.training_system import TensorDataset
 
@@ -252,3 +252,57 @@ def test_streaming_resume_rejects_source_contract_mismatch_and_bad_ack():
     original.acknowledge_batch(0)
     with pytest.raises(ValueError, match="expected acknowledgement"):
         original.acknowledge_batch(0)
+
+
+
+def test_streaming_replica_group_commits_and_restores_all_shard_cursors():
+    engine = TensorEngine(8 * 1024 * 1024)
+
+    def source():
+        for index in range(8):
+            yield (engine.tensor([float(index)], (1,)),)
+
+    dataset = StreamingTensorDataset(
+        source, 1, max_samples=8, source_id="distributed-stream-v1",
+    )
+    loaders = tuple(
+        StreamingDataLoader(dataset, 2, rank=rank, world_size=2)
+        for rank in range(2)
+    )
+    group = StreamingReplicaGroup(loaders)
+    indexed = iter(group.iter_indexed())
+    first_index, first_batches = next(indexed)
+    assert first_index == 0
+    assert [batch[0].to_flat_list() for batch in first_batches] == [
+        [0.0, 2.0], [1.0, 3.0],
+    ]
+    group.acknowledge_batch(first_index)
+    state = group.state_dict()
+    assert [item["committed_batches"] for item in state["loaders"]] == [1, 1]
+
+    restored = StreamingReplicaGroup(tuple(
+        StreamingDataLoader(dataset, 2, rank=rank, world_size=2)
+        for rank in range(2)
+    ))
+    restored.load_state_dict(state)
+    remaining = list(restored.iter_indexed())
+    assert [index for index, _batches in remaining] == [1]
+    assert [batch[0].to_flat_list() for batch in remaining[0][1]] == [
+        [4.0, 6.0], [5.0, 7.0],
+    ]
+
+
+def test_streaming_replica_group_rejects_uneven_or_divergent_shards():
+    engine = TensorEngine(8 * 1024 * 1024)
+
+    def source():
+        for index in range(7):
+            yield (engine.tensor([float(index)], (1,)),)
+
+    dataset = StreamingTensorDataset(source, 1, max_samples=7, source_id="uneven-v1")
+    loaders = tuple(
+        StreamingDataLoader(dataset, 2, rank=rank, world_size=2)
+        for rank in range(2)
+    )
+    with pytest.raises(ValueError, match="equal batch counts"):
+        StreamingReplicaGroup(loaders)
