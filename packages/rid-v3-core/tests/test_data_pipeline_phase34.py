@@ -50,7 +50,7 @@ def test_lazy_transform_composition_normalizes_final_feature_axis():
     features, labels = wrapped[1]
     assert features.shape == (1, 2)
     assert features.to_flat_list() == pytest.approx((0.5, 0.25))
-    assert labels.item() == 1.0
+    assert labels.to_flat_list() == [1.0]
 
 
 def test_normalize_validates_shape_and_numeric_configuration():
