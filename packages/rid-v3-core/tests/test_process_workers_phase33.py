@@ -1,0 +1,82 @@
+"""Phase 33 local process-worker execution and recovery tests."""
+import os
+import time
+
+import pytest
+from concurrent.futures.process import BrokenProcessPool
+
+from rid_v3.distributed import WorkerDescriptor
+from rid_v3.process_workers import ProcessWorkerPool
+
+
+def _add(left, right):
+    return left + right
+
+
+def _pid():
+    return os.getpid()
+
+
+def _fail():
+    raise ValueError("task failure")
+
+
+def _crash():
+    os._exit(23)
+
+
+def _wait_until(predicate, timeout=5.0):
+    deadline=time.monotonic()+timeout
+    while time.monotonic()<deadline:
+        if predicate():
+            return True
+        time.sleep(0.01)
+    return predicate()
+
+
+def test_process_worker_executes_picklable_tasks_and_reports_worker():
+    with ProcessWorkerPool([WorkerDescriptor("cpu-a",labels=frozenset({"cpu"}))]) as pool:
+        task=pool.submit("sum",_add,20,22,required_labels={"cpu"})
+        assert task.result(timeout=10) == 42
+        assert task.worker_id == "cpu-a"
+        assert _wait_until(lambda: pool.active_tasks == 0)
+        assert pool.snapshot()["scheduler"]["active_leases"] == 0
+
+
+def test_task_failure_releases_lease_and_worker_remains_usable():
+    with ProcessWorkerPool([WorkerDescriptor("worker")]) as pool:
+        failed=pool.submit("bad",_fail)
+        with pytest.raises(ValueError,match="task failure"):
+            failed.result(timeout=10)
+        assert _wait_until(lambda: pool.active_tasks == 0)
+        assert pool.submit("good",_add,2,3).result(timeout=10) == 5
+
+
+def test_worker_capacity_and_label_admission_are_enforced():
+    with ProcessWorkerPool([WorkerDescriptor("one",capacity=1,labels=frozenset({"cpu"}))]) as pool:
+        first=pool.submit("first",_add,1,2,required_labels={"cpu"})
+        with pytest.raises(Exception):
+            pool.submit("second",_add,2,3,required_labels={"cpu"})
+        with pytest.raises(Exception):
+            pool.submit("wrong-label",_add,2,3,required_labels={"gpu"})
+        assert first.result(timeout=10) == 3
+
+
+def test_broken_process_worker_is_replaced_and_accepts_new_tasks():
+    with ProcessWorkerPool([WorkerDescriptor("recoverable")]) as pool:
+        first_pid=pool.submit("pid-before",_pid).result(timeout=10)
+        crashed=pool.submit("crash",_crash)
+        with pytest.raises(BrokenProcessPool):
+            crashed.result(timeout=10)
+        assert _wait_until(lambda: pool.snapshot()["recoveries"]["recoverable"] == 1)
+        second_pid=pool.submit("pid-after",_pid).result(timeout=10)
+        assert second_pid != first_pid
+        assert pool.snapshot()["scheduler"]["active_leases"] == 0
+
+
+def test_close_is_idempotent_and_rejects_new_submissions():
+    pool=ProcessWorkerPool([WorkerDescriptor("worker")])
+    pool.close()
+    pool.close()
+    with pytest.raises(RuntimeError,match="closed"):
+        pool.submit("late",_add,1,1)
