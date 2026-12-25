@@ -356,3 +356,29 @@ def test_process_trainer_requires_explicit_replay_safety_opt_in(tmp_path):
         )
         with pytest.raises(ValueError, match="retry_safe=True"):
             coordinator.train_batch(_batches())
+
+
+def test_training_resume_rejects_architecture_or_config_drift_before_restore(tmp_path):
+    path = tmp_path / "governed-training.ridckpt"
+    contract = _contract()
+    trainer = _trainer()
+    with ProcessWorkerPool([WorkerDescriptor("replica-a"), WorkerDescriptor("replica-b")]) as pool:
+        coordinator = trainer.with_process_workers(
+            pool, _process_gradient, checkpoint_path=path, retry_safe=True,
+            governance_contract=contract,
+        )
+        coordinator.train_batch(_batches())
+
+    changed = _contract()
+    changed["architecture"]["layers"].append("unapproved-layer")
+    resumed_trainer = _trainer()
+    resumed_trainer.replicas[0].weight._tensor = resumed_trainer.replicas[0].weight.tensor.engine.tensor([8.0, 8.0], (2,))
+    before = resumed_trainer.replicas[0].weight.tensor.to_flat_list()
+    with ProcessWorkerPool([WorkerDescriptor("replica-a"), WorkerDescriptor("replica-b")]) as pool:
+        resumed = resumed_trainer.with_process_workers(
+            pool, _process_gradient, checkpoint_path=path, retry_safe=True,
+            governance_contract=changed,
+        )
+        with pytest.raises(ValueError, match="worker state mismatch"):
+            resumed.resume()
+    assert resumed_trainer.replicas[0].weight.tensor.to_flat_list() == before
