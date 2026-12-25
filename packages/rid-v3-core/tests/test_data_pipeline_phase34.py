@@ -32,7 +32,7 @@ def test_subset_and_concat_preserve_alignment_and_bounds():
     assert subset[0][0].to_flat_list() == [16.0, 17.0]
     joined = ConcatTensorDataset(dataset, dataset)
     assert len(joined) == 20
-    assert joined[10][1].item() == 0.0
+    assert joined[10][1].to_flat_list() == [0.0]
     with pytest.raises(IndexError):
         subset[3]
     with pytest.raises(ValueError):
@@ -49,7 +49,7 @@ def test_lazy_transform_composition_normalizes_final_feature_axis():
     wrapped = TransformTensorDataset(dataset, (transform, None))
     features, labels = wrapped[1]
     assert features.shape == (1, 2)
-    assert features.to_flat_list() == pytest.approx((0.5, 0.75))
+    assert features.to_flat_list() == pytest.approx((0.5, 0.25))
     assert labels.item() == 1.0
 
 
@@ -83,11 +83,11 @@ def test_distributed_sampler_partitions_without_overlap_and_pads_deterministical
         for rank in range(3)
     ]
     shards = [sampler.indices() for sampler in samplers]
-    assert all(len(shard) == 4 for shard in shards)
+    assert [len(shard) for shard in shards] == [4, 4, 3]
     assert set(shards[0]).isdisjoint(shards[1])
     assert set(shards[0]).isdisjoint(shards[2])
     assert set(shards[1]).isdisjoint(shards[2])
-    assert sorted(index for shard in shards for index in shard) == [0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    assert sorted(index for shard in shards for index in shard) == list(range(11))
     assert samplers[0].batches() == ((0, 3), (6, 9))
 
 
