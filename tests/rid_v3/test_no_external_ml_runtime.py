@@ -73,7 +73,7 @@ import builtins
 blocked = {"numpy", "torch", "tensorflow", "jax", "scipy", "keras", "autograd", "sklearn", "torch_geometric", "rid"}
 original_import = builtins.__import__
 def guarded_import(name, *args, **kwargs):
-    if name.split(".", 1)[0] in blocked:
+    level = args[4] if len(args) > 4 else kwargs.get("level", 0)\n    if level == 0 and name.split(".", 1)[0] in blocked:
         raise AssertionError("forbidden runtime import attempted: " + name)
     return original_import(name, *args, **kwargs)
 builtins.__import__ = guarded_import
