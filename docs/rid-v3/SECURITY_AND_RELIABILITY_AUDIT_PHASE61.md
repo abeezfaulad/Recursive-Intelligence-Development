@@ -1,0 +1,89 @@
+# RID v3 Security and Reliability Audit — Phase 61
+
+**Assessment: engineering audit in progress; not a penetration test or release approval.**
+
+Audit target: cumulative RID v3 branch `rid-v3-release-evidence-phase60`, package `packages/rid-v3-core`, with the repository's V2 package boundary preserved.
+
+## Scope inspected
+
+- Process worker lifecycle, replay admission, and process-backed training.
+- Authenticated remote worker TCP/JSON-RPC transport.
+- Distributed checkpoint serialization, integrity checks, atomic writes, and restore preflight.
+- Candidate training/governance lifecycle and durable ledger writes.
+- Native NN input contracts and transformer mask/decoder paths.
+- Optional CUDA Driver API adapter and resource lifecycle.
+- Package build, dependency boundary, artifact audit, license inventory, and SBOM workflows.
+- Repository security policy, Dependabot configuration, project documentation, and contribution/community files.
+
+This is a targeted source review of the V3 integration and its release-critical boundaries, not a line-by-line certification of every file in the repository.
+
+## Findings and corrections
+
+### 1. Remote worker slow-client denial of service — fixed in source
+
+The remote worker accepted a TCP connection and reserved a bounded worker slot before reading a complete request. The socket had no read deadline, so a client could send an incomplete frame and hold a concurrency slot indefinitely without authenticating.
+
+Correction:
+- Added a positive finite `request_timeout_s` configuration (default 10 seconds).
+- Apply the socket timeout before the optional TLS handshake and retain it for request-frame reads.
+- Added regression coverage for an incomplete unauthenticated frame and invalid timeout configuration.
+
+The endpoint still requires TLS or a trusted network because HMAC authenticates messages but does not encrypt them.
+
+### 2. Process-worker start-method portability — corrected; CI verification pending
+
+The worker pool forced the `spawn` multiprocessing context across all platforms and supported Python versions. This removed the platform default and is correlated with the long-running process qualification jobs observed on Python 3.12–3.14. The exact causal link has not yet been proven.
+
+Correction:
+- Removed the forced start method and now respect the platform's multiprocessing default.
+- The existing crash/recovery and process-backed training tests are the regression suite.
+- Exact-head CI must confirm that the prior timeouts are resolved before this is considered closed.
+
+### 3. GELU accepted non-floating tensors — fixed in source
+
+GELU constructed floating-point constants using the input dtype without validating that the input was floating-point. Integer tensors could therefore be silently coerced and produce invalid activation semantics.
+
+Correction:
+- GELU now accepts only FLOAT32 and FLOAT64 tensors.
+- Added a regression test asserting that integer input is rejected.
+
+### 4. CUDA close/execute race — fixed in source; hardware test pending
+
+CUDA operations checked the backend's closed state before acquiring the same lock used by `close()`. A concurrent close could therefore destroy the context between the initial check and the driver calls.
+
+Correction:
+- Recheck the closed state after acquiring the operation lock.
+- This serializes close against in-flight operations at the Python wrapper level.
+- Actual driver/context behavior still requires a compatible NVIDIA hardware runner.
+
+## Documentation and project hygiene
+
+- Updated the root README to distinguish the implemented V3 experimental package from the original architecture roadmap.
+- Updated the V3 package README with the NN, decoder/cross-attention, process training, and CUDA adapter scope and limitations.
+- Corrected the transformer module docstring, which incorrectly said causal masks were absent.
+- Clarified in SECURITY.md that there is no paid bug-bounty programme or guaranteed response SLA.
+- Added CODE_OF_CONDUCT.md, CONTRIBUTING.md, SUPPORT.md, issue templates, and a pull-request template.
+- Kept V2 package metadata, required dependencies, manifests, and release workflows unchanged.
+
+## Security and release limitations still open
+
+- No paid bug bounty or guaranteed remediation SLA is offered.
+- A source review and passing CI are not a penetration test or independent security certification.
+- GitHub code-scanning and Dependabot alert inventories were not independently verified as part of this audit; do not infer that there are zero alerts.
+- Remote worker TLS remains caller-configured. Do not expose an unencrypted endpoint to an untrusted network.
+- Local process workers execute trusted picklable callables; they are not an OS security sandbox.
+- CUDA remains a low-level optional vector-kernel adapter, not general TensorEngine GPU acceleration. No hardware pass is claimed.
+- Candidate promotion, distributed recovery, and training remain research APIs; callers remain responsible for workload-specific data provenance and idempotent side effects.
+- V3 remains experimental version 0.1.0 and is not release-ready until all exact-head CI and documented evidence gates pass.
+
+## Verification required before closing this audit
+
+1. Full package qualification on Python 3.10–3.14, including clean wheel and sdist installs.
+2. Full storage/process/recovery workflow without timeout or cancellation.
+3. Numerical-gradient and end-to-end NN checkpoint/resume tests on the installed wheel across the matrix.
+4. Artifact-content, source-parity, runtime-dependency, license-inventory, and CycloneDX SBOM verification.
+5. Fault-injection evidence for process loss, interrupted writes, partial optimizer commits, replica broadcast failure, and replay boundaries.
+6. Root RIDPy V2 package metadata, manifests, required dependency set, and release workflow unchanged.
+7. Real CUDA hardware evidence before making any hardware-acceleration claim.
+
+**Current decision: HOLD.** This document records source corrections, not completed qualification. Update the evidence only from exact-head workflow results.
