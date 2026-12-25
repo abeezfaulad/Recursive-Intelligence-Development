@@ -164,7 +164,7 @@ def test_incomplete_unauthenticated_frame_times_out_and_releases_capacity():
     connection = socket.create_connection(server.address, timeout=1)
     try:
         # Send only part of the length prefix; never authenticate or complete a frame.
-        connection.sendall(b"\\x00")
+        connection.sendall(b"\x00")
         time.sleep(0.25)
         assert server._server.slots.acquire(blocking=False)
         server._server.slots.release()
