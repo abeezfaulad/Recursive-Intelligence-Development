@@ -241,3 +241,24 @@ finally:
 ```
 
 The failure budget is intentionally a simple consecutive-failure circuit breaker, not a statistically inferred SLO. Draining stops admission and waits for accepted work; timeout returns `False` rather than terminating an in-progress Python tensor operation. Soak and deterministic fault-injection tests run in the Phase 31 CI workflow.
+
+
+### Rolling-window serving SLO evaluation (Phase 32)
+
+The optional `rid_v3.serving_slo` module evaluates recent serving traces against explicit latency, error-rate, throughput, and minimum-sample thresholds. It consumes the in-process snapshot from `ReliableInferenceServer.metrics_snapshot()`; repeated snapshots are deduplicated by request ID, and the retained sample buffer is bounded.
+
+```python
+from rid_v3.serving_slo import SLOMonitor, SLOPolicy
+
+monitor = SLOMonitor(SLOPolicy(
+    window_seconds=60,
+    max_p95_latency_ms=250,
+    max_error_rate=0.01,
+    min_samples=20,
+))
+health = monitor.observe(server.metrics_snapshot())
+if health["status"] == "degraded":
+    print("Serving SLO violations:", health["violations"])
+```
+
+The monitor is advisory: it does not shed traffic, restart workers, or claim process-wide telemetry. Throughput is computed over the timestamp span represented by retained successful and failed traces. Insufficient samples are reported explicitly rather than treated as a healthy SLO.
