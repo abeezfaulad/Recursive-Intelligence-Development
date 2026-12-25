@@ -77,6 +77,7 @@ def test_cancellation_and_deadline_are_cooperatively_enforced():
     with pytest.raises(ResourceLimitExceeded,match="wall-time"):
         with short.execution():
             time.sleep(0.02)
+            execution_checkpoint()
 
 
 def test_policy_rejects_inconsistent_limits():
