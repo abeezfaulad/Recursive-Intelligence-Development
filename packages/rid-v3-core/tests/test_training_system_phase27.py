@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import gc
+import json
 import math
 
 import pytest
@@ -10,7 +11,7 @@ from rid_v3 import TensorEngine, mean, multiply, subtract
 from rid_v3.nn import MSELoss, Linear, Module, Parameter
 from rid_v3.optim import Adam, SGD
 from rid_v3.training_system import (
-    BatchSampler, CosineAnnealingLR, DataLoader, ExponentialLR, NativeTrainer,
+    BatchSampler, CosineAnnealingLR, DataLoader, ExponentialLR, LRScheduler, NativeTrainer,
     StepLR, TensorDataset, clip_grad_norm_, load_checkpoint, save_checkpoint,
 )
 from rid_v3.transformer import Dropout, TransformerEncoder
@@ -235,3 +236,89 @@ def test_checkpoint_rejects_scheduler_configuration_mismatch():
     incompatible = StepLR(clone_optimizer, 2, 0.25)
     with pytest.raises(ValueError, match="configuration"):
         load_checkpoint(checkpoint, clone, clone_optimizer, scheduler=incompatible)
+
+
+
+class _MutatingFailureScheduler(StepLR):
+    def load_state_dict(self, state):
+        self.last_epoch = 999
+        self.optimizer.learning_rate = 999.0
+        raise RuntimeError("injected scheduler restore failure")
+
+
+class _MutatingFailureSampler(BatchSampler):
+    def load_state_dict(self, state):
+        self.epoch = 999
+        raise RuntimeError("injected sampler restore failure")
+
+
+def _checkpoint_restore_fixture():
+    e = engine()
+    model = DropoutRegressor(e)
+    optimizer = Adam(model.parameters(), 0.02)
+    scheduler = StepLR(optimizer, 2, 0.5)
+    sampler = BatchSampler(8, 2, seed=41)
+    model(e.tensor([1.0, 2.0, 3.0, 4.0], (2, 2)))
+    payload = save_checkpoint(model, optimizer, scheduler=scheduler, sampler=sampler)
+    return e, model, optimizer, scheduler, sampler, payload
+
+
+def test_checkpoint_restore_rolls_back_partial_scheduler_failure():
+    e, _, _, _, _, payload = _checkpoint_restore_fixture()
+    target = DropoutRegressor(e)
+    optimizer = Adam(target.parameters(), 0.02)
+    scheduler = _MutatingFailureScheduler(optimizer, 2, 0.5)
+    sampler = BatchSampler(8, 2, seed=41)
+    before_model = [p.tensor.to_flat_list() for p in target.parameters()]
+    before_optimizer = optimizer.learning_rate, optimizer.step_count
+    before_scheduler = dict(vars(scheduler))
+    before_sampler = dict(vars(sampler))
+    before_rng = [m._generator.getstate() for m in target.modules() if hasattr(m, "_generator")]
+
+    with pytest.raises(RuntimeError, match="scheduler restore failure"):
+        load_checkpoint(payload, target, optimizer, scheduler=scheduler, sampler=sampler)
+
+    assert [p.tensor.to_flat_list() for p in target.parameters()] == before_model
+    assert (optimizer.learning_rate, optimizer.step_count) == before_optimizer
+    assert vars(scheduler) == before_scheduler
+    assert vars(sampler) == before_sampler
+    assert [m._generator.getstate() for m in target.modules() if hasattr(m, "_generator")] == before_rng
+
+
+def test_checkpoint_restore_rolls_back_partial_sampler_failure():
+    e, _, _, _, _, payload = _checkpoint_restore_fixture()
+    target = DropoutRegressor(e)
+    optimizer = Adam(target.parameters(), 0.02)
+    scheduler = StepLR(optimizer, 2, 0.5)
+    sampler = _MutatingFailureSampler(8, 2, seed=41)
+    before_model = [p.tensor.to_flat_list() for p in target.parameters()]
+    before_optimizer = optimizer.learning_rate, optimizer.step_count
+    before_scheduler = dict(vars(scheduler))
+    before_sampler = dict(vars(sampler))
+
+    with pytest.raises(RuntimeError, match="sampler restore failure"):
+        load_checkpoint(payload, target, optimizer, scheduler=scheduler, sampler=sampler)
+
+    assert [p.tensor.to_flat_list() for p in target.parameters()] == before_model
+    assert (optimizer.learning_rate, optimizer.step_count) == before_optimizer
+    assert vars(scheduler) == before_scheduler
+    assert vars(sampler) == before_sampler
+
+
+def test_invalid_checkpoint_rng_state_is_rejected_before_any_mutation():
+    e, _, _, _, _, payload = _checkpoint_restore_fixture()
+    state = json.loads(payload.decode("utf-8"))
+    state["rng"][1] = [1]
+    corrupted = json.dumps(state).encode("utf-8")
+    target = DropoutRegressor(e)
+    optimizer = Adam(target.parameters(), 0.02)
+    before_model = [p.tensor.to_flat_list() for p in target.parameters()]
+    before_optimizer = optimizer.learning_rate, optimizer.step_count
+    before_rng = [m._generator.getstate() for m in target.modules() if hasattr(m, "_generator")]
+
+    with pytest.raises(ValueError, match="RNG state"):
+        load_checkpoint(corrupted, target, optimizer)
+
+    assert [p.tensor.to_flat_list() for p in target.parameters()] == before_model
+    assert (optimizer.learning_rate, optimizer.step_count) == before_optimizer
+    assert [m._generator.getstate() for m in target.modules() if hasattr(m, "_generator")] == before_rng
