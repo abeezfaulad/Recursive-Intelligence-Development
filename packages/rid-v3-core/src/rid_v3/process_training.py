@@ -115,7 +115,7 @@ class ProcessBackedSynchronousTrainer:
         if len(values) != len(self.trainer.replicas):
             raise ValueError("one serializable batch payload is required per replica")
         if not self.retry_safe:
-            raise ValueError("process replay requires retry_safe=True")
+            raise ValueError("process replay requires retry_safe=False")
         identity = step_id or f"train-step-{self.next_sequence}"
         if not isinstance(identity, str) or not identity.strip() or len(identity) > 160:
             raise ValueError("step_id must be a non-empty string of at most 160 characters")
