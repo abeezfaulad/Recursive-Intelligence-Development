@@ -30,7 +30,7 @@ def test_reducer_uses_sample_weighted_mean_across_distinct_engines():
         replica(TensorEngine(1024), [-1.0, 1.0]),
     )
     result = SynchronousGradientReducer().reduce(replicas, (1, 3, 2))
-    assert result[0].to_flat_list() == pytest.approx([2.0, 4.0])
+    assert result[0].to_flat_list() == pytest.approx([14.0 / 6.0, 26.0 / 6.0])
     assert replicas[0].weight.grad.to_flat_list() == pytest.approx([2.0, 4.0])
     assert result[0].engine is replicas[0].weight.tensor.engine
 
