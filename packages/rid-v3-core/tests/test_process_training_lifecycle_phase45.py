@@ -327,3 +327,21 @@ def test_failed_replica_step_must_be_replayed_before_new_batch(tmp_path):
         coordinator.resume_pending()
         assert trainer.steps == 1
         assert coordinator.next_sequence == 1
+
+
+def test_governance_restart_rejects_champion_mismatch(tmp_path):
+    ledger_path = tmp_path / "decisions.ridgov"
+    gate = CandidatePromotionGate(PromotionPolicy(
+        primary_metric="validation_loss", bootstrap_samples=200, seed=9,
+    ))
+    first = CandidateTrainingLifecycle(gate, champion_id="champion-0", ledger_path=ledger_path)
+    first.run_candidate(
+        "candidate-committed", _contract(),
+        train=lambda contract: {"artifact": "candidate"},
+        evaluate=lambda artifact, champion, contract: {
+            "validation_loss": _comparison(-0.2),
+        },
+        inspect=lambda artifact: _contract(),
+    )
+    with pytest.raises(ValueError, match="does not match the durable governance ledger"):
+        CandidateTrainingLifecycle(gate, champion_id="champion-0", ledger_path=ledger_path)
