@@ -99,19 +99,45 @@ class ProcessWorkerPool:
         with self._lock:
             if self._closed:
                 raise RuntimeError("process worker pool is closed")
+            now = monotonic()
+            # The local supervisor is the source of liveness for these process
+            # executors; refresh idle workers before scheduler heartbeat expiry.
+            for worker_id in self._executors:
+                self._scheduler.heartbeat(worker_id, now=now)
             lease = self._scheduler.schedule(
                 task_id, required_labels=required_labels,
-                memory_bytes=memory_bytes, now=monotonic(),
+                memory_bytes=memory_bytes, now=now,
             )
             executor = self._executors[lease.worker_id]
             try:
                 future = executor.submit(_invoke, function, tuple(args), dict(kwargs))
+            except BrokenProcessPool:
+                self._scheduler.complete(lease)
+                self._replace_worker(lease.worker_id)
+                lease = self._scheduler.schedule(
+                    task_id, required_labels=required_labels,
+                    memory_bytes=memory_bytes, now=monotonic(),
+                )
+                executor = self._executors[lease.worker_id]
+                try:
+                    future = executor.submit(_invoke, function, tuple(args), dict(kwargs))
+                except BaseException:
+                    self._scheduler.complete(lease)
+                    raise
             except BaseException:
                 self._scheduler.complete(lease)
                 raise
             self._active[task_id] = (lease, future)
             future.add_done_callback(lambda completed: self._finish(task_id, lease, completed))
             return ProcessTask(task_id, lease, future)
+
+    def _replace_worker(self, worker_id: str) -> None:
+        descriptor = self._descriptors[worker_id]
+        old_executor = self._executors[worker_id]
+        old_executor.shutdown(wait=False, cancel_futures=True)
+        self._executors[worker_id] = ProcessPoolExecutor(max_workers=descriptor.capacity)
+        self._scheduler.register_worker(descriptor, now=monotonic())
+        self._recoveries[worker_id] += 1
 
     def _finish(self, task_id: str, lease: WorkerLease, future: Future) -> None:
         try:
@@ -134,13 +160,7 @@ class ProcessWorkerPool:
             worker_id = lease.worker_id
             descriptor = self._descriptors[worker_id]
             if broken:
-                old_executor = self._executors[worker_id]
-                old_executor.shutdown(wait=False, cancel_futures=True)
-                self._executors[worker_id] = ProcessPoolExecutor(
-                    max_workers=descriptor.capacity
-                )
-                self._scheduler.register_worker(descriptor, now=monotonic())
-                self._recoveries[worker_id] += 1
+                self._replace_worker(worker_id)
             else:
                 self._scheduler.heartbeat(worker_id, now=monotonic())
 
