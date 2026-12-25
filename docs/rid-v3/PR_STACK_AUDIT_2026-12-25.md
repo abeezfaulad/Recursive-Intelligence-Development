@@ -50,8 +50,8 @@ PR #330 now fixes the guard in both the workflow's clean-wheel check and the sta
 At the time of this audit, PR #330 head `599e97969ee663aa93d006e0b70528ceea1e73ca409b375ee9b9efe9a1def68c` was mergeable and its latest exact-head workflows were still running:
 - Python 3.10 package qualification: passed.
 - Python 3.11 package qualification: passed.
-- Python 3.12, 3.13, and 3.14 package qualification: in progress.
-- Standard-library storage qualification: in progress.
+- Python 3.12, 3.13, and 3.14 package qualification: still running package-boundary tests; no failures reported at the latest poll.
+- Standard-library storage qualification: the process-execution step was cancelled after preceding checks passed; that cancelled job was explicitly rerun and the new attempt entered the storage-comparison step.
 
 No full green matrix is claimed until all five Python versions and the storage workflow complete successfully.
 
@@ -102,6 +102,16 @@ These older architecture and research PRs need a dedicated recovery/knowledge au
 - Mergeability is not equivalent to passing CI or architectural approval.
 - No merge, release, tag, PyPI publication, or deployment was performed.
 - The project does not require a human-review gate; this audit records technical evidence and outstanding qualification rather than introducing one.
+
+## Streaming recovery integration finding
+
+A code-level inspection of the Phase 47 streaming loader found a qualification gap that is not exposed by the current Phase 34 loader tests:
+
+- `StreamingDataLoader`'s `_StreamingSamplerState` persists configuration and epoch, but no within-epoch sample/batch cursor or acknowledged commit position.
+- The streaming loader tests verify reiteration, sharding, and epoch serialization; they do not simulate interruption mid-epoch and prove exact-once continuation from the next committed batch.
+- `ProcessBackedSynchronousTrainer` currently accepts only `BatchSampler` instances, whereas the streaming loader exposes its own `_StreamingSamplerState`. Therefore the streaming sampler cannot currently be attached directly to the process-backed distributed checkpoint path through the public constructor.
+
+This is a real integration/qualification gap, not a demonstrated data-loss bug in the existing API: a caller may implement deterministic sequence-based replay in its `batch_provider`, but that contract is not enforced by the streaming loader or tested end-to-end. Before claiming one unified resumable distributed-training lifecycle, add a follow-up that defines a checkpointable sampler protocol and an explicit committed-cursor/acknowledgement boundary, then fault-inject a crash between batch delivery and optimizer-step commit to prove no batch is skipped or double-applied. Keep this separate from the current CI fixes.
 
 ## Remaining qualification work
 
