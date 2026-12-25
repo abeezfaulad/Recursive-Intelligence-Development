@@ -77,7 +77,7 @@ def test_weighted_sampler_reproducibility_state_and_epoch():
     assert list(restored) == first
 
 
-def test_distributed_sampler_partitions_without_overlap_and_pads_deterministically():
+def test_distributed_sampler_partitions_without_overlap_and_preserves_coverage():
     samplers = [
         DistributedBatchSampler(11, 2, rank=rank, world_size=3, shuffle=False)
         for rank in range(3)
