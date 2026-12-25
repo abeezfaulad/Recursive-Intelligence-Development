@@ -256,10 +256,6 @@ class DistributedBatchSampler:
         if self.drop_last:
             total = (len(order) // self.world_size) * self.world_size
             order = order[:total]
-        else:
-            total = math.ceil(len(order) / self.world_size) * self.world_size
-            if total > len(order):
-                order.extend(order[:total - len(order)])
         return tuple(order[self.rank:len(order):self.world_size])
 
     def batches(self) -> tuple[tuple[int, ...], ...]:
