@@ -24,7 +24,7 @@ def test_adamw_applies_decoupled_weight_decay_and_updates_state():
     backward_square(parameter)
     optimizer.step()
     # Adam's normalized update is 0.1; decoupled decay is 2 * 0.02.
-    assert parameter.tensor.item() == pytest.approx(1.86)
+    assert parameter.tensor.to_flat_list()[0] == pytest.approx(1.86)
     assert optimizer.step_count == 1
 
 
@@ -33,11 +33,11 @@ def test_adagrad_accumulates_squared_gradients_and_decays_step_size():
     optimizer = Adagrad((parameter,), learning_rate=0.1)
     backward_square(parameter)
     optimizer.step()
-    first = parameter.tensor.item()
+    first = parameter.tensor.to_flat_list()[0]
     assert first < 2.0
     backward_square(parameter)
     optimizer.step()
-    assert parameter.tensor.item() < first
+    assert parameter.tensor.to_flat_list()[0] < first
     assert optimizer._accumulator[id(parameter)] == pytest.approx([30.44])
 
 
