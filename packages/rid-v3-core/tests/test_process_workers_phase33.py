@@ -113,3 +113,38 @@ def test_broken_worker_recovery_is_idempotent_when_submit_races_callback():
         assert _wait_until(lambda: pool.active_tasks == 0)
         assert pool.snapshot()["recoveries"]["race-recoverable"] == 1
         assert pool.snapshot()["scheduler"]["active_leases"] == 0
+
+
+def test_submit_many_dispatches_replica_tasks_to_distinct_process_workers():
+    workers = [WorkerDescriptor("replica-a"), WorkerDescriptor("replica-b")]
+    with ProcessWorkerPool(workers) as pool:
+        tasks = pool.submit_many((
+            ("replica-step-a", _pid, (), {}),
+            ("replica-step-b", _pid, (), {}),
+        ))
+        process_ids = {task.result(timeout=10) for task in tasks}
+        assert len(process_ids) == 2
+        assert _wait_until(lambda: pool.active_tasks == 0)
+        assert pool.snapshot()["scheduler"]["active_leases"] == 0
+
+
+def test_submit_many_rejects_over_capacity_before_dispatching_any_task():
+    with ProcessWorkerPool([WorkerDescriptor("only-worker")]) as pool:
+        with pytest.raises(NoEligibleWorkerError, match="batch exceeds"):
+            pool.submit_many((
+                ("replica-step-a", _add, (1, 2), {}),
+                ("replica-step-b", _add, (3, 4), {}),
+            ))
+        assert pool.active_tasks == 0
+        assert pool.snapshot()["scheduler"]["active_leases"] == 0
+
+
+def test_submit_many_validates_duplicate_ids_before_dispatch():
+    with ProcessWorkerPool([WorkerDescriptor("worker-a"), WorkerDescriptor("worker-b")]) as pool:
+        with pytest.raises(ValueError, match="unique"):
+            pool.submit_many((
+                ("same-id", _add, (1, 2), {}),
+                ("same-id", _add, (3, 4), {}),
+            ))
+        assert pool.active_tasks == 0
+
