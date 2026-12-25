@@ -44,7 +44,7 @@ class ProcessBackedSynchronousTrainer:
         self, trainer: SynchronousDataParallelTrainer, worker_pool: ProcessWorkerPool,
         replica_step: Callable, *, checkpoint_path=None, max_attempts: int = 3,
         task_timeout: float | None = None, retry_safe: bool = False,
-        scheduler=None, sampler=None, governance_contract=None,
+        scheduler=None, sampler=None, governance_contract=None, job_contract=None,
     ):
         if not isinstance(trainer, SynchronousDataParallelTrainer):
             raise TypeError("trainer must be a SynchronousDataParallelTrainer")
@@ -84,6 +84,20 @@ class ProcessBackedSynchronousTrainer:
             self.governance_contract = normalized_contract
             self.governance_contract_sha256 = hashlib.sha256(json.dumps(
                 normalized_contract, sort_keys=True, separators=(",", ":"), allow_nan=False,
+            ).encode("utf-8")).hexdigest()
+        self.job_contract = None
+        self.job_contract_sha256 = None
+        if job_contract is not None:
+            if not isinstance(job_contract, Mapping) or not job_contract:
+                raise ValueError("job_contract must be a non-empty mapping or None")
+            try:
+                self.job_contract = json.loads(json.dumps(
+                    dict(job_contract), sort_keys=True, separators=(",", ":"), allow_nan=False,
+                ))
+            except (TypeError, ValueError) as exc:
+                raise ValueError("job_contract must be finite JSON data") from exc
+            self.job_contract_sha256 = hashlib.sha256(json.dumps(
+                self.job_contract, sort_keys=True, separators=(",", ":"), allow_nan=False,
             ).encode("utf-8")).hexdigest()
         self.max_attempts, self.task_timeout, self.retry_safe = max_attempts, task_timeout, retry_safe
         self.completed_tasks = 0
@@ -244,6 +258,8 @@ class ProcessBackedSynchronousTrainer:
                     "parameter_sha256": parameter_digest,
                     "governance_contract_sha256": self.governance_contract_sha256,
                     "governance_contract": self.governance_contract,
+                    "job_contract_sha256": self.job_contract_sha256,
+                    "job_contract": self.job_contract,
                     "pending": self._pending,
                 },
             }
@@ -273,6 +289,7 @@ class ProcessBackedSynchronousTrainer:
             require_consistent_worker_progress=True,
             expected_worker_state={
                 "governance_contract_sha256": self.governance_contract_sha256,
+                "job_contract_sha256": self.job_contract_sha256,
             },
         )
         self.trainer.reducer.synchronize_parameters(self.trainer.replicas, source=0)
@@ -315,11 +332,12 @@ class ProcessBackedSynchronousTrainer:
         """Run or resume a deterministic job through a committed step boundary.
 
         batch_provider(sequence) must return one JSON-safe payload per replica.
-        After restart, call resume() and then run_steps() with the same provider;
-        an interrupted pending step is replayed first, then generation continues
-        from next_sequence. A configured scheduler advances with each optimizer
-        update before the step checkpoint is committed. after_step is for caller
-        metrics or other deterministic post-commit bookkeeping.
+        After restart, call resume() and then run_steps() with the same provider.
+        For durable jobs, configure job_contract with stable dataset, preprocessing,
+        sampler/order, and provider-version identifiers; its digest is checked before
+        checkpoint restoration, preventing accidental resume against another source.
+        An interrupted pending step is replayed first, then generation continues from
+        next_sequence. after_step is post-commit bookkeeping.
         """
         if not callable(batch_provider):
             raise TypeError("batch_provider must be callable")
