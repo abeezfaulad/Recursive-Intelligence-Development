@@ -42,7 +42,7 @@ class ProcessBackedSynchronousTrainer:
     def __init__(
         self, trainer: SynchronousDataParallelTrainer, worker_pool: ProcessWorkerPool,
         replica_step: Callable, *, checkpoint_path=None, max_attempts: int = 3,
-        task_timeout: float | None = None, retry_safe: bool = True,
+        task_timeout: float | None = None, retry_safe: bool = False,
         scheduler=None, sampler=None,
     ):
         if not isinstance(trainer, SynchronousDataParallelTrainer):
