@@ -419,7 +419,9 @@ class StreamingDataLoader(DataLoader):
     def __iter__(self):
         pending: list[tuple[Tensor, ...]] = []
         pending_end = self.sampler.next_source_index
+        source_end = pending_end
         for index, sample in enumerate(self.dataset):
+            source_end = index + 1
             if index < self.sampler.next_source_index:
                 continue
             if index % self.world_size != self.rank:
@@ -433,8 +435,10 @@ class StreamingDataLoader(DataLoader):
                 self.sampler.next_source_index = pending_end
                 yield batch
                 pending = []
+        # Advance past trailing samples assigned to other ranks and any dropped
+        # incomplete local batch so exhausted streams cannot be replayed forever.
+        self.sampler.next_source_index = max(self.sampler.next_source_index, source_end)
         if pending and not self.drop_last:
-            self.sampler.next_source_index = pending_end
             yield _collate_stream_samples(pending)
 
     def __len__(self) -> int:
