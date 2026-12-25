@@ -9,6 +9,7 @@ The CPU tensor engine remains the default and has no accelerator dependency. RID
 - Runtime requirement: NVIDIA GPU, installed NVIDIA driver, and a driver capable of JIT-compiling the embedded PTX target.
 - The module can be imported on CPU-only systems. Constructing the backend raises `CudaUnavailableError` if the driver library is absent.
 - Calls currently copy input vectors to device memory and results back to host memory. This is a correctness-oriented accelerator primitive, not a zero-copy tensor storage implementation.
+- A backend instance is thread-affine: create, use, and close it on the same thread because CUDA driver contexts are current-thread state. It is not a cross-thread execution handle.
 - The existing TensorEngine and general RID operators do not yet dispatch automatically to CUDA. Do not describe this as full GPU acceleration or claim a speedup.
 - Device qualification must run on a real CUDA runner; CPU CI can validate import behavior, input validation, and clean optional-dependency isolation only.
 
