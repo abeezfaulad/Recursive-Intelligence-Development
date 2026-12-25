@@ -14,7 +14,7 @@ def test_regression_metrics():
 
 def test_classification_logits_confusion_matrix():
     e=TensorEngine(4*1024*1024)
-    result=classification_metrics(e.tensor([3,1,0,2,1,0,0,2,3],(3,3)),
+    result=classification_metrics(e.tensor([3,1,0,0,3,1,0,2,3],(3,3)),
         e.tensor([0,1,2],(3,)),logits=True)
     assert result["accuracy"] == 1
     assert result["confusion_matrix"] == ((1,0,0),(0,1,0),(0,0,1))
