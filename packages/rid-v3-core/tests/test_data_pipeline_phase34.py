@@ -5,6 +5,7 @@ from rid_v3 import TensorEngine
 from rid_v3.data import (
     Compose, ConcatTensorDataset, DistributedBatchSampler, Normalize,
     SubsetTensorDataset, TransformTensorDataset, WeightedRandomSampler, random_split,
+    StreamingTensorDataset, StreamingDataLoader,
 )
 from rid_v3.training_system import TensorDataset
 
@@ -117,3 +118,65 @@ def test_invalid_dataset_and_sampler_inputs_are_rejected():
         WeightedRandomSampler((0.0, 0.0), 4)
     with pytest.raises(ValueError):
         DistributedBatchSampler(4, 2, rank=2, world_size=2)
+
+
+def test_streaming_loader_batches_reiterates_and_bounds_source():
+    engine=TensorEngine(8*1024*1024)
+    def source():
+        for index in range(10):
+            yield (engine.tensor([float(index),float(index+1)],(2,)),
+                   engine.tensor([float(index%2)],(1,)))
+    dataset=StreamingTensorDataset(source,2,max_samples=7)
+    loader=StreamingDataLoader(dataset,batch_size=3)
+    batches=list(loader)
+    assert [batch[0].shape for batch in batches] == [(3,2),(3,2),(1,2)]
+    assert [batch[1].shape for batch in batches] == [(3,1),(3,1),(1,1)]
+    assert len(loader) == 3
+    assert len(list(loader)) == 3
+    assert sum(batch[0].shape[0] for batch in batches) == 7
+
+
+def test_streaming_loader_shards_without_duplicates_and_serializes_epoch():
+    engine=TensorEngine(8*1024*1024)
+    def source():
+        for index in range(9):
+            yield (engine.tensor([float(index)],(1,)),)
+    dataset=StreamingTensorDataset(source,1,max_samples=9)
+    rank0=StreamingDataLoader(dataset,2,rank=0,world_size=2)
+    rank1=StreamingDataLoader(dataset,2,rank=1,world_size=2)
+    values0=[v for batch in rank0 for v in batch[0].to_flat_list()]
+    values1=[v for batch in rank1 for v in batch[0].to_flat_list()]
+    assert values0 == [0.,2.,4.,6.,8.]
+    assert values1 == [1.,3.,5.,7.]
+    assert set(values0).isdisjoint(values1)
+    rank0.set_epoch(4)
+    state=rank0.sampler.state_dict()
+    clone=StreamingDataLoader(dataset,2,rank=0,world_size=2)
+    clone.sampler.load_state_dict(state)
+    assert clone.sampler.epoch == 4
+
+
+def test_streaming_loader_integrates_with_native_evaluation_loop():
+    from rid_v3.nn import Linear, Module
+    from rid_v3.training_system import evaluate
+    engine=TensorEngine(8*1024*1024)
+    model=Linear(1,1)
+    def source():
+        for index in range(4):
+            yield (engine.tensor([float(index)],(1,)),
+                   engine.tensor([float(index)],(1,)))
+    loader=StreamingDataLoader(StreamingTensorDataset(source,2,max_samples=4),2)
+    result=evaluate(model,loader)
+    assert result["samples"] == 4
+
+
+def test_streaming_dataset_rejects_bad_sources_and_unknown_length_is_explicit():
+    with pytest.raises(TypeError):
+        StreamingTensorDataset([],1)
+    dataset=StreamingTensorDataset(lambda: iter(()),1)
+    with pytest.raises(TypeError,match="unknown"):
+        len(dataset)
+    engine=TensorEngine(4*1024*1024)
+    bad=StreamingTensorDataset(lambda: iter(((engine.tensor([1.],(1,)),),)),2)
+    with pytest.raises(ValueError,match="field count"):
+        list(bad)
