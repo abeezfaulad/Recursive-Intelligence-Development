@@ -7,9 +7,10 @@ picklable by the multiprocessing runtime.
 from __future__ import annotations
 
 from concurrent.futures import Future, ProcessPoolExecutor
+import math
 from concurrent.futures.process import BrokenProcessPool
 from threading import RLock
-from time import monotonic
+from time import monotonic, sleep
 from typing import Any, Callable
 
 from .distributed import (
@@ -59,6 +60,7 @@ class ProcessWorkerPool:
         if len({item.worker_id for item in workers}) != len(workers):
             raise ValueError("worker IDs must be unique")
         self._lock = RLock()
+        self._heartbeat_timeout_s = float(heartbeat_timeout_s)
         self._descriptors = {item.worker_id: item for item in workers}
         self._scheduler = DistributedScheduler(
             heartbeat_timeout_s=heartbeat_timeout_s, lease_timeout_s=lease_timeout_s
@@ -181,6 +183,58 @@ class ProcessWorkerPool:
                     task.cancel()
                 raise
             return tuple(submitted)
+
+    def run_recoverable(
+        self, task_id: str, function: Callable, *args: Any,
+        max_attempts: int = 3, timeout: float | None = None,
+        retry_safe: bool = False, **kwargs: Any,
+    ):
+        """Run an idempotent task with bounded retry after process loss.
+
+        The callable must be safe to execute more than once. Application side
+        effects must be deduplicated by the caller; this method only guarantees
+        that a broken process task is resubmitted after its worker generation
+        has been replaced. Ordinary task exceptions and timeouts are not retried.
+        """
+        if not isinstance(task_id, str) or not task_id.strip() or len(task_id) > 200:
+            raise ValueError("task_id must be a non-empty string of at most 200 characters")
+        if type(max_attempts) is not int or not 1 <= max_attempts <= 10:
+            raise ValueError("max_attempts must be an integer from 1 to 10")
+        if type(retry_safe) is not bool or not retry_safe:
+            raise ValueError("retry_safe=True is required for process-loss retries")
+        if timeout is not None and (
+            not isinstance(timeout, (int, float)) or isinstance(timeout, bool)
+            or not math.isfinite(timeout) or timeout <= 0
+        ):
+            raise ValueError("timeout must be positive or None")
+
+        for attempt in range(max_attempts):
+            attempt_id = f"{task_id}:attempt-{attempt + 1}"
+            with self._lock:
+                baseline_recoveries = dict(self._recoveries)
+            task = self.submit(attempt_id, function, *args, **kwargs)
+            try:
+                return task.result(timeout=timeout)
+            except BrokenProcessPool:
+                worker_id = task.worker_id
+                deadline = monotonic() + max(10.0, self._heartbeat_timeout_s * 2.0)
+                while monotonic() < deadline:
+                    with self._lock:
+                        recovered = self._recoveries[worker_id] > baseline_recoveries[worker_id]
+                        still_active = attempt_id in self._active
+                        closed = self._closed
+                    if recovered and not still_active:
+                        break
+                    if closed:
+                        raise RuntimeError("process worker pool closed during task recovery")
+                    sleep(0.005)
+                else:
+                    raise TimeoutError(
+                        f"worker {worker_id} did not recover after task process loss"
+                    )
+                if attempt + 1 == max_attempts:
+                    raise
+        raise RuntimeError("unreachable recoverable task state")
 
     def _replace_worker(self, worker_id: str) -> None:
         descriptor = self._descriptors[worker_id]
