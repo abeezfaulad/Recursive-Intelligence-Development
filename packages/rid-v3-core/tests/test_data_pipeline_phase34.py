@@ -243,3 +243,26 @@ def test_streaming_loader_rejects_incompatible_or_out_of_range_cursor():
         StreamingDataLoader(dataset, batch_size=1).load_state_dict(state)
     with pytest.raises(ValueError, match="cursor exceeds"):
         loader.load_state_dict({**state, "next_source_index": 5})
+
+
+
+def test_streaming_loader_drop_last_advances_cursor_to_end():
+    engine = TensorEngine()
+    samples = [(engine.tensor([float(i)], (1,))) for i in range(5)]
+    dataset = StreamingTensorDataset(lambda: iter(samples), 1, max_samples=5)
+    loader = StreamingDataLoader(dataset, batch_size=2, drop_last=True)
+    assert [batch[0].to_flat_list() for batch in loader] == [[0.0, 1.0], [2.0, 3.0]]
+    assert loader.state_dict()["next_source_index"] == 5
+    assert list(loader) == []
+
+
+def test_streaming_loader_epoch_change_resets_cursor():
+    engine = TensorEngine()
+    samples = [(engine.tensor([float(i)], (1,))) for i in range(4)]
+    dataset = StreamingTensorDataset(lambda: iter(samples), 1, max_samples=4)
+    loader = StreamingDataLoader(dataset, batch_size=2)
+    next(iter(loader))
+    assert loader.state_dict()["next_source_index"] == 2
+    loader.set_epoch(1)
+    assert loader.state_dict()["next_source_index"] == 0
+    assert [batch[0].to_flat_list() for batch in loader] == [[0.0, 1.0], [2.0, 3.0]]
