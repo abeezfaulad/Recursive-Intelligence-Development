@@ -335,26 +335,36 @@ class _StreamingSamplerState:
         self.batch_size, self.rank, self.world_size = batch_size, rank, world_size
         self.drop_last, self.max_samples = drop_last, max_samples
         self.epoch = 0
+        self.next_source_index = 0
 
     def set_epoch(self, epoch: int) -> None:
         if type(epoch) is not int or epoch < 0:
             raise ValueError("epoch must be a non-negative integer")
+        if epoch != self.epoch:
+            self.next_source_index = 0
         self.epoch = epoch
 
     def state_dict(self) -> dict:
-        return {"batch_size": self.batch_size, "rank": self.rank,
-                "world_size": self.world_size, "drop_last": self.drop_last,
-                "max_samples": self.max_samples, "epoch": self.epoch}
+        return {"format": "RIDV3-STREAM-1", "batch_size": self.batch_size,
+                "rank": self.rank, "world_size": self.world_size,
+                "drop_last": self.drop_last, "max_samples": self.max_samples,
+                "epoch": self.epoch, "next_source_index": self.next_source_index}
 
     def load_state_dict(self, state: dict) -> None:
+        if not isinstance(state, dict) or state.get("format") != "RIDV3-STREAM-1":
+            raise ValueError("unsupported streaming sampler checkpoint format")
         expected = self.state_dict()
         for key in ("batch_size", "rank", "world_size", "drop_last", "max_samples"):
             if state.get(key) != expected[key]:
                 raise ValueError(f"streaming sampler checkpoint mismatch for {key}")
-        epoch = state.get("epoch")
+        epoch, cursor = state.get("epoch"), state.get("next_source_index")
         if type(epoch) is not int or epoch < 0:
             raise ValueError("invalid streaming sampler epoch")
-        self.epoch = epoch
+        if type(cursor) is not int or cursor < 0:
+            raise ValueError("invalid streaming sampler source cursor")
+        if self.max_samples is not None and cursor > self.max_samples:
+            raise ValueError("streaming sampler cursor exceeds the configured sample limit")
+        self.epoch, self.next_source_index = epoch, cursor
 
 
 def _collate_stream_samples(samples: list[tuple[Tensor, ...]]) -> tuple[Tensor, ...]:
@@ -408,14 +418,23 @@ class StreamingDataLoader(DataLoader):
 
     def __iter__(self):
         pending: list[tuple[Tensor, ...]] = []
+        pending_end = self.sampler.next_source_index
         for index, sample in enumerate(self.dataset):
+            if index < self.sampler.next_source_index:
+                continue
             if index % self.world_size != self.rank:
                 continue
             pending.append(sample)
+            pending_end = index + 1
             if len(pending) == self.batch_size:
-                yield _collate_stream_samples(pending)
+                batch = _collate_stream_samples(pending)
+                # The cursor is the first global source index not represented in
+                # this delivered batch. Save checkpoints after the batch update.
+                self.sampler.next_source_index = pending_end
+                yield batch
                 pending = []
         if pending and not self.drop_last:
+            self.sampler.next_source_index = pending_end
             yield _collate_stream_samples(pending)
 
     def __len__(self) -> int:
@@ -430,6 +449,13 @@ class StreamingDataLoader(DataLoader):
     def set_epoch(self, epoch: int) -> None:
         self.sampler.set_epoch(epoch)
 
+    def state_dict(self) -> dict:
+        """Return epoch and committed source cursor for training checkpoints."""
+        return self.sampler.state_dict()
+
+    def load_state_dict(self, state: dict) -> None:
+        """Restore the source cursor after validating loader topology/configuration."""
+        self.sampler.load_state_dict(state)
 
 
 
