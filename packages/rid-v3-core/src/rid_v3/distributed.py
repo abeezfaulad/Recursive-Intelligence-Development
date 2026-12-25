@@ -431,7 +431,8 @@ class SynchronousDataParallelTrainer:
             self, worker_pool, replica_step, checkpoint_path=checkpoint_path,
             max_attempts=max_attempts, task_timeout=task_timeout,
             retry_safe=retry_safe, scheduler=scheduler, sampler=sampler,
-            governance_contract=governance_contract, job_contract=job_contract,\n            replica_step_id=replica_step_id,
+            governance_contract=governance_contract, job_contract=job_contract,
+            replica_step_id=replica_step_id,
         )
 
 
