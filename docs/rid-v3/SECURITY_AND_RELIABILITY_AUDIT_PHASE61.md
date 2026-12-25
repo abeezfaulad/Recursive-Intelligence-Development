@@ -62,8 +62,7 @@ Correction:
 - Updated the root README to distinguish the implemented V3 experimental package from the original architecture roadmap.
 - Updated the V3 package README with the NN, decoder/cross-attention, process training, and CUDA adapter scope and limitations.
 - Corrected the transformer module docstring, which incorrectly said causal masks were absent.
-- Clarified in SECURITY.md that there is no paid bug-bounty programme or guaranteed response SLA.
-- Added CODE_OF_CONDUCT.md, CONTRIBUTING.md, SUPPORT.md, issue templates, and a pull-request template.
+- Kept repository-wide community standards in their dedicated [PR #339](https://github.com/abeezfaulad/Recursive-Intelligence-Development/pull/339), avoiding duplicate files in the V3 engineering PR. That PR's SECURITY.md now states the verified public RIDPy version and explicitly says there is no paid bug-bounty programme or guaranteed response SLA.
 - Kept V2 package metadata, required dependencies, manifests, and release workflows unchanged.
 
 ## Security and release limitations still open
