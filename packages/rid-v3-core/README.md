@@ -411,9 +411,10 @@ supported path.
 
 `rid_v3.backends.cuda.CudaBackend` is an optional standard-library-only CUDA
 Driver API adapter for contiguous float64 vector addition and multiplication.
-It copies data between host and device on each call. It is not integrated into
-TensorEngine storage or general operator dispatch, and no GPU speedup is
-claimed. See [CUDA backend scope](../../docs/rid-v3/CUDA_BACKEND.md). Real
+It copies data between host and device on each call. A backend instance is
+thread-affine and must be created, used, and closed on the same thread. It is
+not integrated into TensorEngine storage or general operator dispatch, and no
+GPU speedup is claimed. See [CUDA backend scope](../../docs/rid-v3/CUDA_BACKEND.md). Real
 hardware qualification on a compatible NVIDIA device remains a separate
 release gate.
 
