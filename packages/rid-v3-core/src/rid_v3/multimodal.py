@@ -101,7 +101,8 @@ class MultimodalBatch:
             for value in values:
                 length = value.shape[0]
                 packed.extend(value.to_flat_list())
-                packed.extend([0] * ((max_length - length) * sample_width))
+                pad_value = False if value.dtype is DType.BOOL else 0
+                packed.extend([pad_value] * ((max_length - length) * sample_width))
                 mask.extend([True] * length + [False] * (max_length - length))
             tensors[spec.name] = Tensor.from_flat(
                 packed, (len(values), max_length) + values[0].shape[1:],
