@@ -396,8 +396,11 @@ be replayed only when the caller explicitly opts into retry-safe execution.
 Streaming cursors and distributed updates can share one checkpoint transaction.
 Streaming replay requires a configured checkpoint path and an immutable,
 non-empty source identity; it cannot safely acknowledge a cursor without both.
-This is local process execution, not a fault-tolerant cluster or a security
-sandbox; application side effects still require caller-managed idempotency.
+The pool uses an explicit `spawn` process context to avoid forking a
+multithreaded coordinator and to keep startup behavior consistent across
+supported Python versions. This is local process execution, not a fault-tolerant
+cluster or a security sandbox; application side effects still require
+caller-managed idempotency.
 
 ### Expanded neural-network and transformer components (Phases 57–58)
 
