@@ -770,3 +770,31 @@ def test_streaming_training_requires_immutable_source_identity():
     coordinator.sampler = object()
     with pytest.raises(ValueError, match="immutable.*source_id"):
         coordinator.run_streaming((), total_steps=0)
+
+
+def test_pre_dispatch_checkpoint_failure_clears_pending_intent_and_allows_retry(tmp_path):
+    path = tmp_path / "pre-dispatch-failure.ridckpt"
+    trainer = _trainer()
+    with ProcessWorkerPool([WorkerDescriptor("replica-a"), WorkerDescriptor("replica-b")]) as pool:
+        coordinator = trainer.with_process_workers(
+            pool, _process_gradient, checkpoint_path=path, retry_safe=True,
+        )
+        original_save = coordinator.save_checkpoint
+
+        def fail_before_dispatch(*args, **kwargs):
+            raise OSError("simulated pre-dispatch checkpoint failure")
+
+        coordinator.save_checkpoint = fail_before_dispatch
+        before = trainer.replicas[0].weight.tensor.to_flat_list()
+        with pytest.raises(OSError, match="pre-dispatch checkpoint failure"):
+            coordinator.train_batch(_batches())
+        assert coordinator._pending is None
+        assert coordinator._needs_restore is False
+        assert trainer.steps == 0
+        assert trainer.replicas[0].weight.tensor.to_flat_list() == before
+        assert not path.exists()
+
+        coordinator.save_checkpoint = original_save
+        assert coordinator.train_batch(_batches()) == pytest.approx(3.5)
+        assert trainer.steps == 1
+        assert path.exists()
