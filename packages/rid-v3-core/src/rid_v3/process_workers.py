@@ -78,10 +78,8 @@ class ProcessWorkerPool:
                 if descriptor.capacity <= 0:
                     raise ValueError("worker capacity must be positive")
                 self._scheduler.register_worker(descriptor, now=monotonic())
-                # Respect the platform's multiprocessing default rather than
-                # forcing one start method across every supported OS/Python
-                # version. Callers may configure the process context before
-                # constructing the pool when they need a specific policy.
+                # Use the same explicit spawn context for every worker.
+                # This avoids inheriting unsafe coordinator state through fork.
                 self._executors[descriptor.worker_id] = ProcessPoolExecutor(
                     max_workers=descriptor.capacity, mp_context=self._mp_context,
                 )
