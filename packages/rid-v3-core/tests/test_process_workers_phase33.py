@@ -235,3 +235,22 @@ def test_process_worker_rejects_invalid_task_ids(task_id):
     with ProcessWorkerPool([WorkerDescriptor("invalid-id")]) as pool:
         with pytest.raises(ValueError, match="task_id"):
             pool.submit(task_id, _add, 1, 2)
+
+
+def test_process_worker_batch_preflights_existing_active_ids_before_dispatch():
+    workers = [
+        WorkerDescriptor("batch-a"),
+        WorkerDescriptor("batch-b"),
+        WorkerDescriptor("batch-c"),
+    ]
+    with ProcessWorkerPool(workers) as pool:
+        existing = pool.submit("already-running", _hold)
+        with pytest.raises(ValueError, match="already active"):
+            pool.submit_many((
+                ("would-have-started", _add, (1, 2), {}),
+                ("already-running", _add, (3, 4), {}),
+            ))
+        assert pool.active_tasks == 1
+        assert existing.result(timeout=10) is True
+        assert _wait_until(lambda: pool.active_tasks == 0)
+        assert pool.snapshot()["scheduler"]["active_leases"] == 0
