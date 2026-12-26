@@ -208,3 +208,13 @@ def test_process_workers_use_explicit_spawn_context():
         assert pool._mp_context.get_start_method() == "spawn"
     finally:
         pool.close()
+
+
+def test_submit_reaps_completed_future_before_immediate_resubmission():
+    with ProcessWorkerPool([WorkerDescriptor("immediate-reuse")]) as pool:
+        first = pool.submit("first-immediate", _add, 10, 11)
+        assert first.result(timeout=10) == 21
+        second = pool.submit("second-immediate", _add, 20, 22)
+        assert second.result(timeout=10) == 42
+        assert _wait_until(lambda: pool.active_tasks == 0)
+        assert pool.snapshot()["scheduler"]["active_leases"] == 0
