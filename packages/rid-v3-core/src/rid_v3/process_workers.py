@@ -7,6 +7,7 @@ picklable by the multiprocessing runtime.
 from __future__ import annotations
 
 from concurrent.futures import Future, ProcessPoolExecutor
+from multiprocessing import get_context
 import math
 from concurrent.futures.process import BrokenProcessPool
 from threading import RLock
@@ -69,6 +70,9 @@ class ProcessWorkerPool:
         self._active: dict[str, tuple[WorkerLease, Future, ProcessPoolExecutor]] = {}
         self._recoveries = {item.worker_id: 0 for item in workers}
         self._closed = False
+        # A dedicated spawn context avoids forking a potentially multithreaded
+        # coordinator and keeps worker startup consistent across Python 3.10–3.14.
+        self._mp_context = get_context("spawn")
         try:
             for descriptor in workers:
                 if descriptor.capacity <= 0:
@@ -79,7 +83,7 @@ class ProcessWorkerPool:
                 # version. Callers may configure the process context before
                 # constructing the pool when they need a specific policy.
                 self._executors[descriptor.worker_id] = ProcessPoolExecutor(
-                    max_workers=descriptor.capacity,
+                    max_workers=descriptor.capacity, mp_context=self._mp_context,
                 )
         except BaseException:
             for executor in self._executors.values():
@@ -256,7 +260,7 @@ class ProcessWorkerPool:
         old_executor = self._executors[worker_id]
         old_executor.shutdown(wait=False, cancel_futures=True)
         self._executors[worker_id] = ProcessPoolExecutor(
-            max_workers=descriptor.capacity,
+            max_workers=descriptor.capacity, mp_context=self._mp_context,
         )
         self._scheduler.register_worker(descriptor, now=monotonic())
         self._recoveries[worker_id] += 1
