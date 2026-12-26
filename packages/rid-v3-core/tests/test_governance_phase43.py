@@ -110,7 +110,7 @@ def test_governance_ledger_rejects_duplicate_and_tampered_decisions():
         ledger.append(decision)
 
     payload = json.loads(ledger.to_bytes())
-    payload["entries"][0]["decision"]["decision"] = "promote"
+    payload["entries"][0]["decision"]["decision"] = "tampered_decision"
     with pytest.raises(ValueError, match="integrity"):
         GovernanceLedger.from_bytes(json.dumps(payload).encode())
 

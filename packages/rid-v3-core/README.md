@@ -29,7 +29,7 @@ The [tensor API contract](../../docs/rid-v3/TENSOR_API_CONTRACT.md) documents th
 - RID-owned CPU tensor storage and typed scalar semantics.
 - Native elementwise operations, reductions, views, indexing, and batched linear algebra.
 - RID-owned reverse-mode autodiff, forward-mode JVP, and an explicit higher-order graph-building VJP subset (including dot products, rank-two and batched matrix products and supported view/indexing transforms).
-- Native `Parameter`, `Module`, deterministic `Linear`, `ReLU`, `Tanh`, `Sequential`, MSE loss, softmax/log-softmax, layer normalization, embedding, sinusoidal positional encoding, seeded dropout, masked/causal multi-head self-attention, and transformer encoder primitives.
+- Native `Parameter`, `Module`, deterministic `Linear`, `ReLU`, `Tanh`, `Sigmoid`, `LeakyReLU`, `GELU`, `Flatten`, `Sequential`, MSE loss, softmax/log-softmax, layer normalization, embedding, sinusoidal positional encoding, seeded dropout, masked/causal multi-head self-attention, transformer encoder, decoder, and cross-attention primitives.
 - Custom VJP/JVP registration with optional differentiable custom VJPs, atomic SGD/Adam updates, and an explicit single-batch training helper.
 - Portable tensor serialization and engine-managed logical memory accounting.
 
@@ -43,8 +43,9 @@ semantics. Experimental CPU backends can be registered through
 `use_backend(name)`. Selection is context-local (including nested async/task
 contexts), and the context manager restores the previous backend on exceptions.
 The registry does not import or require NumPy, PyTorch, or another numerical
-runtime. No accelerator or vectorized backend is bundled yet; registering an
-adapter does not imply that one exists.
+runtime. No accelerator is wired into TensorEngine dispatch. A separate optional
+low-level CUDA Driver API adapter is bundled, but it does not replace tensor
+storage or automatically accelerate RID operators.
 
 ```python
 from rid_v3.kernels import available_backends, use_backend
@@ -88,7 +89,7 @@ The intended runtime dependency set is empty. The package must use only the Pyth
 From this directory:
 
 ```bash
-python -m pip install --disable-pip-version-check build==1.2.2.post1 setuptools==75.8.0 pytest==9.2.0 tomli==2.2.1
+python -m pip install --disable-pip-version-check -r tools/requirements.txt
 python tools/check_source_parity.py
 python tools/audit_dependencies.py
 python -m build
@@ -368,10 +369,10 @@ transport or OS security sandbox.
 
 `rid_v3.remote_workers` adds bounded TCP JSON-RPC for explicitly registered
 callables, HMAC request authentication, strict JSON framing and size limits,
-concurrency admission, task error envelopes, and optional TLS contexts. It never
-unpickles remote input or accepts arbitrary remote code. HMAC alone does not
-encrypt traffic; use TLS or a trusted network. This transport is independent of
-the local process-worker backend.
+concurrency admission, bounded socket read/TLS-handshake deadlines, task error
+envelopes, and optional TLS contexts. It never unpickles remote input or accepts
+arbitrary remote code. HMAC alone does not encrypt traffic; use TLS or a trusted
+network. This transport is independent of the local process-worker backend.
 
 
 ### Streaming data path (Phase 34 follow-up)
@@ -381,3 +382,54 @@ sample ingestion, finite epoch caps, partial-batch handling, rank-index sharding
 without duplicate padding, and sampler epoch checkpoint state. The loader subclasses
 the native DataLoader interface and can be consumed by existing evaluation/training
 loops. Source factories are responsible for reopening their underlying stream each epoch.
+
+
+### Process-backed synchronous training and recovery (Phases 45–56)
+
+`rid_v3.process_training.ProcessBackedSynchronousTrainer` runs replica-gradient
+work in bounded local processes while keeping live TensorEngines, Modules,
+optimizers, and autodiff graphs in the coordinator process. It validates worker
+and job contracts, combines per-example mean gradients by sample count, applies
+the optimizer update centrally, broadcasts replica parameters, and persists a
+checkpoint only at the committed-step boundary. Interrupted pending work can
+be replayed only when the caller explicitly opts into retry-safe execution.
+Streaming cursors and distributed updates can share one checkpoint transaction.
+Streaming replay requires a configured checkpoint path and an immutable,
+non-empty source identity; it cannot safely acknowledge a cursor without both.
+The pool uses an explicit `spawn` process context to avoid forking a
+multithreaded coordinator and to keep startup behavior consistent across
+supported Python versions. This is local process execution, not a fault-tolerant
+cluster or a security sandbox; application side effects still require
+caller-managed idempotency.
+
+### Expanded neural-network and transformer components (Phases 57–58)
+
+The native NN module includes Sigmoid, LeakyReLU, the tanh-approximation GELU,
+and Flatten alongside the earlier layers. The transformer reference stack now
+includes multi-head cross-attention and causal decoder layers/stacks as well as
+the encoder. These are RID Tensor-composed CPU research implementations; they
+do not claim PyTorch parity, fused attention, KV caching, or production
+throughput. Numerical and gradient qualification is required for every
+supported path.
+
+### Optional CUDA Driver API adapter (Phase 59)
+
+`rid_v3.backends.cuda.CudaBackend` is an optional standard-library-only CUDA
+Driver API adapter for contiguous float64 vector addition and multiplication.
+It copies data between host and device on each call. A backend instance is
+thread-affine and must be created, used, and closed on the same thread. It is
+not integrated into TensorEngine storage or general operator dispatch, and no
+GPU speedup is claimed. See [CUDA backend scope](../../docs/rid-v3/CUDA_BACKEND.md). Real
+hardware qualification on a compatible NVIDIA device remains a separate
+release gate.
+
+### Release status
+
+RID v3 remains experimental at version `0.1.0`. Do not treat this package as
+stable or production-ready. The [Phase 60 evidence ledger](../../docs/rid-v3/RELEASE_READINESS_PHASE60.md)
+records the required exact-head CI, artifact, recovery, dependency, and hardware
+gates. The [Phase 61 security and reliability audit](../../docs/rid-v3/SECURITY_AND_RELIABILITY_AUDIT_PHASE61.md)
+records source-review findings and the corrections awaiting exact-head verification. A completed CPU CI matrix does not substitute for CUDA hardware evidence.
+
+
+CI qualification uses a 45-second per-test timeout for package and worker regression tests. Process-worker context-manager teardown is non-blocking when the body raises, so failures are reported without waiting indefinitely for a broken worker.

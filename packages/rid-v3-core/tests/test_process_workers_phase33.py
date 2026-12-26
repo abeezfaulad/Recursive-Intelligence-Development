@@ -188,3 +188,69 @@ def test_recoverable_task_does_not_retry_application_exceptions():
         assert _wait_until(lambda: pool.active_tasks == 0)
         assert pool.snapshot()["recoveries"]["worker"] == 0
 
+
+
+def test_context_exit_uses_nonblocking_shutdown_when_body_fails():
+    calls = []
+
+    class PoolStub:
+        def close(self, *, wait=True, cancel_pending=False):
+            calls.append((wait, cancel_pending))
+
+    error = RuntimeError("sentinel")
+    ProcessWorkerPool.__exit__(PoolStub(), RuntimeError, error, None)
+    assert calls == [(False, True)]
+
+
+def test_process_workers_use_explicit_spawn_context():
+    pool = ProcessWorkerPool([WorkerDescriptor("spawn-policy")])
+    try:
+        assert pool._mp_context.get_start_method() == "spawn"
+    finally:
+        pool.close()
+
+
+def test_submit_reaps_completed_future_before_immediate_resubmission():
+    with ProcessWorkerPool([WorkerDescriptor("immediate-reuse")]) as pool:
+        first = pool.submit("first-immediate", _add, 10, 11)
+        assert first.result(timeout=10) == 21
+        second = pool.submit("second-immediate", _add, 20, 22)
+        assert second.result(timeout=10) == 42
+        assert _wait_until(lambda: pool.active_tasks == 0)
+        assert pool.snapshot()["scheduler"]["active_leases"] == 0
+
+
+def test_process_worker_rejects_duplicate_active_task_id_without_losing_first_lease():
+    with ProcessWorkerPool([WorkerDescriptor("duplicate-id")]) as pool:
+        first = pool.submit("same-id", time.sleep, 2.0)
+        with pytest.raises(ValueError, match="already active"):
+            pool.submit("same-id", _add, 1, 2)
+        assert first.result(timeout=10) is None
+        assert _wait_until(lambda: pool.active_tasks == 0)
+        assert pool.snapshot()["scheduler"]["active_leases"] == 0
+
+
+@pytest.mark.parametrize("task_id", ["", "   ", "x" * 257, None])
+def test_process_worker_rejects_invalid_task_ids(task_id):
+    with ProcessWorkerPool([WorkerDescriptor("invalid-id")]) as pool:
+        with pytest.raises(ValueError, match="task_id"):
+            pool.submit(task_id, _add, 1, 2)
+
+
+def test_process_worker_batch_preflights_existing_active_ids_before_dispatch():
+    workers = [
+        WorkerDescriptor("batch-a"),
+        WorkerDescriptor("batch-b"),
+        WorkerDescriptor("batch-c"),
+    ]
+    with ProcessWorkerPool(workers) as pool:
+        existing = pool.submit("already-running", time.sleep, 2.0)
+        with pytest.raises(ValueError, match="already active"):
+            pool.submit_many((
+                ("would-have-started", _add, (1, 2), {}),
+                ("already-running", _add, (3, 4), {}),
+            ))
+        assert pool.active_tasks == 1
+        assert existing.result(timeout=10) is None
+        assert _wait_until(lambda: pool.active_tasks == 0)
+        assert pool.snapshot()["scheduler"]["active_leases"] == 0

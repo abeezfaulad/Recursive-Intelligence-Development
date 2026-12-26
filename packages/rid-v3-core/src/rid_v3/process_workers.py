@@ -7,9 +7,10 @@ picklable by the multiprocessing runtime.
 from __future__ import annotations
 
 from concurrent.futures import Future, ProcessPoolExecutor
+from multiprocessing import get_context
 import math
 from concurrent.futures.process import BrokenProcessPool
-from threading import RLock
+from threading import RLock, Thread
 from time import monotonic, sleep
 from typing import Any, Callable
 
@@ -69,13 +70,18 @@ class ProcessWorkerPool:
         self._active: dict[str, tuple[WorkerLease, Future, ProcessPoolExecutor]] = {}
         self._recoveries = {item.worker_id: 0 for item in workers}
         self._closed = False
+        # A dedicated spawn context avoids forking a potentially multithreaded
+        # coordinator and keeps worker startup consistent across Python 3.10–3.14.
+        self._mp_context = get_context("spawn")
         try:
             for descriptor in workers:
                 if descriptor.capacity <= 0:
                     raise ValueError("worker capacity must be positive")
                 self._scheduler.register_worker(descriptor, now=monotonic())
+                # Use the same explicit spawn context for every worker.
+                # This avoids inheriting unsafe coordinator state through fork.
                 self._executors[descriptor.worker_id] = ProcessPoolExecutor(
-                    max_workers=descriptor.capacity
+                    max_workers=descriptor.capacity, mp_context=self._mp_context,
                 )
         except BaseException:
             for executor in self._executors.values():
@@ -98,11 +104,23 @@ class ProcessWorkerPool:
 
     def submit(self, task_id: str, function: Callable, *args: Any,
                required_labels=(), memory_bytes: int = 0, **kwargs: Any) -> ProcessTask:
+        if not isinstance(task_id, str) or not task_id.strip() or len(task_id) > 256:
+            raise ValueError("task_id must be a non-empty string of at most 256 characters")
         if not callable(function):
             raise TypeError("function must be callable")
         with self._lock:
             if self._closed:
                 raise RuntimeError("process worker pool is closed")
+            # Future.result() can return before concurrent.futures has invoked
+            # its callbacks. Reap finished work before asking the scheduler for
+            # a lease, otherwise an immediate submit can see a false busy slot.
+            for active_task_id, (active_lease, active_future, active_executor) in tuple(self._active.items()):
+                if active_future.done():
+                    self._finish(
+                        active_task_id, active_lease, active_executor, active_future
+                    )
+            if task_id in self._active:
+                raise ValueError(f"task_id {task_id!r} is already active")
             now = monotonic()
             # The local supervisor is the source of liveness for these process
             # executors; refresh idle workers before scheduler heartbeat expiry.
@@ -170,6 +188,21 @@ class ProcessWorkerPool:
         with self._lock:
             if self._closed:
                 raise RuntimeError("process worker pool is closed")
+
+            # Future.result() may raise before concurrent.futures has run its
+            # done callbacks. Reap completed generations synchronously before
+            # checking capacity so an immediate replay cannot observe workers
+            # as busy after their tasks have already finished.
+            for active_task_id, (active_lease, active_future, active_executor) in tuple(self._active.items()):
+                if active_future.done():
+                    self._finish(
+                        active_task_id, active_lease, active_executor, active_future
+                    )
+
+            active_conflicts = task_ids.intersection(self._active)
+            if active_conflicts:
+                duplicate = sorted(active_conflicts)[0]
+                raise ValueError(f"task_id {duplicate!r} is already active")
             if len(normalized) > len(self._executors) - len(self._active):
                 raise NoEligibleWorkerError(
                     "batch exceeds currently available process-worker capacity"
@@ -239,8 +272,20 @@ class ProcessWorkerPool:
     def _replace_worker(self, worker_id: str) -> None:
         descriptor = self._descriptors[worker_id]
         old_executor = self._executors[worker_id]
-        old_executor.shutdown(wait=False, cancel_futures=True)
-        self._executors[worker_id] = ProcessPoolExecutor(max_workers=descriptor.capacity)
+        # ProcessPoolExecutor invokes Future callbacks from its manager thread
+        # while handling a broken pool. Calling shutdown() in that callback
+        # attempts to reacquire the executor's own shutdown lock, which the
+        # manager thread already holds. Defer teardown to a separate daemon
+        # thread so the callback can return and release that internal lock.
+        Thread(
+            target=old_executor.shutdown,
+            kwargs={"wait": False, "cancel_futures": True},
+            name=f"rid-v3-reap-{worker_id}",
+            daemon=True,
+        ).start()
+        self._executors[worker_id] = ProcessPoolExecutor(
+            max_workers=descriptor.capacity, mp_context=self._mp_context,
+        )
         self._scheduler.register_worker(descriptor, now=monotonic())
         self._recoveries[worker_id] += 1
 
@@ -289,7 +334,10 @@ class ProcessWorkerPool:
         return self
 
     def __exit__(self, exc_type, exc, traceback) -> None:
-        self.close(wait=True, cancel_pending=exc_type is not None)
+        # Do not block exception propagation on a worker that may itself be
+        # stuck or broken. Pending work is cancelled; the executor supervisor
+        # completes shutdown asynchronously.
+        self.close(wait=exc_type is None, cancel_pending=exc_type is not None)
 
 
 __all__ = ("ProcessTask", "ProcessWorkerPool")

@@ -153,12 +153,15 @@ class CandidatePromotionGate:
         elif primary_upper < threshold:
             decision = "promote"
             reasons.append("primary_metric_improvement_and_guardrails_passed")
-        elif primary_lower >= threshold:
+        elif primary_lower >= threshold and primary_upper <= 0:
             decision = "retain_champion"
             reasons.append("minimum_improvement_not_established")
+        elif primary_lower > 0:
+            decision = "retain_champion"
+            reasons.append("candidate_regression_or_no_improvement")
         else:
             decision = "inconclusive"
-            reasons.append("primary_metric_confidence_interval_crosses_threshold")
+            reasons.append("primary_metric_confidence_interval_crosses_decision_boundary")
 
         return {
             "candidate_id": candidate_id,

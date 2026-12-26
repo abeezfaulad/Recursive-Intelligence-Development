@@ -96,8 +96,24 @@ EXPECTED_PUBLIC_EXPORTS = (
 )
 
 
+EXPECTED_PACKAGE_EXPORTS = (
+    "DType", "SynchronousGradientReducer", "SynchronousDataParallelTrainer",
+    "ProcessBackedSynchronousTrainer", "save_distributed_checkpoint",
+    "load_distributed_checkpoint", "MetricComparison", "PromotionPolicy",
+    "CandidatePromotionGate", "GovernanceLedger", "CandidateTrainingLifecycle",
+    "AllocationCategory", "MemoryBudget", "Reservation", "Tensor", "TensorEngine",
+    "add", "subtract", "multiply", "divide", "negate", "exp", "log", "sqrt",
+    "sum", "mean", "dot", "matmul", "batched_matmul", "reshape", "flatten",
+    "permute", "transpose", "squeeze", "unsqueeze", "broadcast_to",
+    "slice_tensor", "gather", "permute_view", "slice_view", "broadcast_to_view",
+    "jvp", "serialize_tensor", "deserialize_tensor", "SerializationError",
+    "UnsupportedFormatError",
+)
+
+
 def test_public_exports_are_explicit_unique_and_importable():
-    assert rid.__all__ == EXPECTED_PUBLIC_EXPORTS
+    expected = EXPECTED_PACKAGE_EXPORTS if rid.__name__ == "rid_v3" else EXPECTED_PUBLIC_EXPORTS
+    assert rid.__all__ == expected
     assert len(rid.__all__) == len(set(rid.__all__))
 
     for name in rid.__all__:

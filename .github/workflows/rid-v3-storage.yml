@@ -14,6 +14,10 @@ on:
       - ".github/workflows/rid-v3-storage.yml"
   workflow_dispatch:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -21,7 +25,7 @@ jobs:
   storage-prototype:
     name: Standard-library storage comparison
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 45
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -33,7 +37,7 @@ jobs:
           cache: "pip"
 
       - name: Install test runner
-        run: python -m pip install --disable-pip-version-check pytest ruff
+        run: python -m pip install --disable-pip-version-check pytest==9.2.0 pytest-timeout==2.4.0 ruff==0.14.10
 
       - name: Run RID v3 correctness lint
         run: ruff check prototypes/rid_v3 tests/rid_v3 tests/test_rid_v3_batched_matmul_conformance.py --select E9,F821,F822,F823,F901
@@ -122,16 +126,16 @@ jobs:
         run: python -m pytest -q packages/rid-v3-core/tests/test_distributed_execution_phase33.py
 
       - name: Run Phase 33 process execution tests
-        run: python -m pytest -q packages/rid-v3-core/tests/test_process_workers_phase33.py
+        run: python -m pytest -vv -o faulthandler_timeout=180 --timeout=45 --timeout-method=thread packages/rid-v3-core/tests/test_process_workers_phase33.py
 
       - name: Run Phase 33 remote worker transport tests
-        run: python -m pytest -q packages/rid-v3-core/tests/test_remote_workers_phase33.py
+        run: python -m pytest -vv -o faulthandler_timeout=180 --timeout=45 --timeout-method=thread packages/rid-v3-core/tests/test_remote_workers_phase33.py
 
       - name: Run Phase 34 native data pipeline tests
         run: python -m pytest -q packages/rid-v3-core/tests/test_data_pipeline_phase34.py
 
       - name: Run Phase 34 streaming data pipeline tests
-        run: python -m pytest -q packages/rid-v3-core/tests/test_streaming_data_phase34.py
+        run: python -m pytest -q packages/rid-v3-core/tests/test_data_pipeline_phase34.py -k streaming
 
       - name: Run Phase 35 advanced optimizer tests
         run: python -m pytest -q packages/rid-v3-core/tests/test_advanced_training_phase35.py

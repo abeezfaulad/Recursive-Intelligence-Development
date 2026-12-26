@@ -1,3 +1,4 @@
+import pytest
 import math
 
 from rid_v3 import DType, TensorEngine, sum, multiply
@@ -53,3 +54,49 @@ def test_native_multihead_attention_and_encoder_backward():
     loss.backward()
     assert inputs.grad is not None
     assert all(parameter.grad is not None for parameter in encoder.parameters())
+
+
+
+def test_native_transformer_decoder_cross_attention_and_backward():
+    from rid_v3.transformer import (
+        MultiHeadCrossAttention, TransformerDecoder, TransformerDecoderLayer,
+    )
+
+    engine = TensorEngine(40_000_000)
+    target = engine.tensor(
+        [float(index + 1) / 20.0 for index in range(24)],
+        (1, 3, 8), requires_grad=True,
+    )
+    memory = engine.tensor(
+        [float(index + 1) / 30.0 for index in range(32)],
+        (1, 4, 8), requires_grad=True,
+    )
+    cross = MultiHeadCrossAttention(8, 2, engine=engine, seed=31)
+    crossed = cross(target, memory)
+    assert crossed.shape == target.shape
+    assert all(math.isfinite(value) for value in crossed.to_flat_list())
+
+    decoder = TransformerDecoder(
+        2, 8, 2, engine=engine, seed=41, feedforward_dim=16,
+    )
+    output = decoder(target, memory)
+    assert output.shape == target.shape
+    loss = sum(multiply(output, output))
+    loss.backward()
+    assert target.grad is not None
+    assert memory.grad is not None
+    assert all(parameter.grad is not None for parameter in decoder.parameters())
+
+
+def test_transformer_decoder_rejects_incompatible_memory_and_masks():
+    from rid_v3.transformer import MultiHeadCrossAttention
+
+    engine = TensorEngine(4_000_000)
+    layer = MultiHeadCrossAttention(4, 2, engine=engine, seed=5)
+    target = engine.tensor([0.1] * 8, (1, 2, 4))
+    memory = engine.tensor([0.2] * 12, (1, 3, 4))
+    with pytest.raises(ValueError, match="batch dimensions"):
+        layer(target, engine.tensor([0.2] * 24, (2, 3, 4)))
+    wrong_mask = engine.tensor([False, True], (1, 2), dtype=DType.BOOL)
+    with pytest.raises(ValueError, match="memory_padding_mask"):
+        layer(target, memory, memory_padding_mask=wrong_mask)

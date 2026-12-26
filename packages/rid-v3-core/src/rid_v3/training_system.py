@@ -5,6 +5,7 @@ the Python standard library for sampling, scheduling, and checkpoint encoding.
 """
 from __future__ import annotations
 
+import copy
 import json
 import math
 import random
@@ -314,8 +315,12 @@ def load_checkpoint(data: bytes, model: Module, optimizer: Optimizer, *,
         state = json.loads(data.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise ValueError("invalid training checkpoint encoding") from exc
-    if state.get("format") != "RIDV3-TRAIN-1":
+    if not isinstance(state, dict) or state.get("format") != "RIDV3-TRAIN-1":
         raise ValueError("unsupported training checkpoint format")
+    # Validate progress before publishing any restored training state.
+    epoch, step = state.get("epoch"), state.get("step")
+    if type(epoch) is not int or epoch < 0 or type(step) is not int or step < 0:
+        raise ValueError("invalid checkpoint progress counters")
     parameters, modules = model.parameters(), model.modules()
     records = state.get("model")
     if not isinstance(records, list) or len(records) != len(parameters):
@@ -337,30 +342,72 @@ def load_checkpoint(data: bytes, model: Module, optimizer: Optimizer, *,
     for module, rng_state in zip(modules, rng_states, strict=True):
         if hasattr(module, "_generator") != (rng_state is not None):
             raise ValueError("checkpoint module RNG topology mismatch")
+        if rng_state is not None:
+            # Validate RNG payloads on a detached generator before touching live state.
+            try:
+                copy.deepcopy(module._generator).setstate(_to_tuple_tree(rng_state))
+            except (TypeError, ValueError) as exc:
+                raise ValueError("invalid checkpoint module RNG state") from exc
     # Validate scheduler/sampler compatibility before publishing model tensors.
     if (state.get("scheduler") is None) != (scheduler is None):
         raise ValueError("scheduler checkpoint presence mismatch")
     if (state.get("sampler") is None) != (sampler is None):
         raise ValueError("sampler checkpoint presence mismatch")
+
+    # Snapshot every mutable participant.  Rollback restores object dictionaries
+    # directly so a faulty load_state_dict implementation cannot defeat recovery.
     old_opt = _optimizer_state(optimizer)
-    _restore_optimizer(optimizer, state.get("optimizer", {}))
+    old_scheduler = ({key: copy.deepcopy(value) for key, value in vars(scheduler).items() if key != "optimizer"} if scheduler is not None else None)
+    old_sampler = copy.deepcopy(vars(sampler)) if sampler is not None else None
+    old_rng = [
+        module._generator.getstate() if hasattr(module, "_generator") else None
+        for module in modules
+    ]
     try:
+        _restore_optimizer(optimizer, state.get("optimizer", {}))
         if scheduler is not None:
             scheduler.load_state_dict(state["scheduler"])
         if sampler is not None:
             sampler.load_state_dict(state["sampler"])
-    except Exception:
-        _restore_optimizer(optimizer, old_opt)
+        for module, rng_state in zip(modules, rng_states, strict=True):
+            if rng_state is not None:
+                module._generator.setstate(_to_tuple_tree(rng_state))
+    except Exception as restore_error:
+        rollback_errors = []
+        try:
+            _restore_optimizer(optimizer, old_opt)
+        except Exception as exc:
+            rollback_errors.append(exc)
+        for participant, snapshot in ((scheduler, old_scheduler), (sampler, old_sampler)):
+            if participant is not None:
+                try:
+                    if participant is scheduler:
+                        optimizer_ref = participant.optimizer
+                        vars(participant).clear()
+                        vars(participant).update(copy.deepcopy(snapshot))
+                        participant.optimizer = optimizer_ref
+                    else:
+                        vars(participant).clear()
+                        vars(participant).update(copy.deepcopy(snapshot))
+                except Exception as exc:
+                    rollback_errors.append(exc)
+        for module, rng_state in zip(modules, old_rng, strict=True):
+            if rng_state is not None:
+                try:
+                    module._generator.setstate(rng_state)
+                except Exception as exc:
+                    rollback_errors.append(exc)
+        if rollback_errors:
+            raise RuntimeError(
+                "checkpoint restore failed and rollback was incomplete"
+            ) from restore_error
         raise
+
+    # Model tensors and training flags are the final, non-callback commit.
     for parameter, candidate in zip(parameters, candidates, strict=True):
         parameter._tensor, parameter._grad = candidate, None
-    for module, training, rng_state in zip(modules, state["training"], rng_states, strict=True):
+    for module, training in zip(modules, state["training"], strict=True):
         module.training = training
-        if rng_state is not None:
-            module._generator.setstate(_to_tuple_tree(rng_state))
-    epoch, step = state.get("epoch"), state.get("step")
-    if type(epoch) is not int or epoch < 0 or type(step) is not int or step < 0:
-        raise ValueError("invalid checkpoint progress counters")
     return {"epoch": epoch, "step": step}
 
 

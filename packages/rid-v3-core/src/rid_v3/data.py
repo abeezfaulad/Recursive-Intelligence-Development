@@ -293,15 +293,21 @@ class StreamingTensorDataset:
     """Re-iterable bounded-memory source of tensor sample tuples."""
 
     def __init__(self, source_factory: Callable[[], Iterable], field_count: int, *,
-                 max_samples: int | None = None) -> None:
+                 max_samples: int | None = None, source_id: str | None = None) -> None:
         if not callable(source_factory):
             raise TypeError("source_factory must be callable")
         if type(field_count) is not int or field_count <= 0:
             raise ValueError("field_count must be a positive integer")
         if max_samples is not None and (type(max_samples) is not int or max_samples <= 0):
             raise ValueError("max_samples must be a positive integer or None")
+        if source_id is not None and (
+            not isinstance(source_id, str) or not source_id.strip() or len(source_id) > 256
+        ):
+            raise ValueError("source_id must be a non-empty stable identifier of at most 256 characters")
         self.source_factory, self.field_count = source_factory, field_count
         self.max_samples = max_samples
+        # Durable resume requires callers to identify an immutable source contract.
+        self.source_id = source_id
 
     def __iter__(self):
         source = self.source_factory()
@@ -331,30 +337,64 @@ class _StreamingSamplerState:
     """Serializable epoch and rank state for streaming loader checkpointing."""
 
     def __init__(self, *, batch_size: int, rank: int, world_size: int,
-                 drop_last: bool, max_samples: int | None) -> None:
+                 drop_last: bool, max_samples: int | None, source_id: str | None) -> None:
         self.batch_size, self.rank, self.world_size = batch_size, rank, world_size
         self.drop_last, self.max_samples = drop_last, max_samples
+        self.source_id = source_id
         self.epoch = 0
+        # Counts batches whose optimizer updates have been durably committed.
+        # Merely yielding a batch never advances this cursor.
+        self.committed_batches = 0
 
     def set_epoch(self, epoch: int) -> None:
         if type(epoch) is not int or epoch < 0:
             raise ValueError("epoch must be a non-negative integer")
-        self.epoch = epoch
+        if epoch != self.epoch:
+            self.epoch = epoch
+            self.committed_batches = 0
+
+    def acknowledge_batch(self, batch_index: int) -> None:
+        """Commit exactly the next batch after its training update succeeds."""
+        if type(batch_index) is not int or batch_index < 0:
+            raise ValueError("batch_index must be a non-negative integer")
+        if batch_index != self.committed_batches:
+            raise ValueError(
+                f"expected acknowledgement for batch {self.committed_batches}; received {batch_index}"
+            )
+        self.committed_batches += 1
 
     def state_dict(self) -> dict:
         return {"batch_size": self.batch_size, "rank": self.rank,
                 "world_size": self.world_size, "drop_last": self.drop_last,
-                "max_samples": self.max_samples, "epoch": self.epoch}
+                "max_samples": self.max_samples, "source_id": self.source_id,
+                "epoch": self.epoch, "committed_batches": self.committed_batches}
 
     def load_state_dict(self, state: dict) -> None:
+        if not isinstance(state, dict):
+            raise TypeError("streaming sampler state must be a dictionary")
         expected = self.state_dict()
-        for key in ("batch_size", "rank", "world_size", "drop_last", "max_samples"):
+        for key in ("batch_size", "rank", "world_size", "drop_last",
+                    "max_samples", "source_id"):
             if state.get(key) != expected[key]:
                 raise ValueError(f"streaming sampler checkpoint mismatch for {key}")
         epoch = state.get("epoch")
+        committed = state.get("committed_batches")
         if type(epoch) is not int or epoch < 0:
             raise ValueError("invalid streaming sampler epoch")
+        if type(committed) is not int or committed < 0:
+            raise ValueError("invalid committed streaming batch cursor")
+        if self.max_samples is not None:
+            local_count = max(
+                0, (self.max_samples - self.rank + self.world_size - 1) // self.world_size
+            )
+            batch_count = (
+                local_count // self.batch_size if self.drop_last
+                else math.ceil(local_count / self.batch_size)
+            )
+            if committed > batch_count:
+                raise ValueError("committed streaming batch cursor exceeds the epoch length")
         self.epoch = epoch
+        self.committed_batches = committed
 
 
 def _collate_stream_samples(samples: list[tuple[Tensor, ...]]) -> tuple[Tensor, ...]:
@@ -404,19 +444,46 @@ class StreamingDataLoader(DataLoader):
         self.sampler = _StreamingSamplerState(
             batch_size=batch_size, rank=rank, world_size=world_size,
             drop_last=drop_last, max_samples=dataset.max_samples,
+            source_id=dataset.source_id,
         )
 
-    def __iter__(self):
+    def iter_indexed(self):
+        """Yield (batch_index, batch) beginning at the last committed batch.
+
+        Replays the deterministic source from its beginning and discards committed
+        batches. This is bounded-memory and deliberately avoids persisting source
+        iterators or Python generator internals in checkpoints.
+        """
         pending: list[tuple[Tensor, ...]] = []
+        batch_index = 0
         for index, sample in enumerate(self.dataset):
             if index % self.world_size != self.rank:
                 continue
             pending.append(sample)
             if len(pending) == self.batch_size:
-                yield _collate_stream_samples(pending)
+                if batch_index >= self.sampler.committed_batches:
+                    yield batch_index, _collate_stream_samples(pending)
+                batch_index += 1
                 pending = []
         if pending and not self.drop_last:
-            yield _collate_stream_samples(pending)
+            if batch_index >= self.sampler.committed_batches:
+                yield batch_index, _collate_stream_samples(pending)
+
+    def __iter__(self):
+        for _batch_index, batch in self.iter_indexed():
+            yield batch
+
+    def acknowledge_batch(self, batch_index: int) -> None:
+        """Acknowledge a batch only after its model/optimizer update succeeds."""
+        self.sampler.acknowledge_batch(batch_index)
+
+    def state_dict(self) -> dict:
+        """Return the stream contract and last committed batch cursor."""
+        return self.sampler.state_dict()
+
+    def load_state_dict(self, state: dict) -> None:
+        """Restore a compatible stream contract before iterating."""
+        self.sampler.load_state_dict(state)
 
     def __len__(self) -> int:
         if self.dataset.max_samples is None:
@@ -429,7 +496,6 @@ class StreamingDataLoader(DataLoader):
 
     def set_epoch(self, epoch: int) -> None:
         self.sampler.set_epoch(epoch)
-
 
 
 

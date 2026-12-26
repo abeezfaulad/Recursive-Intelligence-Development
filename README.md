@@ -43,15 +43,29 @@ RID v3 is a separate, long-term research and engineering programme. Its goal is 
 - model serialization and data interfaces;
 - structural knowledge, adaptation, evaluation, and recursive-development systems.
 
-The intended core runtime will not depend on NumPy, PyTorch, TensorFlow, JAX, or an external automatic-differentiation/neural-network framework. Python is the planned public API; native implementation choices remain subject to prototypes and evidence.
+The V3 core is designed to avoid mandatory NumPy, PyTorch, TensorFlow, JAX, and external autodiff/neural-network runtimes. The current implementation is an isolated experimental Python package at `packages/rid-v3-core` (distribution `rid-v3-core==0.1.0`, import namespace `rid_v3`). Its CPU TensorEngine is the default execution path.
 
-**RID v3 is not released.** The repository contains limited research prototypes for dense owning CPU float64 tensors, selected reference operations, and first-order reverse-mode autodiff. The broader framework described above—including neural-network layers, transformer/attention systems, optimization, training, inference, serialization, and integrated recursive-development systems—remains planned or specified, not implemented as a complete framework. The architecture documents are research proposals/specifications, not claims of production readiness or validated intelligence capabilities. RIDPy 2.0.0 remains an unreleased source candidate and is not silently redefined by the v3 programme.
+**RID v3 is not released or production-ready.** The repository now contains substantially more than the initial tensor prototype. Implemented research components include:
 
+- RID-owned CPU tensor storage, operations, memory accounting, reverse-mode autodiff, forward-mode JVP, and an explicitly bounded higher-order derivative subset.
+- Native neural-network modules, parameters, activations, losses, optimizers, and training helpers.
+- Transformer encoder/decoder reference components, causal self-attention, and cross-attention.
+- Data loading, streaming cursors, training orchestration, evaluation, inference serving, and model/checkpoint serialization.
+- Distributed execution foundations, local process workers, authenticated JSON-RPC worker transport, process-backed synchronous training, and checkpoint-based recovery.
+- Candidate evaluation/governance and an optional low-level CUDA Driver API adapter for two float64 vector kernels.
+
+These components are experimental and do not amount to a complete AI framework or PyTorch-equivalent implementation. In particular, the CUDA adapter is not integrated into TensorEngine storage or general operator dispatch; it must not be described as general GPU acceleration. Distributed execution is not a production cluster runtime, and the serving layer does not provide a network-facing authenticated inference service. Higher-order autodiff support is limited to explicitly implemented operation paths. The V3 package has no mandatory numerical/autodiff runtime dependency and remains isolated from RIDPy V2 packaging.
+
+RIDPy 2.0.0 remains a separate unpublished source candidate; the V3 programme does not redefine or modify the V2 package. See the package-level scope and the exact release-readiness evidence before making implementation or release claims.
+
+- [RID v3 isolated package guide](packages/rid-v3-core/README.md)
 - [RID v3 master architecture](docs/rid-v3/MASTER_ARCHITECTURE.md)
 - [RID v3 Phase 0 foundations specification](docs/rid-v3/PHASE_0_FOUNDATIONS.md)
 - [RID v3 tensor semantics contract](docs/rid-v3/TENSOR_SEMANTICS.md)
 - [RID v3 CPU storage experiment results](docs/rid-v3/STORAGE_EXPERIMENT_RESULTS.md)
 - [RID v3 dependency baseline and independence plan](docs/rid-v3/V2_DEPENDENCY_AUDIT.md)
+- [RID v3 CUDA adapter limitations](docs/rid-v3/CUDA_BACKEND.md)
+- [RID v3 Phase 60 release-readiness ledger](docs/rid-v3/RELEASE_READINESS_PHASE60.md)
 - [Initial V2 source import audit](docs/rid-v3/V2_SOURCE_IMPORT_AUDIT.md)
 
 ## Install

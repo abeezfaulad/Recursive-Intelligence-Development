@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools==75.8.0"]
+requires = ["setuptools==84.1.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -26,5 +26,5 @@ include-package-data = false
 
 [tool.setuptools.packages.find]
 where = ["src"]
-include = ["rid_v3"]
+include = ["rid_v3", "rid_v3.*"]
 namespaces = false

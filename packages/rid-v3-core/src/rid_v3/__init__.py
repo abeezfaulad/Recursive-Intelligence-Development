@@ -36,8 +36,10 @@ from .ops import (
 )
 from .linalg import matmul as batched_matmul
 from .distributed import SynchronousDataParallelTrainer, SynchronousGradientReducer
+from .process_training import ProcessBackedSynchronousTrainer
 from .distributed_checkpoint import load_distributed_checkpoint, save_distributed_checkpoint
 from .governance import CandidatePromotionGate, GovernanceLedger, MetricComparison, PromotionPolicy
+from .candidate_lifecycle import CandidateTrainingLifecycle
 from rid_v3.autograd import jvp
 from .serialization import (
     SerializationError,
@@ -50,12 +52,14 @@ __all__ = (
     "DType",
     "SynchronousGradientReducer",
     "SynchronousDataParallelTrainer",
+    "ProcessBackedSynchronousTrainer",
     "save_distributed_checkpoint",
     "load_distributed_checkpoint",
     "MetricComparison",
     "PromotionPolicy",
     "CandidatePromotionGate",
     "GovernanceLedger",
+    "CandidateTrainingLifecycle",
     "AllocationCategory",
     "MemoryBudget",
     "Reservation",

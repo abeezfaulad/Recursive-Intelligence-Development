@@ -19,11 +19,13 @@ EXPECTED_MODULES = {
 }
 NAMESPACE_REWRITE = "replace all prototypes.rid_v3 import prefixes with rid_v3"
 EXTENSION_TRANSFORMATIONS = {
+    "prototypes/rid_v3/__init__.py": "namespace rewrite plus additive package facade exports; preserve all frozen definitions",
     "prototypes/rid_v3/autograd.py": "namespace rewrite plus additive higher-order VJP/JVP extensions; preserve all frozen definitions",
     "prototypes/rid_v3/kernels.py": "namespace rewrite plus additive context-local CPU backend registry; preserve all frozen definitions",
     "prototypes/rid_v3/ops.py": "namespace rewrite plus additive differentiable VJP/JVP rules; preserve all frozen definitions",
     "prototypes/rid_v3/linalg.py": "namespace rewrite plus additive differentiable batched-matmul VJP/JVP rules; preserve all frozen definitions",
     "prototypes/rid_v3/tensor.py": "namespace rewrite plus additive cooperative runtime allocation governance hook; preserve all frozen definitions",
+    "prototypes/rid_v3/memory.py": "namespace rewrite plus package-only reentrant allocation-finalizer safety fix; preserve all frozen definitions",
 }
 
 
@@ -171,6 +173,11 @@ def main() -> None:
                 for node in ast.walk(expected_tree)
                 if isinstance(node, (ast.Import, ast.ImportFrom))
             }
+            if source_name == "prototypes/rid_v3/memory.py":
+                # The package-only deadlock fix replaces the non-reentrant
+                # threading.Lock with threading.RLock. This is the sole
+                # frozen-import substitution permitted for memory.py.
+                expected_imports.discard(("ImportFrom", "threading", ("Lock",)))
             actual_imports = {
                 (type(node).__name__, getattr(node, "module", None),
                  tuple(alias.name for alias in getattr(node, "names", ())))

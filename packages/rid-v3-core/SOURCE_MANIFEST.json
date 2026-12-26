@@ -11,7 +11,7 @@
       "source": "prototypes/rid_v3/__init__.py",
       "destination": "packages/rid-v3-core/src/rid_v3/__init__.py",
       "source_git_blob_sha256": "1415214647e27be48ec36c33f9f74ec57b788af4cc19f30e392a3ec5b1bc3138",
-      "transformation": "replace all prototypes.rid_v3 import prefixes with rid_v3"
+      "transformation": "namespace rewrite plus additive package facade exports; preserve all frozen definitions"
     },
     {
       "source": "prototypes/rid_v3/autograd.py",
@@ -41,7 +41,7 @@
       "source": "prototypes/rid_v3/memory.py",
       "destination": "packages/rid-v3-core/src/rid_v3/memory.py",
       "source_git_blob_sha256": "565aebbd72c229c076b767fb4d338861ed0540bb9ef4ef8638acabecf6848781",
-      "transformation": "replace all prototypes.rid_v3 import prefixes with rid_v3"
+      "transformation": "namespace rewrite plus package-only reentrant allocation-finalizer safety fix; preserve all frozen definitions"
     },
     {
       "source": "prototypes/rid_v3/ops.py",

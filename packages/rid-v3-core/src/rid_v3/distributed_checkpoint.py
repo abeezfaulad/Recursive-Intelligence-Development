@@ -22,6 +22,19 @@ FORMAT = "RIDV3-DIST-1"
 MAX_CHECKPOINT_BYTES = 96 * 1024 * 1024
 
 
+def _reject_nonstandard_constant(value):
+    raise ValueError(f"non-standard JSON constant in checkpoint: {value}")
+
+
+def _reject_duplicate_keys(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate checkpoint manifest key: {key}")
+        result[key] = value
+    return result
+
+
 def _canonical(value) -> bytes:
     return json.dumps(
         value, sort_keys=True, separators=(",", ":"), allow_nan=False,
@@ -134,6 +147,8 @@ def load_distributed_checkpoint(
     scheduler: LRScheduler | None = None,
     sampler: BatchSampler | None = None,
     expected_worker_ids=None,
+    require_consistent_worker_progress: bool = False,
+    expected_worker_state: Mapping | None = None,
 ) -> dict:
     """Verify the complete manifest before restoring model and worker progress."""
     source = Path(path)
@@ -142,11 +157,20 @@ def load_distributed_checkpoint(
         if size <= 0 or size > MAX_CHECKPOINT_BYTES:
             raise ValueError("distributed checkpoint size is invalid")
         encoded = source.read_bytes()
-        manifest = json.loads(encoded.decode("utf-8"))
+        # Recheck the bytes actually read: a concurrent replacement or file
+        # growth between stat() and read_bytes() must not bypass the size cap.
+        if not encoded or len(encoded) > MAX_CHECKPOINT_BYTES:
+            raise ValueError("distributed checkpoint size is invalid")
+        manifest = json.loads(
+            encoded.decode("utf-8"), object_pairs_hook=_reject_duplicate_keys,
+            parse_constant=_reject_nonstandard_constant,
+        )
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise ValueError("unable to read distributed checkpoint") from exc
     if not isinstance(manifest, dict) or manifest.get("format") != FORMAT:
         raise ValueError("unsupported distributed checkpoint format")
+    if set(manifest) != {"format", "training_payload", "training_payload_sha256", "workers", "manifest_sha256"}:
+        raise ValueError("distributed checkpoint manifest fields are invalid")
     supplied_digest = manifest.get("manifest_sha256")
     unsigned = {key: value for key, value in manifest.items() if key != "manifest_sha256"}
     actual_digest = hashlib.sha256(_canonical(unsigned)).hexdigest()
@@ -169,6 +193,24 @@ def load_distributed_checkpoint(
         expected = tuple(expected_worker_ids)
         if (len(set(expected)) != len(expected) or set(expected) != set(workers)):
             raise ValueError("distributed checkpoint worker topology mismatch")
+    if type(require_consistent_worker_progress) is not bool:
+        raise TypeError("require_consistent_worker_progress must be a boolean")
+    if expected_worker_state is not None:
+        if not isinstance(expected_worker_state, Mapping):
+            raise TypeError("expected_worker_state must be a mapping or None")
+        try:
+            expected_state = json.loads(_canonical(dict(expected_worker_state)).decode("utf-8"))
+        except (TypeError, ValueError) as exc:
+            raise ValueError("expected worker state must be finite canonical JSON data") from exc
+        for worker_id, record in workers.items():
+            if any(record["state"].get(key) != value for key, value in expected_state.items()):
+                raise ValueError(f"distributed checkpoint worker state mismatch for {worker_id}")
+    if require_consistent_worker_progress and workers:
+        def recovery_cursor(record):
+            return (record["completed_tasks"], record["next_sequence"], record["state"])
+        reference = recovery_cursor(next(iter(workers.values())))
+        if any(recovery_cursor(record) != reference for record in tuple(workers.values())[1:]):
+            raise ValueError("distributed checkpoint worker progress is inconsistent")
     progress = load_checkpoint(
         payload, model, optimizer, scheduler=scheduler, sampler=sampler,
     )
