@@ -218,3 +218,20 @@ def test_submit_reaps_completed_future_before_immediate_resubmission():
         assert second.result(timeout=10) == 42
         assert _wait_until(lambda: pool.active_tasks == 0)
         assert pool.snapshot()["scheduler"]["active_leases"] == 0
+
+
+def test_process_worker_rejects_duplicate_active_task_id_without_losing_first_lease():
+    with ProcessWorkerPool([WorkerDescriptor("duplicate-id")]) as pool:
+        first = pool.submit("same-id", _hold)
+        with pytest.raises(ValueError, match="already active"):
+            pool.submit("same-id", _add, 1, 2)
+        assert first.result(timeout=10) is True
+        assert _wait_until(lambda: pool.active_tasks == 0)
+        assert pool.snapshot()["scheduler"]["active_leases"] == 0
+
+
+@pytest.mark.parametrize("task_id", ["", "   ", "x" * 257, None])
+def test_process_worker_rejects_invalid_task_ids(task_id):
+    with ProcessWorkerPool([WorkerDescriptor("invalid-id")]) as pool:
+        with pytest.raises(ValueError, match="task_id"):
+            pool.submit(task_id, _add, 1, 2)
