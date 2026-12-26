@@ -36,7 +36,8 @@ The worker pool forced the `spawn` multiprocessing context across all platforms 
 
 Correction:
 - Removed the forced start method and now respect the platform's multiprocessing default.
-- Added verbose test output and faulthandler stack dumps to the package and process-worker qualification steps so any remaining stall identifies the active test and Python stack.
+- Added verbose test output, faulthandler stack dumps, and a 45-second per-test timeout to the package and process/remote-worker qualification steps so any remaining stall identifies the exact test and Python stack rather than consuming the full job timeout.
+- Process-worker context-manager teardown now uses non-blocking shutdown when the body raises, preventing a broken worker from blocking failure reporting.
 - The existing crash/recovery and process-backed training tests are the regression suite.
 - Exact-head CI must confirm that the prior timeouts are resolved before this is considered closed.
 - The package workflow now includes Ruff correctness lint and a pinned pip-audit scan of installed build/test tooling.
