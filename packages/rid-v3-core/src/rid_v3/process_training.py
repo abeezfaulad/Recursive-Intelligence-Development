@@ -175,7 +175,15 @@ class ProcessBackedSynchronousTrainer:
             raise ValueError("durable replica batches must be finite JSON data") from exc
         self._pending = {"step_id": identity, "batches": durable_batches}
         if self.checkpoint_path is not None:
-            self.save_checkpoint()
+            try:
+                # Persist the replay intent before dispatch. If this first
+                # checkpoint fails, no worker has run and no model state has
+                # changed, so discard the in-memory intent and allow a clean
+                # retry rather than leaving the coordinator permanently busy.
+                self.save_checkpoint()
+            except BaseException:
+                self._pending = None
+                raise
         tasks = tuple(
             (f"{identity}:replica-{index}", self.replica_step,
              (index, parameter_payload, batch), {})
