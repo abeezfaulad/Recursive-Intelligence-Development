@@ -56,7 +56,7 @@ jobs:
         run: python packages/rid-v3-core/tools/audit_dependencies.py
       - name: Run package boundary tests
         working-directory: packages/rid-v3-core
-        run: PYTHONPATH=src python -m pytest -vv -o faulthandler_timeout=180 --timeout=45 tests
+        run: PYTHONPATH=src python -m pytest -vv -o faulthandler_timeout=180 --timeout=45 --timeout-method=thread tests
       - name: Build wheel and source distribution
         working-directory: packages/rid-v3-core
         run: python -m build
