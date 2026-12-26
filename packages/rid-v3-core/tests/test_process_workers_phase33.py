@@ -64,7 +64,7 @@ def test_worker_capacity_and_label_admission_are_enforced():
             pool.submit("second",_add,2,3,required_labels={"cpu"})
         with pytest.raises(NoEligibleWorkerError):
             pool.submit("wrong-label",_add,2,3,required_labels={"gpu"})
-        assert first.result(timeout=10) is None
+        assert first.result(timeout=10) is True
 
 
 def test_broken_process_worker_is_replaced_and_accepts_new_tasks():
@@ -225,7 +225,7 @@ def test_process_worker_rejects_duplicate_active_task_id_without_losing_first_le
         first = pool.submit("same-id", time.sleep, 2.0)
         with pytest.raises(ValueError, match="already active"):
             pool.submit("same-id", _add, 1, 2)
-        assert first.result(timeout=10) is True
+        assert first.result(timeout=10) is None
         assert _wait_until(lambda: pool.active_tasks == 0)
         assert pool.snapshot()["scheduler"]["active_leases"] == 0
 
