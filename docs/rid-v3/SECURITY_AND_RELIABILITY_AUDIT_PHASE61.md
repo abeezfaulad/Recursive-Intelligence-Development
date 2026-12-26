@@ -38,8 +38,9 @@ Correction:
 - Standardized process workers on an explicit `spawn` context. This avoids forking a potentially multithreaded coordinator and makes worker startup consistent across Python 3.10–3.14.
 - Added verbose test output, faulthandler stack dumps, and a 45-second per-test timeout using the watchdog-thread method to the package and process/remote-worker qualification steps so a stalled test is terminated and identified rather than consuming the full job timeout.
 - Process-worker context-manager teardown now uses non-blocking shutdown when the body raises, preventing a broken worker from blocking failure reporting.
-- Added a direct regression test asserting the pool's configured multiprocessing start method is `spawn`.
-- The existing crash/recovery and process-backed training tests are the regression suite.
+- Both single-task `submit()` and batch `submit_many()` now synchronously reap completed futures before scheduler admission. This closes the immediate-resubmission race where `Future.result()` could return before its completion callback released the worker lease.
+- Added direct regression coverage for immediate worker reuse and the configured `spawn` start method.
+- The existing crash/recovery and process-backed training tests remain part of the regression suite.
 - Exact-head CI must confirm that the prior timeouts are resolved before this is considered closed.
 - The package workflow now includes Ruff correctness lint and a pinned pip-audit scan of installed build/test tooling.
 
