@@ -35,8 +35,8 @@ The endpoint still requires TLS or a trusted network because HMAC authenticates 
 The worker pool forced the `spawn` multiprocessing context across all platforms and supported Python versions. This removed the platform default and is correlated with the long-running process qualification jobs observed on Python 3.12–3.14. The exact causal link has not yet been proven.
 
 Correction:
-- Removed the forced start method and now respect the platform's multiprocessing default.
-- Added verbose test output, faulthandler stack dumps, and a 45-second per-test timeout to the package and process/remote-worker qualification steps so any remaining stall identifies the exact test and Python stack rather than consuming the full job timeout.
+- Standardized process workers on an explicit `spawn` context. This avoids forking a potentially multithreaded coordinator and makes worker startup consistent across Python 3.10–3.14.
+- Added verbose test output, faulthandler stack dumps, and a 45-second per-test timeout using the watchdog-thread method to the package and process/remote-worker qualification steps so a stalled test is terminated and identified rather than consuming the full job timeout.
 - Process-worker context-manager teardown now uses non-blocking shutdown when the body raises, preventing a broken worker from blocking failure reporting.
 - The existing crash/recovery and process-backed training tests are the regression suite.
 - Exact-head CI must confirm that the prior timeouts are resolved before this is considered closed.
