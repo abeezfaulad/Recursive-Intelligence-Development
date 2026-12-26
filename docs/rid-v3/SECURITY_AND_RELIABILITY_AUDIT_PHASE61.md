@@ -50,8 +50,8 @@ The public single-task submission path did not validate task IDs or reject a tas
 
 Correction:
 - Require a non-empty task ID of at most 256 characters.
-- Reject IDs already present in the active-task map before acquiring a new lease.
-- Added regression tests for duplicate active IDs and invalid identifiers.
+- Reject IDs already present in the active-task map before acquiring a new lease; batch submission preflights all active-ID conflicts before dispatching any task, avoiding partial batch admission.
+- Added regression tests for duplicate active IDs, invalid identifiers, and batch preflight atomicity.
 
 ### 4. Pre-dispatch checkpoint failure left stale in-memory intent — fixed in source; CI verification pending
 
