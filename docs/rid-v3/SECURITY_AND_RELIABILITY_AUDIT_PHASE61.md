@@ -38,6 +38,7 @@ Correction:
 - Standardized process workers on an explicit `spawn` context. This avoids forking a potentially multithreaded coordinator and makes worker startup consistent across Python 3.10–3.14.
 - Added verbose test output, faulthandler stack dumps, and a 45-second per-test timeout using the watchdog-thread method to the package and process/remote-worker qualification steps so a stalled test is terminated and identified rather than consuming the full job timeout.
 - Process-worker context-manager teardown now uses non-blocking shutdown when the body raises, preventing a broken worker from blocking failure reporting.
+- Added a direct regression test asserting the pool's configured multiprocessing start method is `spawn`.
 - The existing crash/recovery and process-backed training tests are the regression suite.
 - Exact-head CI must confirm that the prior timeouts are resolved before this is considered closed.
 - The package workflow now includes Ruff correctness lint and a pinned pip-audit scan of installed build/test tooling.
@@ -84,6 +85,7 @@ Correction:
 - Remote worker TLS remains caller-configured. Do not expose an unencrypted endpoint to an untrusted network.
 - Local process workers execute trusted picklable callables; they are not an OS security sandbox.
 - CUDA remains a low-level optional vector-kernel adapter, not general TensorEngine GPU acceleration. No hardware pass is claimed.
+- Checkpoint SHA-256 values are unkeyed corruption/integrity checks, not authenticity signatures: an actor able to rewrite a checkpoint can recompute them. Treat checkpoint files and their directories as trusted local state; do not use these hashes as protection against a malicious writer.
 - Candidate promotion, distributed recovery, and training remain research APIs; callers remain responsible for workload-specific data provenance and idempotent side effects.
 - V3 remains experimental version 0.1.0 and is not release-ready until all exact-head CI and documented evidence gates pass.
 
