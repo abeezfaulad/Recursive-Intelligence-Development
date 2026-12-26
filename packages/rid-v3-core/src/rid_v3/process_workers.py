@@ -199,6 +199,10 @@ class ProcessWorkerPool:
                         active_task_id, active_lease, active_executor, active_future
                     )
 
+            active_conflicts = task_ids.intersection(self._active)
+            if active_conflicts:
+                duplicate = sorted(active_conflicts)[0]
+                raise ValueError(f"task_id {duplicate!r} is already active")
             if len(normalized) > len(self._executors) - len(self._active):
                 raise NoEligibleWorkerError(
                     "batch exceeds currently available process-worker capacity"
