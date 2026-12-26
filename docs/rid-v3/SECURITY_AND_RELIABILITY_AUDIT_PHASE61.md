@@ -44,6 +44,31 @@ Correction:
 - Exact-head CI must confirm that the prior timeouts are resolved before this is considered closed.
 - The package workflow now includes Ruff correctness lint and a pinned pip-audit scan of installed build/test tooling.
 
+### 3. Process-worker task identity collision — fixed in source; CI verification pending
+
+The public single-task submission path did not validate task IDs or reject a task ID that was already active. Reusing an active ID could overwrite the coordinator's active-task record while the first worker still held a scheduler lease.
+
+Correction:
+- Require a non-empty task ID of at most 256 characters.
+- Reject IDs already present in the active-task map before acquiring a new lease.
+- Added regression tests for duplicate active IDs and invalid identifiers.
+
+### 4. Pre-dispatch checkpoint failure left stale in-memory intent — fixed in source; CI verification pending
+
+The process-backed trainer recorded a pending replay intent before dispatch, then wrote the pre-dispatch checkpoint. If that checkpoint write failed, no worker had run and no model update had occurred, but the in-memory pending intent remained and blocked a clean retry.
+
+Correction:
+- Clear the pending intent when the initial checkpoint write fails.
+- Added a regression test proving model/coordinator state remains unchanged and a subsequent retry can succeed.
+
+### 5. Checkpoint read size had a stat/read race — fixed in source; CI verification pending
+
+The loader checked file size with `stat()` before calling `read_bytes()`. A file replaced or enlarged between those operations could exceed the configured size cap after the check.
+
+Correction:
+- Recheck the actual byte length immediately after reading and before JSON parsing.
+- Added a regression test simulating growth between the size check and read.
+
 ### 3. GELU accepted non-floating tensors — fixed in source
 
 GELU constructed floating-point constants using the input dtype without validating that the input was floating-point. Integer tensors could therefore be silently coerced and produce invalid activation semantics.
@@ -52,7 +77,7 @@ Correction:
 - GELU now accepts only FLOAT32 and FLOAT64 tensors.
 - Added a regression test asserting that integer input is rejected.
 
-### 4. Streaming cursor could advance without a durable model checkpoint — fixed in source
+### 6. Streaming cursor could advance without a durable model checkpoint — fixed in source
 
 The streaming trainer documented an atomic model/optimizer/sampler-cursor commit, but allowed `run_streaming()` when no checkpoint path was configured. In that configuration, the sampler acknowledgement could advance without a durable model/optimizer checkpoint.
 
@@ -61,7 +86,7 @@ Correction:
 - It also requires an immutable, non-empty `source_id` on the sampler or its dataset so a resumed cursor cannot silently bind to a different stream.
 - Added regression tests for missing checkpoint and missing source identity.
 
-### 5. CUDA close/execute race — fixed in source; hardware test pending
+### 7. CUDA close/execute race — fixed in source; hardware test pending
 
 CUDA operations checked the backend's closed state before acquiring the same lock used by `close()`. A concurrent close could therefore destroy the context between the initial check and the driver calls.
 
