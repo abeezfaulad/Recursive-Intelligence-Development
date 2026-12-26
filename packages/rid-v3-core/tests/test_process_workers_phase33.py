@@ -188,3 +188,15 @@ def test_recoverable_task_does_not_retry_application_exceptions():
         assert _wait_until(lambda: pool.active_tasks == 0)
         assert pool.snapshot()["recoveries"]["worker"] == 0
 
+
+
+def test_context_exit_uses_nonblocking_shutdown_when_body_fails():
+    calls = []
+
+    class PoolStub:
+        def close(self, *, wait=True, cancel_pending=False):
+            calls.append((wait, cancel_pending))
+
+    error = RuntimeError("sentinel")
+    ProcessWorkerPool.__exit__(PoolStub(), RuntimeError, error, None)
+    assert calls == [(False, True)]
