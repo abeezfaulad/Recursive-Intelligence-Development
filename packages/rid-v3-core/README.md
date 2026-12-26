@@ -427,3 +427,6 @@ stable or production-ready. The [Phase 60 evidence ledger](../../docs/rid-v3/REL
 records the required exact-head CI, artifact, recovery, dependency, and hardware
 gates. The [Phase 61 security and reliability audit](../../docs/rid-v3/SECURITY_AND_RELIABILITY_AUDIT_PHASE61.md)
 records source-review findings and the corrections awaiting exact-head verification. A completed CPU CI matrix does not substitute for CUDA hardware evidence.
+
+
+CI qualification uses a 45-second per-test timeout for package and worker regression tests. Process-worker context-manager teardown is non-blocking when the body raises, so failures are reported without waiting indefinitely for a broken worker.
