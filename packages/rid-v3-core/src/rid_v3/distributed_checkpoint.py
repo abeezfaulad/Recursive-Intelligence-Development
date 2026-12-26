@@ -157,6 +157,10 @@ def load_distributed_checkpoint(
         if size <= 0 or size > MAX_CHECKPOINT_BYTES:
             raise ValueError("distributed checkpoint size is invalid")
         encoded = source.read_bytes()
+        # Recheck the bytes actually read: a concurrent replacement or file
+        # growth between stat() and read_bytes() must not bypass the size cap.
+        if not encoded or len(encoded) > MAX_CHECKPOINT_BYTES:
+            raise ValueError("distributed checkpoint size is invalid")
         manifest = json.loads(
             encoded.decode("utf-8"), object_pairs_hook=_reject_duplicate_keys,
             parse_constant=_reject_nonstandard_constant,
