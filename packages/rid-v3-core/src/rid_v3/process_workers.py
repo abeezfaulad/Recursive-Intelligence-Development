@@ -10,7 +10,7 @@ from concurrent.futures import Future, ProcessPoolExecutor
 from multiprocessing import get_context
 import math
 from concurrent.futures.process import BrokenProcessPool
-from threading import RLock
+from threading import RLock, Thread
 from time import monotonic, sleep
 from typing import Any, Callable
 
@@ -272,7 +272,17 @@ class ProcessWorkerPool:
     def _replace_worker(self, worker_id: str) -> None:
         descriptor = self._descriptors[worker_id]
         old_executor = self._executors[worker_id]
-        old_executor.shutdown(wait=False, cancel_futures=True)
+        # ProcessPoolExecutor invokes Future callbacks from its manager thread
+        # while handling a broken pool. Calling shutdown() in that callback
+        # attempts to reacquire the executor's own shutdown lock, which the
+        # manager thread already holds. Defer teardown to a separate daemon
+        # thread so the callback can return and release that internal lock.
+        Thread(
+            target=old_executor.shutdown,
+            kwargs={"wait": False, "cancel_futures": True},
+            name=f"rid-v3-reap-{worker_id}",
+            daemon=True,
+        ).start()
         self._executors[worker_id] = ProcessPoolExecutor(
             max_workers=descriptor.capacity, mp_context=self._mp_context,
         )
