@@ -104,6 +104,8 @@ class ProcessWorkerPool:
 
     def submit(self, task_id: str, function: Callable, *args: Any,
                required_labels=(), memory_bytes: int = 0, **kwargs: Any) -> ProcessTask:
+        if not isinstance(task_id, str) or not task_id.strip() or len(task_id) > 256:
+            raise ValueError("task_id must be a non-empty string of at most 256 characters")
         if not callable(function):
             raise TypeError("function must be callable")
         with self._lock:
@@ -117,6 +119,8 @@ class ProcessWorkerPool:
                     self._finish(
                         active_task_id, active_lease, active_executor, active_future
                     )
+            if task_id in self._active:
+                raise ValueError(f"task_id {task_id!r} is already active")
             now = monotonic()
             # The local supervisor is the source of liveness for these process
             # executors; refresh idle workers before scheduler heartbeat expiry.
