@@ -109,6 +109,14 @@ class ProcessWorkerPool:
         with self._lock:
             if self._closed:
                 raise RuntimeError("process worker pool is closed")
+            # Future.result() can return before concurrent.futures has invoked
+            # its callbacks. Reap finished work before asking the scheduler for
+            # a lease, otherwise an immediate submit can see a false busy slot.
+            for active_task_id, (active_lease, active_future, active_executor) in tuple(self._active.items()):
+                if active_future.done():
+                    self._finish(
+                        active_task_id, active_lease, active_executor, active_future
+                    )
             now = monotonic()
             # The local supervisor is the source of liveness for these process
             # executors; refresh idle workers before scheduler heartbeat expiry.
