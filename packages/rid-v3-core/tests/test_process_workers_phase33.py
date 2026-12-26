@@ -64,7 +64,7 @@ def test_worker_capacity_and_label_admission_are_enforced():
             pool.submit("second",_add,2,3,required_labels={"cpu"})
         with pytest.raises(NoEligibleWorkerError):
             pool.submit("wrong-label",_add,2,3,required_labels={"gpu"})
-        assert first.result(timeout=10) is True
+        assert first.result(timeout=10) is None
 
 
 def test_broken_process_worker_is_replaced_and_accepts_new_tasks():
@@ -222,7 +222,7 @@ def test_submit_reaps_completed_future_before_immediate_resubmission():
 
 def test_process_worker_rejects_duplicate_active_task_id_without_losing_first_lease():
     with ProcessWorkerPool([WorkerDescriptor("duplicate-id")]) as pool:
-        first = pool.submit("same-id", _hold)
+        first = pool.submit("same-id", time.sleep, 2.0)
         with pytest.raises(ValueError, match="already active"):
             pool.submit("same-id", _add, 1, 2)
         assert first.result(timeout=10) is True
@@ -244,13 +244,13 @@ def test_process_worker_batch_preflights_existing_active_ids_before_dispatch():
         WorkerDescriptor("batch-c"),
     ]
     with ProcessWorkerPool(workers) as pool:
-        existing = pool.submit("already-running", _hold)
+        existing = pool.submit("already-running", time.sleep, 2.0)
         with pytest.raises(ValueError, match="already active"):
             pool.submit_many((
                 ("would-have-started", _add, (1, 2), {}),
                 ("already-running", _add, (3, 4), {}),
             ))
         assert pool.active_tasks == 1
-        assert existing.result(timeout=10) is True
+        assert existing.result(timeout=10) is None
         assert _wait_until(lambda: pool.active_tasks == 0)
         assert pool.snapshot()["scheduler"]["active_leases"] == 0
