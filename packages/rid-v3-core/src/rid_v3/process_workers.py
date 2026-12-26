@@ -306,7 +306,10 @@ class ProcessWorkerPool:
         return self
 
     def __exit__(self, exc_type, exc, traceback) -> None:
-        self.close(wait=True, cancel_pending=exc_type is not None)
+        # Do not block exception propagation on a worker that may itself be
+        # stuck or broken. Pending work is cancelled; the executor supervisor
+        # completes shutdown asynchronously.
+        self.close(wait=exc_type is None, cancel_pending=exc_type is not None)
 
 
 __all__ = ("ProcessTask", "ProcessWorkerPool")
