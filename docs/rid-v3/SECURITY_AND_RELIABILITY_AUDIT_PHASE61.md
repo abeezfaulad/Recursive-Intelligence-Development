@@ -32,7 +32,7 @@ The endpoint still requires TLS or a trusted network because HMAC authenticates 
 
 ### 2. Process-worker start-method portability — corrected; CI verification pending
 
-The worker pool forced the `spawn` multiprocessing context across all platforms and supported Python versions. This removed the platform default and is correlated with the long-running process qualification jobs observed on Python 3.12–3.14. The exact causal link has not yet been proven.
+The worker start-method policy changed during diagnosis of long-running process qualification jobs on Python 3.12–3.14. The available evidence did not establish that either the platform default or the earlier explicit `spawn` policy caused the stalls. The current design deliberately standardizes on `spawn` because the coordinator may already be multithreaded; exact-head CI must validate that choice.
 
 Correction:
 - Standardized process workers on an explicit `spawn` context. This avoids forking a potentially multithreaded coordinator and makes worker startup consistent across Python 3.10–3.14.
