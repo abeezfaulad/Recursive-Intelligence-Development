@@ -248,3 +248,25 @@ def test_distributed_checkpoint_rejects_nonstandard_json_constants(tmp_path):
     with pytest.raises(ValueError, match="non-standard JSON constant"):
         load_distributed_checkpoint(path, model, optimizer)
     assert model.weight.tensor.to_flat_list() == before
+
+
+def test_distributed_checkpoint_rechecks_actual_read_size_after_stat(tmp_path, monkeypatch):
+    from pathlib import Path
+    import rid_v3.distributed_checkpoint as checkpoint_module
+
+    path = tmp_path / "growing-checkpoint.ridckpt"
+    model, optimizer, _, _ = components()
+    save_distributed_checkpoint(path, model, optimizer, worker_states=worker_states())
+    model.weight._tensor = model.weight.tensor.engine.tensor([7.0, 8.0], (2,))
+    before = model.weight.tensor.to_flat_list()
+    original_read_bytes = Path.read_bytes
+
+    def oversized_read(candidate):
+        if candidate == path:
+            return b"x" * (checkpoint_module.MAX_CHECKPOINT_BYTES + 1)
+        return original_read_bytes(candidate)
+
+    monkeypatch.setattr(Path, "read_bytes", oversized_read)
+    with pytest.raises(ValueError, match="size is invalid"):
+        load_distributed_checkpoint(path, model, optimizer)
+    assert model.weight.tensor.to_flat_list() == before
