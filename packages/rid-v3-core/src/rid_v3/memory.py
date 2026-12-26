@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from enum import Enum
-from threading import Lock
+from threading import RLock
 
 
 # Construction capability: Reservation instances must be issued by MemoryBudget.
@@ -32,7 +32,11 @@ class MemoryBudget:
         if limit_bytes < 0:
             raise ValueError("limit_bytes must be non-negative")
         self._limit = limit_bytes
-        self._lock = Lock()
+        # Allocation/storage finalizers can release a reservation while the
+        # same thread is allocating another tensor. Reentrancy prevents a
+        # finalizer from deadlocking against a budget operation already held
+        # by that thread; other threads remain serialized as before.
+        self._lock = RLock()
         self._used = {"persistent": 0, "autodiff": 0, "temporary": 0, "pending": 0}
         self._peak_reserved_bytes = 0
 
