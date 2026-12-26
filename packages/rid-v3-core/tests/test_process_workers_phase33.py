@@ -200,3 +200,11 @@ def test_context_exit_uses_nonblocking_shutdown_when_body_fails():
     error = RuntimeError("sentinel")
     ProcessWorkerPool.__exit__(PoolStub(), RuntimeError, error, None)
     assert calls == [(False, True)]
+
+
+def test_process_workers_use_explicit_spawn_context():
+    pool = ProcessWorkerPool([WorkerDescriptor("spawn-policy")])
+    try:
+        assert pool._mp_context.get_start_method() == "spawn"
+    finally:
+        pool.close()
